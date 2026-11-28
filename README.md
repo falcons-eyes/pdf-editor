@@ -4,9 +4,9 @@
 
 **Put your signature and stamp on a PDF, save a new copy, and seal it so any later edit shows.**
 
-Free and source-available for Mac and Windows, with Android and the app stores coming soon. No printing, no scanning, no uploading, no account. Your files never leave your device.
+Free and source-available for Mac and Windows, with Android and the app stores coming soon. Since 1.3 it also combines pages, covers private details, makes a batch of certificates and collects signatures on a tablet. You don't print, scan, upload or make an account, and your files never leave your device.
 
-[**Download (macOS · Windows)**](https://github.com/falcons-eyes/pdf-editor/releases/latest) · [Website](https://sealworks.falconoon.com) · [How it works](#three-steps) · [Examples](#made-for-moments-like-these) · [Seal](#seal-tamper-evident-pdfs) · [First launch](#first-launch) · [한국어](README.ko.md)
+[**Download (macOS · Windows)**](https://github.com/falcons-eyes/pdf-editor/releases/latest) · [Website](https://sealworks.falconoon.com) · [How it works](#three-steps) · [Examples](#made-for-moments-like-these) · [Paperwork](#more-than-signatures) · [Seal](#seal-tamper-evident-pdfs) · [First launch](#first-launch) · [한국어](README.ko.md)
 
 <img src="docs/images/demo-en.gif" alt="Opening the lease a landlord emailed from the Library, dragging a signature and the date onto it, initialing every page at once, then saving it as a new file" width="900">
 
@@ -14,7 +14,7 @@ Free and source-available for Mac and Windows, with Android and the app stores c
 
 ## Who it's for
 
-If signing one page of a contract means any of these, Sealworks can help.
+Sealworks is for you if signing one page of a contract means any of these:
 
 - You print it, sign it with a pen, scan it again and send it back.
 - Paying for Acrobat just to add a signature feels like too much.
@@ -33,11 +33,11 @@ If signing one page of a contract means any of these, Sealworks can help.
 
 ## Made for moments like these
 
-The Library home has an example gallery: ten everyday situations, each a ready-to-try document in English or Korean. Six of them, with the signatures and stamps already placed:
+The Library home has an example gallery: eighteen everyday situations, each a ready-to-try document in English or Korean. Six of them, with the signatures and stamps already placed:
 
 <table>
   <tr>
-    <td width="50%"><img src="site/assets/uses/lease-en.webp" alt="A lease with the landlord's and tenant's signatures on the signing lines"><br><b>Your landlord emailed the lease.</b> Sign it and send it straight back, no printer needed.</td>
+    <td width="50%"><img src="site/assets/uses/lease-en.webp" alt="A lease with the landlord's and tenant's signatures on the signing lines"><br><b>Your landlord emailed the lease.</b> Sign it and send it straight back without printing anything.</td>
     <td width="50%"><img src="site/assets/uses/parttime-en.webp" alt="An employment agreement signed by the employer and the employee"><br><b>A new part-timer starts today.</b> They sign the contract on the shop tablet, and you add your stamp.</td>
   </tr>
   <tr>
@@ -49,6 +49,27 @@ The Library home has an example gallery: ten everyday situations, each a ready-t
     <td><img src="site/assets/uses/freelance-en.webp" alt="A services agreement with Party B's signature and company stamp"><br><b>You're sending a freelance contract.</b> Sign and seal it, and you'll know right away if anyone edits it later.</td>
   </tr>
 </table>
+
+## More than signatures
+
+Since 1.3, Sealworks also handles the paperwork around a signature. Each tool works for many kinds of documents, and the eight below are examples you can open from the Library's home screen. Click a picture to watch a short clip.
+
+<table>
+  <tr><td width="50%"><a href="docs/media/workflows/receipts-en.mp4"><img src="docs/media/workflows/receipts-en.webp" alt="An expense claim with four receipt photos on one A4 page"></a><br><b>Four receipts on one A4 page</b><br><b>Pages</b> puts 2, 4 or 6 photos on one page. You can also add pages from another PDF, reorder them, and save some pages as their own file.</td><td width="50%"><a href="docs/media/workflows/idcopy-en.mp4"><img src="docs/media/workflows/idcopy-en.webp" alt="A sample ID card with half its number covered and a “for the bank loan only” pattern across the page"></a><br><b>An ID copy with half the number covered</b><br>Draw a <b>cover box</b> and save: that page becomes an image, so the text under the box is really gone. A “for this purpose only” pattern can run across the whole page.</td></tr>
+  <tr><td width="50%"><a href="docs/media/workflows/bundle-en.mp4"><img src="docs/media/workflows/bundle-en.webp" alt="Evidence documents combined into one file with page numbers and a certified copy stamp"></a><br><b>Evidence in one file, with page numbers</b><br>Combine several PDFs, then put page numbers like “Page 1 of 3” and a certified copy stamp on every page at once.</td><td width="50%"><a href="docs/media/workflows/certificates-en.mp4"><img src="docs/media/workflows/certificates-en.webp" alt="Certificates made from a list, one name each"></a><br><b>Five certificates, one name each</b><br>Save the layout as a <b>form</b>, paste a list, and get one PDF per row. You can paste straight from a spreadsheet, and seal each file as it’s made.</td></tr>
+  <tr><td width="50%"><a href="docs/media/workflows/consent-en.mp4"><img src="docs/media/workflows/consent-en.webp" alt="A treatment consent form a client filled in and signed in Sign here mode"></a><br><b>A consent form for each client on the shop tablet</b><br>In <b>Sign here mode</b>, each client types their name, ticks the boxes and signs, and gets a file of their own. The screen then clears for the next person.</td><td width="50%"><a href="docs/media/workflows/inspection-en.mp4"><img src="docs/media/workflows/inspection-en.webp" alt="A move-in condition report with room photos and both signatures"></a><br><b>The flat’s condition on move-in day, with photos</b><br>Add the room photos as pages, tick the boxes, and have the tenant and the landlord both sign. Seal it, and you’ll know later if anything was changed.</td></tr>
+  <tr><td width="50%"><a href="docs/media/workflows/noai-en.mp4"><img src="docs/media/workflows/noai-en.webp" alt="Verify seal showing a No AI notice covered by the seal"></a><br><b>Mark a file as not for AI, then seal it</b><br>The <b>No AI notice</b> writes a machine-readable reservation into the file. If the file is sealed, removing the notice breaks the seal.</td><td width="50%"><a href="docs/media/workflows/aiguard-en.mp4"><img src="docs/media/workflows/aiguard-en.webp" alt="The hidden text check pointing out white text in a job application"></a><br><b>Check a file you got for hidden text</b><br>Sealworks finds text a person can’t see but an AI reads, like white or tiny text, and shows where it is and what it says.</td></tr>
+</table>
+
+### When AI reads your documents
+
+People now feed the PDFs they receive into AI tools. Sealworks does what it can about that and tells you plainly what it can't do.
+
+- **Text-free copy**: every page is saved as an image, so tools that read a PDF's text get nothing. A vision model or OCR can still read the pixels, and screen readers can't read the copy.
+- **No AI notice**: a machine-readable reservation from AI training and analysis (W3C TDMRep and IPTC PLUS) goes into the file's XMP metadata, with an optional line at the foot of each page. If you seal the file, the seal covers the notice, so `Verify seal` shows if someone removes it. The notice states your rights; it doesn't lock anything.
+- **Hidden text check**: when you open a PDF or verify a seal, Sealworks looks for text a person can't see but a machine reads, such as invisible, white, tiny or off-page text, and tells you where it is.
+
+Sealworks deliberately doesn't hide instructions for AI inside documents. Hidden instructions would attack the recipient's own tools, screen readers would read the hidden text aloud, and email security scanners flag such files as malicious.
 
 ## Seal: tamper-evident PDFs
 
@@ -95,14 +116,22 @@ The result also shows who sealed it, when, and the certificate **fingerprint**.
 | **Many pages** | Copy a placed item to other pages, or use `Put on every page at the same spot`. |
 | **Seal across pages (간인)** | Stamp across the edge between pages, as on Korean contracts. Each page gets its half, and the halves stay in the saved PDF. |
 | **Check marks** | ✓, ✗ and ○ in the text stamp dialog, sized for the check boxes on a form. |
-| **Example gallery** | Ten everyday documents to try on the Library home, from a lease to an NDA. [See above](#made-for-moments-like-these). |
+| **Example gallery** | Eighteen everyday documents to try on the Library home, from a lease to a client consent form. [See above](#made-for-moments-like-these). |
+| **Pages** | Add pages from another PDF or from photos, drag to reorder, rotate and delete. Save some pages as their own file, or put 2, 4 or 6 photos on one page. |
+| **Cover boxes** | Pages with a cover box are rebuilt as images when you save, so what's under the box isn't in the new file. |
+| **Patterns and certified copies** | Tile a line like "For the bank only" across the page, and stamp a certified copy stamp. |
+| **Fields that fill themselves** | Put `{page} of {pages}`, `{date}`, `{name}` and other fields in a text stamp, and Sealworks fills them per page or per person. |
+| **Forms and Make many** | Save a layout as a form, then make one PDF per row of a list, or put the same items on several PDFs at once. |
+| **Sign here mode** | A full-screen tablet mode that takes one person's signature at a time and saves a new file for each. Leaving takes a long press and a staff PIN. |
+| **AI reading** | Text-free copies, a No AI notice that the seal covers, and a hidden text check for files you receive. [More above](#when-ai-reads-your-documents). |
+| **People I trust and the seal log** | Save the seals of people you hear from often under a name, and export a log of your sealed saves as CSV. A company stamp can be set to log every use. |
 | **Add once, reuse** | Signatures and stamps you add stay in the list, ready for the next document. |
 | **Seal and save** | A tamper-evident digital signature, so any later edit shows. [More above](#seal-tamper-evident-pdfs). |
 | **Library saves as you go** | Documents you open and the signatures you place are saved in the app automatically, so you can come back later. Each document shows whether it was saved as a file or needs a look. |
 | **Tells you when files change** | If the original or the file you saved is moved, renamed or edited in Finder or File Explorer, Sealworks tells you. You can reconnect a moved original. |
 | **Undo** | ⌘Z / Ctrl+Z takes back a mistake. |
 | **English or Korean** | Switch any time. [See below](#language). |
-| **Stays on your computer** | Works offline. No upload, no account, no usage tracking. |
+| **Stays on your computer** | Works offline, with no upload, no account and no usage tracking. |
 
 ## Screenshots
 
@@ -126,10 +155,10 @@ Windows (version 1.1, taken on a Windows runner)
 
 | Your computer | File to download |
 | --- | --- |
-| Mac with Apple silicon (M1, M2, M3, M4…), macOS 13 or later | `Sealworks-1.2.0-arm64.dmg` |
-| Mac with an Intel processor, macOS 13 or later | `Sealworks-1.2.0-x64.dmg` |
-| Windows 10 or 11 (64-bit) | `Sealworks-1.2.0-setup-x64.exe` (installer) |
-| Windows, without installing | `Sealworks-1.2.0-portable-x64.exe` (runs as is) |
+| Mac with Apple silicon (M1, M2, M3, M4…), macOS 13 or later | `Sealworks-1.3.1-arm64.dmg` |
+| Mac with an Intel processor, macOS 13 or later | `Sealworks-1.3.1-x64.dmg` |
+| Windows 10 or 11 (64-bit) | `Sealworks-1.3.1-setup-x64.exe` (installer) |
+| Windows, without installing | `Sealworks-1.3.1-portable-x64.exe` (runs as is) |
 
 Mac App Store, Microsoft Store and Google Play (Android 8 or later): coming soon. Store versions install and update like any other app.
 
@@ -172,7 +201,7 @@ xattr -dr com.apple.quarantine "/Applications/Sealworks.app"
 
 - Your PDFs and images are processed **only on this computer**. Sealworks doesn't send them anywhere and doesn't use the network.
 - Sealworks **never changes your original PDF**. It works on a copy in the Library and writes a new PDF only when you choose `Save as file`.
-- The Library (document copies, where you placed signatures, your signatures and stamps, settings) is kept in this folder:
+- The Library (document copies, where you placed signatures, your signatures and stamps, saved forms, the seal log, People I trust, settings) is kept in this folder:
 
 | System | Folder |
 | --- | --- |
@@ -226,7 +255,7 @@ Copyright (c) 2026 Falcon Eyes Inc. (주식회사 팔콘아이즈). Sealworks �
 
 What that means, in short (the [LICENSE](LICENSE) and [LICENSE-PERMISSIONS.md](LICENSE-PERMISSIONS.md) texts are what count):
 
-- **The official app is free for everyone, for any purpose.** Anyone, including businesses, may install and use the official, unmodified Sealworks app from GitHub Releases, the Mac App Store the Microsoft Store or Google Play, including for work such as signing contracts.
+- **The official app is free for everyone, for any purpose.** Anyone, including businesses, may install and use the official, unmodified Sealworks app from GitHub Releases, the Mac App Store, the Microsoft Store or Google Play, including for work such as signing contracts.
 - **You can share the official app.** Pass on exact, unmodified copies of the official app files free of charge, together with the license and with the Sealworks name and icon unchanged.
 - **The source code is for noncommercial use only.** Personal study, hobby projects, research and experiments, and use by charities, schools, public research bodies, public safety or health organizations, environmental organizations and government institutions.
 - **Not allowed without a separate license:** changing Sealworks or making new works based on it (including repackaged or rebranded builds), sharing the source code or changed copies, charging for copies, commercial use of the source code, or using the Sealworks name and icon beyond [TRADEMARKS.md](TRADEMARKS.md). See [COMMERCIAL.md](COMMERCIAL.md) or write to support@falconoon.com.

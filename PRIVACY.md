@@ -8,7 +8,7 @@
 
 **Sealworks Privacy Policy**
 
-Effective date: 2026-11-25
+Effective date: 2026-11-28
 
 Falcon Eyes Inc. (주식회사 팔콘아이즈, "we") publishes Sealworks (the "app"), an app for macOS, Windows and Android that places signatures, stamps and images on PDFs and can seal them. This policy explains how the app handles your information. It covers every version of the app: the Mac App Store version, the Android app on Google Play, and the macOS (DMG) and Windows versions downloaded from GitHub.
 
@@ -34,6 +34,9 @@ To work, the app keeps the following **only on your device**. It is never sent t
 | Documents you picked in the system file picker or opened from another app, and the access Android granted for them (Android only) | To open the same documents again from the Library |
 | Preferences (language, window size and similar) | To keep your settings |
 | Sealer details you enter (your name, and optionally an organization) and your seal key | To seal (digitally sign) PDFs |
+| Forms you save: where the items go on a document, their field names, a fingerprint of the page text and page sizes (from version 1.3) | To place the same items on the same document again, and to make many files from one form |
+| The seal log: for each sealed save, and each save that uses a stamp set to log every use, the time, the file name and folder, its size and hash, the name of the source document, the names of the signatures and stamps on it, and the sealer details (the last 1,000 saves, from version 1.3) | To show you, and let you export, a record of what you sealed |
+| People I trust: a name you give and the fingerprint of their seal (from version 1.3) | To name trusted senders in Verify seal |
 
 Where it is kept:
 
@@ -54,9 +57,13 @@ The folder name "PDF Editor" comes from the app's earlier name.
 
 The app reads only files you choose, drop onto it or share to it from another app, and writes new files only where you choose.
 
+In Sign here mode (from version 1.3), what the person signing types, draws or adds goes only into their saved file, in the folder you chose. It is not kept in the Library.
+
 ### 3. Information inside sealed PDFs
 
 When you use "Seal and save", the sealer details you entered (your name, and the organization if you gave one), the certificate and its fingerprint, and the time of sealing are written **into that PDF**. Anyone who receives the file can see them. This information is not sent to us.
+
+If you turn on the "No AI notice" (from version 1.3), the file also carries a machine-readable statement that the rights holder reserves it from text and data mining, including AI training, and, if you choose, a short line at the foot of each page.
 
 ### 4. Sharing
 
@@ -94,7 +101,7 @@ If this policy changes, we will publish the new version here with a new effectiv
 
 **Sealworks(씰웍스) 개인정보 처리방침**
 
-시행일: 2026-11-25
+시행일: 2026-11-28
 
 주식회사 팔콘아이즈(Falcon Eyes Inc., 이하 "회사")는 PDF에 서명·도장·이미지를 넣고 봉인할 수 있는 macOS·Windows·Android용 앱 Sealworks(이하 "앱")를 제공합니다. 이 방침은 앱이 이용자의 정보를 어떻게 다루는지 설명합니다. Mac App Store판, Google Play의 Android 앱, GitHub에서 받는 macOS(DMG)·Windows판에 모두 적용됩니다.
 
@@ -120,6 +127,9 @@ If this policy changes, we will publish the new version here with a new effectiv
 | 시스템 파일 선택기에서 고르거나 다른 앱에서 연 문서 목록과, Android가 그 문서에 준 접근 권한 정보(Android만) | 보관함에서 같은 문서를 다시 열기 |
 | 화면 설정(언어, 창 크기 등) | 설정 유지 |
 | 이용자가 입력한 봉인하는 사람 정보(이름, 선택적으로 소속)와 봉인 키 | PDF 봉인(디지털 서명) |
+| 저장한 서식: 문서 위 항목의 자리, 칸 이름, 쪽 글자의 지문과 쪽 크기(1.3부터) | 같은 문서에 같은 항목을 다시 놓고, 서식 하나로 여러 파일 만들기 |
+| 사용 기록: 봉인해서 저장하거나 쓸 때마다 기록하도록 한 도장을 넣어 저장할 때마다 시각, 파일 이름과 폴더, 파일 크기와 해시, 원래 문서 이름, 들어간 서명·도장의 이름, 봉인하는 사람 정보(최근 1,000건, 1.3부터) | 무엇을 봉인했는지 보여 주고 내보내기 |
+| 믿는 사람: 이용자가 붙인 이름과 그 사람 봉인의 지문(1.3부터) | 봉인 확인에서 믿는 사람을 이름으로 알려 주기 |
 
 저장 위치:
 
@@ -140,16 +150,20 @@ If this policy changes, we will publish the new version here with a new effectiv
 
 앱은 이용자가 직접 고르거나 끌어다 놓은 파일, 다른 앱에서 공유한 파일만 읽고, 이용자가 고른 위치에만 새 파일을 저장합니다.
 
+서명 받기 모드(1.3부터)에서 서명하는 분이 적거나 그리거나 넣은 내용은 이용자가 고른 폴더에 저장되는 그 사람의 파일에만 들어가고, 보관함에는 남지 않습니다.
+
 ### 3. 봉인한 PDF에 들어가는 정보
 
-"봉인해서 저장"을 쓰면, 이용자가 입력한 봉인하는 사람 정보(이름, 입력했다면 소속), 인증서와 그 지문, 봉인 시각이 **그 PDF 파일 안에** 들어갑니다. 파일을 받는 사람도 이 정보를 볼 수 있습니다. 이 정보는 회사로 전송되지 않습니다.
+"봉인해서 저장"을 쓰면 이용자가 입력한 봉인하는 사람 정보(이름, 입력했다면 소속), 인증서와 그 지문, 봉인 시각이 **그 PDF 파일 안에** 들어갑니다. 파일을 받는 사람도 이 정보를 볼 수 있습니다. 이 정보는 회사로 전송되지 않습니다.
+
+"AI 사용 거부 표시"(1.3부터)를 켜면 권리자가 AI 학습을 포함한 텍스트·데이터 마이닝을 허락하지 않는다는 기계가 읽는 표시와, 고른 경우 쪽마다 아래에 넣는 안내 문구도 파일에 들어갑니다.
 
 ### 4. 제3자 제공 및 처리 위탁
 
 회사는 개인정보를 수집하지 않으므로 제3자에게 제공하거나 판매하지 않으며, 처리를 맡기지도 않습니다.
 
-- **Mac App Store판:** 앱을 받고, 설치하고, 업데이트할 때 Apple이 처리하는 정보에는 Apple의 개인정보 처리방침이 적용됩니다. 이용자가 Mac 설정에서 "앱 개발자와 공유"에 동의했다면, Apple이 회사에 집계된 오류 보고와 사용 통계를 줄 수 있습니다. 이 정보는 앱이 아니라 Apple에서 옵니다.
-- **Google Play판:** 앱을 받고, 설치하고, 업데이트할 때 Google이 처리하는 정보에는 Google의 개인정보 처리방침이 적용됩니다. 이용자가 기기에서 사용 및 진단 정보 공유에 동의했다면, Google이 회사에 집계된 오류 보고와 통계(Android vitals)를 줄 수 있습니다. 이 정보는 앱이 아니라 Google에서 옵니다.
+- **Mac App Store판:** 앱을 받고, 설치하고, 업데이트할 때 Apple이 처리하는 정보에는 Apple의 개인정보 처리방침이 적용됩니다. 이용자가 Mac 설정에서 "앱 개발자와 공유"에 동의했다면 Apple이 회사에 집계된 오류 보고와 사용 통계를 줄 수 있습니다. 이 정보는 앱이 아니라 Apple에서 옵니다.
+- **Google Play판:** 앱을 받고, 설치하고, 업데이트할 때 Google이 처리하는 정보에는 Google의 개인정보 처리방침이 적용됩니다. 이용자가 기기에서 사용 및 진단 정보 공유에 동의했다면 Google이 회사에 집계된 오류 보고와 통계(Android vitals)를 줄 수 있습니다. 이 정보는 앱이 아니라 Google에서 옵니다.
 - **GitHub에서 받는 판:** 릴리스를 받거나 이슈를 올릴 때 GitHub가 처리하는 정보에는 GitHub의 개인정보 처리방침이 적용됩니다.
 
 ### 5. 외부 링크
@@ -158,7 +172,7 @@ If this policy changes, we will publish the new version here with a new effectiv
 
 ### 6. 아동
 
-앱은 연령과 관계없이 사용할 수 있으며, 아동을 포함한 누구의 개인정보도 수집하지 않습니다.
+앱은 연령과 관계없이 사용할 수 있으며 아동을 포함한 누구의 개인정보도 수집하지 않습니다.
 
 ### 7. 이용자의 권리
 

@@ -4,7 +4,7 @@
 // the No AI notice in Verify, photos as a page and the seal, and sign here mode: the start screen, one client, thanks).
 //   node workflows-demo.cjs en|ko [id …]        (through render.sh workflows, which runs the dev server)
 // Writes docs/media/workflows/<id>-<lang>.mp4 (1200x750 H.264, 25 fps) and <id>-<lang>.webp (poster).
-// Never writes to site/: the website doesn't announce 1.3 before it ships.
+// Never writes to site/. The website uses copies in site/assets/work/ with the first 2 to 3 s (the gallery) cut off.
 const fs = require("fs");
 const path = require("path");
 const { ROOT, LANG, fakeHome, wipeFakeHome, launch, newPage, openApp, makeSealer, sleep } = require("./lib.cjs");
