@@ -518,6 +518,9 @@ async function runMode(browser, mode) {
       await page.fill('#many-body .many-cell[data-r="0"][data-c="0"]', "A");
       await page.fill('#many-body .many-cell[data-r="1"][data-c="0"]', "B");
       await page.fill("#many-pattern", "turned_{n}");
+      // the second row appears as the first is typed in; wait until both values are in the list
+      await page.waitForFunction(() => window.__pdfeForms.MANY.rows.filter((r) => String(r[0] || "").trim()).length === 2, null, { timeout: 5000 })
+        .catch(async () => { await page.fill('#many-body .many-cell[data-r="1"][data-c="0"]', "B"); });
       const tDir = path.join(docs, "Turned"); fs.mkdirSync(tDir, { recursive: true });
       await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/Turned"]; });
       await page.click("#many-dir-btn");
