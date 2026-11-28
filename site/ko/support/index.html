@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; media-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>지원 · Sealworks</title>
-<meta name="description" content="Sealworks 지원: 이메일 문의, GitHub 버그 신고, 처음 열 때 안내, 데이터 저장 위치, 봉인 키 백업, 봉인 확인 방법.">
+<title>지원과 자주 묻는 질문 · Sealworks</title>
+<meta name="description" content="처음 열 때 경고, 데이터 저장 위치, 봉인 확인과 키 백업, 가리기, 서명 받기 모드에 대한 답입니다.">
 <link rel="canonical" href="https://sealworks.falconoon.com/ko/support/">
 <link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/support/">
 <link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/support/">
@@ -16,8 +16,8 @@
 <meta name="theme-color" content="#0b0f1c" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sealworks">
-<meta property="og:title" content="지원 · Sealworks">
-<meta property="og:description" content="Sealworks 지원: 이메일 문의, GitHub 버그 신고, 처음 열 때 안내, 데이터 저장 위치, 봉인 키 백업, 봉인 확인 방법.">
+<meta property="og:title" content="지원과 자주 묻는 질문 · Sealworks">
+<meta property="og:description" content="처음 열 때 경고, 데이터 저장 위치, 봉인 확인과 키 백업, 가리기, 서명 받기 모드에 대한 답입니다.">
 <meta property="og:url" content="https://sealworks.falconoon.com/ko/support/">
 <meta property="og:image" content="https://sealworks.falconoon.com/assets/social-ko.png">
 <meta property="og:image:type" content="image/png">
@@ -41,7 +41,7 @@
       <ul>
         <li class="nav-anchor"><a href="/ko/#how">사용법</a></li>
         <li class="nav-anchor"><a href="/ko/#seal">봉인</a></li>
-        <li class="nav-minor"><a href="/ko/privacy/">개인정보</a></li>
+        <li class="nav-minor"><a href="/ko/guide/">도움말</a></li>
         <li><a href="/ko/support/" aria-current="page">지원</a></li>
         <li class="lang"><a href="/support/" lang="en" hreflang="en" aria-label="View in English">English</a></li>
         <li class="nav-cta"><a href="/ko/#download">다운로드</a></li>
@@ -60,7 +60,7 @@
   <aside class="doc-side">
     <nav class="toc" aria-labelledby="toc-title">
       <h2 id="toc-title">이 페이지의 질문</h2>
-      <ol><li><a href="#first-launch">처음 열 때 경고가 떠요. 어떻게 여나요?</a></li><li><a href="#data">내 데이터는 어디에 저장되나요?</a></li><li><a href="#backup">봉인 키(.p12)는 어떻게 백업하고 되살리나요?</a></li><li><a href="#verify">봉인은 어떻게 확인하나요? Acrobat에서는 왜 서명자를 확인할 수 없다고 나오나요?</a></li><li><a href="#preview">macOS 미리보기에서 다시 저장했더니 봉인이 깨졌어요.</a></li><li><a href="#legal">봉인은 법적으로 인정된 전자서명인가요?</a></li><li><a href="#language">언어는 어떻게 바꾸나요?</a></li><li><a href="#bug">버그는 어떻게 알리나요?</a></li></ol>
+      <ol><li><a href="#first-launch">처음 열 때 경고가 떠요. 어떻게 여나요?</a></li><li><a href="#data">내 데이터는 어디에 저장되나요?</a></li><li><a href="#backup">봉인 키(.p12)는 어떻게 백업하고 되살리나요?</a></li><li><a href="#verify">봉인은 어떻게 확인하나요? Acrobat에서는 왜 서명자를 확인할 수 없다고 나오나요?</a></li><li><a href="#preview">macOS 미리보기에서 다시 저장했더니 봉인이 깨졌어요.</a></li><li><a href="#legal">봉인은 법적으로 인정된 전자서명인가요?</a></li><li><a href="#cover">가리기로 가린 내용은 정말 지워지나요?</a></li><li><a href="#ai">AI가 내 문서를 읽지 못하게 할 수 있나요?</a></li><li><a href="#sign-here">매장 태블릿에서 손님마다 서명을 받으려면 어떻게 하나요?</a></li><li><a href="#language">언어는 어떻게 바꾸나요?</a></li><li><a href="#bug">버그는 어떻게 알리나요?</a></li></ol>
     </nav>
   </aside>
   <div class="doc support">
@@ -78,7 +78,7 @@
   <li>응용 프로그램에서 Sealworks를 엽니다. Apple이 악성 코드 검사를 하지 못해 <strong>"Sealworks"이(가) 열리지 않음</strong> 창이 뜹니다. <strong>완료</strong>를 누르세요. <strong>휴지통으로 이동</strong>을 누르면 앱이 휴지통으로 갑니다. (눌렀다면 휴지통에서 Sealworks를 응용 프로그램 폴더로 다시 끌어다 놓으면 됩니다.)</li>
   <li><strong>시스템 설정 › 개인정보 보호 및 보안</strong>을 열고 아래쪽 <strong>보안</strong> 항목까지 내립니다. Sealworks가 차단되었다는 안내 옆의 <strong>그래도 열기</strong>를 누릅니다.
     <figure class="howto-shot"><img src="/assets/macos-open-anyway.webp" width="1454" height="584" alt="시스템 설정의 개인정보 보호 및 보안: 보안 항목에 Sealworks.app이 차단되었다는 안내와 그 옆의 그래도 열기 버튼" loading="lazy" decoding="async"><figcaption>영문 macOS 화면입니다. 한국어 macOS에서는 ① 개인정보 보호 및 보안, ② 그래도 열기입니다.</figcaption></figure></li>
-  <li>다시 묻는 창에서 <strong>그래도 열기</strong>를 누르고 암호나 Touch ID로 확인합니다. Sealworks가 열리고, 그다음부터는 다른 앱처럼 그냥 열립니다.</li>
+  <li>다시 묻는 창에서 <strong>그래도 열기</strong>를 누르고 암호나 Touch ID로 확인합니다. Sealworks가 열리고 그다음부터는 다른 앱처럼 그냥 열립니다.</li>
 </ol>
 <p>macOS 14 Sonoma 이하에서는 Finder › 응용 프로그램에서 <strong>Sealworks를 우클릭(control-클릭) › 열기</strong>로도 열 수 있습니다.</p>
 <p>"손상되었기 때문에 열 수 없습니다"라고 나오면, 인터넷에서 받은 파일에 붙는 표시 때문입니다. 터미널에 아래를 붙여넣고 엔터를 누른 뒤 다시 열어 보세요.</p>
@@ -90,11 +90,11 @@
   <li>설치가 끝나면 시작 메뉴에서 <strong>Sealworks</strong>를 엽니다. PDF 파일을 우클릭 › 연결 프로그램에서도 고를 수 있습니다.</li>
 </ol>
 <p class="note">내 Mac이 어느 쪽인지 모르겠다면: 사과 메뉴 › <strong>이 Mac에 관하여</strong>에서 <code>칩</code>이 Apple M…이면 <code>arm64</code> DMG를, <code>프로세서</code>가 Intel…이면 <code>x64</code> DMG를 받으세요.</p></div><div class="faq-item"><h3 id="data">내 데이터는 어디에 저장되나요?</h3>
-<p>모두 내 컴퓨터 안에 있습니다. 보관함(문서 사본, 놓아 둔 서명 위치, 등록한 서명·도장, 설정)과 봉인 키는 아래 폴더에 저장됩니다.</p>
-<div class="table-wrap"><table><thead><tr><th scope="col">판</th><th scope="col">저장 위치</th></tr></thead><tbody><tr><td>Mac App Store판 (출시 후)</td><td>앱 컨테이너 안, <code>~/Library/Containers/com.falconoon.sealworks/</code></td></tr><tr><td>GitHub에서 받은 macOS판 (DMG)</td><td><code>~/Library/Application Support/PDF Editor</code></td></tr><tr><td>Windows판</td><td><code>%APPDATA%\PDF Editor</code></td></tr></tbody></table></div>
-<p>앱 이름이 PDF Editor였을 때의 폴더 이름을 그대로 씁니다. 그래서 1.0에서 업데이트해도 문서가 모두 남아 있습니다. 봉인 키는 이 폴더 안의 <code>seal</code> 폴더에, macOS 키체인이나 Windows(DPAPI)가 지키는 키로 암호화해서 저장합니다.</p>
-<p>모두 지우려면 앱을 닫고 이 폴더를 지우면 됩니다. 앱을 삭제해도 이 폴더는 남아 있습니다. macOS에서는 "키체인 접근" 앱에서 이 앱의 키체인 항목도 지울 수 있습니다. 원본 PDF와 다른 곳에 저장한 파일은 영향을 받지 않습니다.</p></div><div class="faq-item"><h3 id="backup">봉인 키(.p12)는 어떻게 백업하고 되살리나요?</h3>
-<p>봉인하는 사람 정보(<strong>봉인해서 저장</strong>에 쓰는 개인 키와 인증서)는 이 컴퓨터에만 있습니다. 백업 없이 컴퓨터를 잃어버리거나 초기화하면 새로 만들어야 하고, 지문도 바뀝니다.</p>
+<p>모두 내 컴퓨터 안에 있습니다. 보관함(문서 사본, 놓아 둔 서명 위치, 등록한 서명·도장, 저장한 서식, 봉인 사용 기록, 믿는 사람 목록, 설정)과 봉인 키는 아래 폴더에 저장됩니다.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">판</th><th scope="col">저장 위치</th></tr></thead><tbody><tr><td>Mac App Store판 (출시 후)</td><td>앱 컨테이너 안, <code>~/Library/Containers/com.falconoon.sealworks/</code></td></tr><tr><td>GitHub에서 받은 macOS판 (DMG)</td><td><code>~/Library/Application Support/PDF Editor</code></td></tr><tr><td>Windows판</td><td><code>%APPDATA%\PDF Editor</code></td></tr><tr><td>Android판 (Google Play, 출시 후)</td><td>휴대폰·태블릿 안의 앱 전용 저장공간 (다른 앱은 읽을 수 없음)</td></tr></tbody></table></div>
+<p>앱 이름이 PDF Editor였을 때의 폴더 이름을 그대로 씁니다. 그래서 1.0에서 업데이트해도 문서가 모두 남아 있습니다. 봉인 키는 이 폴더 안의 <code>seal</code> 폴더에, macOS 키체인, Windows(DPAPI), Android 키 저장소(Keystore)가 지키는 키로 암호화해서 저장합니다.</p>
+<p>모두 지우려면 앱을 닫고 이 폴더를 지우면 됩니다. Mac과 Windows에서는 앱을 삭제해도 이 폴더가 남아 있고, Android에서는 앱을 삭제하면 저장공간도 함께 지워집니다. macOS에서는 "키체인 접근" 앱에서 이 앱의 키체인 항목도 지울 수 있습니다. 원본 PDF와 다른 곳에 저장한 파일은 영향을 받지 않습니다.</p></div><div class="faq-item"><h3 id="backup">봉인 키(.p12)는 어떻게 백업하고 되살리나요?</h3>
+<p>봉인하는 사람 정보(<strong>봉인해서 저장</strong>에 쓰는 개인 키와 인증서)는 이 컴퓨터에만 있습니다. 백업 없이 컴퓨터를 잃어버리거나 초기화하면 새로 만들어야 하고 지문도 바뀝니다.</p>
 <h4>백업하기</h4>
 <ol>
   <li><strong>봉인하는 사람…</strong>을 열고 <strong>백업…</strong>을 고릅니다.</li>
@@ -112,13 +112,32 @@
 <p>제목 막대(또는 보관함 화면)의 <strong>봉인 확인</strong>을 누르고, PDF를 창에 끌어다 놓거나 <strong>파일 고르기…</strong>를 누릅니다. 확인만 하고 보관함에는 넣지 않습니다. 결과는 <strong>봉인 그대로</strong>, <strong>봉인 뒤 수정됨</strong>, <strong>봉인이 올바르지 않음</strong>, <strong>봉인 없음</strong> 중 하나이고, 누가 언제 봉인했는지와 인증서 지문도 나옵니다.</p>
 <h4>Adobe Acrobat·Acrobat Reader에서</h4>
 <p>PDF를 열고 서명 패널을 엽니다. 서명한 뒤에 문서가 바뀌었는지 보여 줍니다.</p>
-<p>서명자 신원은 확인할 수 없다고도 나오는데, <strong>정상입니다.</strong> 인증서를 인증기관에서 받은 것이 아니라 보낸 사람의 컴퓨터에서 Sealworks가 만들었기 때문에, Acrobat이 이름을 보증해 줄 외부 기관이 없습니다. 위·변조 확인에서 중요한 것은 문서가 바뀌었는지입니다.</p>
-<p>특정한 사람이 보낸 파일인지 확인하려면 지문을 비교하세요. 보내는 사람은 <strong>봉인하는 사람…</strong>에서 자기 지문을 보고, 전화나 직접 만나서 한 번 알려 줍니다. 파일의 지문이 같으면 그 사람의 키로 봉인한 파일입니다.</p></div><div class="faq-item"><h3 id="preview">macOS 미리보기에서 다시 저장했더니 봉인이 깨졌어요.</h3>
-<p>봉인은 파일의 모든 바이트를 덮습니다. macOS 미리보기는 메모나 형광펜만 더해도 PDF 전체를 다시 쓰고, 바뀐 내용을 자동으로 저장합니다. 바이트가 바뀌므로 <strong>봉인 확인</strong>에서 <strong>봉인 뒤 수정됨</strong>으로 나옵니다. PDF를 다시 저장하는 다른 앱도 마찬가지입니다.</p>
+<p>서명자 신원은 확인할 수 없다고도 나오는데, <strong>정상입니다.</strong> 인증서를 인증기관에서 받은 것이 아니라 보낸 사람의 컴퓨터에서 Sealworks가 만들었기 때문에, Acrobat이 이름을 보증해 줄 외부 기관이 없습니다. 위·변조를 확인할 때는 문서가 바뀌었는지가 중요합니다.</p>
+<p>특정한 사람이 보낸 파일인지 확인하려면 지문을 비교하세요. 보내는 사람은 <strong>봉인하는 사람…</strong>에서 자기 지문을 보고 전화나 직접 만나서 한 번 알려 줍니다. 파일의 지문이 같으면 그 사람의 키로 봉인한 파일입니다.</p></div><div class="faq-item"><h3 id="preview">macOS 미리보기에서 다시 저장했더니 봉인이 깨졌어요.</h3>
+<p>봉인은 파일의 모든 바이트를 덮습니다. macOS 미리보기는 메모나 형광펜만 더해도 PDF 전체를 다시 쓰고 바뀐 내용을 자동으로 저장합니다. 바이트가 바뀌므로 <strong>봉인 확인</strong>에서 <strong>봉인 뒤 수정됨</strong>으로 나옵니다. PDF를 다시 저장하는 다른 앱도 마찬가지입니다.</p>
 <p>봉인한 파일은 받은 그대로 두세요. 메모를 남기고 싶다면 먼저 사본을 만들어 사본에 적으면 됩니다. 필요한 파일의 봉인이 깨졌다면 보낸 사람에게 파일을 다시 받으세요.</p></div><div class="faq-item"><h3 id="legal">봉인은 법적으로 인정된 전자서명인가요?</h3>
 <p>아닙니다. 봉인은 파일이 바뀌었는지 확인하기 위한 기능입니다. 어떤 법령상 인정된 전자서명도 아니며, 인증기관이 아니라 앱이 직접 만든 인증서를 씁니다. 특정한 전자서명이 필요한 문서라면 받는 곳이나 관련 법령의 요구 사항을 먼저 확인하세요.</p>
-<p>또 봉인은 위·변조를 드러낼 뿐 막지는 않습니다. 누군가 봉인을 떼어 내고 봉인 없는 보통 PDF로 넘기는 것도 막을 수 없습니다. 봉인이 중요하다면 봉인이 있는지부터 확인하세요.</p></div><div class="faq-item"><h3 id="language">언어는 어떻게 바꾸나요?</h3>
-<p>Sealworks는 한국어와 영어를 지원합니다. 처음 열 때는 컴퓨터의 언어를 따릅니다. 바꾸려면 창 오른쪽 아래 상태 막대의 <strong>한국어</strong> 또는 <strong lang="en">English</strong>를 누르거나, <strong>보기 › 언어</strong>를 고릅니다. 다시 열지 않고 그 자리에서 바뀌며, 하던 작업도 그대로입니다. 고른 언어는 기억합니다.</p>
+<p>또 봉인은 위·변조를 드러낼 뿐 막지는 않습니다. 누군가 봉인을 떼어 내고 봉인 없는 보통 PDF로 넘기는 것도 막을 수 없습니다. 봉인이 중요하다면 봉인이 있는지부터 확인하세요.</p></div><div class="faq-item"><h3 id="cover">가리기로 가린 내용은 정말 지워지나요?</h3>
+<p>네. 가리기 상자가 있는 쪽은 저장할 때 상자를 그려 넣은 이미지로 다시 만듭니다. 그 쪽의 글자와 상자 아래 내용은 새 파일에 남지 않아서 글자를 복사하거나 상자를 떼어 내도 되살릴 수 없습니다. 가리기 상자가 없는 쪽은 그대로라 검색과 복사가 됩니다.</p>
+<p>이미지로 바뀐 쪽은 글자를 고를 수 없고 화면 낭독기도 읽지 못합니다. 어느 쪽이 이미지가 되는지는 저장 창에 나옵니다. 원본 PDF는 바뀌지 않으니, 가린 내용이 나가면 안 되는 곳에는 새로 저장한 파일만 보내세요.</p>
+<p>따라 하기: <a href="/ko/guide/sinbunjeung-sabon-garigi/">신분증 사본, 주민번호 뒷자리 가리고 보내는 법</a></p></div><div class="faq-item"><h3 id="ai">AI가 내 문서를 읽지 못하게 할 수 있나요?</h3>
+<p>완전히 막을 수는 없습니다. 대신 Sealworks의 세 가지 기능이 도움이 됩니다.</p>
+<ul>
+  <li><strong>글자 없는 사본</strong>: 모든 쪽을 이미지로 저장합니다. PDF의 글자를 읽어 가는 도구는 아무것도 얻지 못하지만, 이미지를 읽는 AI나 OCR은 내용을 읽을 수 있습니다. 화면 낭독기도 읽지 못하니 그래도 되는 곳에만 보내세요.</li>
+  <li><strong>AI 사용 거부 표시</strong>: AI 학습과 분석에 쓰지 말라는 권리 표시를 파일 안(XMP 메타데이터)에 기계가 읽는 형태로 넣고, 원하면 쪽마다 아래에 한 줄을 적습니다. 유럽연합의 텍스트·데이터 마이닝 규정이 인정하는 방식이고 이를 존중하는 도구는 따릅니다. 기술적인 잠금은 아닙니다. 봉인해서 저장하면 이 표시도 봉인에 들어가서 누가 지우면 <strong>봉인 확인</strong>에 드러납니다.</li>
+  <li><strong>숨은 글자 검사</strong>: 받은 PDF를 열거나 봉인을 확인할 때, 사람 눈에는 안 보이고 기계만 읽는 글자(투명하거나 흰 글자, 아주 작은 글자, 쪽 밖에 있는 글자)를 찾아 어디에 무슨 내용이 있는지 보여 줍니다.</li>
+</ul>
+<p>문서 안에 AI를 속이는 숨은 지시를 넣는 기능은 없습니다. 받는 사람의 도구를 공격하는 일이고, 화면 낭독기를 쓰는 사람에게는 그 문장이 그대로 읽히며, 메일 보안 검사에서 악성 파일로 걸릴 수 있기 때문입니다.</p></div><div class="faq-item"><h3 id="sign-here">매장 태블릿에서 손님마다 서명을 받으려면 어떻게 하나요?</h3>
+<p><strong>서명 받기 모드</strong>를 씁니다. 문서를 한 사람씩 전체 화면으로 보여 주고 서명을 받아 사람마다 새 파일로 저장합니다.</p>
+<ol>
+  <li>받을 문서를 열고 <strong>서식</strong> 메뉴에서 <strong>서명 칸 넣기</strong>, <strong>체크 칸 넣기</strong>, <strong>사진 칸 넣기</strong>로 손님이 채울 칸을 놓습니다. 이름이나 연락처처럼 손님이 적을 내용은 글자 도장에 <code>{이름}</code>처럼 칸 이름을 넣어 둡니다.</li>
+  <li><strong>서식</strong> 메뉴에서 <strong>서명 받기 시작…</strong>을 고릅니다. 저장할 폴더와 파일 이름 규칙, 손님이 적을 칸과 미리 정해 둘 칸, 봉인 여부를 정합니다.</li>
+  <li><strong>끝낼 때 물어볼 번호</strong>로 숫자 네 자리를 정해 두면, 손님이 모드를 나가거나 다른 폴더를 고를 수 없습니다. 사진 칸이 있으면 이 번호를 꼭 정해야 합니다. 사진을 고르는 창에서는 파일을 둘러볼 수 있어서 직원이 번호를 넣은 뒤에만 열리기 때문입니다.</li>
+  <li>손님이 내용을 적고, 체크하고, 서명한 뒤 <strong>완료</strong>를 누르면 그 사람 파일이 저장되고 처음 화면으로 돌아갑니다. 앞사람이 적은 내용은 화면에 남지 않고 손님의 서명과 사진은 보관함에도 남지 않습니다.</li>
+</ol>
+<p>모드를 끝내려면 화면 오른쪽 위의 작은 단추를 2초 동안 누르고 있다가, 정해 둔 번호를 넣습니다.</p>
+<p>따라 하기: <a href="/ko/guide/tablet-dongui-seomyeong/">매장 태블릿으로 손님 동의서 서명 받기</a></p></div><div class="faq-item"><h3 id="language">언어는 어떻게 바꾸나요?</h3>
+<p>Sealworks는 한국어와 영어를 지원합니다. 처음 열 때는 컴퓨터의 언어를 따릅니다. 바꾸려면 창 오른쪽 아래 상태 막대의 <strong>한국어</strong> 또는 <strong lang="en">English</strong>를 누르거나, <strong>보기 › 언어</strong>를 고릅니다. 다시 열지 않고 그 자리에서 바뀌며 하던 작업도 그대로입니다. 고른 언어는 기억합니다.</p>
 <p>이 웹사이트도 두 언어로 볼 수 있습니다. 페이지 위쪽의 <span lang="en">English</span> 링크를 누르면 영어로 바뀝니다.</p></div><div class="faq-item"><h3 id="bug">버그는 어떻게 알리나요?</h3>
 <p><a href="https://github.com/falcons-eyes/pdf-editor/issues">GitHub Issues</a>에 이슈를 올려 주세요. 이런 내용이 있으면 도움이 됩니다.</p>
 <ul>

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; media-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Support · Sealworks</title>
-<meta name="description" content="Get help with Sealworks: contact by email, report bugs on GitHub, and answers about first launch, where your data is stored, backing up your seal key and verifying seals.">
+<title>Support and FAQ · Sealworks</title>
+<meta name="description" content="First-launch warning, where your data lives, checking a seal, backing up your key, cover boxes and Sign here mode.">
 <link rel="canonical" href="https://sealworks.falconoon.com/support/">
 <link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/support/">
 <link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/support/">
@@ -16,8 +16,8 @@
 <meta name="theme-color" content="#0b0f1c" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sealworks">
-<meta property="og:title" content="Support · Sealworks">
-<meta property="og:description" content="Get help with Sealworks: contact by email, report bugs on GitHub, and answers about first launch, where your data is stored, backing up your seal key and verifying seals.">
+<meta property="og:title" content="Support and FAQ · Sealworks">
+<meta property="og:description" content="First-launch warning, where your data lives, checking a seal, backing up your key, cover boxes and Sign here mode.">
 <meta property="og:url" content="https://sealworks.falconoon.com/support/">
 <meta property="og:image" content="https://sealworks.falconoon.com/assets/social-en.png">
 <meta property="og:image:type" content="image/png">
@@ -41,7 +41,7 @@
       <ul>
         <li class="nav-anchor"><a href="/#how">How it works</a></li>
         <li class="nav-anchor"><a href="/#seal">Seal</a></li>
-        <li class="nav-minor"><a href="/privacy/">Privacy</a></li>
+        <li class="nav-minor"><a href="/guide/">Guides</a></li>
         <li><a href="/support/" aria-current="page">Support</a></li>
         <li class="lang"><a href="/ko/support/" lang="ko" hreflang="ko">한국어</a></li>
         <li class="nav-cta"><a href="/#download">Download</a></li>
@@ -60,7 +60,7 @@
   <aside class="doc-side">
     <nav class="toc" aria-labelledby="toc-title">
       <h2 id="toc-title">On this page</h2>
-      <ol><li><a href="#first-launch">How do I open Sealworks the first time?</a></li><li><a href="#data">Where does Sealworks keep my data?</a></li><li><a href="#backup">How do I back up and restore my sealer key (.p12)?</a></li><li><a href="#verify">How do I verify a seal, and why does Acrobat say the signer isn't verified?</a></li><li><a href="#preview">Why did re-saving in macOS Preview break the seal?</a></li><li><a href="#legal">Is a seal a certified electronic signature?</a></li><li><a href="#language">How do I switch the language?</a></li><li><a href="#bug">How do I report a bug?</a></li></ol>
+      <ol><li><a href="#first-launch">How do I open Sealworks the first time?</a></li><li><a href="#data">Where does Sealworks keep my data?</a></li><li><a href="#backup">How do I back up and restore my sealer key (.p12)?</a></li><li><a href="#verify">How do I verify a seal, and why does Acrobat say the signer isn't verified?</a></li><li><a href="#preview">Why did re-saving in macOS Preview break the seal?</a></li><li><a href="#legal">Is a seal a certified electronic signature?</a></li><li><a href="#cover">Is what a cover box hides really gone?</a></li><li><a href="#ai">Can I keep AI from reading my documents?</a></li><li><a href="#sign-here">How do I have each customer sign on a shop tablet?</a></li><li><a href="#language">How do I switch the language?</a></li><li><a href="#bug">How do I report a bug?</a></li></ol>
     </nav>
   </aside>
   <div class="doc support">
@@ -90,10 +90,10 @@
   <li>When setup finishes, open <strong>Sealworks</strong> from the Start menu. You can also right-click a PDF › Open with › Sealworks.</li>
 </ol>
 <p class="note">Not sure which Mac you have? Choose Apple menu › <strong>About This Mac</strong>. If it says <code>Chip  Apple M…</code>, download the <code>arm64</code> DMG. If it says <code>Processor  … Intel …</code>, download the <code>x64</code> DMG.</p></div><div class="faq-item"><h3 id="data">Where does Sealworks keep my data?</h3>
-<p>Everything stays on your computer. The Library (document copies, where you placed signatures, your signatures and stamps, settings) and your seal key are kept in this folder:</p>
-<div class="table-wrap"><table><thead><tr><th scope="col">Version</th><th scope="col">Folder</th></tr></thead><tbody><tr><td>Mac App Store (after release)</td><td>inside the app's container, <code>~/Library/Containers/com.falconoon.sealworks/</code></td></tr><tr><td>macOS, downloaded from GitHub (DMG)</td><td><code>~/Library/Application Support/PDF Editor</code></td></tr><tr><td>Windows</td><td><code>%APPDATA%\PDF Editor</code></td></tr></tbody></table></div>
-<p>The folder keeps its old name from when the app was called PDF Editor, so updating from 1.0 keeps all your documents. Your seal key is in the <code>seal</code> subfolder, encrypted with a key that the macOS Keychain or Windows (DPAPI) protects.</p>
-<p>To erase everything, quit Sealworks and delete that folder. Uninstalling the app leaves the folder in place. On macOS you can also remove the app's Keychain item in Keychain Access. Your original PDFs and the files you saved elsewhere aren't affected.</p></div><div class="faq-item"><h3 id="backup">How do I back up and restore my sealer key (.p12)?</h3>
+<p>Everything stays on your computer. The Library (document copies, where you placed signatures, your signatures and stamps, saved forms, the seal log, People I trust, settings) and your seal key are kept in this folder:</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Version</th><th scope="col">Folder</th></tr></thead><tbody><tr><td>Mac App Store (after release)</td><td>inside the app's container, <code>~/Library/Containers/com.falconoon.sealworks/</code></td></tr><tr><td>macOS, downloaded from GitHub (DMG)</td><td><code>~/Library/Application Support/PDF Editor</code></td></tr><tr><td>Windows</td><td><code>%APPDATA%\PDF Editor</code></td></tr><tr><td>Android (Google Play, after release)</td><td>the app's private storage on your phone or tablet, which other apps can't read</td></tr></tbody></table></div>
+<p>The folder keeps its old name from when the app was called PDF Editor, so updating from 1.0 keeps all your documents. Your seal key is in the <code>seal</code> subfolder, encrypted with a key that the macOS Keychain, Windows (DPAPI) or the Android Keystore protects.</p>
+<p>To erase everything, quit Sealworks and delete that folder. On a Mac or PC, uninstalling the app leaves the folder in place. On Android, uninstalling removes the app's storage too. On macOS you can also remove the app's Keychain item in Keychain Access. Your original PDFs and the files you saved elsewhere aren't affected.</p></div><div class="faq-item"><h3 id="backup">How do I back up and restore my sealer key (.p12)?</h3>
 <p>Your sealer identity (the private key and certificate used for <strong>Seal and save</strong>) lives only on your computer. If you lose or reset the computer without a backup, you'll have to make a new identity, and its fingerprint will be different.</p>
 <h4>Back up</h4>
 <ol>
@@ -112,12 +112,30 @@
 <p>Click <strong>Verify seal</strong> in the title bar (or on the Library screen), then drop the PDF on the dialog or click <strong>Choose file…</strong>. Checking a file never adds it to your Library. You'll see <strong>Seal intact</strong>, <strong>Modified after sealing</strong>, <strong>Seal is not valid</strong> or <strong>Not sealed</strong>, plus who sealed it, when, and the certificate fingerprint.</p>
 <h4>In Adobe Acrobat or Acrobat Reader</h4>
 <p>Open the PDF and open the Signatures panel. Acrobat shows whether the document was changed after it was signed.</p>
-<p>It will also say the signer's identity can't be verified. <strong>That's expected.</strong> The certificate was made by Sealworks on the sender's computer, not bought from a certificate authority, so Acrobat has no outside authority to vouch for the name. The part that matters for tamper evidence is whether the document was modified.</p>
+<p>It will also say the signer's identity can't be verified. <strong>That's expected.</strong> The certificate was made by Sealworks on the sender's computer, not bought from a certificate authority, so Acrobat has no outside authority to vouch for the name. To spot tampering, look at whether Acrobat says the document was modified.</p>
 <p>To be sure a file came from a particular person, compare fingerprints: the sender finds theirs under <strong>Sealer…</strong> and shares it with you once, for example by phone or in person. If the fingerprint in the file matches, the file was sealed with their key.</p></div><div class="faq-item"><h3 id="preview">Why did re-saving in macOS Preview break the seal?</h3>
 <p>A seal covers every byte of the file. macOS Preview rewrites the whole PDF when it saves, even when you only add a note or highlight, and it saves changes automatically. The bytes change, so <strong>Verify seal</strong> shows <strong>Modified after sealing</strong>. Other apps that re-save PDFs do the same.</p>
 <p>Keep a sealed file exactly as you received it. If you want to annotate it, make a copy first and annotate the copy. If the seal on a file you need is broken, ask the sender for the file again.</p></div><div class="faq-item"><h3 id="legal">Is a seal a certified electronic signature?</h3>
 <p>No. The seal is meant for spotting changes. It isn't a certified electronic signature under any law, and it uses a self-made certificate rather than one from a certificate authority. If a document needs a particular kind of electronic signature, check what the recipient or the law requires.</p>
-<p>A seal also shows tampering rather than preventing it: it can't stop someone from removing the seal and sending the file on as an ordinary, unsealed PDF. If a seal matters to you, check that one is there.</p></div><div class="faq-item"><h3 id="language">How do I switch the language?</h3>
+<p>A seal also shows tampering rather than preventing it: it can't stop someone from removing the seal and sending the file on as an ordinary, unsealed PDF. If a seal matters to you, check that one is there.</p></div><div class="faq-item"><h3 id="cover">Is what a cover box hides really gone?</h3>
+<p>Yes. When you save, every page with a cover box is rebuilt as an image with the box drawn in. The page’s text and whatever was under the box aren’t in the new file, so copying the text or moving the box can’t bring them back. Pages without a cover box stay as they are, and you can still search and copy their text.</p>
+<p>On a page that became an image you can’t select text, and screen readers can’t read it. The save dialog lists which pages become images. Your original PDF isn’t changed, so send only the new file wherever the covered details mustn’t go.</p>
+<p>Step by step: <a href="/guide/redact-pdf-offline/">How to redact a PDF so the text is really gone</a></p></div><div class="faq-item"><h3 id="ai">Can I keep AI from reading my documents?</h3>
+<p>Not completely. Sealworks helps in three ways.</p>
+<ul>
+  <li><strong>Text-free copy</strong>: every page is saved as an image. Tools that read a PDF’s text get nothing, but an AI that reads images, or OCR, can still read the pages. Screen readers can’t read the copy either, so send it only where that’s fine.</li>
+  <li><strong>No AI notice</strong>: a machine-readable “not for AI training or analysis” reservation goes into the file (in its XMP metadata), with an optional line at the foot of each page. EU text and data mining rules recognise this kind of reservation, and tools that respect it will follow it. It isn’t a technical lock. If you seal the file, the seal covers the notice, so <strong>Verify seal</strong> shows if someone removes it.</li>
+  <li><strong>Hidden text check</strong>: when you open a PDF or verify a seal, Sealworks looks for text a person can’t see but a machine reads (invisible or white text, tiny text, text off the page) and shows where it is and what it says.</li>
+</ul>
+<p>Sealworks doesn’t hide instructions for AI inside documents. Hidden instructions would attack the recipient’s own tools, screen readers would read the hidden text aloud to blind readers, and email security scanners can flag such files as malicious.</p></div><div class="faq-item"><h3 id="sign-here">How do I have each customer sign on a shop tablet?</h3>
+<p>Use <strong>Sign here mode</strong>. It shows the document full screen to one person at a time, takes their signature, and saves a new file for each person.</p>
+<ol>
+  <li>Open the document. From the <strong>Forms</strong> menu, use <strong>Add a signature box</strong>, <strong>Add a check box</strong> or <strong>Add a photo box</strong> for what the customer fills in. For things they type, like a name or phone number, put a field name such as <code>{name}</code> in a text stamp.</li>
+  <li>Choose <strong>Start sign here mode…</strong> from the <strong>Forms</strong> menu. Pick the folder and the file name pattern, which fields the customer types and which you set for everyone, and whether to seal each file.</li>
+  <li>Set a four-digit <strong>PIN to leave</strong> so customers can’t leave the mode or pick another folder. A form with a photo box needs a PIN: the photo picker can browse files, so it opens only after staff enter the PIN.</li>
+  <li>The customer fills in the fields, ticks the boxes, signs and presses <strong>Done</strong>. Their file is saved and the start screen comes back. Nothing from the last person stays on screen, and their signature and photos aren’t kept in your Library.</li>
+</ol>
+<p>To leave, press and hold the small button in the top right corner for 2 seconds, then enter the PIN.</p></div><div class="faq-item"><h3 id="language">How do I switch the language?</h3>
 <p>Sealworks speaks English and Korean. The first time it opens, it follows your computer's language. To switch, click <strong>English</strong> or <strong lang="ko">한국어</strong> at the bottom right of the window (in the status bar), or use <strong>View › Language</strong>. Everything switches in place: nothing reloads, and your work stays where it is. Sealworks remembers your choice.</p>
 <p>This website is in both languages too. Use the <span lang="ko">한국어</span> link at the top of any page to switch.</p></div><div class="faq-item"><h3 id="bug">How do I report a bug?</h3>
 <p>Open an issue on <a href="https://github.com/falcons-eyes/pdf-editor/issues">GitHub Issues</a>. It helps to include:</p>

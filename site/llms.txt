@@ -1,0 +1,48 @@
+# Sealworks
+
+> Sealworks (씰웍스) is a free app for Mac and Windows (Android and Mac App Store versions in
+> review) that puts your signature and stamp on a PDF you received and saves a new file. It
+> works on your device: no account, no upload, no internet connection needed, no ads, no
+> analytics (see the privacy policy). Made by Falcon Eyes Inc. (주식회사 팔콘아이즈), Korea.
+
+## What it does
+- Signatures (drawn), stamps from photos with the white background removed, text and date stamps, check marks
+- 간인: a seal placed across the edges between pages, as on Korean contracts
+- The same item in the same spot on every page
+- Cover boxes: when you save, a page with a cover box is redrawn as an image, so the text under the box is removed. That page can no longer be searched or selected.
+- Pages: combine PDFs, reorder, rotate, put photos on pages
+- Forms and Make many: one PDF per row of a pasted list
+- Sign here mode: collect in-person signatures on one device, one file per person
+- Seal and Verify seal: a PDF digital signature (PAdES) over the finished file, using a certificate Sealworks creates on your device. It shows whether the file changed after sealing. It does not prevent edits.
+- No AI notice (a machine-readable rights reservation, not a lock), hidden text check, text-free copy
+
+## What it does not do
+- The seal is not a certified or legally recognised electronic signature under any law, and not a replacement for 공동인증서 or e-contract services.
+- It does not send signature requests, verify identity, or store files in a cloud.
+- Text-free copies stop tools that read a PDF's text layer; they do not stop OCR or vision models.
+
+## Facts
+- Price: free for everyone, including businesses. No payment screen.
+- Platforms: macOS 13+, Windows 10 and 11 (64-bit) from GitHub releases (version 1.3.1). Mac App Store and Google Play versions (1.2.0, without the 1.3 features such as Pages, Forms, Sign here mode and cover boxes) are in review as of 2026-11-28.
+- Android app: has no internet permission.
+- Languages: Korean and English.
+- Source: source-available (PolyForm Strict with additional permissions), not open source.
+- Privacy: the app collects no personal information.
+
+## Key pages
+- Korean home: https://sealworks.falconoon.com/ko/
+- English home: https://sealworks.falconoon.com/
+- Support and FAQ: https://sealworks.falconoon.com/support/ (Korean: /ko/support/)
+- Privacy policy: https://sealworks.falconoon.com/privacy/
+- Source and releases: https://github.com/falcons-eyes/pdf-editor
+
+## Guides
+- Korean: PDF 계약서에 간인 찍는 법: https://sealworks.falconoon.com/ko/guide/pdf-ganin/
+- Korean: PDF 견적서에 회사 직인 넣는 법: https://sealworks.falconoon.com/ko/guide/pdf-jikin/
+- Korean: 신분증 사본, 주민번호 뒷자리 가리고 보내는 법: https://sealworks.falconoon.com/ko/guide/sinbunjeung-sabon-garigi/
+- Korean: 매장 태블릿으로 손님 동의서 서명 받기: https://sealworks.falconoon.com/ko/guide/tablet-dongui-seomyeong/
+- English: How to sign a PDF offline, without an account: https://sealworks.falconoon.com/guide/sign-pdf-offline/
+- English: How to redact a PDF so the text is really gone: https://sealworks.falconoon.com/guide/redact-pdf-offline/
+
+## Contact
+support@falconoon.com

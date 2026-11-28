@@ -2,28 +2,28 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://sealworks.falconoon.com/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://sealworks.falconoon.com/"/>
   </url>
   <url>
     <loc>https://sealworks.falconoon.com/ko/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://sealworks.falconoon.com/"/>
   </url>
   <url>
     <loc>https://sealworks.falconoon.com/support/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/support/"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/support/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://sealworks.falconoon.com/support/"/>
   </url>
   <url>
     <loc>https://sealworks.falconoon.com/ko/support/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/support/"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/support/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://sealworks.falconoon.com/support/"/>
@@ -55,5 +55,45 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/terms/"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/terms/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://sealworks.falconoon.com/terms/"/>
+  </url>
+  <url>
+    <loc>https://sealworks.falconoon.com/ko/guide/</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/guide/"/>
+  </url>
+  <url>
+    <loc>https://sealworks.falconoon.com/ko/guide/pdf-ganin/</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/guide/pdf-ganin/"/>
+  </url>
+  <url>
+    <loc>https://sealworks.falconoon.com/ko/guide/pdf-jikin/</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/guide/pdf-jikin/"/>
+  </url>
+  <url>
+    <loc>https://sealworks.falconoon.com/ko/guide/sinbunjeung-sabon-garigi/</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/guide/sinbunjeung-sabon-garigi/"/>
+  </url>
+  <url>
+    <loc>https://sealworks.falconoon.com/ko/guide/tablet-dongui-seomyeong/</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/guide/tablet-dongui-seomyeong/"/>
+  </url>
+  <url>
+    <loc>https://sealworks.falconoon.com/guide/</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/guide/"/>
+  </url>
+  <url>
+    <loc>https://sealworks.falconoon.com/guide/sign-pdf-offline/</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/guide/sign-pdf-offline/"/>
+  </url>
+  <url>
+    <loc>https://sealworks.falconoon.com/guide/redact-pdf-offline/</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/guide/redact-pdf-offline/"/>
   </url>
 </urlset>
