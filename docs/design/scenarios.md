@@ -31,6 +31,13 @@ Copy rules (Korean first, English mirrors it):
 | `noai` (1.3) | 디자인 스튜디오 | 내 제안서를 AI 학습에 쓰지 말라고 표시하고 봉인해요 | Mark your proposal as not for AI training, then seal it | 브랜드 리뉴얼 제안서 1쪽 | AI 사용 거부 표시 + 봉인, 봉인 확인 |
 | `inspection` (1.3) | 이사 들어가는 세입자와 집주인 | 이사 들어가는 날 집 상태를 사진과 함께 남기고 둘 다 서명해요 | Record the flat's condition with photos on move-in day, both of you signing | 입주 상태 확인서 + 방 사진 2장을 모은 쪽 | 체크 표시, 양쪽 서명, 사진 쪽 (봉인은 선택) |
 | `consent` (1.3) | 피부관리실 원장 | 피부 관리 동의서를 매장 태블릿에서 손님마다 받아요 | Collect treatment consent forms on the salon tablet, one client after another | 피부 관리 시술 동의서 1쪽, `{이름}` `{연락처}` 칸 | 서명 받기 모드: 동의 칸 두 개와 서명 칸, 손님마다 새 파일 |
+| `bankcopy` (1.4) | 알바를 시작하는 학생 | 통장 사본, 받는 곳마다 따로 만들고 잔액은 가려요 | Make a bank-book copy for each place that asks, with the balance covered | 통장 견본 사진 1쪽 ("견본 SAMPLE", 가상 한빛은행) | 제출용 사본: 잔액 가리기, `{받는 곳}` 무늬, 받는 곳 세 줄로 사본 세 개 (여러 개 만들기) |
+| `dsr` (1.4) | 고객지원 담당 | 고객이 요청한 상담 기록, 다른 손님의 번호와 메일은 찾아서 가려요 | Find and cover other customers' numbers and emails before sending a record | 상담 기록 2쪽, 가상 고객 여섯 명의 전화와 이메일 (글자로 들어 있음) | 찾아서 가리기: 전화와 이메일, 요청한 분 것은 목록에서 빼기, 저장 뒤 다시 읽기 |
+| `payslip` (1.4) | 직원 몇 명 둔 사장 | 급여명세서 묶음에서 주민번호 뒷자리를 가리고 한 사람씩 나눠요 | Cover ID numbers in a payslip batch and split it into one file per person | 급여명세서 3쪽, 한 쪽에 한 사람 (영어판은 외국인등록번호) | 찾아서 가리기(뒷자리만), 저장할 쪽으로 한 사람씩 |
+| `presend` (1.4) | 영업 담당 | 보내기 전에 빈 칸과 남은 메모와 파일 정보를 한 번에 확인해요 | Before sending, catch empty fields, leftover comments and file details at once | 견적서와 계약서(초안) 2쪽: 빈 `{담당자}` 칸, 다른 프로그램 메모 하나, 제목에 이전 거래처 이름 | 보내기 전 점검, 채우기, 문서 정보 지우고 저장 |
+
+1.4 adds `bankcopy`, `dsr` and `payslip` to 가리기와 보호 and `presend` to 서류 정리 (docs/strategy/product-plan.md section 6);
+the ID copy and the bank-book copy open with the 제출용 사본 bar.
 
 1.3 gallery (docs/design/workflows.md, rule 6): the cards are grouped by what the person wants to do, and every card has
 one quiet last line naming the tool it uses and its other uses ("가리기 · 계좌번호, 연봉, 얼굴 사진에도 써요"), so people find

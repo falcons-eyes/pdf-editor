@@ -117,6 +117,34 @@ it aloud to blind readers. Mail and security scanners flag it as malicious. And 
 the hidden text check above warns people about. Adversarial noise against vision models isn't
 reliable enough to promise, so we don't.
 
+## 1.4: before sending (보내기 전에)
+
+Three thin pieces on top of the blocks above (docs/strategy/product-plan.md, specs 1, 4 and 6, P0). All live in
+`web/pdf-editor.html`; nothing new on the native side.
+
+- **찾아서 가리기 / Find and cover.** Patterns over each page's text layer (pdf.js text, runs joined across the pieces a
+  PDF splits a line into): resident and foreigner registration numbers (or only their back seven digits), mobile and
+  other phone numbers, email, account numbers next to bank words (never right after 주문, 송장, 사원 …), card numbers
+  that pass the Luhn check, passport and business registration numbers, and words the person types. Matches show as
+  proposed dashed boxes and a list with the middle of each number hidden; the person keeps or leaves out each one;
+  the kept ones become ordinary cover boxes (one undo step) that remember only their kind. Pages without text are
+  named and offered for drawing by hand. The dialog says what it checks and that photos and scans need your own eyes.
+- **보내기 전 점검 / Before you send.** A fold in the save dialog (and a menu item): personal data shapes not under a
+  box, hidden text on pages that keep their text, fields left empty, sign here boxes, a 간인 missing between pages, then
+  for reference the cover boxes and the pages that become pictures, pages without text, comments from other programs,
+  draft words, empty PDF form fields, the file's own title, author and XMP (with "remove the file details when
+  saving"), the No AI notice and whether it will be sealed. Fix buttons where there is one. It never blocks a save.
+- **제출용 사본 / Copy for one use.** Kind (ID card, driver's license, bank book, business registration, something
+  else), who receives it (one per line), photos or a PDF; the "제출용: {받는 곳}, {날짜}, 다른 용도 사용 금지" pattern on
+  every page, rough boxes on photo pages, the kind's numbers proposed on text pages, a bar that stays ("box positions
+  are rough"), then check and save as `{받는 곳}_{종류}_사본_{날짜}`, or one file per recipient through make many.
+- **After saving.** When find and cover or the copy was used, the saved file is read back: covered places must not be
+  in it as text, and number shapes not under a box in the document are counted (a box moved off its number shows).
+
+Not in 1.4 (P1 in the plan): the same rules over a folder of PDFs, saved rule sets, sealing each recipient's copy apart
+inside the copy flow, the required-documents list, flattening other programs' comments, the "replace the title with
+the file name" question.
+
 ## Order of work
 
 1. Pages (block 1) and Cover and remove + text-free copy (block 3): both change how the base
