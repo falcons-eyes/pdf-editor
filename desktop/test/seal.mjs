@@ -74,6 +74,37 @@ function appendUpdate(pdf) {
   return Buffer.concat([pdf, Buffer.from(head + tail, "latin1")]);
 }
 
+/**
+ * An attack on a P=1 seal: one incremental update that rewrites the catalog without /Perms (so the
+ * seal no longer reads as a certification) and adds a second signature over the whole file.
+ */
+async function stripPermsAndSign(pdf, { certDer, key }) {
+  const s = pdf.toString("latin1");
+  const prev = +/startxref\s+(\d+)\s+%%EOF\s*$/.exec(s)[1];
+  const trailer = s.slice(s.lastIndexOf("trailer"));
+  const rootNum = +/\/Root\s+(\d+)\s+0\s+R/.exec(trailer)[1];
+  const size = +/\/Size\s+(\d+)/.exec(trailer)[1];
+  const doc = await PDFDocument.load(pdf);
+  doc.catalog.delete(PDFName.of("Perms"));
+  const catalog = `\n${rootNum} 0 obj\n${doc.catalog.toString()}\nendobj\n`;
+  const pad = (n) => String(n).padEnd(10, " ");
+  const sigObj = `${size} 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /Name (Mallory) ` +
+    `/ByteRange [0 ${pad(0)} ${pad(0)} ${pad(0)}] /Contents <${"0".repeat(16384)}> >>\nendobj\n`;
+  const catAt = pdf.length + 1, sigAt = pdf.length + Buffer.byteLength(catalog);
+  const xrefAt = sigAt + Buffer.byteLength(sigObj);
+  const tail = `xref\n${rootNum} 1\n${String(catAt).padStart(10, "0")} 00000 n \n${size} 1\n${String(sigAt).padStart(10, "0")} 00000 n \n` +
+    `trailer\n<< /Size ${size + 1} /Root ${rootNum} 0 R /Prev ${prev} >>\nstartxref\n${xrefAt}\n%%EOF\n`;
+  let out = Buffer.from(s + catalog + sigObj + tail, "latin1");
+  const cs = out.indexOf("/Contents <", sigAt, "latin1") + "/Contents ".length, ce = out.indexOf(">", cs) + 1;
+  const br = `[0 ${pad(cs)} ${pad(ce)} ${pad(out.length - ce)}]`;
+  const brAt = out.indexOf("/ByteRange [", sigAt, "latin1") + "/ByteRange ".length;
+  out.write(br, brAt, "latin1");
+  const digest = crypto.createHash("sha256").update(out.subarray(0, cs)).update(out.subarray(ce)).digest();
+  const cms = sig.buildCms({ certDer, key, digest }).toString("hex");
+  out.write(cms, cs + 1, "latin1");
+  return out;
+}
+
 async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "pdfe-seal-"));
   try {
@@ -154,6 +185,14 @@ async function main() {
     check("P=1 seal + a later signature -> modified",
       later.status === "modified" && later.signatures.length === 2 && later.signatures[0].certify && later.signatures[0].docMdp === 1 && later.signatures.every((s) => s.digestOk && s.signatureOk),
       later.status);
+    // the same, but the later update also drops the catalog's /Perms so the seal stops reading as a
+    // certification: the seal's own /Reference still says "no changes", so it must still read "modified"
+    const mallory = await pki.createSelfSigned({ name: "Mallory", org: "", email: "" });
+    const stripped = await stripPermsAndSign(sealed, { certDer: mallory.certDer, key: crypto.createPrivateKey({ key: mallory.keyDer, format: "der", type: "pkcs8" }) });
+    const pv = await sig.verifyPdf(stripped);
+    check("P=1 seal + /Perms removed + a later signature over everything -> modified",
+      pv.status === "modified" && pv.signatures.length === 2 && pv.signatures.every((s) => s.digestOk && s.signatureOk) && pv.signatures[1].coversWholeFile && !pv.signatures[0].coversWholeFile,
+      `${pv.status}: ${pv.signatures.map((s) => `${s.name} ok=${s.digestOk && s.signatureOk} whole=${s.coversWholeFile} certify=${s.certify}`).join(", ")}`);
 
     const crt = path.join(tmp, "rsa.crt"), k = path.join(tmp, "rsa.key"), eck = path.join(tmp, "ec.key"), ecc = path.join(tmp, "ec.crt");
     const run = (args, input) => execFileSync(openssl, args, { input, stdio: ["pipe", "pipe", "pipe"] });

@@ -5667,8 +5667,10 @@ async function applyPagePlan(plan, { ext = null, focus = null, done = null, toas
     catch (e) { toast(t(/encrypt/i.test(String(e?.message)) ? "pages.locked" : "pages.fail"), true); return null; }
     const out = await PDFDocument.create({ updateMetadata: false });
     const own = [...new Set(plan.filter((s) => s.from != null).map((s) => s.from))];
+    if (own.length) cutRefsToDroppedPages(src, own); // a deleted page linked from a kept one must not stay in the copy
     const copied = new Map((own.length ? await out.copyPages(src, own) : []).map((pg, k) => [own[k], pg]));
     const extIdx = plan.filter((s) => s.ext != null).map((s) => s.ext);
+    if (ext && extIdx.length) cutRefsToDroppedPages(ext, [...new Set(extIdx)]);
     const extPages = ext && extIdx.length ? await out.copyPages(ext, extIdx) : [];
     let e = 0;
     for (const s of plan) {
@@ -6105,10 +6107,38 @@ async function pagePicture(p, overlays = S.overlays) { // overlays: 1.3 make man
 }
 // a new document with only the kept pages (copied with what they use, nothing else); picture pages are drawn
 // from pdf.js, so nothing of their original content (text, vectors, images) reaches the file
+// pdf-lib's copyPages also copies whatever a kept page refers to. A link to a page that isn't kept (or that is saved as a
+// picture because of a cover box) would bring that page, original text and all, into the new file as an unused object.
+// Cut every reference to those pages, and to annotations only they had, before copying (the Rust build does the same).
+// A cut link points nowhere; it pointed at a page that isn't in the file any more.
+function cutRefsToDroppedPages(src, own) {
+  const L = window.PDFLib, pages = src.getPages(), TYPE = L.PDFName.of("Type"), PAGE = L.PDFName.of("Page"), PAGES = L.PDFName.of("Pages");
+  const annots = (node) => { const a = node.lookup(L.PDFName.of("Annots")); return a instanceof L.PDFArray ? a.asArray().filter((r) => r instanceof L.PDFRef).map(String) : []; };
+  const keep = new Set(own.map((i) => String(pages[i].ref))), keptAnnots = new Set(own.flatMap((i) => annots(pages[i].node)));
+  // every page object that isn't kept, including stray copies outside the page tree (an earlier copyPages makes one
+  // for each page a link points to)
+  const drop = new Set();
+  for (const [ref, obj] of src.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof L.PDFDict) || obj.get(TYPE) !== PAGE || keep.has(String(ref))) continue;
+    drop.add(String(ref)); for (const a of annots(obj)) if (!keptAnnots.has(a)) drop.add(a);
+  }
+  if (!drop.size) return;
+  const cut = (v) => v instanceof L.PDFRef && drop.has(String(v));
+  const walk = (o) => {
+    if (o instanceof L.PDFDict) {
+      if (o.get(TYPE) === PAGES) return; // the page tree itself is never copied
+      for (const [k, v] of o.entries()) { if (cut(v)) o.set(k, L.PDFNull); else walk(v); }
+    } else if (o instanceof L.PDFArray) {
+      for (let i = 0; i < o.size(); i++) { const v = o.get(i); if (cut(v)) o.set(i, L.PDFNull); else walk(v); }
+    } else if (o instanceof L.PDFStream) walk(o.dict);
+  };
+  for (const [ref, obj] of src.context.enumerateIndirectObjects()) if (!drop.has(String(ref))) walk(obj);
+}
 async function rebuildForSave(src, keep, asPicture, D = S) { // D: 1.3 make many
   const { PDFDocument } = window.PDFLib;
   const out = await PDFDocument.create({ updateMetadata: false });
   const own = keep.filter((i) => !asPicture.has(i));
+  if (src && own.length) cutRefsToDroppedPages(src, own);
   const copied = src && own.length ? await out.copyPages(src, own) : [];
   let k = 0;
   for (const i of keep) {

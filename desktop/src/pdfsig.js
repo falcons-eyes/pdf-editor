@@ -668,8 +668,10 @@ async function verifyPdf(input, { myFingerprint } = {}) {
   if (!signatures.length) status = "none";
   else if (signatures.some((s) => !s.digestOk || !s.signatureOk)) status = "invalid";
   else if (!signatures[signatures.length - 1].coversWholeFile) status = "modified";
-  // a certification that permits no changes (P=1) is broken by anything added later, even another signature
-  else if (signatures.some((s) => s.certify && s.docMdp === 1 && !s.coversWholeFile)) status = "modified";
+  // a seal that permits no changes (DocMDP P=1 in its own signed /Reference) is broken by anything added
+  // later, even another signature. Its own /Reference decides, not the latest catalog: a later update can
+  // drop the catalog's /Perms, and that must not turn the seal into one that allows changes.
+  else if (signatures.some((s) => s.docMdp === 1 && !s.coversWholeFile)) status = "modified";
   return { status, signatures };
 }
 

@@ -21,7 +21,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(DESKTOP, "..");
@@ -59,6 +59,23 @@ async function textPdf(lines) {
   }
   return doc.save();
 }
+// a link on page `from` that jumps to page `to`: kept pages must not drag the linked page's content into a saved file
+async function withLink(bytes, from, to) {
+  const doc = await PDFDocument.load(bytes), pages = doc.getPages();
+  const link = doc.context.register(doc.context.obj({ Type: "Annot", Subtype: "Link", Rect: [72, 700, 300, 720], Border: [0, 0, 0], Dest: [pages[to].ref, PDFName.of("Fit")] }));
+  pages[from].node.set(PDFName.of("Annots"), doc.context.obj([link]));
+  return doc.save();
+}
+// every string in a PDF, used or not: raw bytes plus every decoded stream
+async function allPdfText(bytes) {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false }), parts = [Buffer.from(bytes).toString("latin1")];
+  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+    if (obj instanceof PDFRawStream) { try { parts.push(Buffer.from(decodePDFRawStream(obj).decode()).toString("latin1")); } catch {} }
+  }
+  return parts.join("\n");
+}
+// pdf-lib writes text as hex strings (<534543...> Tj), so look for both spellings
+const hasWord = (raw, w) => raw.includes(w) || raw.toUpperCase().includes(Buffer.from(w, "latin1").toString("hex").toUpperCase());
 async function makeHome() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "sealworks-pages-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "");
@@ -67,7 +84,7 @@ async function makeHome() {
     ["PAGE ONE ALPHA", "Service agreement between Jordan Lee and Northwind"],
     ["PAGE TWO BRAVO", "Resident number SECRET 900101 1234567", "Account BALANCE 42"],
     ["PAGE THREE CHARLIE", "Signed in Seoul"],
-  ]));
+  ]).then((b) => withLink(b, 0, 1)));
   fs.writeFileSync(path.join(home, "Documents", "extra.pdf"), await textPdf([["EXTRA ONE"], ["EXTRA TWO"]]));
   fs.writeFileSync(path.join(home, "Pictures", "land.png"), png(900, 600, (x, y) => [40 + (x % 200), 120, 200 - (y % 150)]));
   for (let k = 1; k <= 5; k++) fs.writeFileSync(path.join(home, "Pictures", `r${k}.png`), png(300, 520, (x, y) => [250 - k * 30, 240, (y * 3 + k * 40) % 255]));
@@ -344,6 +361,8 @@ async function run(mode, browser, home) {
   texts = await exportTexts(page);
   check(tag("range save: pages 2 and 3 (CHARLIE, BRAVO)"), texts.length === 2 && /CHARLIE/.test(texts[0]) && /BRAVO/.test(texts[1]), texts);
   check(tag("range save: the original is untouched"), sha(fs.readFileSync(src)) === srcHash);
+  const partRaw = fs.existsSync(partFile) ? await allPdfText(fs.readFileSync(partFile)) : "";
+  check(tag("range save: pages left out are nowhere in the file"), partRaw && !hasWord(partRaw, "ALPHA") && !hasWord(partRaw, "EXTRA"), partFile);
   check(tag("range save: not recorded as the document's saved file"), await page.evaluate(() => !window.__pdfe.S.rec.export && window.__pdfe.S.rec.exportLog.at(-1)?.part === true));
 
   // --- a cover box over "SECRET" on page 3 (BRAVO, rotated)
@@ -386,6 +405,9 @@ async function run(mode, browser, home) {
   check(tag("cover: 6 pages saved"), texts.length === 6, texts.length);
   check(tag("cover: the covered page has no text left"), texts[2] === "" && !texts.join(" ").includes("SECRET"), texts[2]);
   check(tag("cover: pages without a cover keep their text"), /ALPHA/.test(texts[0]) && /CHARLIE/.test(texts[1]), texts.slice(0, 2));
+  const coveredFile = path.join(home, "Documents", `three_covered_${mode}.pdf`);
+  const raw = fs.existsSync(coveredFile) ? await allPdfText(fs.readFileSync(coveredFile)) : "";
+  check(tag("cover: the covered text is nowhere in the file, not even in unused objects (page 1 links to it)"), raw && !hasWord(raw, "SECRET") && !hasWord(raw, "BALANCE"), coveredFile);
   const pic = await page.evaluate(async () => {
     const doc = await window.pdfjsLib.getDocument({ data: window.__pdfeLastExport.slice(), isEvalSupported: false }).promise;
     const pg = await doc.getPage(3), ops = await pg.getOperatorList(), vp = pg.getViewport({ scale: 1 });
