@@ -606,8 +606,10 @@ pub fn verify_pdf(buf: &[u8], o: &VerifyOptions) -> Result<VerifyReport> {
         Status::Invalid
     } else if !signatures.last().unwrap().covers_whole_file {
         Status::Modified
-    } else if signatures.iter().any(|s| s.certify && s.doc_mdp == Some(1) && !s.covers_whole_file) {
-        // a certification that permits no changes (P=1) is broken by anything added later, even another signature
+    } else if signatures.iter().any(|s| s.doc_mdp == Some(1) && !s.covers_whole_file) {
+        // a seal that permits no changes (DocMDP P=1 in its own signed /Reference) is broken by anything added
+        // later, even another signature. Its own /Reference decides, not the latest catalog: a later update can
+        // drop the catalog's /Perms, and that must not turn the seal into one that allows changes.
         Status::Modified
     } else {
         Status::Intact

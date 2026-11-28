@@ -418,13 +418,22 @@ impl Ui {
                     sw_seal::Status::Invalid => ("invalid", "seal.invalid", "verify.invalid.p"),
                     _ => ("none", "seal.none", "verify.none.p"),
                 };
-                let s = rep.signatures.first();
+                // the signature that covers the whole file is the last one; with more than one, every signer is
+                // named, so an earlier seal can't stand in for whoever signed the file as it is now
+                let s = rep.signatures.last();
+                let who = |s: &sw_seal::SignatureInfo| s.name.clone() + &s.org.as_ref().map(|o| format!(" · {o}")).unwrap_or_default();
+                let mut signer = s.map(who).unwrap_or_default();
+                if rep.signatures.len() > 1 {
+                    let all: Vec<String> = rep.signatures.iter().map(|x| x.name.clone()).collect();
+                    let n = crate::i18n::tr_args(lang, "verify.n", &[("n", sw_i18n::Arg::Num(rep.signatures.len() as i64))]);
+                    signer = format!("{signer}  ({n}: {})", all.join(", "));
+                }
                 w.set_verify(VerifyView {
                     state: state.into(),
                     file: file.into(),
                     headline: tr(lang, head).into(),
                     body: tr(lang, body).into(),
-                    signer: s.map(|s| s.name.clone() + &s.org.as_ref().map(|o| format!(" · {o}")).unwrap_or_default()).unwrap_or_default().into(),
+                    signer: signer.into(),
                     signed_at: s.and_then(|s| s.signed_at).map(|t| crate::util::date_time(lang, t)).unwrap_or_default().into(),
                     fingerprint: s.map(|s| s.fingerprint.clone()).unwrap_or_default().into(),
                     mine: s.map(|s| s.mine).unwrap_or(false),

@@ -191,6 +191,15 @@ fn other_tools_and_multiple_signatures() {
         later.status == Status::Modified && later.signatures.len() == 2 && later.signatures[0].certify && later.signatures[0].doc_mdp == Some(1) && later.signatures.iter().all(|x| x.digest_ok && x.signature_ok),
         format!("{:?}", later.status),
     );
+    // the same, but the later update also drops the catalog's /Perms (made by desktop/test/seal.mjs's
+    // stripPermsAndSign): the seal's own /Reference still says "no changes"
+    let stripped = verify(&std::fs::read(desktop().join("test/fixtures/p1-sealed-perms-removed-plus-later-signature.pdf")).unwrap()).unwrap();
+    let s = &stripped.signatures;
+    ok(
+        "P=1 seal + /Perms removed + a later signature over everything -> modified",
+        stripped.status == Status::Modified && s.len() == 2 && s.iter().all(|x| x.digest_ok && x.signature_ok) && !s[0].covers_whole_file && s[1].covers_whole_file,
+        format!("{:?} {}", stripped.status, s.iter().map(|x| format!("{} certify={} ", x.name, x.certify)).collect::<String>()),
+    );
 }
 
 #[test]
