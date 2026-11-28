@@ -33,7 +33,7 @@ Sealworks is for you if signing one page of a contract means any of these:
 
 ## Made for moments like these
 
-The Library home has an example gallery: eighteen everyday situations, each a ready-to-try document in English or Korean. Six of them, with the signatures and stamps already placed:
+The Library home has an example gallery: twenty-two everyday situations, each a ready-to-try document in English or Korean. Six of them, with the signatures and stamps already placed:
 
 <table>
   <tr>
@@ -60,6 +60,15 @@ Since 1.3, Sealworks also handles the paperwork around a signature. Each tool wo
   <tr><td width="50%"><a href="docs/media/workflows/consent-en.mp4"><img src="docs/media/workflows/consent-en.webp" alt="A treatment consent form a client filled in and signed in Sign here mode"></a><br><b>A consent form for each client on the shop tablet</b><br>In <b>Sign here mode</b>, each client types their name, ticks the boxes and signs, and gets a file of their own. The screen then clears for the next person.</td><td width="50%"><a href="docs/media/workflows/inspection-en.mp4"><img src="docs/media/workflows/inspection-en.webp" alt="A move-in condition report with room photos and both signatures"></a><br><b>The flat’s condition on move-in day, with photos</b><br>Add the room photos as pages, tick the boxes, and have the tenant and the landlord both sign. Seal it, and you’ll know later if anything was changed.</td></tr>
   <tr><td width="50%"><a href="docs/media/workflows/noai-en.mp4"><img src="docs/media/workflows/noai-en.webp" alt="Verify seal showing a No AI notice covered by the seal"></a><br><b>Mark a file as not for AI, then seal it</b><br>The <b>No AI notice</b> writes a machine-readable reservation into the file. If the file is sealed, removing the notice breaks the seal.</td><td width="50%"><a href="docs/media/workflows/aiguard-en.mp4"><img src="docs/media/workflows/aiguard-en.webp" alt="The hidden text check pointing out white text in a job application"></a><br><b>Check a file you got for hidden text</b><br>Sealworks finds text a person can’t see but an AI reads, like white or tiny text, and shows where it is and what it says.</td></tr>
 </table>
+
+### Before you send (1.4)
+
+Version 1.4 adds the checks you'd make just before a document goes out. Four new examples on the Library's home screen let you try them: a bank book copy, a support record, a payslip batch, and a quote with a contract.
+
+- **Find and cover**: searches the text on each page for resident registration numbers (or only their back half), foreigner registration numbers, phone numbers, email addresses, account numbers next to a bank's name, card numbers, passport numbers, business registration numbers and any words you type. Each match appears as a proposed cover box that you keep or leave out. Pages with no text, such as photos and scans, are listed so you can check them yourself.
+- **Before you send**: open it from the save dialog or the menu. It lists personal data that isn't covered, hidden text, empty fields, a missing 간인, comments other programs left, draft words, and file details such as the title and author. Some items have a button that fixes them, and you can remove the file details when you save. The check never stops you from saving.
+- **Make a copy for one use**: choose an ID card, driver's license, bank book or business registration, and type who it's for. Sealworks puts "For {recipient} only, {date}, not for any other use" across every page and proposes what to cover. Type several recipients, one per line, to get one file for each. Box positions on photos are rough, and the app asks you to check them.
+- **Read back after saving**: after Find and cover or a copy for one use, Sealworks reads the saved file back and tells you if a covered place is still in it as text, or if a number sits outside a box.
 
 ### When AI reads your documents
 
@@ -116,9 +125,12 @@ The result also shows who sealed it, when, and the certificate **fingerprint**.
 | **Many pages** | Copy a placed item to other pages, or use `Put on every page at the same spot`. |
 | **Seal across pages (간인)** | Stamp across the edge between pages, as on Korean contracts. Each page gets its half, and the halves stay in the saved PDF. |
 | **Check marks** | ✓, ✗ and ○ in the text stamp dialog, sized for the check boxes on a form. |
-| **Example gallery** | Eighteen everyday documents to try on the Library home, from a lease to a client consent form. [See above](#made-for-moments-like-these). |
+| **Example gallery** | Twenty-two everyday documents to try on the Library home, from a lease to a client consent form. [See above](#made-for-moments-like-these). |
 | **Pages** | Add pages from another PDF or from photos, drag to reorder, rotate and delete. Save some pages as their own file, or put 2, 4 or 6 photos on one page. |
 | **Cover boxes** | Pages with a cover box are rebuilt as images when you save, so what's under the box isn't in the new file. |
+| **Find and cover** | Finds registration, phone and account numbers in the page text and proposes cover boxes. Check photos and scans yourself. |
+| **Before you send** | Shows uncovered personal data, empty fields, leftover comments and file details in one list before you save. |
+| **Copy for one use** | Puts a "For {recipient} only, {date}" line across an ID or bank book copy and makes a separate file for each recipient. |
 | **Patterns and certified copies** | Tile a line like "For the bank only" across the page, and stamp a certified copy stamp. |
 | **Fields that fill themselves** | Put `{page} of {pages}`, `{date}`, `{name}` and other fields in a text stamp, and Sealworks fills them per page or per person. |
 | **Forms and Make many** | Save a layout as a form, then make one PDF per row of a list, or put the same items on several PDFs at once. |
@@ -155,10 +167,10 @@ Windows (version 1.1, taken on a Windows runner)
 
 | Your computer | File to download |
 | --- | --- |
-| Mac with Apple silicon (M1, M2, M3, M4…), macOS 13 or later | `Sealworks-1.3.1-arm64.dmg` |
-| Mac with an Intel processor, macOS 13 or later | `Sealworks-1.3.1-x64.dmg` |
-| Windows 10 or 11 (64-bit) | `Sealworks-1.3.1-setup-x64.exe` (installer) |
-| Windows, without installing | `Sealworks-1.3.1-portable-x64.exe` (runs as is) |
+| Mac with Apple silicon (M1, M2, M3, M4…), macOS 13 or later | `Sealworks-1.4.0-arm64.dmg` |
+| Mac with an Intel processor, macOS 13 or later | `Sealworks-1.4.0-x64.dmg` |
+| Windows 10 or 11 (64-bit) | `Sealworks-1.4.0-setup-x64.exe` (installer) |
+| Windows, without installing | `Sealworks-1.4.0-portable-x64.exe` (runs as is) |
 
 [Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks) (Android 8 or later): available now, version 1.2. Mac App Store and Microsoft Store: coming soon. Store versions install and update like any other app.
 
