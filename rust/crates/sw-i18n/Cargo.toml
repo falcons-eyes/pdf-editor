@@ -1,0 +1,9 @@
+[package]
+name = "sw-i18n"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
+serde.workspace = true

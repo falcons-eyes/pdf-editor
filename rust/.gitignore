@@ -1,0 +1,6 @@
+target/
+fixtures/out/
+# benchmark inputs and outputs are made by bench/js/gen-fixtures.mjs and run-all.mjs
+bench/out/
+bench/fixtures/*
+!bench/fixtures/manifest.json

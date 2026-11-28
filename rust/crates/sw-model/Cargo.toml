@@ -1,0 +1,12 @@
+[package]
+name = "sw-model"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+serde.workspace = true
+# preserve_order: unknown fields (and every serde_json::Map) keep the key order the Electron app wrote;
+# float_roundtrip: numbers parse to the exact f64 (the default fast parser is off by one ulp at times)
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+thiserror.workspace = true

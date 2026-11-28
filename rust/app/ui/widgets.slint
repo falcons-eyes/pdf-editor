@@ -1,0 +1,175 @@
+// Small widgets in the current app's look (buttons, segmented choices, swatches), each keyboard-usable and labelled
+// for screen readers.
+import { Theme } from "theme.slint";
+
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <string> label: root.text;
+    in property <string> tip;
+    in property <bool> primary;
+    in property <bool> danger;
+    in property <bool> quiet;
+    in property <bool> enabled: true;
+    in property <bool> toggled;        // aria-pressed look
+    in property <bool> is-toggle;
+    in property <length> font-size: 13px;
+    callback clicked;
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-description: root.tip;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.is-toggle;
+    accessible-checked: root.toggled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    min-height: 32px;
+    min-width: 32px;
+    border-radius: 6px;
+    background: !root.enabled ? Theme.panel
+        : root.primary ? (ta.pressed ? Theme.accent.darker(20%) : ta.has-hover ? Theme.accent.darker(10%) : Theme.accent)
+        : root.toggled ? Theme.accent-soft
+        : ta.pressed ? Theme.line : ta.has-hover ? Theme.panel : (root.quiet ? transparent : Theme.surface);
+    border-width: root.quiet && !root.toggled ? 0px : 1px;
+    border-color: root.primary ? Theme.accent : root.toggled ? Theme.accent : Theme.line-strong;
+    opacity: root.enabled ? 1 : 0.55;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        alignment: center;
+        Text {
+            text: root.text;
+            font-size: root.font-size;
+            font-weight: root.primary ? 600 : 500;
+            color: root.primary ? Theme.accent-fg : root.danger ? Theme.seal : root.toggled ? Theme.accent : Theme.fg;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            accessible-role: none;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { fs.focus(); root.clicked(); }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+    if fs.has-focus: Rectangle {
+        x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px;
+        border-radius: root.border-radius + 3px;
+        border-width: 2px;
+        border-color: Theme.focus;
+    }
+}
+
+// A colour swatch (ink choice).
+export component Swatch inherits Rectangle {
+    in property <color> ink;
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked;
+    width: 30px; height: 30px;
+    border-radius: 15px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    background: root.ink;
+    border-width: root.selected ? 3px : 1px;
+    border-color: root.selected ? Theme.surface : Theme.line-strong;
+    if root.selected: Rectangle {
+        x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px;
+        border-radius: parent.border-radius + 3px; border-width: 2px; border-color: root.ink;
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { fs.focus(); root.clicked(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if e.text == Key.Return || e.text == " " { root.clicked(); return accept; } reject }
+    }
+    if fs.has-focus: Rectangle {
+        x: -5px; y: -5px; width: parent.width + 10px; height: parent.height + 10px;
+        border-radius: parent.border-radius + 5px; border-width: 2px; border-color: Theme.focus;
+    }
+}
+
+// A labelled toggle (checkbox look).
+export component Check inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.flip(); }
+    min-height: 28px;
+    function flip() { if root.enabled { root.checked = !root.checked; root.toggled(root.checked); } }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Rectangle {
+            width: 18px; height: 18px; y: (parent.height - 18px) / 2;
+            border-radius: 4px; border-width: 1px;
+            border-color: root.checked ? Theme.accent : Theme.line-strong;
+            background: root.checked ? Theme.accent : Theme.surface;
+            if root.checked: Text { text: "✓"; color: Theme.accent-fg; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+        }
+        Text { text: root.text; color: Theme.fg; font-size: 13px; vertical-alignment: center; wrap: word-wrap; accessible-role: none; }
+    }
+    TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { fs.focus(); root.flip(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => { if e.text == " " || e.text == Key.Return { root.flip(); return accept; } reject }
+    }
+    if fs.has-focus: Rectangle {
+        x: -3px; y: -2px; width: parent.width + 6px; height: parent.height + 4px;
+        border-radius: 6px; border-width: 2px; border-color: Theme.focus;
+    }
+}
+
+// A modal sheet: dims the window, centres the card, Esc closes.
+export component Modal inherits Rectangle {
+    in property <string> title;
+    in property <length> card-width: 520px;
+    in property <length> safe-top;
+    in property <length> safe-bottom;
+    callback close;
+    background: #10142080;
+    accessible-role: groupbox;
+    accessible-label: root.title;
+    TouchArea { }   // swallow clicks behind the card
+    FocusScope {
+        key-pressed(e) => { if e.text == Key.Escape { root.close(); return accept; } reject }
+    }
+    card := Rectangle {
+        width: min(root.card-width, root.width - 24px);
+        height: min(lay.preferred-height, root.height - root.safe-top - root.safe-bottom - 24px);
+        x: (root.width - self.width) / 2;
+        y: max(root.safe-top + 12px, (root.height - root.safe-bottom - self.height) / 2);
+        background: Theme.surface;
+        border-radius: 12px;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #14203440;
+        clip: true;
+        lay := VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            HorizontalLayout {
+                Text { text: root.title; font-size: 17px; font-weight: 600; color: Theme.fg; vertical-alignment: center; accessible-role: text; }
+                Btn { text: "×"; label: "Close"; quiet: true; width: 32px; clicked => { root.close(); } }
+            }
+            @children
+        }
+    }
+}

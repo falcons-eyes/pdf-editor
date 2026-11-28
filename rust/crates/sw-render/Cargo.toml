@@ -1,0 +1,27 @@
+[package]
+name = "sw-render"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+sw-model = { path = "../sw-model" }
+hayro = "0.9"
+hayro-interpret = "0.9"
+# the multithreading feature lets one large page (a 200 dpi picture) rasterize on several threads; every render
+# context still defaults to one thread here unless asked (see raster::render_with)
+vello_cpu = { version = "0.3", default-features = false, features = ["multithreading"] }
+# JPEG for page pictures: much faster than image's encoder, 4:2:0 like Chrome's canvas toBlob (license: MIT OR Apache-2.0, AND IJG)
+jpeg-encoder = { version = "0.7", features = ["simd"] }
+image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2 = "0.10"
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+# fixture generation (examples/make_fixtures.rs) and tests only
+lopdf = { version = "0.47", default-features = false }
+subsetter = "0.2"
+ttf-parser = "0.25"

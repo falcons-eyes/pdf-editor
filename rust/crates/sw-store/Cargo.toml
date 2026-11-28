@@ -1,0 +1,14 @@
+[package]
+name = "sw-store"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+sw-model = { path = "../sw-model" }
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+# content fingerprints (same as the page: SHA-256, first 16 bytes for documents)
+sha2 = "0.10"
+# the write allowlist compares paths in NFC, like desktop/src/writeguard.js
+unicode-normalization = "0.1"

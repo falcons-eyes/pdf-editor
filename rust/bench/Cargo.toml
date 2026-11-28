@@ -1,0 +1,21 @@
+[package]
+name = "sw-bench"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Benchmarks: the current JS stack vs the Rust crates, same cases (see RESULTS.md)"
+
+# Each crate is optional so the harness builds while the crates are still being written:
+#   cargo build --release -p sw-bench --features render,pdf,seal
+[features]
+default = ["render"]
+render = ["dep:sw-render"]
+pdf = ["dep:sw-pdf", "render"]
+seal = ["dep:sw-seal"]
+
+[dependencies]
+serde_json.workspace = true
+image.workspace = true
+sw-render = { path = "../crates/sw-render", optional = true }
+sw-pdf = { path = "../crates/sw-pdf", optional = true }
+sw-seal = { path = "../crates/sw-seal", optional = true }

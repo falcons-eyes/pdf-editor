@@ -64,3 +64,6 @@ Thumbs.db
 /dist/
 /*.spec
 /PDF_Editor.dmg
+
+# Rust build output
+rust/target/

@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/sw-model",
+  "crates/sw-pdf",
+  "crates/sw-render",
+  "crates/sw-seal",
+  "crates/sw-store",
+  "crates/sw-i18n",
+  "app",
+  "bench",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license-file = "../LICENSE"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
+[profile.dev]
+debug = "line-tables-only"   # smaller target dir (disk is tight)
+
+[profile.dev.package."*"]
+opt-level = 2                 # PDF parsing and rendering are slow unoptimized
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

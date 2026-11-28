@@ -1,0 +1,38 @@
+// Colours and sizes from the CSS variables at the top of web/pdf-editor.html (light theme).
+import "../fonts/IBMPlexSansKR-Regular.ttf";
+import "../fonts/IBMPlexSansKR-SemiBold.ttf";
+
+export global Theme {
+    out property <color> bg: #e9ecf2;          // stage behind the paper
+    out property <color> surface: #fbfcfe;     // bars and panels
+    out property <color> panel: #f3f5f9;
+    out property <color> line: #dde1ea;
+    out property <color> line-strong: #c9cfdb;
+    out property <color> fg: #171a22;
+    out property <color> muted: #5f6779;
+    out property <color> faint: #687083;
+    out property <color> accent: #2446c7;      // ballpoint ink
+    out property <color> accent-fg: #ffffff;
+    out property <color> accent-soft: #e4e9fb;
+    out property <color> seal: #c3302a;        // stamp ink
+    out property <color> seal-soft: #f9e5e3;
+    out property <color> ok: #19794a;
+    out property <color> ok-soft: #e2f3ea;
+    out property <color> amber: #9a5a00;
+    out property <color> amber-soft: #fbf0dc;
+    out property <color> paper: #ffffff;
+    out property <color> focus: #2446c7;
+    out property <length> radius: 8px;
+    out property <length> bar-h: 52px;
+    out property <length> rail-w: 156px;
+    out property <length> side-w: 300px;
+    out property <string> font: "IBM Plex Sans KR";
+    // the three inks of the signature pad and stamps (INKS without "original")
+    out property <[color]> inks: [#111318, #1d3fb8, #c62a22];
+}
+
+// Translation: Tr.t(key, Tr.lang). The lang argument makes every binding re-evaluate when the language changes.
+export global Tr {
+    in-out property <int> lang; // 0 = 한국어, 1 = English
+    pure callback t(string, int) -> string;
+}

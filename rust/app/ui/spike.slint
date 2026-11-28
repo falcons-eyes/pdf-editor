@@ -1,0 +1,89 @@
+// Spike: Korean IME in TextInput, touch drag over an image, big RGBA image with zoom and scroll.
+import { Button, LineEdit, Slider, VerticalBox, HorizontalBox, ScrollView } from "std-widgets.slint";
+
+export component SpikeWindow inherits Window {
+    title: "Sealworks spike";
+    preferred-width: 900px;
+    preferred-height: 760px;
+    in property <image> page;
+    in-out property <float> zoom: 0.5;
+    in-out property <string> typed;
+    out property <length> item-x: item.x;
+    out property <length> item-y: item.y;
+    callback log(string);
+    public function focus-ti() { ti.focus(); }
+
+    VerticalBox {
+        HorizontalBox {
+            Text { text: "한글 입력:"; vertical-alignment: center; }
+            le := LineEdit {
+                placeholder-text: "여기에 한글을 입력하세요";
+                accessible-label: "Korean text";
+                edited(t) => { root.typed = t; }
+            }
+        }
+        HorizontalBox {
+            Text { text: "TextInput:"; vertical-alignment: center; }
+            Rectangle {
+                border-width: 1px; border-color: #c9cfdb; height: 32px;
+                ti := TextInput {
+                    x: 6px; width: parent.width - 12px;
+                    font-size: 16px;
+                    vertical-alignment: center;
+                    accessible-role: text-input;
+                    accessible-label: "Raw TextInput";
+                    edited => { root.typed = self.text; root.log("typed=" + self.text); }
+                }
+            }
+        }
+        Text { text: "typed: \"" + root.typed + "\" (" + root.typed.character-count + " chars)"; }
+        HorizontalBox {
+            Button { text: "−"; clicked => { root.zoom = max(0.1, root.zoom / 1.25); } }
+            Slider { minimum: 0.1; maximum: 4; value <=> root.zoom; }
+            Button { text: "+"; clicked => { root.zoom = min(4, root.zoom * 1.25); } }
+            Text { text: round(root.zoom * 100) + "%"; vertical-alignment: center; }
+        }
+        stage := Rectangle {
+            background: #e9ecf2;
+            clip: true;
+            property <length> sx: 0; property <length> sy: 0;
+            pinch := ScaleRotateGestureHandler {
+                property <float> zoom-at-start;
+                started => { self.zoom-at-start = root.zoom; }
+                updated => { root.zoom = clamp(self.zoom-at-start * self.scale, 0.1, 4); }
+                pan := TouchArea {
+                    property <length> sx0; property <length> sy0;
+                    pointer-event(e) => { if e.kind == PointerEventKind.down { self.sx0 = stage.sx; self.sy0 = stage.sy; } }
+                    moved => { stage.sx = self.sx0 + self.mouse-x - self.pressed-x; stage.sy = self.sy0 + self.mouse-y - self.pressed-y; }
+                    scroll-event(e) => {
+                        if e.modifiers.control || e.modifiers.meta { root.zoom = clamp(root.zoom * (e.delta-y > 0 ? 1.1 : 1/1.1), 0.1, 4); }
+                        else { stage.sx += e.delta-x; stage.sy += e.delta-y; }
+                        accept
+                    }
+                }
+                img := Image {
+                    x: 20px + stage.sx; y: 20px + stage.sy;
+                    source: root.page;
+                    width: root.page.width * 1px * root.zoom;
+                    height: root.page.height * 1px * root.zoom;
+                    image-rendering: smooth;
+                }
+                item := Rectangle {
+                    property <length> ix: 100px; property <length> iy: 100px;
+                    x: img.x + self.ix; y: img.y + self.iy;
+                    width: 160px; height: 60px;
+                    background: #2446c780;
+                    border-color: #2446c7; border-width: 2px;
+                    Text { text: "서명 (drag me)"; color: white; }
+                    drag-ta := TouchArea {
+                        mouse-cursor: move;
+                        moved => { item.ix += self.mouse-x - self.pressed-x; item.iy += self.mouse-y - self.pressed-y; }
+                        pointer-event(e) => {
+                            if e.kind == PointerEventKind.up { root.log("dropped at " + item.ix / 1px + "," + item.iy / 1px); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

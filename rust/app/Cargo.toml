@@ -1,0 +1,57 @@
+[package]
+name = "sealworks"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Sealworks PDF app (Rust + Slint)"
+
+[lib]
+crate-type = ["lib", "cdylib"]
+
+[[bin]]
+name = "sealworks"
+path = "src/main.rs"
+
+[dependencies]
+sw-model = { path = "../crates/sw-model" }
+sw-pdf = { path = "../crates/sw-pdf" }
+sw-render = { path = "../crates/sw-render" }
+sw-seal = { path = "../crates/sw-seal" }
+sw-store = { path = "../crates/sw-store" }
+sw-i18n = { path = "../crates/sw-i18n" }
+image.workspace = true
+serde_json.workspace = true
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd", "png-format"] }
+libc = "0.2"
+# Slint 1.18 is the newest line whose MSRV (1.92) matches both the Homebrew rustc (1.94) and rustup stable (1.92).
+slint = { version = "~1.18", default-features = false, features = ["std", "compat-1-2", "accessibility", "renderer-femtovg"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+slint = { version = "~1.18", default-features = false, features = ["backend-winit"] }
+rfd = { version = "0.15", default-features = false }
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "~1.18", default-features = false, features = ["backend-android-activity-06"] }
+
+[build-dependencies]
+slint-build = "~1.18"
+
+[dev-dependencies]
+wuff = "0.2"
+
+[package.metadata.android]
+package = "com.falconoon.sealworks.rs"
+apk_name = "sealworks"
+build_targets = ["aarch64-linux-android"]
+
+[package.metadata.android.sdk]
+min_sdk_version = 26
+target_sdk_version = 35
+
+[package.metadata.android.application]
+label = "Sealworks"
+
+[package.metadata.android.application.activity]
+config_changes = "orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density"
+launch_mode = "singleTop"
+window_soft_input_mode = "adjustResize"

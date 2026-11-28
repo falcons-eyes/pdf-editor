@@ -1,0 +1,3845 @@
+{
+ "assets": {
+  "sign": {
+   "id": "asset-sign",
+   "mime": "image/png",
+   "w": 360,
+   "h": 120,
+   "hasAlpha": true,
+   "autoRemoveBg": false,
+   "src_same": true,
+   "file": "asset-sign.png"
+  },
+  "stamp": {
+   "id": "asset-stamp",
+   "mime": "image/jpeg",
+   "w": 240,
+   "h": 240,
+   "hasAlpha": false,
+   "autoRemoveBg": true,
+   "src_same": false,
+   "file": "asset-stamp.jpg"
+  },
+  "photo": {
+   "id": "asset-photo",
+   "mime": "image/jpeg",
+   "w": 400,
+   "h": 300,
+   "hasAlpha": false,
+   "autoRemoveBg": false,
+   "src_same": true,
+   "file": "asset-photo.jpg"
+  }
+ },
+ "sizes": [
+  [
+   595.28,
+   841.89
+  ],
+  [
+   720,
+   540
+  ],
+  [
+   595,
+   842
+  ]
+ ],
+ "scenarios": [
+  {
+   "name": "items",
+   "file": "items.pdf",
+   "items": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oqtifmexbl0d",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "r85em7wubl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "0dkd8sjkbl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "606letmvbl0d",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    }
+   ],
+   "opts": {}
+  },
+  {
+   "name": "subset",
+   "file": "subset.pdf",
+   "items": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oqtifmexbl0d",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "r85em7wubl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "0dkd8sjkbl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "606letmvbl0d",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    }
+   ],
+   "opts": {
+    "pages": [
+     2,
+     0
+    ]
+   }
+  },
+  {
+   "name": "ai-line",
+   "file": "ai-line.pdf",
+   "items": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oqtifmexbl0d",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "r85em7wubl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "0dkd8sjkbl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "606letmvbl0d",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    }
+   ],
+   "opts": {
+    "ai": {
+     "notice": true,
+     "line": true
+    }
+   },
+   "lang": "en"
+  },
+  {
+   "name": "ai-ko",
+   "file": "ai-ko.pdf",
+   "items": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oqtifmexbl0d",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "r85em7wubl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "0dkd8sjkbl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "606letmvbl0d",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    }
+   ],
+   "opts": {
+    "ai": {
+     "notice": true,
+     "line": true
+    }
+   },
+   "lang": "ko"
+  },
+  {
+   "name": "cover",
+   "file": "cover.pdf",
+   "items": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oqtifmexbl0d",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "r85em7wubl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "0dkd8sjkbl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "606letmvbl0d",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "c1",
+     "page": 1,
+     "x": 80,
+     "y": 60,
+     "w": 300,
+     "h": 40,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     },
+     "cover": "black"
+    }
+   ],
+   "opts": {}
+  },
+  {
+   "name": "ai-merge",
+   "file": "ai-merge.pdf",
+   "items": [],
+   "opts": {
+    "ai": {
+     "notice": true,
+     "line": false
+    }
+   },
+   "lang": "en",
+   "fixture": "xmp.pdf"
+  },
+  {
+   "name": "op-rotate",
+   "file": "op-rotate.pdf",
+   "op": "rotate",
+   "arg": 1,
+   "items": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oqtifmexbl0d",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "r85em7wubl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "0dkd8sjkbl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "606letmvbl0d",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_before": [
+    [
+     595.28,
+     841.89
+    ],
+    [
+     720,
+     540
+    ],
+    [
+     595,
+     842
+    ]
+   ],
+   "items_after": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 300,
+     "y": 120,
+     "w": 160,
+     "h": 120,
+     "rot": 100,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 150,
+     "y": 500,
+     "w": 90,
+     "h": 90,
+     "rot": 90,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oi5ktx1pbmmm",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "1ta3tyi3bmmm",
+      "side": "l"
+     }
+    },
+    {
+     "id": "c2omazagbmmm",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 252.39999999999998,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "1ta3tyi3bmmm",
+      "side": "r"
+     }
+    },
+    {
+     "id": "w4p5tbw9bmmm",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 490,
+     "y": 252.39999999999998,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "1ta3tyi3bmmm",
+      "side": "l"
+     }
+    },
+    {
+     "id": "cq9sf09cbmmm",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.64,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "1ta3tyi3bmmm",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_after": [
+    [
+     595.28,
+     841.89
+    ],
+    [
+     540,
+     720
+    ],
+    [
+     595,
+     842
+    ]
+   ]
+  },
+  {
+   "name": "op-move",
+   "file": "op-move.pdf",
+   "op": "move",
+   "arg": [
+    0,
+    2
+   ],
+   "items": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oqtifmexbl0d",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "r85em7wubl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "0dkd8sjkbl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "606letmvbl0d",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_before": [
+    [
+     595.28,
+     841.89
+    ],
+    [
+     720,
+     540
+    ],
+    [
+     595,
+     842
+    ]
+   ],
+   "items_after": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 2,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 1,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "2iy5t5btbn44",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 670,
+     "y": 176.79999999999998,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "m3chnwlobn44",
+      "side": "l"
+     }
+    },
+    {
+     "id": "6ylggf8lbn44",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.64,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "m3chnwlobn44",
+      "side": "r"
+     }
+    },
+    {
+     "id": "fjl59yd6bn44",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 545,
+     "y": 303.64,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "m3chnwlobn44",
+      "side": "l"
+     }
+    },
+    {
+     "id": "z021ihq4bn44",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "m3chnwlobn44",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_after": [
+    [
+     720,
+     540
+    ],
+    [
+     595,
+     842
+    ],
+    [
+     595.28,
+     841.89
+    ]
+   ]
+  },
+  {
+   "name": "op-delete",
+   "file": "op-delete.pdf",
+   "op": "delete",
+   "arg": 1,
+   "items": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oqtifmexbl0d",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "r85em7wubl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "0dkd8sjkbl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "606letmvbl0d",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_before": [
+    [
+     595.28,
+     841.89
+    ],
+    [
+     720,
+     540
+    ],
+    [
+     595,
+     842
+    ]
+   ],
+   "items_after": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 1,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "b9472u18bnom",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "lnl135ogbnom",
+      "side": "l"
+     }
+    },
+    {
+     "id": "wju2d6gobnom",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.64,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "lnl135ogbnom",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_after": [
+    [
+     595.28,
+     841.89
+    ],
+    [
+     595,
+     842
+    ]
+   ]
+  },
+  {
+   "name": "op-pdf",
+   "file": "op-pdf.pdf",
+   "op": "pdf",
+   "arg": "extra.pdf",
+   "items": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oqtifmexbl0d",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "r85em7wubl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "0dkd8sjkbl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "606letmvbl0d",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_before": [
+    [
+     595.28,
+     841.89
+    ],
+    [
+     720,
+     540
+    ],
+    [
+     595,
+     842
+    ]
+   ],
+   "items_after": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "tnb4gszgbo6e",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "xtgrvyh5bo6e",
+      "side": "l"
+     }
+    },
+    {
+     "id": "xzflihx4bo6e",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 176.79999999999998,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "xtgrvyh5bo6e",
+      "side": "r"
+     }
+    },
+    {
+     "id": "ki5x3rgzbo6e",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 176.79999999999998,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "xtgrvyh5bo6e",
+      "side": "l"
+     }
+    },
+    {
+     "id": "27pu9gu3bo6e",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.64,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "xtgrvyh5bo6e",
+      "side": "r"
+     }
+    },
+    {
+     "id": "yl7maj2kbo6e",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 545,
+     "y": 303.64,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "xtgrvyh5bo6e",
+      "side": "l"
+     }
+    },
+    {
+     "id": "1v8pirutbo6e",
+     "assetId": "asset-stamp",
+     "page": 3,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "xtgrvyh5bo6e",
+      "side": "r"
+     }
+    },
+    {
+     "id": "1xo9vi02bo6e",
+     "assetId": "asset-stamp",
+     "page": 3,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "xtgrvyh5bo6e",
+      "side": "l"
+     }
+    },
+    {
+     "id": "wc3tmhmjbo6e",
+     "assetId": "asset-stamp",
+     "page": 4,
+     "x": 0,
+     "y": 200.0176,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "xtgrvyh5bo6e",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_after": [
+    [
+     595.28,
+     841.89
+    ],
+    [
+     720,
+     540
+    ],
+    [
+     595,
+     842
+    ],
+    [
+     595.28,
+     841.89
+    ],
+    [
+     841.89,
+     595.28
+    ]
+   ]
+  },
+  {
+   "name": "op-images1",
+   "file": "op-images1.pdf",
+   "op": "images",
+   "arg": {
+    "per": 1,
+    "files": [
+     "photo.jpg"
+    ]
+   },
+   "items": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oqtifmexbl0d",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "r85em7wubl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "0dkd8sjkbl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "606letmvbl0d",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_before": [
+    [
+     595.28,
+     841.89
+    ],
+    [
+     720,
+     540
+    ],
+    [
+     595,
+     842
+    ]
+   ],
+   "items_after": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "ko518lwsbopp",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ebsqbtjmbopp",
+      "side": "l"
+     }
+    },
+    {
+     "id": "50p6c7k7bopp",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 176.79999999999998,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ebsqbtjmbopp",
+      "side": "r"
+     }
+    },
+    {
+     "id": "jwlzabpfbopp",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 176.79999999999998,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ebsqbtjmbopp",
+      "side": "l"
+     }
+    },
+    {
+     "id": "t584jytsbopp",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.64,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ebsqbtjmbopp",
+      "side": "r"
+     }
+    },
+    {
+     "id": "xmatd7kebopp",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 545,
+     "y": 303.64,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ebsqbtjmbopp",
+      "side": "l"
+     }
+    },
+    {
+     "id": "zjtk6h0mbopp",
+     "assetId": "asset-stamp",
+     "page": 3,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ebsqbtjmbopp",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_after": [
+    [
+     595.28,
+     841.89
+    ],
+    [
+     720,
+     540
+    ],
+    [
+     595,
+     842
+    ],
+    [
+     595.28,
+     841.89
+    ]
+   ]
+  },
+  {
+   "name": "op-images4",
+   "file": "op-images4.pdf",
+   "op": "images",
+   "arg": {
+    "per": 4,
+    "files": [
+     "receipt1.png",
+     "receipt2.png",
+     "receipt3.png",
+     "receipt4.png",
+     "receipt5.png"
+    ]
+   },
+   "items": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "oqtifmexbl0d",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "r85em7wubl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    },
+    {
+     "id": "0dkd8sjkbl0d",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "l"
+     }
+    },
+    {
+     "id": "606letmvbl0d",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "et8fhjr3bl0d",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_before": [
+    [
+     595.28,
+     841.89
+    ],
+    [
+     720,
+     540
+    ],
+    [
+     595,
+     842
+    ]
+   ],
+   "items_after": [
+    {
+     "id": "i1",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 60,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i2",
+     "assetId": "asset-sign",
+     "page": 0,
+     "x": 300,
+     "y": 600,
+     "w": 180,
+     "h": 60,
+     "rot": 345,
+     "opacity": 0.8,
+     "fx": {
+      "removeBg": false,
+      "ink": "#1d3fb8"
+     }
+    },
+    {
+     "id": "i3",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 400,
+     "y": 80,
+     "w": 100,
+     "h": 100,
+     "rot": 30,
+     "opacity": 0.9,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     }
+    },
+    {
+     "id": "i4",
+     "assetId": "asset-photo",
+     "page": 0,
+     "x": 50,
+     "y": 80,
+     "w": 200,
+     "h": 150,
+     "rot": 0,
+     "opacity": 0.5,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i5",
+     "assetId": "asset-photo",
+     "page": 1,
+     "x": 100,
+     "y": 100,
+     "w": 160,
+     "h": 120,
+     "rot": 10,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i6",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 500,
+     "y": 300,
+     "w": 90,
+     "h": 90,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": true,
+      "ink": "#c62a22"
+     }
+    },
+    {
+     "id": "i7",
+     "assetId": "asset-sign",
+     "page": 2,
+     "x": 200,
+     "y": 700,
+     "w": 150,
+     "h": 50,
+     "rot": 0,
+     "opacity": 1,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "i8",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 30,
+     "y": 40,
+     "w": 120,
+     "h": 120,
+     "rot": 135,
+     "opacity": 0.7,
+     "fx": {
+      "removeBg": false,
+      "ink": null
+     }
+    },
+    {
+     "id": "v4t9oj6obp8q",
+     "assetId": "asset-stamp",
+     "page": 0,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ygkbvkhhbp8q",
+      "side": "l"
+     }
+    },
+    {
+     "id": "xuk1ekkqbp8q",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 0,
+     "y": 176.79999999999998,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ygkbvkhhbp8q",
+      "side": "r"
+     }
+    },
+    {
+     "id": "dozj92u3bp8q",
+     "assetId": "asset-stamp",
+     "page": 1,
+     "x": 670,
+     "y": 176.79999999999998,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ygkbvkhhbp8q",
+      "side": "l"
+     }
+    },
+    {
+     "id": "7xoyy686bp8q",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 0,
+     "y": 303.64,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ygkbvkhhbp8q",
+      "side": "r"
+     }
+    },
+    {
+     "id": "8g0gf14mbp8q",
+     "assetId": "asset-stamp",
+     "page": 2,
+     "x": 545,
+     "y": 303.64,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ygkbvkhhbp8q",
+      "side": "l"
+     }
+    },
+    {
+     "id": "34vbkrxmbp8q",
+     "assetId": "asset-stamp",
+     "page": 3,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ygkbvkhhbp8q",
+      "side": "r"
+     }
+    },
+    {
+     "id": "9lnacxanbp8q",
+     "assetId": "asset-stamp",
+     "page": 3,
+     "x": 545.28,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ygkbvkhhbp8q",
+      "side": "l"
+     }
+    },
+    {
+     "id": "dc1qxswmbp8q",
+     "assetId": "asset-stamp",
+     "page": 4,
+     "x": 0,
+     "y": 303.5938,
+     "w": 50,
+     "h": 100,
+     "rot": 0,
+     "opacity": 0.85,
+     "fx": {
+      "removeBg": true,
+      "ink": null
+     },
+     "gan": {
+      "g": "ygkbvkhhbp8q",
+      "side": "r"
+     }
+    }
+   ],
+   "sizes_after": [
+    [
+     595.28,
+     841.89
+    ],
+    [
+     720,
+     540
+    ],
+    [
+     595,
+     842
+    ],
+    [
+     595.28,
+     841.89
+    ],
+    [
+     595.28,
+     841.89
+    ]
+   ]
+  }
+ ]
+}

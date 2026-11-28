@@ -1,0 +1,986 @@
+// Sealworks main window: Library home, editor, and the dialogs (draw, text/date stamp, save, verify, about).
+import { LineEdit, Slider, ListView, ScrollView, AboutSlint, Spinner } from "std-widgets.slint";
+import { Theme, Tr } from "theme.slint";
+import { Btn, Swatch, Check, Modal } from "widgets.slint";
+export { Tr }
+
+export struct DocRow {
+    id: string,
+    name: string,
+    meta: string,     // "3 pages · 120 KB"
+    status: string,   // "Saved 11/28" / "Not saved"
+    saved: bool,
+    items: int,
+    thumb: image,
+}
+
+export struct Thumb {
+    n: int,
+    img: image,
+    has-items: bool,
+}
+
+export struct ItemView {
+    id: string,
+    page: int,
+    x: float, y: float, w: float, h: float,   // PDF points, page's displayed space, origin top left
+    rot: float,                                // degrees clockwise
+    opacity: float,
+    img: image,
+    label: string,
+    kind: string,
+    remove-bg: bool,
+    ink: int,                                  // -1 original, 0 black, 1 blue, 2 red
+}
+
+export struct AssetView {
+    id: string,
+    name: string,
+    kind: string,
+    img: image,
+}
+
+export struct PadStroke {
+    commands: string,
+    ink: int,
+    width: float,
+}
+
+export struct VerifyView {
+    state: string,    // "", "checking", "intact", "modified", "invalid", "none", "error"
+    file: string,
+    headline: string,
+    body: string,
+    signer: string,
+    signed-at: string,
+    fingerprint: string,
+    mine: bool,
+}
+
+
+// ---------------------------------------------------------------- Home (Library)
+component Home inherits Rectangle {
+    in property <[DocRow]> docs;
+    in property <bool> compact;
+    callback open-pdf;
+    callback open-doc(string);
+    callback remove-doc(string);
+    background: Theme.bg;
+    VerticalLayout {
+        padding: root.compact ? 12px : 28px;
+        spacing: 14px;
+        Text {
+            text: root.docs.length == 0 ? Tr.t("home.sub.empty", Tr.lang) : Tr.t("lib.name", Tr.lang) + " · " + root.docs.length;
+            color: Theme.muted; font-size: 14px; wrap: word-wrap;
+        }
+        if root.docs.length == 0: Rectangle {
+            vertical-stretch: 0;
+            background: Theme.surface; border-radius: Theme.radius; border-width: 1px; border-color: Theme.line;
+            VerticalLayout {
+                padding: 28px; spacing: 10px; alignment: center;
+                Text { text: Tr.t("home.empty.h", Tr.lang); font-size: 18px; font-weight: 600; color: Theme.fg; horizontal-alignment: center; }
+                Text { text: Tr.t("home.empty.p", Tr.lang); color: Theme.muted; wrap: word-wrap; horizontal-alignment: center; }
+                HorizontalLayout { alignment: center; Btn { text: Tr.t("open.new", Tr.lang); primary: true; clicked => { root.open-pdf(); } } }
+            }
+        }
+        if root.docs.length == 0: Rectangle { vertical-stretch: 1; }
+        // A list scrolled by its own rows' touch areas: Slint's Flickable (ListView) holds a touch press back
+        // ~100 ms to see if it becomes a flick, and a quick tap then never clicks (seen on the Android emulator).
+        if root.docs.length > 0: list := Rectangle {
+            clip: true;
+            property <length> off: 0;
+            property <length> row-h: 92px;
+            property <bool> dragged;
+            function scroll(d: length) { self.off = max(min(0px, self.height - root.docs.length * self.row-h), min(0px, self.off + d)); }
+            function reveal(i: int) {
+                if i * self.row-h + self.off < 0 { self.off = -i * self.row-h; }
+                else if (i + 1) * self.row-h + self.off > self.height { self.off = self.height - (i + 1) * self.row-h; }
+            }
+            TouchArea { scroll-event(e) => { list.scroll(e.delta-y); accept } }
+            for d[i] in root.docs: Rectangle {
+                y: list.off + i * list.row-h;
+                height: list.row-h - 8px;
+                background: ta.has-hover ? Theme.panel : Theme.surface;
+                border-color: fs.has-focus ? Theme.focus : Theme.line;
+                border-width: fs.has-focus ? 2px : 1px;
+                border-radius: Theme.radius;
+                accessible-role: button;
+                accessible-label: d.name + ", " + d.meta + ", " + d.status;
+                accessible-action-default => { root.open-doc(d.id); }
+                ta := TouchArea {
+                    mouse-cursor: pointer;
+                    pointer-event(e) => { if e.kind == PointerEventKind.down { list.dragged = false; } }
+                    moved => {
+                        if list.dragged || abs(self.mouse-y - self.pressed-y) > 8px {
+                            list.dragged = true;
+                            list.scroll(self.mouse-y - self.pressed-y);
+                        }
+                    }
+                    clicked => { if !list.dragged { root.open-doc(d.id); } }
+                    scroll-event(e) => { list.scroll(e.delta-y); accept }
+                }
+                fs := FocusScope {
+                    focus-on-click: false;
+                    changed has-focus => { if self.has-focus { list.reveal(i); } }
+                    key-pressed(e) => {
+                        if e.text == Key.Return || e.text == " " { root.open-doc(d.id); return accept; }
+                        if e.text == Key.Delete || e.text == Key.Backspace { root.remove-doc(d.id); return accept; }
+                        reject
+                    }
+                }
+                HorizontalLayout {
+                    padding: 10px; spacing: 14px;
+                    Rectangle {
+                        width: 48px; background: white; border-width: 1px; border-color: Theme.line;
+                        Image { source: d.thumb; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
+                    }
+                    VerticalLayout {
+                        alignment: center; spacing: 3px;
+                        Text { text: d.name; font-size: 15px; font-weight: 600; color: Theme.fg; overflow: elide; }
+                        Text { text: d.meta + (d.items > 0 ? "  ·  " + Tr.t("ov.dot", Tr.lang) + " " + d.items : ""); color: Theme.muted; font-size: 12px; overflow: elide; }
+                        Text { text: d.status; color: d.saved ? Theme.ok : Theme.amber; font-size: 12px; overflow: elide; }
+                    }
+                    Btn {
+                        text: "×"; quiet: true; width: 32px;
+                        label: Tr.t("lib.remove", Tr.lang) + ": " + d.name;
+                        tip: Tr.t("home.remove", Tr.lang);
+                        clicked => { root.remove-doc(d.id); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Editor page view
+component PageView inherits Rectangle {
+    in property <image> page-image;
+    in property <float> page-w;     // points
+    in property <float> page-h;
+    in-out property <float> zoom;   // logical px per point
+    in property <int> cur-page;
+    in-out property <[ItemView]> items;
+    in-out property <int> sel;
+    in property <string> busy-text;
+    callback select(int);
+    callback committed(int);
+    callback zoom-changed();
+    callback drop-on-page(float, float);
+    in-out property <length> sx: 0;     // pan offset
+    in-out property <length> sy: 0;
+    property <length> pw: root.page-w * root.zoom * 1px;
+    property <length> ph: root.page-h * root.zoom * 1px;
+    property <length> margin: 24px;
+    property <length> px0: root.pw + 2 * root.margin <= root.width ? (root.width - root.pw) / 2 : root.margin + root.sx;
+    property <length> py0: root.ph + 2 * root.margin <= root.height ? (root.height - root.ph) / 2 : root.margin + root.sy;
+
+    public function clamp-pan() {
+        root.sx = max(min(root.sx, 0), min(0, root.width - root.pw - 2 * root.margin));
+        root.sy = max(min(root.sy, 0), min(0, root.height - root.ph - 2 * root.margin));
+    }
+    public function set-zoom(z: float) {
+        root.zoom = clamp(z, 0.1, 6);
+        root.clamp-pan();
+        root.zoom-changed();
+    }
+    public function scroll-by(dx: length, dy: length) {
+        root.sx += dx; root.sy += dy; root.clamp-pan();
+    }
+
+    changed zoom => { root.clamp-pan(); }
+    changed width => { root.clamp-pan(); }
+    background: Theme.bg;
+    clip: true;
+    accessible-role: groupbox;
+    accessible-label: Tr.t("page.n", Tr.lang) + " " + (root.cur-page + 1);
+
+    pinch := ScaleRotateGestureHandler {
+        property <float> z0;
+        started => { self.z0 = root.zoom; }
+        updated => { root.zoom = clamp(self.z0 * self.scale, 0.1, 6); root.clamp-pan(); }
+        ended => { root.zoom-changed(); }
+
+        pan := TouchArea {
+            property <length> sx0; property <length> sy0;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down { self.sx0 = root.sx; self.sy0 = root.sy; root.select(-1); }
+            }
+            moved => {
+                root.sx = self.sx0 + self.mouse-x - self.pressed-x;
+                root.sy = self.sy0 + self.mouse-y - self.pressed-y;
+                root.clamp-pan();
+            }
+            scroll-event(e) => {
+                if e.modifiers.control || e.modifiers.meta {
+                    root.set-zoom(root.zoom * (e.delta-y > 0 ? 1.1 : 1 / 1.1));
+                } else {
+                    root.scroll-by(e.delta-x, e.delta-y);
+                }
+                accept
+            }
+        }
+
+        paper := Rectangle {
+            x: root.px0; y: root.py0;
+            width: root.pw; height: root.ph;
+            background: Theme.paper;
+            drop-shadow-blur: 14px;
+            drop-shadow-offset-y: 3px;
+            drop-shadow-color: #14203420;
+            Image {
+                width: parent.width; height: parent.height;
+                source: root.page-image;
+                image-fit: fill;
+                image-rendering: smooth;
+                accessible-role: image;
+                accessible-label: Tr.t("page.n", Tr.lang) + " " + (root.cur-page + 1);
+            }
+            if root.busy-text != "": Rectangle {
+                x: 12px; y: 12px; width: 140px; height: 32px; border-radius: 16px; background: #ffffffd0;
+                HorizontalLayout { padding: 6px; spacing: 6px; Spinner { indeterminate: true; width: 20px; } Text { text: root.busy-text; color: Theme.muted; vertical-alignment: center; } }
+            }
+
+            for it[i] in root.items: itemrect := Rectangle {
+                property <bool> selected: root.sel == i;
+                property <float> aspect: it.h / max(0.001, it.w);
+                visible: it.page == root.cur-page;
+                x: it.x * root.zoom * 1px;
+                y: it.y * root.zoom * 1px;
+                width: it.w * root.zoom * 1px;
+                height: it.h * root.zoom * 1px;
+                accessible-role: image;
+                accessible-label: it.label;
+                accessible-description: round(it.w) + " × " + round(it.h) + " pt, " + round(it.rot) + "°";
+                accessible-action-default => { root.select(i); }
+
+                Image {
+                    width: parent.width; height: parent.height;
+                    source: it.img;
+                    image-fit: fill;
+                    opacity: it.opacity;
+                    transform-rotation: it.rot * 1deg;
+                    transform-origin: { x: self.width / 2, y: self.height / 2 };
+                    accessible-role: none;
+                }
+                // drag to move
+                move-ta := TouchArea {
+                    mouse-cursor: move;
+                    pointer-event(e) => {
+                        if e.kind == PointerEventKind.down { root.select(i); }
+                        if e.kind == PointerEventKind.up { root.committed(i); }
+                    }
+                    moved => {
+                        it.x = it.x + (self.mouse-x - self.pressed-x) / 1px / root.zoom;
+                        it.y = it.y + (self.mouse-y - self.pressed-y) / 1px / root.zoom;
+                    }
+                }
+                if itemrect.selected: Rectangle {
+                    border-width: 1.5px; border-color: Theme.accent;
+                    accessible-role: none;
+                }
+                // resize (keeps the aspect ratio), bottom right
+                if itemrect.selected: Rectangle {
+                    x: parent.width - 11px; y: parent.height - 11px; width: 22px; height: 22px;
+                    border-radius: 11px; background: Theme.surface; border-width: 2px; border-color: Theme.accent;
+                    accessible-role: none;
+                    TouchArea {
+                        mouse-cursor: nwse-resize;
+                        pointer-event(e) => { if e.kind == PointerEventKind.up { root.committed(i); } }
+                        moved => {
+                            it.w = max(6, it.w + (self.mouse-x - self.pressed-x) / 1px / root.zoom);
+                            it.h = it.w * itemrect.aspect;
+                        }
+                    }
+                }
+                // rotate, above the top edge
+                if itemrect.selected: Rectangle {
+                    x: parent.width / 2 - 11px; y: -40px; width: 22px; height: 22px;
+                    border-radius: 11px; background: Theme.surface; border-width: 2px; border-color: Theme.accent;
+                    accessible-role: none;
+                    Path {
+                        x: 5px; y: 5px; width: 12px; height: 12px;
+                        viewbox-width: 12; viewbox-height: 12;
+                        commands: "M 10.5 6 A 4.5 4.5 0 1 1 8.6 2.3 M 8.6 0.2 L 8.6 2.6 L 6.2 2.6";
+                        stroke: Theme.accent; stroke-width: 1.6px; fill: transparent;
+                    }
+                    TouchArea {
+                        mouse-cursor: grab;
+                        pointer-event(e) => { if e.kind == PointerEventKind.up { root.committed(i); } }
+                        moved => {
+                            // pointer relative to the item's centre
+                            if self.pressed {
+                                it.rot = mod(round(atan2((parent.x + self.mouse-x - itemrect.width / 2) / 1px, -(parent.y + self.mouse-y - itemrect.height / 2) / 1px) / 1deg) + 360, 360);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Draw signature pad
+component DrawDialog inherits Modal {
+    in property <[PadStroke]> strokes;
+    in-out property <int> ink: 1;
+    in-out property <int> weight: 1;   // 0 thin, 1 medium, 2 bold
+    callback pad-down(float, float);
+    callback pad-move(float, float);
+    callback pad-up();
+    callback undo();
+    callback clear();
+    callback save();
+    title: Tr.t("draw.title", Tr.lang);
+    card-width: 640px;
+    Rectangle {
+        height: 220px;
+        background: white;
+        border-radius: Theme.radius;
+        border-width: 1px; border-color: Theme.line-strong;
+        accessible-role: image;
+        accessible-label: Tr.t("draw.title", Tr.lang);
+        accessible-description: Tr.t("draw.hint", Tr.lang);
+        clip: true;
+        if root.strokes.length == 0: Text { text: Tr.t("draw.hint", Tr.lang); color: Theme.faint; font-size: 22px; }
+        Rectangle { x: 24px; y: parent.height - 52px; width: parent.width - 48px; height: 1px; background: Theme.line; }
+        for s in root.strokes: Path {
+            width: parent.width; height: parent.height;
+            viewbox-x: 0; viewbox-y: 0;
+            viewbox-width: parent.width / 1px; viewbox-height: parent.height / 1px;
+            commands: s.commands;
+            stroke: Theme.inks[s.ink];
+            stroke-width: s.width * 1px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            fill: transparent;
+        }
+        TouchArea {
+            mouse-cursor: crosshair;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down { root.pad-down(self.mouse-x / 1px, self.mouse-y / 1px); }
+                if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel { root.pad-up(); }
+            }
+            moved => { if self.pressed { root.pad-move(self.mouse-x / 1px, self.mouse-y / 1px); } }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        Text { text: Tr.t("draw.ink", Tr.lang); color: Theme.muted; vertical-alignment: center; }
+        Swatch { ink: Theme.inks[0]; label: Tr.t("ink.black", Tr.lang); selected: root.ink == 0; clicked => { root.ink = 0; } }
+        Swatch { ink: Theme.inks[1]; label: Tr.t("ink.blue", Tr.lang); selected: root.ink == 1; clicked => { root.ink = 1; } }
+        Swatch { ink: Theme.inks[2]; label: Tr.t("ink.red", Tr.lang); selected: root.ink == 2; clicked => { root.ink = 2; } }
+        Rectangle { width: 12px; }
+        Text { text: Tr.t("draw.weight", Tr.lang); color: Theme.muted; vertical-alignment: center; }
+        Btn { text: Tr.t("draw.thin", Tr.lang); is-toggle: true; toggled: root.weight == 0; clicked => { root.weight = 0; } }
+        Btn { text: Tr.t("draw.medium", Tr.lang); is-toggle: true; toggled: root.weight == 1; clicked => { root.weight = 1; } }
+        Btn { text: Tr.t("draw.bold", Tr.lang); is-toggle: true; toggled: root.weight == 2; clicked => { root.weight = 2; } }
+        Rectangle { }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Btn { text: Tr.t("draw.undo", Tr.lang); enabled: root.strokes.length > 0; clicked => { root.undo(); } }
+        Btn { text: Tr.t("draw.clear", Tr.lang); enabled: root.strokes.length > 0; clicked => { root.clear(); } }
+        Rectangle { }
+        Btn { text: Tr.t("cancel", Tr.lang); clicked => { root.close(); } }
+        Btn { text: Tr.t("lib.add", Tr.lang); primary: true; enabled: root.strokes.length > 0; clicked => { root.save(); } }
+    }
+}
+
+// ---------------------------------------------------------------- Text and date stamp
+component TextDialog inherits Modal {
+    in-out property <string> text;
+    in-out property <int> font: 0;     // 0 sans, 1 pen, 2 serif
+    in-out property <int> ink: 0;
+    in property <image> preview;
+    in property <string> today;
+    callback changed();
+    callback add();
+    title: Tr.t("txt.title", Tr.lang);
+    card-width: 560px;
+    le := LineEdit {
+        text <=> root.text;
+        placeholder-text: Tr.t("txt.ph", Tr.lang);
+        accessible-label: Tr.t("txt.title", Tr.lang);
+        edited => { root.changed(); }
+        accepted => { if root.text != "" { root.add(); } }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Btn { text: Tr.t("txt.today", Tr.lang) + " · " + root.today; clicked => { root.text = root.today; root.changed(); } }
+        Btn { text: "✓"; label: Tr.t("mark.check", Tr.lang); clicked => { root.text = "✓"; root.changed(); } }
+        Btn { text: "X"; label: Tr.t("mark.cross", Tr.lang); clicked => { root.text = "✗"; root.changed(); } }
+        Btn { text: "○"; label: Tr.t("mark.circle", Tr.lang); clicked => { root.text = "○"; root.changed(); } }
+        Rectangle { }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: Tr.t("txt.font", Tr.lang); color: Theme.muted; vertical-alignment: center; }
+        Btn { text: Tr.t("txt.font.sans", Tr.lang); is-toggle: true; toggled: root.font == 0; clicked => { root.font = 0; root.changed(); } }
+        Btn { text: Tr.t("txt.font.pen", Tr.lang); is-toggle: true; toggled: root.font == 1; clicked => { root.font = 1; root.changed(); } }
+        Btn { text: Tr.t("txt.font.serif", Tr.lang); is-toggle: true; toggled: root.font == 2; clicked => { root.font = 2; root.changed(); } }
+        Rectangle { }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        Text { text: Tr.t("draw.ink", Tr.lang); color: Theme.muted; vertical-alignment: center; }
+        Swatch { ink: Theme.inks[0]; label: Tr.t("ink.black", Tr.lang); selected: root.ink == 0; clicked => { root.ink = 0; root.changed(); } }
+        Swatch { ink: Theme.inks[1]; label: Tr.t("ink.blue", Tr.lang); selected: root.ink == 1; clicked => { root.ink = 1; root.changed(); } }
+        Swatch { ink: Theme.inks[2]; label: Tr.t("ink.red", Tr.lang); selected: root.ink == 2; clicked => { root.ink = 2; root.changed(); } }
+        Rectangle { }
+    }
+    Rectangle {
+        height: 120px;
+        background: Theme.panel; border-radius: Theme.radius;
+        Image {
+            source: root.preview; width: parent.width - 24px; height: parent.height - 24px; image-fit: contain;
+            accessible-role: image; accessible-label: root.text;
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Rectangle { }
+        Btn { text: Tr.t("cancel", Tr.lang); clicked => { root.close(); } }
+        Btn { text: Tr.t("lib.add", Tr.lang); primary: true; enabled: root.text != ""; clicked => { root.add(); } }
+    }
+}
+
+// ---------------------------------------------------------------- Save as file / Seal and save
+component SaveDialog inherits Modal {
+    in-out property <string> name;
+    in property <string> dir;
+    in-out property <bool> seal;
+    in property <bool> has-sealer;
+    in property <string> sealer-text;
+    in-out property <string> sealer-name;
+    in property <bool> can-pick-dir: true;
+    in property <bool> busy;
+    callback pick-dir();
+    callback save();
+    title: root.seal ? Tr.t("seal.action", Tr.lang) : Tr.t("menu.export", Tr.lang);
+    Text { text: Tr.t("save.name", Tr.lang); color: Theme.muted; font-size: 12px; }
+    HorizontalLayout {
+        spacing: 6px;
+        LineEdit { text <=> root.name; accessible-label: Tr.t("save.name", Tr.lang); accepted => { root.save(); } }
+        Text { text: ".pdf"; color: Theme.muted; vertical-alignment: center; }
+    }
+    Text { text: Tr.t("save.dir", Tr.lang); color: Theme.muted; font-size: 12px; }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: root.dir; color: Theme.fg; overflow: elide; vertical-alignment: center; }
+        if root.can-pick-dir: Btn { text: Tr.t("save.change", Tr.lang); clicked => { root.pick-dir(); } }
+    }
+    Check { text: Tr.t("seal.action", Tr.lang) + " — " + Tr.t("seal.subtitle", Tr.lang); checked <=> root.seal; }
+    if root.seal: Text { text: Tr.t("save.seal.explain", Tr.lang); color: Theme.muted; wrap: word-wrap; font-size: 12px; }
+    if root.seal && root.has-sealer: Text { text: root.sealer-text; color: Theme.fg; wrap: word-wrap; font-size: 12px; }
+    if root.seal && !root.has-sealer: VerticalLayout {
+        spacing: 6px;
+        Text { text: Tr.t("save.seal.first", Tr.lang); color: Theme.muted; wrap: word-wrap; font-size: 12px; }
+        LineEdit { text <=> root.sealer-name; placeholder-text: Tr.t("sealer.namePh", Tr.lang); accessible-label: Tr.t("sealer.nameLbl", Tr.lang); }
+    }
+    Text { text: Tr.t("save.hint", Tr.lang); color: Theme.faint; wrap: word-wrap; font-size: 12px; }
+    HorizontalLayout {
+        spacing: 8px;
+        if root.busy: Spinner { indeterminate: true; width: 24px; }
+        Rectangle { }
+        Btn { text: Tr.t("cancel", Tr.lang); enabled: !root.busy; clicked => { root.close(); } }
+        Btn {
+            text: root.seal ? Tr.t("seal.action", Tr.lang) : Tr.t("save.save", Tr.lang);
+            primary: true;
+            enabled: !root.busy && root.name != "" && (!root.seal || root.has-sealer || root.sealer-name != "");
+            clicked => { root.save(); }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Verify seal
+component VerifyDialog inherits Modal {
+    in property <VerifyView> v;
+    callback pick();
+    title: Tr.t("seal.verify", Tr.lang);
+    Text { text: Tr.t("verify.noImport", Tr.lang); color: Theme.muted; wrap: word-wrap; font-size: 12px; }
+    HorizontalLayout { alignment: start; Btn { text: Tr.t("verify.pick", Tr.lang); primary: root.v.state == ""; clicked => { root.pick(); } } }
+    if root.v.state == "checking": HorizontalLayout { spacing: 8px; Spinner { indeterminate: true; width: 24px; } Text { text: Tr.t("verify.checking", Tr.lang); vertical-alignment: center; } }
+    if root.v.state != "" && root.v.state != "checking": Rectangle {
+        border-radius: Theme.radius;
+        background: root.v.state == "intact" ? Theme.ok-soft : root.v.state == "modified" ? Theme.amber-soft : root.v.state == "none" ? Theme.panel : Theme.seal-soft;
+        accessible-role: groupbox;
+        accessible-label: root.v.headline;
+        VerticalLayout {
+            padding: 14px; spacing: 6px;
+            Text { text: root.v.file; color: Theme.muted; font-size: 12px; overflow: elide; }
+            Text {
+                text: root.v.headline; font-size: 16px; font-weight: 600; wrap: word-wrap;
+                color: root.v.state == "intact" ? Theme.ok : root.v.state == "modified" ? Theme.amber : root.v.state == "none" ? Theme.fg : Theme.seal;
+            }
+            Text { text: root.v.body; color: Theme.fg; wrap: word-wrap; }
+            if root.v.signer != "": Text { text: root.v.signer + (root.v.mine ? "  ·  " + Tr.t("verify.mine", Tr.lang) : ""); color: Theme.fg; font-weight: 600; }
+            if root.v.signed-at != "": Text { text: Tr.t("verify.signedAt", Tr.lang) + ": " + root.v.signed-at; color: Theme.muted; }
+            if root.v.fingerprint != "": Text { text: Tr.t("sealer.fp", Tr.lang) + ": " + root.v.fingerprint; color: Theme.muted; font-size: 11px; wrap: word-wrap; }
+        }
+    }
+    HorizontalLayout { Rectangle { } Btn { text: Tr.t("close", Tr.lang); clicked => { root.close(); } } }
+}
+
+// ---------------------------------------------------------------- About (Slint attribution required by its Royalty-free license)
+component AboutDialog inherits Modal {
+    in property <string> version;
+    title: Tr.t("about.title", Tr.lang);
+    Text { text: "Sealworks " + root.version; font-size: 16px; font-weight: 600; color: Theme.fg; }
+    Text { text: Tr.t("about.body", Tr.lang); color: Theme.fg; wrap: word-wrap; }
+    Text { text: Tr.t("about.limits", Tr.lang); color: Theme.muted; wrap: word-wrap; font-size: 12px; }
+    Text { text: Tr.t("about.fonts", Tr.lang); color: Theme.muted; wrap: word-wrap; font-size: 12px; }
+    Rectangle { height: 1px; background: Theme.line; }
+    HorizontalLayout { alignment: center; AboutSlint { } }
+    HorizontalLayout { Rectangle { } Btn { text: Tr.t("close", Tr.lang); clicked => { root.close(); } } }
+}
+
+// ---------------------------------------------------------------- Window
+export component AppWindow inherits Window {
+    title: root.screen == 1 ? root.doc-name + " — Sealworks" : "Sealworks";
+    preferred-width: 1180px;
+    preferred-height: 820px;
+    min-width: 320px;
+    min-height: 480px;
+    background: Theme.bg;
+    default-font-family: Theme.font;
+    default-font-size: 13px;
+    always-on-top: false;
+
+    in property <string> version;
+    in-out property <int> screen: 0;          // 0 Library home, 1 editor
+    in-out property <string> dialog;          // "", "draw", "text", "save", "verify", "about"
+    in property <string> toast;
+    in property <bool> toast-error;
+    // set from the width after layout (a binding would loop through the window's own layout)
+    property <bool> compact;
+    changed width => { root.compact = root.width < 760px; }
+    init => { root.compact = root.width < 760px; }
+    property <length> safe-top: root.safe-area-insets.top;
+    property <length> safe-bottom: max(root.safe-area-insets.bottom, root.virtual-keyboard-size.height > 0 ? root.height - root.virtual-keyboard-position.y : 0px);
+
+    // home
+    in property <[DocRow]> docs;
+    // editor
+    in property <string> doc-name;
+    in property <image> page-image;
+    in property <float> page-w: 595;
+    in property <float> page-h: 842;
+    in-out property <float> zoom: 1;
+    in property <int> cur-page;
+    in property <int> page-count;
+    in property <[Thumb]> thumbs;
+    in-out property <[ItemView]> items;
+    in-out property <int> sel: -1;
+    in property <[AssetView]> assets;
+    in property <string> busy-text;
+    // draw
+    in property <[PadStroke]> pad-strokes;
+    in-out property <int> pad-ink: 1;
+    in-out property <int> pad-weight: 1;
+    // text
+    in-out property <string> txt-text;
+    in-out property <int> txt-font;
+    in-out property <int> txt-ink;
+    in property <image> txt-preview;
+    in property <string> today;
+    // save
+    in-out property <string> save-name;
+    in property <string> save-dir;
+    in-out property <bool> save-seal;
+    in property <bool> has-sealer;
+    in property <string> sealer-text;
+    in-out property <string> sealer-name;
+    in property <bool> saving;
+    in property <bool> can-pick-dir: true;
+    // verify
+    in property <VerifyView> verify;
+
+    callback open-pdf();
+    callback open-doc(string);
+    callback remove-doc(string);
+    callback go-home();
+    callback goto-page(int);
+    callback zoom-changed();
+    callback fit-width();
+    callback select(int);
+    callback item-committed(int);
+    callback nudge(float, float, float, float);   // dx, dy (pt), dw (pt), drot (deg)
+    callback set-opacity(float);
+    callback set-remove-bg(bool);
+    callback set-ink(int);
+    callback delete-item();
+    callback place-asset(string);
+    callback remove-asset(string);
+    callback open-draw();
+    callback pad-down(float, float);
+    callback pad-move(float, float);
+    callback pad-up();
+    callback pad-undo();
+    callback pad-clear();
+    callback pad-save();
+    callback import-image();
+    callback open-text();
+    callback text-changed();
+    callback text-add();
+    callback open-save(bool);
+    callback save-pick-dir();
+    callback do-save();
+    callback open-verify();
+    callback verify-pick();
+    callback set-lang(int);
+    callback close-dialog();
+
+    public function zoom-to(z: float) { root.zoom = clamp(z, 0.1, 6); root.zoom-changed(); }
+
+    property <ItemView> cur-item: root.sel >= 0 && root.sel < root.items.length ? root.items[root.sel] : { id: "" };
+
+    FocusScope {
+        // editor keyboard: arrows move the selected item (Shift ×10), Alt+arrows resize, [ ] rotate,
+        // Delete removes, Tab picks the next item, PageUp/PageDown change page, Cmd/Ctrl +/- zoom, Cmd/Ctrl+S save
+        key-pressed(e) => {
+            // Android's back button: close the dialog, then leave the editor
+            if e.text == Key.Back {
+                if root.dialog != "" { root.close-dialog(); return accept; }
+                if root.screen == 1 { root.go-home(); return accept; }
+                return reject;
+            }
+            if root.dialog != "" { if e.text == Key.Escape { root.close-dialog(); return accept; } return reject; }
+            if root.screen != 1 { if (e.modifiers.meta || e.modifiers.control) && e.text == "o" { root.open-pdf(); return accept; } return reject; }
+            if (e.modifiers.meta || e.modifiers.control) {
+                if e.text == "s" { root.open-save(false); return accept; }
+                if e.text == "=" || e.text == "+" { root.zoom-to(root.zoom * 1.25); return accept; }
+                if e.text == "-" { root.zoom-to(root.zoom / 1.25); return accept; }
+                if e.text == "0" { root.fit-width(); return accept; }
+                return reject;
+            }
+            if e.text == Key.PageDown { root.goto-page(root.cur-page + 1); return accept; }
+            if e.text == Key.PageUp { root.goto-page(root.cur-page - 1); return accept; }
+            if e.text == Key.Tab {
+                if root.items.length > 0 { root.select(mod(root.sel + (e.modifiers.shift ? root.items.length - 1 : 1), root.items.length)); }
+                return accept;
+            }
+            if root.sel < 0 { return reject; }
+            if e.text == Key.Escape { root.select(-1); return accept; }
+            if e.text == Key.Delete || e.text == Key.Backspace { root.delete-item(); return accept; }
+            if e.text == "[" { root.nudge(0, 0, 0, e.modifiers.shift ? -1 : -15); return accept; }
+            if e.text == "]" { root.nudge(0, 0, 0, e.modifiers.shift ? 1 : 15); return accept; }
+            if e.text == Key.LeftArrow || e.text == Key.RightArrow || e.text == Key.UpArrow || e.text == Key.DownArrow {
+                if e.modifiers.alt {
+                    root.nudge(0, 0, e.text == Key.RightArrow || e.text == Key.UpArrow ? (e.modifiers.shift ? 10 : 2) : (e.modifiers.shift ? -10 : -2), 0);
+                } else {
+                    root.nudge(
+                        e.text == Key.LeftArrow ? (e.modifiers.shift ? -10 : -1) : e.text == Key.RightArrow ? (e.modifiers.shift ? 10 : 1) : 0,
+                        e.text == Key.UpArrow ? (e.modifiers.shift ? -10 : -1) : e.text == Key.DownArrow ? (e.modifiers.shift ? 10 : 1) : 0, 0, 0);
+                }
+                return accept;
+            }
+            reject
+        }
+
+        VerticalLayout {
+            padding-top: root.safe-top;
+            padding-bottom: root.dialog == "" ? root.safe-area-insets.bottom : 0px;
+            // ------------- top bar
+            Rectangle {
+                height: Theme.bar-h;
+                background: Theme.surface;
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px; padding-top: 8px; padding-bottom: 8px; spacing: 8px;
+                    alignment: space-between;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        if root.screen == 1: Btn { text: "←"; label: Tr.t("nav.back.label", Tr.lang); tip: Tr.t("nav.back", Tr.lang); clicked => { root.go-home(); } }
+                        Text {
+                            text: root.screen == 1 ? root.doc-name : "Sealworks";
+                            font-size: 15px; font-weight: 600; color: Theme.fg; vertical-alignment: center; overflow: elide;
+                            max-width: root.compact ? 120px : 420px;
+                            accessible-role: text;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        if root.screen == 0: Btn { text: Tr.t("open.new", Tr.lang); primary: true; tip: Tr.t("menu.open", Tr.lang); clicked => { root.open-pdf(); } }
+                        if root.screen == 0 && !root.compact: Btn { text: Tr.t("seal.verifyDots", Tr.lang); clicked => { root.open-verify(); } }
+                        if root.screen == 1 && !root.compact: Btn { text: "−"; label: Tr.t("menu.zoomOut", Tr.lang); clicked => { root.zoom-to(root.zoom / 1.25); } }
+                        if root.screen == 1 && !root.compact: Text { text: round(root.zoom * 100) + "%"; vertical-alignment: center; color: Theme.muted; min-width: 44px; horizontal-alignment: center; }
+                        if root.screen == 1 && !root.compact: Btn { text: "+"; label: Tr.t("menu.zoomIn", Tr.lang); clicked => { root.zoom-to(root.zoom * 1.25); } }
+                        if root.screen == 1 && !root.compact: Btn { text: Tr.t("menu.fitW", Tr.lang); quiet: true; clicked => { root.fit-width(); } }
+                        if root.screen == 1: Btn { text: root.compact ? "💾" : Tr.t("save.save", Tr.lang); label: Tr.t("menu.export", Tr.lang); primary: true; clicked => { root.open-save(false); } }
+                        if root.screen == 1: Btn { text: root.compact ? "印" : Tr.t("seal.action", Tr.lang); label: Tr.t("seal.action", Tr.lang); clicked => { root.open-save(true); } }
+                        Btn { text: Tr.lang == 0 ? "EN" : "한"; label: Tr.t("lang.label", Tr.lang); tip: Tr.lang == 0 ? "English" : "한국어"; clicked => { root.set-lang(Tr.lang == 0 ? 1 : 0); } }
+                        Btn { text: "ⓘ"; label: Tr.t("about.title", Tr.lang); quiet: true; clicked => { root.dialog = "about"; } }
+                    }
+                }
+            }
+
+            // ------------- home
+            if root.screen == 0: Home {
+                docs: root.docs;
+                compact: root.compact;
+                open-pdf => { root.open-pdf(); }
+                open-doc(id) => { root.open-doc(id); }
+                remove-doc(id) => { root.remove-doc(id); }
+            }
+
+            // ------------- editor
+            if root.screen == 1: HorizontalLayout {
+                // thumbnails rail
+                if !root.compact: Rectangle {
+                    width: Theme.rail-w;
+                    background: Theme.panel;
+                    accessible-role: list;
+                    accessible-label: Tr.t("menu.rail", Tr.lang);
+                    ListView {
+                        for th in root.thumbs: Rectangle {
+                            height: 150px;
+                            accessible-role: button;
+                            accessible-label: Tr.t("page.n", Tr.lang) + " " + th.n;
+                            accessible-action-default => { root.goto-page(th.n - 1); }
+                            TouchArea { mouse-cursor: pointer; clicked => { root.goto-page(th.n - 1); } }
+                            VerticalLayout {
+                                padding: 8px; spacing: 4px;
+                                Rectangle {
+                                    background: white;
+                                    border-width: th.n - 1 == root.cur-page ? 2px : 1px;
+                                    border-color: th.n - 1 == root.cur-page ? Theme.accent : Theme.line;
+                                    Image { source: th.img; width: parent.width - 4px; height: parent.height - 4px; image-fit: contain; accessible-role: none; }
+                                }
+                                Text { text: th.n + (th.has-items ? " •" : ""); horizontal-alignment: center; color: th.n - 1 == root.cur-page ? Theme.accent : Theme.muted; font-size: 11px; }
+                            }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    pv := PageView {
+                        page-image: root.page-image;
+                        page-w: root.page-w;
+                        page-h: root.page-h;
+                        zoom <=> root.zoom;
+                        cur-page: root.cur-page;
+                        items <=> root.items;
+                        sel: root.sel;
+                        busy-text: root.busy-text;
+                        select(i) => { root.select(i); }
+                        committed(i) => { root.item-committed(i); }
+                        zoom-changed => { root.zoom-changed(); }
+                    }
+                    // compact: page switcher and the library strip at the bottom
+                    if root.compact: Rectangle {
+                        height: 44px; background: Theme.surface;
+                        HorizontalLayout {
+                            padding: 6px; spacing: 6px;
+                            Btn { text: "‹"; label: Tr.t("page.goto", Tr.lang); enabled: root.cur-page > 0; clicked => { root.goto-page(root.cur-page - 1); } }
+                            Text { text: (root.cur-page + 1) + " / " + root.page-count; vertical-alignment: center; horizontal-alignment: center; color: Theme.muted; }
+                            Btn { text: "›"; label: Tr.t("page.goto", Tr.lang); enabled: root.cur-page < root.page-count - 1; clicked => { root.goto-page(root.cur-page + 1); } }
+                            Rectangle { }
+                            Btn { text: "−"; label: Tr.t("menu.zoomOut", Tr.lang); clicked => { root.zoom-to(root.zoom / 1.25); } }
+                            Btn { text: "+"; label: Tr.t("menu.zoomIn", Tr.lang); clicked => { root.zoom-to(root.zoom * 1.25); } }
+                        }
+                    }
+                    if root.compact: side-compact := Rectangle {
+                        height: root.sel >= 0 ? 168px : 120px;
+                        background: Theme.surface;
+                        Rectangle { height: 1px; y: 0; background: Theme.line; }
+                        VerticalLayout {
+                            padding: 8px; spacing: 6px;
+                            if root.sel >= 0: HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: Tr.t("ov.opacity", Tr.lang); vertical-alignment: center; color: Theme.muted; }
+                                Slider { minimum: 0.1; maximum: 1; value: root.cur-item.opacity; changed(v) => { root.set-opacity(v); } }
+                                Btn { text: "+15°"; label: Tr.t("ov.rotate", Tr.lang) + " +15°"; clicked => { root.nudge(0, 0, 0, 15); } }
+                                Btn { text: "🗑"; label: Tr.t("ov.delete", Tr.lang); danger: true; clicked => { root.delete-item(); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Btn { text: "✍ " + Tr.t("draw.short", Tr.lang); label: Tr.t("draw.title", Tr.lang); clicked => { root.open-draw(); } }
+                                Btn { text: "T " + Tr.t("txt.short", Tr.lang); label: Tr.t("txt.title", Tr.lang); clicked => { root.open-text(); } }
+                                Btn { text: "🖼"; label: Tr.t("menu.addImage", Tr.lang); clicked => { root.import-image(); } }
+                            }
+                            Rectangle {
+                                height: 56px;
+                                clip: true;
+                                strip := Rectangle {
+                                    property <length> off: 0;
+                                    property <bool> dragged;
+                                    function scroll(d: length) { self.off = max(min(0px, self.width - root.assets.length * 90px), min(0px, self.off + d)); }
+                                    for a[i] in root.assets: Rectangle {
+                                        x: strip.off + i * 90px;
+                                        width: 84px; height: 54px; background: white; border-radius: 6px; border-width: 1px; border-color: Theme.line;
+                                        accessible-role: button; accessible-label: Tr.t("lib.tile", Tr.lang) + ": " + a.name;
+                                        accessible-action-default => { root.place-asset(a.id); }
+                                        Image { source: a.img; width: parent.width - 8px; height: parent.height - 8px; image-fit: contain; accessible-role: none; }
+                                        TouchArea {
+                                            pointer-event(e) => { if e.kind == PointerEventKind.down { strip.dragged = false; } }
+                                            moved => {
+                                                if strip.dragged || abs(self.mouse-x - self.pressed-x) > 8px {
+                                                    strip.dragged = true;
+                                                    strip.scroll(self.mouse-x - self.pressed-x);
+                                                }
+                                            }
+                                            clicked => { if !strip.dragged { root.place-asset(a.id); } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // side panel: library and the selected item
+                if !root.compact: Rectangle {
+                    width: Theme.side-w;
+                    background: Theme.surface;
+                    Rectangle { x: 0; width: 1px; background: Theme.line; }
+                    VerticalLayout {
+                        padding: 14px; spacing: 10px;
+                        Text { text: Tr.t("lib.items", Tr.lang); font-size: 14px; font-weight: 600; color: Theme.fg; accessible-role: text; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Btn { text: Tr.t("draw.short", Tr.lang); label: Tr.t("draw.title", Tr.lang); clicked => { root.open-draw(); } }
+                            Btn { text: Tr.t("txt.short", Tr.lang); label: Tr.t("txt.title", Tr.lang); clicked => { root.open-text(); } }
+                            Btn { text: Tr.t("img.short", Tr.lang); label: Tr.t("menu.addImage", Tr.lang); clicked => { root.import-image(); } }
+                        }
+                        Text { text: Tr.t("lib.hint.editor", Tr.lang); color: Theme.faint; font-size: 11px; wrap: word-wrap; }
+                        ListView {
+                            vertical-stretch: 1;
+                            for a in root.assets: Rectangle {
+                                height: 76px;
+                                VerticalLayout {
+                                    padding-bottom: 6px;
+                                    Rectangle {
+                                        background: ta.has-hover ? Theme.panel : white;
+                                        border-radius: 6px; border-width: fs.has-focus ? 2px : 1px; border-color: fs.has-focus ? Theme.focus : Theme.line;
+                                        accessible-role: button;
+                                        accessible-label: Tr.t("lib.tile", Tr.lang) + ": " + a.name;
+                                        accessible-action-default => { root.place-asset(a.id); }
+                                        ta := TouchArea { mouse-cursor: pointer; clicked => { fs.focus(); root.place-asset(a.id); } }
+                                        fs := FocusScope {
+                                            focus-on-click: false;
+                                            key-pressed(e) => {
+                                                if e.text == Key.Return || e.text == " " { root.place-asset(a.id); return accept; }
+                                                if e.text == Key.Delete || e.text == Key.Backspace { root.remove-asset(a.id); return accept; }
+                                                reject
+                                            }
+                                        }
+                                        HorizontalLayout {
+                                            padding: 6px; spacing: 8px;
+                                            Image { source: a.img; width: 96px; image-fit: contain; accessible-role: none; }
+                                            Text { text: a.name; color: Theme.fg; overflow: elide; vertical-alignment: center; font-size: 12px; }
+                                            Btn {
+                                                text: "×"; quiet: true; width: 28px;
+                                                label: Tr.t("lib.remove", Tr.lang) + ": " + a.name;
+                                                clicked => { root.remove-asset(a.id); }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if root.sel >= 0: Rectangle {
+                            background: Theme.panel; border-radius: Theme.radius;
+                            accessible-role: groupbox;
+                            accessible-label: root.cur-item.label;
+                            VerticalLayout {
+                                padding: 10px; spacing: 8px;
+                                Text { text: root.cur-item.label; font-weight: 600; color: Theme.fg; overflow: elide; }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: Tr.t("ov.opacity", Tr.lang); color: Theme.muted; vertical-alignment: center; min-width: 52px; }
+                                    Slider {
+                                        minimum: 0.1; maximum: 1; value: root.cur-item.opacity;
+                                        accessible-label: Tr.t("ov.opacity", Tr.lang);
+                                        changed(v) => { root.set-opacity(v); }
+                                    }
+                                    Text { text: round(root.cur-item.opacity * 100) + "%"; color: Theme.muted; vertical-alignment: center; min-width: 36px; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: Tr.t("ov.rotate", Tr.lang); color: Theme.muted; vertical-alignment: center; min-width: 52px; }
+                                    Btn { text: "−15°"; label: Tr.t("ov.rotate", Tr.lang) + " −15°"; clicked => { root.nudge(0, 0, 0, -15); } }
+                                    Btn { text: "+15°"; label: Tr.t("ov.rotate", Tr.lang) + " +15°"; clicked => { root.nudge(0, 0, 0, 15); } }
+                                    Text { text: round(root.cur-item.rot) + "°"; color: Theme.muted; vertical-alignment: center; }
+                                }
+                                Check { text: Tr.t("ov.removeBg", Tr.lang); checked: root.cur-item.remove-bg; toggled(c) => { root.set-remove-bg(c); } }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: Tr.t("draw.ink", Tr.lang); color: Theme.muted; vertical-alignment: center; min-width: 52px; }
+                                    Btn { text: Tr.t("ink.orig", Tr.lang); is-toggle: true; toggled: root.cur-item.ink == -1; clicked => { root.set-ink(-1); } }
+                                    Swatch { ink: Theme.inks[0]; label: Tr.t("ink.black", Tr.lang); selected: root.cur-item.ink == 0; clicked => { root.set-ink(0); } }
+                                    Swatch { ink: Theme.inks[1]; label: Tr.t("ink.blue", Tr.lang); selected: root.cur-item.ink == 1; clicked => { root.set-ink(1); } }
+                                    Swatch { ink: Theme.inks[2]; label: Tr.t("ink.red", Tr.lang); selected: root.cur-item.ink == 2; clicked => { root.set-ink(2); } }
+                                }
+                                HorizontalLayout { alignment: end; Btn { text: Tr.t("ov.delete", Tr.lang); danger: true; clicked => { root.delete-item(); } } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ------------- dialogs
+        if root.dialog == "draw": DrawDialog {
+            safe-top: root.safe-top; safe-bottom: root.safe-bottom;
+            strokes: root.pad-strokes;
+            ink <=> root.pad-ink;
+            weight <=> root.pad-weight;
+            close => { root.close-dialog(); }
+            pad-down(x, y) => { root.pad-down(x, y); }
+            pad-move(x, y) => { root.pad-move(x, y); }
+            pad-up => { root.pad-up(); }
+            undo => { root.pad-undo(); }
+            clear => { root.pad-clear(); }
+            save => { root.pad-save(); }
+        }
+        if root.dialog == "text": TextDialog {
+            safe-top: root.safe-top; safe-bottom: root.safe-bottom;
+            text <=> root.txt-text;
+            font <=> root.txt-font;
+            ink <=> root.txt-ink;
+            preview: root.txt-preview;
+            today: root.today;
+            close => { root.close-dialog(); }
+            changed => { root.text-changed(); }
+            add => { root.text-add(); }
+        }
+        if root.dialog == "save": SaveDialog {
+            safe-top: root.safe-top; safe-bottom: root.safe-bottom;
+            name <=> root.save-name;
+            dir: root.save-dir;
+            seal <=> root.save-seal;
+            has-sealer: root.has-sealer;
+            sealer-text: root.sealer-text;
+            sealer-name <=> root.sealer-name;
+            busy: root.saving;
+            can-pick-dir: root.can-pick-dir;
+            close => { root.close-dialog(); }
+            pick-dir => { root.save-pick-dir(); }
+            save => { root.do-save(); }
+        }
+        if root.dialog == "verify": VerifyDialog {
+            safe-top: root.safe-top; safe-bottom: root.safe-bottom;
+            v: root.verify;
+            close => { root.close-dialog(); }
+            pick => { root.verify-pick(); }
+        }
+        if root.dialog == "about": AboutDialog {
+            safe-top: root.safe-top; safe-bottom: root.safe-bottom;
+            version: root.version;
+            close => { root.dialog = ""; }
+        }
+
+        // ------------- toast
+        if root.toast != "": Rectangle {
+            x: (root.width - self.width) / 2;
+            y: root.height - root.safe-bottom - self.height - 20px;
+            width: min(root.width - 32px, tt.preferred-width + 32px);
+            height: tt.preferred-height + 20px;
+            border-radius: 10px;
+            background: root.toast-error ? Theme.seal : #20242ee8;
+            accessible-role: text;
+            accessible-label: root.toast;
+            tt := Text { text: root.toast; color: white; wrap: word-wrap; width: parent.width - 32px; horizontal-alignment: center; }
+        }
+    }
+}

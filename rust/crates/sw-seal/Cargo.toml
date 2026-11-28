@@ -1,0 +1,47 @@
+[package]
+name = "sw-seal"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+# Pure-Rust crypto only (RustCrypto, digest 0.10 family). No network code.
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+lopdf = { version = "0.47", default-features = false }
+quick-xml = "0.38"
+# SIMD substring search for the raw scan (/ByteRange, object headers); already in the tree through quick-xml
+memchr = "2"
+base64 = "0.22"
+rand = "0.8"
+rand_core = { version = "0.6", features = ["getrandom"] }
+zeroize = "1"
+unicode-normalization = "0.1"
+sha1 = { version = "0.10", features = ["oid"] }
+sha2 = { version = "0.10", features = ["oid"] }
+# bulk hashing of the signed byte ranges: sha2 0.11 uses the CPU's SHA-2 instructions on aarch64 (Apple silicon,
+# Android) found at run time, in pure Rust; 0.10 only does that with its `asm` feature (assembly built with cc).
+# Already in the tree through lopdf.
+sha2_hw = { package = "sha2", version = "0.11" }
+hmac = "0.12"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+aes = "0.8"
+aes-gcm = "0.10"
+cbc = { version = "0.1", features = ["alloc", "block-padding"] }
+des = "0.8"
+rc2 = "0.8"
+rsa = { version = "0.9", features = ["sha2"] }
+p256 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
+p384 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
+p521 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
+ecdsa = { version = "0.16", features = ["der", "verifying", "signing"] }
+pkcs8 = { version = "0.10", features = ["alloc"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_System_Memory"] }
+
+
+[dev-dependencies]

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "홍길동",
+  "createdAt": 1795844081093,
+  "imported": false,
+  "org": "테스트 주식회사",
+  "email": "hong@example.com",
+  "protected": "file"
+}
