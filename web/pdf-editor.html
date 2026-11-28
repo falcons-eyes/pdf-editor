@@ -228,7 +228,7 @@ button, input, select { font: inherit; color: inherit; }
 .tb-pages .btn { gap: 6px; padding: 0 10px; }
 .tb-pages .btn svg { width: 16px; height: 16px; flex: none; }
 #btn-cover[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in oklab, var(--accent) 35%, transparent); }
-@media (max-width: 1240px) { .tb-pages .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tb-pages .btn { padding: 0; width: 32px; justify-content: center; } }
+@media (max-width: 1360px) { /* 1.4: one more button (find and cover), so the labels fold a little earlier */  .tb-pages .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tb-pages .btn { padding: 0; width: 32px; justify-content: center; } }
 /* the page rail: drag a page to a new place (a line shows where it lands) */
 .thumb[draggable="true"] { cursor: grab; }
 .thumb.drop-before .thumb-box { box-shadow: 0 -4px 0 var(--accent), 0 0 0 1px var(--line-strong); }
@@ -1037,6 +1037,83 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   .doc-list .no-match { grid-column: 1 / -1; }
   #doc-sub { display: block; }
 }
+/* 1.4 before sending: find and cover, the check in the save dialog, the copy for one use */
+.find-mark { position: absolute; transform-origin: center; pointer-events: none; box-sizing: border-box; border: 2px dashed var(--seal); background: color-mix(in oklab, var(--seal) 14%, transparent); border-radius: 2px; z-index: 3; }
+.find-mark.off { border-color: var(--muted); background: transparent; opacity: .7; }
+.find-mark.cur { outline: 3px solid color-mix(in oklab, var(--seal) 45%, transparent); outline-offset: 3px; animation: find-flash 1.1s ease-out 2; }
+@keyframes find-flash { 50% { outline-color: transparent; } }
+dialog.find-dlg, dialog.kit-dlg { width: min(640px, calc(100vw - 32px)); }
+.find-dlg .dlg-body, .kit-dlg .dlg-body { display: flex; flex-direction: column; gap: 12px; max-height: min(72vh, 760px); overflow-y: auto; }
+.find-dlg .dlg-body > *, .kit-dlg .dlg-body > * { flex: none; }
+:lang(ko) .find-dlg .hint, :lang(ko) .kit-dlg .hint, :lang(ko) .find-sum, :lang(ko) .find-notext p, :lang(ko) .save-check p, :lang(ko) .kit-bar { word-break: keep-all; }
+.find-kinds { border: 1px solid var(--line); border-radius: 10px; margin: 0; padding: 8px 12px 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
+.find-kinds legend { padding: 0 4px; }
+.find-kinds .toggle, .find-back, .find-all, .pre-clear { align-items: flex-start; font-size: 13px; }
+.find-kinds .toggle input, .find-back input, .find-list .toggle input, .find-all input, .pre-clear input { margin-top: 2px; flex: none; }
+.find-kinds small, .find-back small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+.find-status { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; }
+.find-sum { margin: 0; font-size: 14px; font-weight: 500; outline: none; }
+.find-notext { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 9px 10px; border-radius: 10px; background: var(--amber-soft); font-size: 12.5px; }
+.find-notext p { margin: 0; line-height: 1.5; }
+.find-notext > svg { width: 16px; height: 16px; color: var(--amber); }
+.find-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.find-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line); font-size: 13px; min-width: 0; }
+.find-list li.on { border-color: color-mix(in oklab, var(--seal) 45%, var(--line)); background: color-mix(in oklab, var(--seal) 5%, var(--surface)); }
+.find-list li.done { opacity: .7; }
+.find-list .toggle { flex: 1; min-width: 0; font-size: 13px; }
+.find-what { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; }
+.find-what .mono { font-family: var(--font-num); font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.touch .find-list li { padding: 8px 10px; } .touch .find-list .btn.sm { min-height: 36px; }
+.save-check { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.save-check.has-must { border-color: color-mix(in oklab, var(--seal) 40%, var(--line)); }
+.save-check > summary { cursor: pointer; padding: 10px 12px; font-size: 13px; font-weight: 500; list-style-position: inside; display: list-item; }
+.touch .save-check > summary { padding: 13px 12px; }
+.save-check .pre-sum { margin-left: 8px; font-weight: 400; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.save-check.has-must .pre-sum { color: var(--seal); font-weight: 600; }
+.save-check .pre-sum .spinner { width: 12px; height: 12px; }
+.pre-body { display: grid; gap: 8px; padding: 0 12px 12px; }
+.pre-h { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.pre-body .v-check { background: var(--surface); }
+.pre-fix { margin-top: 4px; }
+.pre-clear { margin-top: 4px; display: flex; gap: 8px; cursor: pointer; }
+.kit-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.kit-kind { display: grid; gap: 4px; text-align: left; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; font: inherit; min-height: 84px; align-content: start; }
+.kit-kind strong { font-size: 15px; font-weight: 600; }
+.kit-kind span { font-size: 12px; color: var(--muted); line-height: 1.45; }
+:lang(ko) .kit-kind span { word-break: keep-all; }
+.kit-kind:hover, .kit-kind[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 5%, var(--surface)); }
+.kit-kind:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.kit-kindline { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.kit-kindline b { color: var(--fg); }
+textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height: 1.5; resize: vertical; font-family: inherit; }
+.kit-wm-box { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--line-strong); background: var(--panel); }
+.kit-wm { margin: 0; font-size: 13.5px; color: var(--fg); transform: rotate(-2deg); transform-origin: left; opacity: .8; overflow-wrap: anywhere; }
+.kit-src { display: flex; flex-wrap: wrap; gap: 8px; }
+.kit-src .btn svg { width: 15px; height: 15px; }
+.kit-bar { flex-wrap: wrap; max-width: min(780px, calc(100% - 32px)); border-color: color-mix(in oklab, var(--accent) 35%, var(--line)); color: var(--fg); }
+.kit-bar .kit-txt { flex: 1 1 260px; line-height: 1.5; }
+.kit-bar b { color: var(--accent); }
+.kit-bar.good { border-color: color-mix(in oklab, var(--ok) 45%, var(--line)); } .kit-bar.good b { color: var(--ok); }
+.kit-bar.bad { border-color: color-mix(in oklab, var(--seal) 45%, var(--line)); background: color-mix(in oklab, var(--seal) 6%, var(--surface)); } .kit-bar.bad b { color: var(--seal); }
+.kit-bar .btn { flex: none; }
+.kit-bar.below { top: 62px; margin-top: 52px; }
+.kit-entry { margin: 0 0 18px; }
+.kit-entry:empty { display: none; }
+.kit-entry-btn { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--line)); background: color-mix(in oklab, var(--accent) 4%, var(--surface)); color: var(--fg); font: inherit; cursor: pointer; }
+.kit-entry-btn:hover { border-color: var(--accent); }
+.kit-entry-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.kit-entry-btn .ex-txt { display: grid; gap: 2px; }
+.kit-entry-btn .ex-txt span { font-size: 12.5px; color: var(--muted); }
+:lang(ko) .kit-entry-btn .ex-txt span { word-break: keep-all; }
+.kit-entry-btn .ex-go svg { width: 16px; height: 16px; color: var(--muted); }
+.s-list .s-sub.warn { color: var(--seal); }
+@media (max-width: 699px), (pointer: coarse) and (max-height: 520px) {
+  dialog.find-dlg, dialog.kit-dlg { width: 100%; }
+  .find-dlg .dlg-body, .kit-dlg .dlg-body { max-height: none; }
+  .find-kinds { grid-template-columns: minmax(0, 1fr); }
+  .find-notext { grid-template-columns: auto minmax(0, 1fr); } .find-notext .btn { grid-column: 2; justify-self: start; }
+  .kit-bar { font-size: 12px; } .kit-bar.below { top: 64px; }
+}
 /* phones: dialogs are full-height sheets */
 @media (max-width: 699px), (pointer: coarse) and (max-height: 520px) {
   dialog { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border: none; border-radius: 0; box-shadow: none; }
@@ -1097,6 +1174,7 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
       <div class="tb-group tb-pages">
         <button class="btn" id="btn-pages" type="button" data-i18n-tip="pages.tip" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3.5" width="7" height="10" rx="1"/><rect x="7" y="2.5" width="7" height="10" rx="1"/></svg><span data-i18n="pages.btn"></span></button>
         <button class="btn" id="btn-cover" type="button" data-i18n-tip="cover.tip" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 11.5h7"/><rect x="4.5" y="6.25" width="9" height="3.5" rx=".5" fill="currentColor"/></svg><span data-i18n="cover.btn"></span></button>
+        <button class="btn" id="btn-find" type="button" data-i18n-tip="find.tip" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="6.75" cy="6.75" r="4.25"/><path d="m10 10 3.75 3.75"/><rect x="4.25" y="5.75" width="5" height="2" rx=".4" fill="currentColor"/></svg><span data-i18n="find.btn"></span></button><!-- 1.4 before sending -->
       </div>
       <!-- 1.3 stamps, forms, make many -->
       <div class="tb-group tb-pages tb-forms">
@@ -1137,6 +1215,7 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
           <p class="hint sandbox-only" style="margin:8px 0 0;max-width:52ch" data-i18n="sandbox.firstRun" hidden></p>
         </div>
         <!-- examples (docs/design/scenarios.md): open on an empty Library, a folded section once there are documents -->
+        <div class="kit-entry" id="kit-entry"></div><!-- 1.4 before sending: 제출용 사본 만들기 -->
         <section class="ex" id="examples" aria-labelledby="ex-h"></section>
       </div>
     </main>
@@ -2313,6 +2392,171 @@ const STR = {
   "ex.consent.toast": ["손님마다 차례로 서명을 받아 보세요. 이름과 연락처를 적고 동의 칸에 체크한 뒤 서명하면 한 사람씩 파일로 저장됩니다.", "Try it with each client in turn: they type their name and phone, tick the boxes and sign, and each gets a file of their own."],
   "ex.noai.toast": ["이 예시는 저장할 때 AI 사용 거부 표시가 켜져 있습니다. 봉인해서 저장한 뒤 봉인 확인으로 열어 보세요.", "This example saves with the No AI notice on. Seal and save it, then open the file in Verify seal."],
 
+  // 1.4 before sending: find and cover (찾아서 가리기), before you send (보내기 전 점검), copy for one use (제출용 사본)
+  "find.title": ["찾아서 가리기", "Find and cover"],
+  "find.btn": ["찾아서 가리기", "Find and cover"],
+  "find.tip": ["번호나 낱말을 찾아서 가릴 곳을 알려 줍니다", "Find numbers and words, and suggest boxes over them"],
+  "find.menu": ["찾아서 가리기…", "Find and cover…"],
+  "find.busy": ["쪽마다 글자를 읽는 중…", "Reading the text on each page…"],
+  "find.scope": ["PDF에 글자로 들어 있는 번호와 낱말만 찾습니다. 사진이나 스캔한 쪽에 찍힌 숫자는 찾지 못하니 눈으로 확인하세요. 찾은 곳은 하나씩 확인한 뒤에만 가립니다.", "Only numbers and words stored as text in the PDF are found. Numbers inside photos or scans can't be found, so check those yourself. Nothing is covered until you've looked at each one."],
+  "find.what": ["찾을 것", "Look for"],
+  "find.k.rrn": ["주민등록번호", "Resident registration number"],
+  "find.k.rrn.d": ["900101-1234567 모양", "Korean, like 900101-1234567"],
+  "find.k.frn": ["외국인등록번호", "Foreign resident number"],
+  "find.k.frn.d": ["뒷자리가 5에서 8로 시작하는 번호", "Korean, the back half starts with 5 to 8"],
+  "find.k.mobile": ["휴대전화", "Mobile phone"],
+  "find.k.mobile.d": ["010-1234-5678 모양", "Like 010-1234-5678"],
+  "find.k.phone": ["일반 전화", "Other phone number"],
+  "find.k.phone.d": ["02-123-4567이나 1588-0000 모양", "Like 02-123-4567, 1588-0000 or (555) 010-0000"],
+  "find.k.email": ["이메일", "Email"],
+  "find.k.email.d": ["@가 들어간 주소", "Any address with an @"],
+  "find.k.account": ["계좌번호", "Account number"],
+  "find.k.account.d": ["은행이나 계좌라는 말 옆에 있는 10자리에서 14자리 숫자", "10 to 14 digits next to words like bank or account"],
+  "find.k.card": ["카드번호", "Card number"],
+  "find.k.card.d": ["16자리 가운데 카드번호 검증식을 통과하는 것", "16 digits that pass the card number check"],
+  "find.k.passport": ["여권번호", "Passport number"],
+  "find.k.passport.d": ["M12345678 모양, 여권이라는 말 옆", "Like M12345678, next to the word passport"],
+  "find.k.bizno": ["사업자등록번호", "Business registration number"],
+  "find.k.bizno.d": ["123-45-67890 모양", "Korean, like 123-45-67890"],
+  "find.k.word": ["직접 넣은 낱말", "Your word"],
+  "find.k.draft": ["초안 표시", "Draft label"],
+  "find.back": ["주민등록번호는 뒷자리만 가리기", "Cover only the back half of registration numbers"],
+  "find.back.d": ["앞 여섯 자리(생년월일)는 남기고 뒤 일곱 자리만 가립니다.", "The first six digits (the date of birth) stay and the last seven are covered."],
+  "find.words": ["직접 넣는 낱말", "Your own words"],
+  "find.words.ph": ["예: 홍길동, 연봉, 한빛상사", "e.g. Jordan Lee, salary, Northwind"],
+  "find.words.hint": ["쉼표로 나눠 여러 개 넣을 수 있습니다. 이름이나 주소처럼 모양이 정해지지 않은 것은 여기에 넣어야 찾습니다.", "Separate several with commas. Names, addresses and anything else without a fixed shape are only found if you type them here."],
+  "find.go": ["찾기", "Find"],
+  "find.needOne": ["찾을 것을 하나 이상 고르거나 낱말을 넣어 주세요.", "Choose at least one thing to look for, or type a word."],
+  "find.count": ["{kind} {n}곳", "{kind}: {n}"],
+  "find.found": ["찾은 곳: {list}.", "Found: {list}."],
+  "find.none": ["찾은 곳이 없습니다. 그래도 문서를 한 번 훑어보세요. 정해진 모양과 다르게 쓴 번호는 찾지 못합니다.", "Nothing found. Look through the document anyway: numbers written in an unusual way can't be found."],
+  "find.failed": ["글자를 읽지 못했습니다. 다시 시도해 주세요.", "Couldn't read the text. Please try again."],
+  "find.noText": ["{list}쪽에는 글자가 없습니다. 사진이나 스캔이라 아무것도 찾을 수 없으니, 가릴 곳이 있으면 직접 상자를 그리세요.", pl("Page {list} has no text. It's a photo or a scan, so nothing on it can be found. If something there needs covering, draw a box yourself.", "Pages {list} have no text. They're photos or scans, so nothing on them can be found. If something there needs covering, draw a box yourself.")],
+  "find.draw": ["직접 그리기", "Draw a box"],
+  "find.caution": ["정해진 모양과 다르게 쓴 번호는 놓칠 수 있습니다. 상자를 놓은 뒤에도 문서를 한 번 더 훑어보세요.", "Numbers written in an unusual way can be missed. Once the boxes are placed, look over the document again."],
+  "find.all": ["모두 고르기 ({n}곳)", "Select all ({n})"],
+  "find.list": ["찾은 곳", "What was found"],
+  "find.item": ["{page}쪽 · {kind}", "Page {page} · {kind}"],
+  "find.covered": ["이미 가림", "Already covered"],
+  "find.show": ["보기", "Show"],
+  "find.show.aria": ["{page}쪽의 {kind} 보기", "Show the {kind} on page {page}"],
+  "find.again": ["다시 찾기", "Search again"],
+  "find.skip": ["가리지 않고 닫기", "Close without covering"],
+  "find.apply": ["고른 {n}곳 가리기", pl("Cover 1 place", "Cover {n} places")],
+  "find.peek": ["붉은 점선 상자가 찾은 곳입니다. 다 봤으면 목록으로 돌아가서 고르세요.", "The red dashed boxes show what was found. When you're done looking, go back to the list to choose."],
+  "find.backToList": ["목록으로", "Back to the list"],
+  "find.placed": ["{n}곳에 가리기 상자를 놓았습니다. 상자가 번호를 다 덮는지 화면에서 확인하세요.", pl("Placed a cover box. Check on the page that it covers the whole number.", "Placed {n} cover boxes. Check on the page that each one covers the whole number.")],
+  "after.ok": ["저장한 파일을 다시 읽어 봤습니다. 가린 {n}곳은 글자로 남지 않았습니다.", pl("The saved file was read back, and the covered place isn't in it as text.", "The saved file was read back, and the {n} covered places aren't in it as text.")],
+  "after.none": ["저장한 파일을 다시 읽어 봤습니다. 찾는 모양의 번호가 글자로 남아 있지 않습니다.", "The saved file was read back, and none of the numbers checked for are in it as text."],
+  "after.left": ["가린 곳 가운데 {n}곳이 저장한 파일에 아직 글자로 남아 있습니다. 상자를 확인하고 다시 저장하세요.", pl("1 covered place is still in the saved file as text. Check the box and save again.", "{n} covered places are still in the saved file as text. Check the boxes and save again.")],
+  "after.open": ["상자 밖에 번호 모양이 {n}곳 있습니다({list}). 그림 속에 그대로 보이거나 글자로 남았습니다.", pl("1 number isn't under a box ({list}). It still shows in the picture or as text.", "{n} numbers aren't under a box ({list}). They still show in the picture or as text.")],
+  "after.kept": ["목록에서 뺀 {n}곳은 그대로 두었습니다.", pl("The 1 place you left out stays as it was.", "The {n} places you left out stay as they were.")],
+  "after.noText": ["글자가 없는 쪽 {n}쪽은 눈으로 확인하세요.", pl("Check the page without text yourself.", "Check the {n} pages without text yourself.")],
+  "pre.title": ["보내기 전 점검", "Before you send"],
+  "pre.menu": ["보내기 전 점검…", "Before you send…"],
+  "pre.busy": ["살펴보는 중…", "Checking…"],
+  "pre.must": ["꼭 볼 것 {n}개", pl("1 thing to look at", "{n} things to look at")],
+  "pre.clean": ["점검할 것이 없습니다", "Nothing to check"],
+  "pre.ref": ["참고", "For reference"],
+  "pre.scope": ["빠뜨리기 쉬운 것만 살펴봅니다. 계약 내용, 회사 이름, 서명할 권한은 직접 확인하세요. 이 목록 때문에 저장이 막히지는 않습니다.", "This catches easy-to-miss things. Check the terms, company names and who may sign yourself. Nothing here stops you from saving."],
+  "pre.pii.h": ["가리지 않은 개인정보 모양 {n}곳", pl("1 piece of personal data not covered", "{n} pieces of personal data not covered")],
+  "pre.pii.p": ["{list}. {pages}쪽에 있습니다.", "{list}. Page {pages}."],
+  "pre.pii.fix": ["확인하고 가리기", "Review and cover"],
+  "pre.hid.h": ["숨은 글자 {n}곳", pl("Hidden text in 1 place", "Hidden text in {n} places")],
+  "pre.hid.p": ["{pages}쪽에 사람 눈에 보이지 않는 글자가 있습니다. 무슨 내용인지 보고, 필요하면 글자 없는 사본으로 저장하세요.", "Page {pages} has text people can't see. Look at what it says, and save a text-free copy if you need to."],
+  "pre.fields.h": ["채우지 않은 칸 {n}개", pl("1 field left empty", "{n} fields left empty")],
+  "pre.fields.p": ["{list}. 비워 두면 빈칸으로 저장됩니다.", "{list}. Anything left empty is saved blank."],
+  "pre.fields.fix": ["채우기", "Fill in"],
+  "pre.slots.h": ["서명 받을 칸 {n}개", pl("1 box to sign", "{n} boxes to sign")],
+  "pre.slots.p": ["서명 칸, 체크 칸, 사진 칸은 이 파일에 들어가지 않습니다. 서명을 받으려면 서명 받기 모드를 쓰세요.", "Signature, check and photo boxes aren't saved in this file. To collect signatures, use Sign here mode."],
+  "pre.look": ["보기", "Show"],
+  "pre.gan.h": ["간인이 일부 쪽 사이에만 있습니다", "The seal across pages misses some page breaks"],
+  "pre.gan.p": ["{list}쪽 사이에는 간인이 없습니다. 쪽을 더하거나 옮겼다면 간인을 다시 찍으세요.", "No seal between pages {list}. If you added or moved pages, stamp it again."],
+  "pre.covers.h": ["가리기 상자 {n}개", pl("1 cover box", "{n} cover boxes")],
+  "pre.covers.p": ["{list}쪽은 그림으로 바뀌고 상자 아래 내용은 파일에서 지워집니다. 그 쪽은 글자 검색도 화면 낭독기도 쓸 수 없습니다.", "Page {list} is saved as a picture, so what's under a box is removed from the file. Those pages can't be searched or read by a screen reader."],
+  "pre.scan.h": ["스캔 아래 깔린 글자", "Text behind a scan"],
+  "pre.scan.p": ["{pages}쪽에는 스캔 앱이 검색용으로 깔아 둔 보이지 않는 글자가 있습니다. 보이는 내용과 같은지 확인하세요.", "Page {pages} carries invisible text a scanner app adds for searching. Check that it matches what you see."],
+  "pre.notext.h": ["글자가 없는 쪽 {n}쪽", pl("1 page without text", "{n} pages without text")],
+  "pre.notext.p": ["{list}쪽은 사진이나 스캔이라 번호를 찾지 못했습니다. 가릴 곳이 없는지 눈으로 확인하세요.", "Page {list} is a photo or a scan, so no numbers could be found there. Check it yourself."],
+  "pre.annots.h": ["다른 프로그램이 남긴 메모나 표시 {n}개", pl("1 comment or mark from another program", "{n} comments or marks from another program")],
+  "pre.annots.p": ["{pages}쪽에 있고 저장한 파일에도 그대로 남습니다.", "On page {pages}. They stay in the saved file."],
+  "pre.annots.q": ["내용: ‘{text}’", "It says: “{text}”"],
+  "pre.draft.h": ["‘{word}’ 같은 낱말", "Words like “{word}”"],
+  "pre.draft.p": ["{pages}쪽에 {n}곳 있습니다. 초안이나 내부용이라는 표시라면 지우고 보내세요.", pl("Once, on page {pages}. If it marks a draft or an internal copy, take it out before sending.", "{n} times, on page {pages}. If they mark a draft or an internal copy, take them out before sending.")],
+  "pre.acro.h": ["PDF 안의 빈 입력 칸 {n}개", pl("1 empty field in the PDF", "{n} empty fields in the PDF")],
+  "pre.acro.p": ["상대가 채울 칸일 수 있습니다. 그렇다면 그대로 보내세요.", "They may be for the other party to fill in. If so, leave them."],
+  "pre.acro.sig": ["빈 서명 칸이 있습니다. 상대가 채울 서명 칸이라면 그대로 보내세요.", "There's an empty signature field. If it's for the other party, leave it."],
+  "pre.info.h": ["파일 정보", "File details"],
+  "pre.info.title": ["제목", "title"], "pre.info.author": ["작성자", "author"], "pre.info.subject": ["주제", "subject"],
+  "pre.info.keywords": ["키워드", "keywords"], "pre.info.creator": ["만든 프로그램", "made with"], "pre.info.producer": ["PDF 변환 프로그램", "PDF producer"],
+  "pre.info.has": ["들어 있는 정보: {list}.", "The file says: {list}."],
+  "pre.info.xmp": ["다른 프로그램이 남긴 추가 정보(XMP)도 있습니다.", "It also carries extra details (XMP) from another program."],
+  "pre.info.none": ["제목이나 작성자 같은 파일 정보가 없습니다.", "No title, author or other file details."],
+  "pre.info.fresh": ["가린 쪽이 있거나 일부 쪽만 저장해서 파일을 새로 만들기 때문에, 원래 파일의 제목이나 작성자 정보는 들어가지 않습니다.", "The file is rebuilt because a page is covered or only some pages are saved, so the original's title, author and other details don't go into it."],
+  "pre.info.ai": ["AI 사용 거부 표시를 넣습니다.", "The No AI notice is added."],
+  "pre.info.clear": ["문서 정보 지우고 저장", "Remove the file details when saving"],
+  "pre.seal.on": ["봉인해서 저장합니다", "It will be sealed"],
+  "pre.seal.on.p": ["누가 나중에 고치면 받는 사람이 봉인 확인으로 알 수 있습니다.", "If anyone edits it later, the recipient can tell with Verify seal."],
+  "pre.seal.off": ["봉인하지 않고 저장합니다", "It won't be sealed"],
+  "pre.seal.off.p": ["봉인하면 보낸 뒤에 누가 고쳤을 때 티가 납니다.", "Sealing makes any later edit show."],
+  "pre.seal.fix": ["봉인하기", "Seal it"],
+  "pre.back.toast": ["다 봤으면 저장 창으로 돌아가세요.", "When you're done, go back to the save window."],
+  "pre.back": ["저장 창으로", "Back to saving"],
+  "kit.title": ["제출용 사본 만들기", "Make a copy for one use"],
+  "kit.menu": ["제출용 사본 만들기…", "Make a copy for one use…"],
+  "kit.entry": ["제출용 사본 만들기", "Make a copy for one use"],
+  "kit.entry.p": ["신분증이나 통장 사본에서 번호를 가리고, 받는 곳과 날짜가 적힌 무늬를 넣어요.", "Cover the numbers on an ID or bank-book copy and add a pattern that says who it's for and when."],
+  "kit.intro": ["어떤 사본인가요? 고른 종류에 맞춰 가릴 곳을 대략 잡아 드립니다.", "What kind of copy is it? Boxes are suggested roughly for that kind."],
+  "kit.kind": ["사본 종류", "Kind of copy"],
+  "kit.k.id": ["신분증", "ID card"], "kit.k.id.d": ["주민등록번호 뒷자리를 가립니다", "Covers the back half of the registration number"], "kit.k.id.file": ["신분증", "ID"],
+  "kit.k.license": ["운전면허증", "Driver's license"], "kit.k.license.d": ["주민등록번호 뒷자리를 가립니다", "Covers the back half of the registration number"], "kit.k.license.file": ["운전면허증", "license"],
+  "kit.k.bank": ["통장 사본", "Bank book"], "kit.k.bank.d": ["잔액과 거래 내역을 가리고 계좌번호는 남깁니다", "Covers the balance and transactions and keeps the account number"], "kit.k.bank.file": ["통장", "bank book"],
+  "kit.k.biz": ["사업자등록증", "Business registration"], "kit.k.biz.d": ["대표자 주민등록번호가 있으면 뒷자리를 가립니다", "Covers the back half of the owner's registration number, if it's there"], "kit.k.biz.file": ["사업자등록증", "business registration"],
+  "kit.k.other": ["그 밖의 서류", "Something else"], "kit.k.other.d": ["가릴 곳은 직접 정합니다", "You decide what to cover"], "kit.k.other.file": ["서류", "document"],
+  "kit.change": ["바꾸기", "Change"],
+  "kit.to": ["받는 곳", "Who receives it"],
+  "kit.to.ph": ["예: 한빛은행", "e.g. Northwind Bank"],
+  "kit.to.hint": ["여러 곳에 낸다면 한 줄에 한 곳씩 적으세요. 받는 곳마다 따로 만들 수 있습니다.", "If it goes to several places, put one per line. You can make a separate file for each."],
+  "kit.to.need": ["받는 곳을 한 곳 이상 적어 주세요.", "Enter at least one recipient."],
+  "kit.to.who": ["받는 곳", "recipient"],
+  "kit.field": ["받는 곳", "recipient"],
+  "kit.wm": ["모든 쪽에 들어갈 무늬", "Pattern on every page"],
+  "kit.wm.note": ["이 문구는 표시입니다. 받는 곳이 사본을 다른 데 쓰는 것까지 막지는 못합니다.", "This line is a notice. It can't stop the recipient from using the copy elsewhere."],
+  "kit.wm.name": ["제출용 무늬", "For one use pattern"],
+  "kit.src": ["사본으로 만들 것", "What to copy"],
+  "kit.src.photos": ["사진 고르기…", "Choose photos…"],
+  "kit.src.pdf": ["PDF 고르기…", "Choose a PDF…"],
+  "kit.src.open": ["지금 연 문서로", "Use the open document"],
+  "kit.src.hint": ["앞면과 뒷면이 있으면 사진 두 장을 함께 고르세요. 사진 한 장이 A4 한 쪽이 됩니다.", "If there's a front and a back, choose both photos. Each photo becomes one A4 page."],
+  "kit.back": ["뒤로", "Back"],
+  "kit.busy": ["사본을 만드는 중…", "Making the copy…"],
+  "kit.docName": ["{kind} 사본", "{kind} copy"],
+  "kit.placed": ["제출용 무늬를 모든 쪽에 넣었습니다. 가릴 번호는 찾지 못했으니, 가릴 곳이 있으면 직접 상자를 그리세요.", "The pattern is on every page. No numbers were found to cover. If something needs covering, draw a box."],
+  "kit.placed.rough": ["상자 위치는 대략입니다. 가려야 할 곳을 다 덮었는지 꼭 확인하고 필요하면 옮기거나 더 그리세요.", "The box is only a rough guess. Check that it covers everything, and move it or draw more if needed."],
+  "kit.placed.noText": ["사진에는 글자가 없어서 번호를 찾을 수 없습니다. 가릴 곳에 직접 상자를 그리세요.", "The photo has no text, so numbers can't be found. Draw a box over what needs covering."],
+  "kit.file": ["{to}_{kind}_사본_{date}", "{to}_{kind}_copy_{date}"],
+  "kit.save": ["점검하고 저장", "Check and save"],
+  "kit.many": ["받는 곳마다 만들기 ({n})", "One for each recipient ({n})"],
+  "kit.many.short": ["받는 곳마다 만들기", "One for each recipient"],
+  "kit.bar.b": ["제출용 사본 · {kind}", "Copy for one use · {kind}"],
+  "kit.bar.rough": ["상자 위치는 대략입니다. 가려야 할 곳이 다 덮였는지 꼭 확인하세요.", "Box positions are rough. Make sure everything that needs covering is covered."],
+  "ex.bankcopy.h": ["통장 사본, 받는 곳마다 따로 만들고 잔액은 가려요", "Make a bank-book copy for each place that asks, with the balance covered"],
+  "ex.bankcopy.p": ["잔액을 가리고 받는 곳 이름이 들어간 제출용 무늬를 넣어 한 곳에 한 파일씩 만들어요.", "The balance is covered, and each place gets its own file with its name in the pattern."],
+  "ex.bankcopy.use": ["제출용 사본 · 신분증이나 사업자등록증 사본에도 써요", "Copy for one use · also for ID cards and business registrations"],
+  "ex.bankcopy.toast": ["받는 곳 세 곳이 적혀 있습니다. 받는 곳마다 만들기를 누르면 무늬 속 이름만 바뀐 파일이 한 곳에 하나씩 생깁니다.", "Three recipients are filled in. One for each recipient makes a file per place, with that place's name in the pattern."],
+  "ex.dsr.h": ["고객이 요청한 상담 기록, 다른 손님의 번호와 메일은 찾아서 가려요", "Find and cover other customers' numbers and emails before sending a record"],
+  "ex.dsr.p": ["전화번호와 메일 주소를 찾아 하나씩 확인하고 요청한 분 것은 남겨요.", "Phone numbers and emails are found for you to check one by one, and the requester's own stay."],
+  "ex.dsr.use": ["찾아서 가리기 · 계약서나 거래 내역에서 번호를 지울 때도 써요", "Find and cover · also for numbers in contracts and statements"],
+  "ex.dsr.toast": ["찾아서 가리기로 전화번호와 메일 주소를 찾아보세요. 요청한 분의 연락처는 목록에서 빼면 그대로 남습니다.", "Use Find and cover to look for phone numbers and emails. Leave the requester's own out of the list and they stay."],
+  "ex.payslip.h": ["급여명세서 묶음에서 주민번호 뒷자리를 가리고 한 사람씩 나눠요", "Cover ID numbers in a payslip batch and split it into one file per person"],
+  "ex.payslip.p": ["주민번호 뒷자리만 찾아서 가리고 쪽마다 따로 저장해요.", "Finds and covers only the back half of each ID number, then saves each page on its own."],
+  "ex.payslip.use": ["뒷자리만 가리기 · 재직증명서나 원천징수영수증에도 써요", "Back half only · also for employment certificates and tax slips"],
+  "ex.payslip.toast": ["찾아서 가리기에서 주민등록번호를 뒷자리만 가려 보세요. 한 사람씩 나누려면 저장할 때 저장할 쪽에 쪽 번호를 적으면 됩니다.", "Try Find and cover on registration numbers, back half only. To split it per person, type a page number in Pages to save when you save."],
+  "ex.presend.h": ["보내기 전에 빈 칸과 남은 메모와 파일 정보를 한 번에 확인해요", "Before sending, catch empty fields, leftover comments and file details at once"],
+  "ex.presend.p": ["채우지 않은 칸, 다른 프로그램의 메모, 제목에 남은 이전 파일 이름을 저장 창에서 보여 줘요.", "An empty field, another program's comment and an old file name in the title all show up in the save window."],
+  "ex.presend.use": ["보내기 전 점검 · 견적서나 지원 서류를 낼 때도 써요", "Before you send · also for quotes and applications"],
+  "ex.presend.toast": ["저장 창의 보내기 전 점검을 열어 보세요. 빈 칸, 메모, 파일 제목에 남은 이전 거래처 이름이 보입니다.", "Open Before you send in the save window. It shows the empty field, the comment and the old client's name left in the file's title."],
+
   // Android app (docs/design/android.md): a key + "@a" replaces the key there
   "os.fmAndroid": ["파일 앱", "Files"],
   "os.device": ["기기", "device"],
@@ -3155,6 +3399,7 @@ function renderHome() {
       acts));
   }
   renderPermBanner(); renderStoreInfo(); renderSealInfo(); renderFormsSide(); renderAboutSide(); syncSandboxUi(); syncLibrary(); syncDocTitle(); syncStatus(); renderExamples(); // renderFormsSide: 1.3 forms
+  if (window.__pdfeSend) renderKitEntry(); // 1.4 before sending
 }
 function removeRecord(id) {
   const i = S.docs.findIndex((d) => d.id === id); if (i < 0) return;
@@ -3319,10 +3564,12 @@ function closeMenu(restore = true) {
 function moreItems() {
   const items = [];
   if (S.view === "home") items.push({ label: t("lib.items"), icon: "pen", fn: () => openSheet("home") },
-    { label: t("form.list"), iconNode: svgIcon(FICONS.form), fn: () => { openSheet("home"); requestAnimationFrame(() => $("#forms-side")?.scrollIntoView({ block: "start" })); } }); // 1.3 forms
+    { label: t("form.list"), iconNode: svgIcon(FICONS.form), fn: () => { openSheet("home"); requestAnimationFrame(() => $("#forms-side")?.scrollIntoView({ block: "start" })); } }, // 1.3 forms
+    { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }); // 1.4 copy for one use
   else {
     items.push({ label: t("open.new"), icon: "folder", fn: choosePdf }, { sep: true },
       { label: t("pages.m.open"), icon: "pages", fn: openPagesDlg }, { label: t("cover.btn"), iconNode: svgIcon(PICONS.cover), fn: () => startCover() }, { sep: true },
+      ...sendMenuItems(), { sep: true }, // 1.4 before sending
       ...formMenuItems(), { sep: true }, // 1.3 stamps, forms, make many
       { label: t("ed.zoomIn"), icon: "zoomIn", fn: COMMANDS.zoomIn, keepFocus: true }, { label: t("ed.zoomOut"), icon: "zoomOut", fn: COMMANDS.zoomOut, keepFocus: true },
       { label: t("ed.fitW"), icon: "fitW", fn: COMMANDS.fitWidth }, { label: t("ed.fitP"), icon: "fitP", fn: COMMANDS.fitPage }, { label: t("ed.actual"), icon: "actual", fn: COMMANDS.actual });
@@ -3586,6 +3833,7 @@ async function openPdfBytes(bytes, name, { sample = false, sampleLang = null, ex
   showEditor();
   layoutPages(); syncOverlays(); syncInspector(); syncUndo();
   scheduleHiddenScan(bytes, { sample }); // 1.3 seal: hidden text check, a gentle notice only when something is found
+  if (window.__pdfeSend) syncKitBar(); // 1.4 copy for one use: its bar only on its document
   if (!keep) scheduleFormMatch({ sample }); // 1.3 forms: offer a saved form for the same document
   return true;
 }
@@ -3784,6 +4032,7 @@ function syncOverlays(positionsOnly = false) {
     }
     $("#btn-export").disabled = !S.doc; $("#bb-save").disabled = !S.doc || saving;
   }
+  if (window.__pdfeSend) syncFindMarks(); // 1.4 find and cover: the proposed boxes
 }
 function select(id) { if (S.sel === id) return; S.sel = id; syncOverlays(); syncInspector(); }
 // "Signature ‘Jordan Lee’, page 2": what a screen reader says for a placed item
@@ -4395,7 +4644,8 @@ async function getDownloads() {
 // cover box, and every page of a text-free copy, are rebuilt as pictures (rebuildForSave); then items go on top.
 // ai (1.3 seal): the No AI notice, added last so it lands on whatever pages the file ends up with.
 // src (1.3 make many): { bytes, pages, overlays, pdf, fields } of another document or another row; the open one when null.
-async function buildPdf({ pages: only = null, textFree = false, ai = null, src = null } = {}) {
+// clearInfo (1.4 before you send): the file's title, author and the like (and the source's XMP) left out.
+async function buildPdf({ pages: only = null, textFree = false, ai = null, src = null, clearInfo = false } = {}) {
   const { PDFDocument, degrees } = window.PDFLib;
   const D = src || { bytes: S.doc.bytes, pages: S.pages, overlays: S.overlays, pdf: S.doc.pdf, fields: S.fields };
   const keep = only || D.pages.map((p) => p.i), asPicture = picturePages(textFree, D);
@@ -4438,6 +4688,7 @@ async function buildPdf({ pages: only = null, textFree = false, ai = null, src =
       width: o.w, height: o.h, rotate: degrees((theta * 180) / Math.PI), opacity: o.opacity,
     });
   }
+  if (clearInfo) clearDocInfo(out); // 1.4 before you send: before the No AI notice, which writes a packet of its own
   // 1.3 seal: No AI notice hook (XMP reservation in /Metadata, optional visible line on every page), last step before writing
   if (ai?.notice) await addAiNotice(out, ai, D.pdf);
   return out.save({ useObjectStreams: true });
@@ -4490,13 +4741,14 @@ function renderSaveSeal() {
 }
 async function openSaveDialog(opts = {}) {
   if (!S.doc || S.view !== "editor") return;
-  const { range = null, textFree = false } = opts instanceof Event ? {} : opts || {};
-  if (!S.overlays.length && !pagesEdited() && range == null && !textFree) { toast(t("save.nothing"), { actions: [{ label: t("save.nothing.tf"), fn: () => openSaveDialog({ textFree: true }) }] }); return; }
+  // check, name (1.4 before you send): open with the check list unfolded (the menu's "Before you send…"), a file name to start from
+  const { range = null, textFree = false, check = false, name = null } = opts instanceof Event ? {} : opts || {};
+  if (!S.overlays.length && !pagesEdited() && range == null && !textFree && !check) { toast(t("save.nothing"), { actions: [{ label: t("save.nothing.tf"), fn: () => openSaveDialog({ textFree: true }) }] }); return; }
   stopCoverDraw();
   const some = range != null ? parseRange(range, S.pages.length) : null;
   // a copy of some pages, or a text-free copy, is named apart from the document's own saved file
   saveState.names = { plain: some ? stem(S.doc.name) + t("save.rangeSuffix", { r: rangeLabel(some) }) : S.rec?.export?.name ? stem(S.rec.export.name) : stem(S.doc.name) + t("save.suffix"), tf: stem(S.doc.name) + t("save.tfSuffix") };
-  $("#save-name").value = textFree ? saveState.names.tf : saveState.names.plain;
+  $("#save-name").value = name || (textFree ? saveState.names.tf : saveState.names.plain);
   $("#save-range").value = range || ""; $("#save-textfree").checked = !!textFree; $("#save-more").open = range != null || !!textFree;
   syncSaveExtras();
   saveState.dir = !S.fs ? null : OS.android && S.prefs.lastDir.saveTree ? S.prefs.lastDir.saveTree : S.rec?.export?.path ? dirname(S.rec.export.path) : S.rec?.source?.path ? dirname(S.rec.source.path) : S.prefs.lastDir.save || "~/Downloads";
@@ -4510,8 +4762,10 @@ async function openSaveDialog(opts = {}) {
   exampleSaveDefaults(); // 1.3 examples: the No AI example starts with the notice on
   syncSaveFields(); syncSaveMoreOn(); // 1.3 stamps, forms: fields to fill, what's on under "More options"
   syncSaveSlots(); // 1.3 sign here mode: slots aren't in the file
+  syncSaveCheck({ open: check }); // 1.4 before you send: read in the background, shown when ready
   $("#dlg-save").showModal();
-  const inp = range != null ? $("#save-range") : $("#save-name"); inp.focus(); inp.select();
+  if (check) { $("#save-check").scrollIntoView({ block: "start" }); $("#save-check > summary").focus(); }
+  else { const inp = range != null ? $("#save-range") : $("#save-name"); inp.focus(); inp.select(); }
   checkSaveTarget();
 }
 $("#save-name").addEventListener("input", checkSaveTargetSoon);
@@ -4544,16 +4798,16 @@ $("#save-form").addEventListener("submit", async (e) => {
   const fileName = name + ".pdf";
   if (S.fs) { S.prefs.openAfterSave = $("#save-open").checked; persistPrefs(); }
   $("#dlg-save").close();
-  await performSave(fileName, saveState.dir, S.fs && $("#save-open").checked, { seal, pages, textFree, ai: saveAiChoice() }); // 1.3 seal: ai
+  await performSave(fileName, saveState.dir, S.fs && $("#save-open").checked, { seal, pages, textFree, ai: saveAiChoice(), clearInfo: PRE.clearInfo }); // 1.3 seal: ai; 1.4: clearInfo
 });
 let saving = false;
-async function performSave(fileName, dir, openAfter, { seal = false, pages = null, textFree = false, ai = null } = {}) {
+async function performSave(fileName, dir, openAfter, { seal = false, pages = null, textFree = false, ai = null, clearInfo = false } = {}) {
   if (saving) return; saving = true;
   const btn = $("#btn-export"); const label = [...btn.childNodes];
   btn.disabled = true; btn.replaceChildren(el("span", { class: "spinner" }), el("span", { text: t(seal ? "save.sealing" : "save.saving") }));
   const bb = $("#bb-save"), bbLabel = [...bb.childNodes]; bb.disabled = true; bb.replaceChildren(el("span", { class: "spinner" }), el("span", { text: t(seal ? "save.sealing" : "save.saving") }));
   try {
-    let bytes = await buildPdf({ pages, textFree, ai }), sealed = null;
+    let bytes = await buildPdf({ pages, textFree, ai, clearInfo }), sealed = null;
     // seal the finished bytes; if that fails nothing is written
     if (seal) {
       try { bytes = new Uint8Array(await S.seal.sign(bytes, { lang: LANG, reason: t("seal.reason") })); }
@@ -4589,6 +4843,7 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
     }
     // 1.3 seal: log hook (사용 기록): sealed saves, and saves using an item marked "log every use"; never blocks the save
     logSave({ fileName, path: savedPath, bytes, sealed });
+    afterSaveCheck(bytes, fileName, { keep: pages }); // 1.4 find and cover, copy for one use: the file read back (a toast; never blocks)
     if (S.rec && (pages || textFree)) { // some pages, or a text-free copy (1.3): listed among the saved files, not "the" saved file of this work
       S.rec.exportLog = [...(S.rec.exportLog || []), { name: fileName, path: savedPath, at: Date.now(), ...(pages ? { part: true } : {}), ...(textFree ? { textFree: true } : {}), ...(sealed ? { sealed: true } : {}) }].slice(-20);
       persistDocs();
@@ -7779,11 +8034,203 @@ Object.assign(EXAMPLES, {
     },
   },
 });
+/* 1.4 examples (product-plan.md section 6): a bank-book copy per recipient, a customer's record with other customers'
+   contacts, a payslip batch, and a quote with things left over before sending. Made-up people, companies and numbers;
+   the bank book carries "견본 SAMPLE". textAt: real text at an anchor (what find looks for); annots: a sticky note an
+   other program left; info: the file's title and author as another program wrote them. */
+// a passbook's first spread photographed on a desk: the bank and the account on the left, the last lines of the
+// ledger on the right; the balance column is the anchor a cover box goes over
+function bankbookPic(lang) {
+  const ko = lang === "ko", W = 1400, H = 940, c = canvasOf(W, H), g = c.getContext("2d");
+  g.fillStyle = "#d6cfc1"; g.fillRect(0, 0, W, H); grain(g, W, H, 3000, 0.07, rndOf(17));
+  const bx = 60, by = 70, bw = W - 120, bh = H - 140, mid = bx + bw / 2, anchors = {};
+  g.save(); g.shadowColor = "rgba(0,0,0,.25)"; g.shadowBlur = 20; g.shadowOffsetY = 6; g.fillStyle = "#f8f6ef"; g.fillRect(bx, by, bw, bh); g.restore();
+  const fold = g.createLinearGradient(mid - 40, 0, mid + 40, 0); fold.addColorStop(0, "rgba(0,0,0,0)"); fold.addColorStop(0.5, "rgba(0,0,0,.13)"); fold.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = fold; g.fillRect(mid - 40, by, 80, bh);
+  g.fillStyle = "#1f6b5a"; g.fillRect(bx, by, bw / 2, 90);
+  picText(g, ko ? "한빛은행" : "Northwind Bank", bx + 36, by + 60, { wt: 700, px: 40, color: "#fff" });
+  picText(g, ko ? "견본 SAMPLE" : "SAMPLE 견본", mid - 30, by + 58, { wt: 600, px: 22, color: "#d7ece5", al: "right" });
+  let y = by + 170; const L = bx + 40;
+  picText(g, ko ? "보통예금 통장" : "Savings passbook", L, y, { wt: 700, px: 36 }); y += 74;
+  const info = ko ? [["예금주", "홍길동"], ["계좌번호", "110-000-123456"], ["개설일", "2024. 3. 15."], ["지점", "새솔지점"]]
+    : [["Name", "Jordan Lee"], ["Account", "0000 1234 5678"], ["Opened", "Mar 15, 2024"], ["Branch", "Springfield"]];
+  for (const [k, v] of info) { picText(g, k, L, y, { px: 24, color: "#5b6676" }); picText(g, v, L + 180, y, { wt: 600, px: 30 }); y += 64; }
+  // the ledger: date, what, out, in, balance
+  const cols = ko ? ["날짜", "내용", "출금", "입금", "잔액"] : ["Date", "Details", "Out", "In", "Balance"], ws = [92, 150, 110, 120, 128];
+  const rows = ko ? [["11.03", "급여", "", "1,850,000", "2,431,200"], ["11.05", "월세", "650,000", "", "1,781,200"], ["11.12", "카드대금", "412,300", "", "1,368,900"], ["11.20", "이체", "100,000", "", "1,268,900"]]
+    : [["11/03", "Salary", "", "1,850.00", "2,431.20"], ["11/05", "Rent", "650.00", "", "1,781.20"], ["11/12", "Card", "412.30", "", "1,368.90"], ["11/20", "Transfer", "100.00", "", "1,268.90"]];
+  const x0 = mid + 34, top = by + 120, rh = 62;
+  picText(g, ko ? "거래 내역" : "Transactions", x0, by + 80, { wt: 700, px: 28 });
+  g.strokeStyle = "#9aa3ad"; g.lineWidth = 1.5;
+  let x = x0;
+  cols.forEach((h, i) => { picText(g, h, x + (i >= 2 ? ws[i] - 10 : 6), top + 40, { wt: 600, px: 21, color: "#5b6676", al: i >= 2 ? "right" : "left" }); x += ws[i]; });
+  g.beginPath(); g.moveTo(x0, top + 58); g.lineTo(x0 + ws.reduce((a, b) => a + b, 0), top + 58); g.stroke();
+  rows.forEach((r, j) => {
+    let xx = x0; const yy = top + 58 + (j + 1) * rh - 20;
+    r.forEach((v, i) => { if (v) picText(g, v, xx + (i >= 2 ? ws[i] - 10 : 6), yy, { px: 23, al: i >= 2 ? "right" : "left", color: "#2b2f38" }); xx += ws[i]; });
+    g.strokeStyle = "#d3d7dc"; g.beginPath(); g.moveTo(x0, top + 58 + (j + 1) * rh); g.lineTo(xx, top + 58 + (j + 1) * rh); g.stroke();
+  });
+  const balX = x0 + ws.slice(0, 4).reduce((a, b) => a + b, 0);
+  anchors.balance = { x: balX - 6, y: top + 62, w: ws[4] + 12, h: rows.length * rh + 2 };
+  g.save(); g.translate(W / 2, H / 2 + 40); g.rotate(-0.2); g.globalAlpha = 0.18;
+  picText(g, "견본 SAMPLE", 0, 40, { wt: 800, px: 150, color: INK_RED, al: "center" }); g.restore();
+  vignette(g, W, H, 0.2);
+  return { c, anchors };
+}
+// three people, one payslip page each (Korean residents in Korean, foreign residents in English)
+const PAYSLIPS = {
+  ko: [["강하은", "900315-2000011", "디자인팀", "2026-0118", "3,200,000", "3,400,000", "312,450", "3,087,550"],
+    ["이서준", "880702-1000022", "영업팀", "2026-0121", "2,900,000", "3,100,000", "281,300", "2,818,700"],
+    ["박지우", "950911-2000033", "총무팀", "2026-0127", "2,600,000", "2,800,000", "249,860", "2,550,140"]],
+  en: [["Avery Kim", "900315-6000011", "Design", "2026-0118", "3,200,000", "3,400,000", "312,450", "3,087,550"],
+    ["Sam Rivera", "880702-5000022", "Sales", "2026-0121", "2,900,000", "3,100,000", "281,300", "2,818,700"],
+    ["Taylor Chen", "950911-6000033", "Office", "2026-0127", "2,600,000", "2,800,000", "249,860", "2,550,140"]],
+};
+const payslipPage = (lang, [name, , team, no, base, gross, ded, net], i) => (lang === "ko" ? [
+  { title: "2026년 11월 급여명세서" }, { sub: "새솔디자인 · 지급일 2026-11-25" },
+  { table: [["성명", name], ["주민등록번호", { t: "", id: `rrn${i}` }], ["소속", team], ["사원번호", no]], cols: [0.26, 0.74] },
+  { h: "지급 내역" }, { table: [["항목", { t: "금액", al: "r" }], ["기본급", { t: base, al: "r" }], ["식대", { t: "200,000", al: "r" }], [{ t: "지급 합계", b: true }, { t: gross, al: "r", b: true }]], cols: [0.5, 0.5], head: true, lab: false },
+  { h: "공제 내역" }, { table: [["국민연금, 건강보험, 고용보험, 소득세", { t: ded, al: "r" }], [{ t: "실지급액", b: true }, { t: net, al: "r", b: true }]], cols: [0.5, 0.5], lab: false },
+  { p: "이 명세서는 본인에게만 드립니다. 궁금한 점은 총무팀에 물어 주세요." },
+] : [
+  { title: "Payslip, November 2026" }, { sub: "Maple Studio · Paid on 2026-11-25" },
+  { table: [["Name", name], ["Residence card no.", { t: "", id: `rrn${i}` }], ["Team", team], ["Employee no.", no]], cols: [0.3, 0.7] },
+  { h: "Pay" }, { table: [["Item", { t: "Amount (KRW)", al: "r" }], ["Base pay", { t: base, al: "r" }], ["Meal allowance", { t: "200,000", al: "r" }], [{ t: "Gross pay", b: true }, { t: gross, al: "r", b: true }]], cols: [0.5, 0.5], head: true, lab: false },
+  { h: "Deductions" }, { table: [["Pension, health, employment insurance, income tax", { t: ded, al: "r" }], [{ t: "Net pay", b: true }, { t: net, al: "r", b: true }]], cols: [0.5, 0.5], lab: false },
+  { p: "This payslip is for you only. Ask the office if anything is unclear." },
+]);
+Object.assign(EXAMPLES, {
+  bankcopy: {
+    ko: {
+      file: "예시_통장사본_받는곳마다.pdf", title: "예시 · 받는 곳마다 따로 만드는 통장 사본",
+      assets: { wm: { t: "tpl", name: "제출용 무늬", tpl: { look: "wm", text: "제출용: {받는 곳}, {날짜}, 다른 용도 사용 금지", font: "sans", color: "#4d4d4d" } } },
+      pages: [{ pics: [bankbookPic], per: 1 }], folio: false, fields: { "받는 곳": "한빛카페" },
+      place: [{ a: "wm", wm: true, pages: "all" }, { cover: "black", at: "balance", sel: true }],
+      many: { rows: [["받는 곳"], ["한빛카페"], ["새솔베이커리"], ["북두서점"]], pattern: "{받는 곳}_통장_사본_{날짜}" },
+      kit: ["bank", ["한빛카페", "새솔베이커리", "북두서점"]],
+    },
+    en: {
+      file: "Example_Bank_book_copy_per_recipient.pdf", title: "Example · A bank-book copy for each place",
+      assets: { wm: { t: "tpl", name: "For one use pattern", tpl: { look: "wm", text: "For {recipient} only, {date}, not for any other use", font: "sans", color: "#4d4d4d" } } },
+      pages: [{ pics: [bankbookPic], per: 1 }], folio: false, fields: { recipient: "Northwind Cafe" },
+      place: [{ a: "wm", wm: true, pages: "all" }, { cover: "black", at: "balance", sel: true }],
+      many: { rows: [["recipient"], ["Northwind Cafe"], ["Maple Bakery"], ["Brightline Books"]], pattern: "{recipient}_bank book_copy_{date}" },
+      kit: ["bank", ["Northwind Cafe", "Maple Bakery", "Brightline Books"]],
+    },
+  },
+  dsr: {
+    ko: {
+      file: "예시_상담기록_열람요청.pdf", title: "예시 · 고객이 요청한 상담 기록",
+      assets: {},
+      pages: [[
+        { title: "상담 기록 사본" }, { sub: "새솔쇼핑 고객센터가 고객의 열람 요청에 따라 보내 드리는 기록입니다." },
+        { table: [["요청한 분", "김하늘 (고객번호 C-20418)"], ["연락처", { t: "", id: "own_tel" }], ["이메일", { t: "", id: "own_mail" }], ["기간", "2026년 10월 1일부터 11월 20일까지"]], cols: [0.22, 0.78] },
+        { h: "상담 내역" },
+        { table: [["날짜", "상담 내용", "함께 적힌 연락처"], ["10. 3.", "배송지 변경 요청", { t: "", id: "c1" }], ["10. 9.", "이웃 고객의 상자와 바뀌어 배송됨", { t: "", id: "c2" }],
+          ["10. 9.", "바뀐 상자를 받은 고객이 연락함", { t: "", id: "c3" }], ["10. 21.", "주문번호 2026-1021-0042 환불 확인", { t: "", id: "c4" }]], cols: [0.13, 0.5, 0.37], head: true },
+      ], [
+        { h: "상담 내역 (이어서)" },
+        { table: [["날짜", "상담 내용", "함께 적힌 연락처"], ["11. 2.", "선물 받는 분에게 배송 알림 요청", { t: "", id: "c5" }], ["11. 14.", "가족 이름으로 한 주문 문의", { t: "", id: "c6" }],
+          ["11. 20.", "기록 열람 요청 접수", { t: "", id: "own2" }]], cols: [0.13, 0.5, 0.37], head: true },
+        { p: "이 기록에는 다른 고객의 연락처가 함께 적혀 있어, 보내기 전에 요청하신 분 것만 남기고 가립니다." },
+        { gap: 30 }, { right: "새솔쇼핑 고객센터 (대표번호 1588-0000)" },
+      ]],
+      textAt: [{ at: "own_tel", text: "010-0000-4821" }, { at: "own_mail", text: "haneul.kim@example.com" }, { at: "c1", text: "010-0000-7733" }, { at: "c2", text: "seojin.park@example.net" },
+        { at: "c3", text: "010-0000-2690" }, { at: "c4", text: "minho.jung@example.org" }, { at: "c5", text: "010-0000-5104" }, { at: "c6", text: "yuna.choi@example.com" }, { at: "own2", text: "haneul.kim@example.com" }],
+      place: [],
+    },
+    en: {
+      file: "Example_Support_record_request.pdf", title: "Example · The record a customer asked for",
+      assets: {},
+      pages: [[
+        { title: "Support record" }, { sub: "Sent by Northwind Shop support in reply to a customer's request for their records." },
+        { table: [["Requested by", "Jordan Lee (customer C-20418)"], ["Phone", { t: "", id: "own_tel" }], ["Email", { t: "", id: "own_mail" }], ["Period", "October 1 to November 20, 2026"]], cols: [0.22, 0.78] },
+        { h: "Contacts" },
+        { table: [["Date", "What happened", "Contact in the notes"], ["Oct 3", "Asked to change the address", { t: "", id: "c1" }], ["Oct 9", "Box swapped with a neighbour's order", { t: "", id: "c2" }],
+          ["Oct 9", "The neighbour called about the box", { t: "", id: "c3" }], ["Oct 21", "Refund for order 2026-1021-0042", { t: "", id: "c4" }]], cols: [0.13, 0.5, 0.37], head: true },
+      ], [
+        { h: "Contacts (continued)" },
+        { table: [["Date", "What happened", "Contact in the notes"], ["Nov 2", "Delivery note to a gift recipient", { t: "", id: "c5" }], ["Nov 14", "Order placed by a family member", { t: "", id: "c6" }],
+          ["Nov 20", "Request for this record", { t: "", id: "own2" }]], cols: [0.13, 0.5, 0.37], head: true },
+        { p: "These notes include other customers' contacts, so only the requester's own are left before this is sent." },
+        { gap: 30 }, { right: "Northwind Shop support" },
+      ]],
+      textAt: [{ at: "own_tel", text: "(555) 010-4821" }, { at: "own_mail", text: "jordan.lee@example.com" }, { at: "c1", text: "(555) 010-7733" }, { at: "c2", text: "casey.morgan@example.net" },
+        { at: "c3", text: "(555) 010-2690" }, { at: "c4", text: "riley.brooks@example.org" }, { at: "c5", text: "(555) 010-5104" }, { at: "c6", text: "morgan.patel@example.com" }, { at: "own2", text: "jordan.lee@example.com" }],
+      place: [],
+    },
+  },
+  payslip: {
+    ko: {
+      file: "예시_급여명세서_11월.pdf", title: "예시 · 11월 급여명세서 묶음", assets: {},
+      pages: PAYSLIPS.ko.map((r, i) => payslipPage("ko", r, i)), textAt: PAYSLIPS.ko.map((r, i) => ({ at: `rrn${i}`, text: r[1] })), place: [],
+    },
+    en: {
+      file: "Example_Payslips_November.pdf", title: "Example · November payslips", assets: {},
+      pages: PAYSLIPS.en.map((r, i) => payslipPage("en", r, i)), textAt: PAYSLIPS.en.map((r, i) => ({ at: `rrn${i}`, text: r[1] })), place: [],
+    },
+  },
+  presend: {
+    ko: {
+      file: "예시_견적서와계약서_북두물산.pdf", title: "예시 · 보내기 전에 확인할 견적서와 계약서",
+      assets: { mgr: { t: "tpl", name: "{담당자} 칸", tpl: { look: "plain", text: "{담당자}", font: "sans", color: INK_BLACK } }, corp: { t: "corp", text: "주식회사새솔디자인", name: "회사 직인" } },
+      pages: [[
+        { title: "견 적 서" }, { right: "견적일 2026년 11월 26일" },
+        { table: [["받는 곳", "북두물산 구매팀 귀하"], ["담당자", { t: "", id: "mgr" }], ["보내는 곳", "주식회사 새솔디자인 (대표 김하늘)"]], cols: [0.22, 0.78] },
+        { table: [["품목", "수량", { t: "단가", al: "r" }, { t: "금액", al: "r" }], ["브랜드 리뉴얼 디자인", "1식", { t: "4,500,000", al: "r" }, { t: "4,500,000", al: "r" }], ["포장 디자인", "3종", { t: "900,000", al: "r" }, { t: "2,700,000", al: "r" }],
+          ["", "", { t: "합계", al: "r", b: true }, { t: "7,200,000", al: "r", b: true }]], cols: [0.4, 0.14, 0.22, 0.24], head: true },
+        { p: "부가가치세는 따로입니다. 이 견적은 보낸 날부터 30일 동안 유효합니다." },
+        { gap: 20 }, { sign: ["보내는 곳", "주식회사 새솔디자인", "corp", "(인)"] },
+      ], [
+        { gap: 110 }, // the title is real text, as a word processor writes it (the check finds "초안" in it)
+        { p: "북두물산(이하 갑)과 주식회사 새솔디자인(이하 을)은 다음과 같이 디자인 용역 계약을 맺는다." },
+        { h: "제1조 (용역 내용)" }, { p: "을은 갑의 브랜드 리뉴얼 디자인과 포장 디자인 세 가지를 만든다." },
+        { h: "제2조 (대금)" }, { p: "갑은 을에게 7,200,000원(부가가치세 별도)을 납품한 날부터 14일 안에 지급한다." },
+        { h: "제3조 (저작권)" }, { p: "대금을 모두 받으면 결과물의 저작재산권은 갑에게 넘어간다." },
+        { gap: 20 }, { sign: ["갑", "북두물산", "s_a", "(인)"] }, { sign: ["을", "주식회사 새솔디자인", "s_b", "(인)"] },
+      ]],
+      place: [{ a: "mgr", at: "mgr", w: 60, h: 7, al: "l", dx: 1, sel: true }, { a: "corp", at: "corpS", w: 20, rot: 356, op: 0.92 }],
+      annots: [{ page: 0, at: "mgr", text: "내부 검토: 단가는 한빛상사 견적 기준이라 다시 확인할 것", author: "김하늘" }],
+      text: [{ page: 1, x: 130, y: 214, size: 46, text: "디자인 용역 계약서 (초안)" }],
+      info: { title: "한빛상사_견적_내부검토용_v3", author: "김하늘", creator: "새솔 문서 편집기" },
+    },
+    en: {
+      file: "Example_Quote_and_contract_Brightline.pdf", title: "Example · A quote and contract to check before sending",
+      assets: { mgr: { t: "tpl", name: "{contact} field", tpl: { look: "plain", text: "{contact}", font: "sans", color: INK_BLACK } }, corp: { t: "office", lines: ["NORTHWIND", "DESIGN", "SPRINGFIELD"], name: "Studio stamp" } },
+      pages: [[
+        { title: "Quote" }, { right: "Date: November 26, 2026" },
+        { table: [["To", "Brightline Trading, Purchasing"], ["Contact", { t: "", id: "mgr" }], ["From", "Northwind Design (Jordan Lee)"]], cols: [0.22, 0.78] },
+        { table: [["Item", "Qty", { t: "Unit", al: "r" }, { t: "Amount", al: "r" }], ["Brand refresh", "1", { t: "$4,500", al: "r" }, { t: "$4,500", al: "r" }], ["Packaging design", "3", { t: "$900", al: "r" }, { t: "$2,700", al: "r" }],
+          ["", "", { t: "Total", al: "r", b: true }, { t: "$7,200", al: "r", b: true }]], cols: [0.4, 0.14, 0.22, 0.24], head: true },
+        { p: "Tax not included. This quote is valid for 30 days from the date above." },
+        { gap: 20 }, { sign: ["From", "Northwind Design", "corp"] },
+      ], [
+        { gap: 110 },
+        { p: "Brightline Trading (the Client) and Northwind Design (the Designer) agree as follows." },
+        { h: "1. Services" }, { p: "The Designer creates a brand refresh and three packaging designs for the Client." },
+        { h: "2. Fees" }, { p: "The Client pays $7,200 plus tax within 14 days of delivery." },
+        { h: "3. Rights" }, { p: "Once paid in full, the Client owns the rights to the final designs." },
+        { gap: 20 }, { sign: ["Client", "Brightline Trading", "s_a"] }, { sign: ["Designer", "Northwind Design", "s_b"] },
+      ]],
+      place: [{ a: "mgr", at: "mgr", w: 60, h: 7, al: "l", dx: 1, sel: true }, { a: "corp", at: "corp", w: 26, rot: 354, op: 0.9 }],
+      annots: [{ page: 0, at: "mgr", text: "Internal: prices are from the Maple Co quote, check again", author: "Jordan Lee" }],
+      text: [{ page: 1, x: 130, y: 214, size: 46, text: "Design Services Agreement (draft)" }],
+      info: { title: "MapleCo_quote_internal_review_v3", author: "Jordan Lee", creator: "Northwind Writer" },
+    },
+  },
+});
+Object.assign(EX_ICONS, {
+  bankcopy: '<path d="M4 4.5h11.5a2 2 0 0 1 2 2v13H6a2 2 0 0 1-2-2z"/><path d="M4 17.5a2 2 0 0 1 2-2h11.5"/><path d="M7.5 8.5h6.5M7.5 11h3.5"/><rect x="13" y="12.25" width="7" height="3" rx=".5" fill="currentColor" stroke="none"/>',
+  dsr: '<path d="M5 3.5h10l3.5 3.5v13.5H5z"/><path d="M15 3.5V7h3.5"/><path d="M8 11h7"/><rect x="8" y="14" width="5.5" height="2.5" rx=".4" fill="currentColor" stroke="none"/><circle cx="17.5" cy="17.5" r="2.75"/><path d="m19.5 19.5 2 2"/>',
+  payslip: '<rect x="4" y="3.5" width="16" height="17" rx="1.5"/><path d="M7.5 8h9M7.5 11.25h4"/><rect x="12.5" y="10" width="4" height="2.5" rx=".4" fill="currentColor" stroke="none"/><path d="M7.5 15.5h9M7.5 18h6"/>',
+  presend: '<path d="M5 3.5h9.5L18 7v13.5H5z"/><path d="M14.5 3.5V7H18"/><path d="m8.25 12.25 2 2 4-4.25"/><path d="M8.25 17.25h7"/>',
+});
+
 // the gallery, grouped by what you want to do (each card: the situation, what Sealworks does, and the tool with its other uses)
 const EX_GROUPS = [
   ["sign", ["lease", "parttime", "quote", "school", "proxy", "consent"]],
-  ["pages", ["receipts", "bundle", "inspection"]],
-  ["protect", ["idcopy", "aiguard", "noai"]],
+  ["pages", ["receipts", "bundle", "inspection", "presend"]], // presend: 1.4
+  ["protect", ["idcopy", "bankcopy", "dsr", "payslip", "aiguard", "noai"]], // bankcopy, dsr, payslip: 1.4
   ["many", ["certificates", "expense", "nda", "student"]],
   ["seal", ["freelance", "agreement"]],
 ];
@@ -7817,6 +8264,23 @@ EXAMPLES.aiguard.after = () => scheduleHiddenScan(S.doc?.bytes); // what opening
 EXAMPLES.certificates.after = () => exampleHint("ex.certificates.toast", "form.many", () => openMany());
 EXAMPLES.noai.after = () => exampleHint("ex.noai.toast", "export.btn", () => openSaveDialog());
 EXAMPLES.consent.after = () => exampleHint("ex.consent.toast", "ks.title", () => openKiosk()); // the start screen of sign here mode
+// 1.4 before sending: the ID copy and the bank-book copy show the copy-for-one-use bar; the others point at their tool
+EXAMPLES.idcopy.after = (lang) => kitAttach("id", [lang === "ko" ? "한빛은행" : "Northwind Bank"]);
+EXAMPLES.bankcopy.after = (lang) => { const [kind, list] = EXAMPLES.bankcopy[lang].kit; kitAttach(kind, list); exampleHint("ex.bankcopy.toast", "kit.many.short", kitMany); };
+EXAMPLES.dsr.after = () => exampleHint("ex.dsr.toast", "find.btn", () => openFindWith(["mobile", "phone", "email"], false));
+EXAMPLES.payslip.after = () => exampleHint("ex.payslip.toast", "find.btn", () => openFindWith(["rrn", "frn"], true));
+EXAMPLES.presend.after = () => exampleHint("ex.presend.toast", "pre.title", () => openSaveDialog({ check: true }));
+// a sticky note as another program writes it: a Text annotation with its own small yellow icon
+function exampleNote(doc, n, anchors) {
+  const L = window.PDFLib, ctx = doc.context, page = doc.getPage(n.page), k = A4[0] / DOC.W, an = anchors[n.at];
+  const x = an ? (an.x + an.w) * k - 26 : 500, y = an ? A4[1] - an.y * k - 2 : 760;
+  const ap = ctx.formXObject([L.pushGraphicsState(), L.setFillingRgbColor(1, 0.84, 0.3), L.rectangle(0, 0, 20, 20), L.fill(),
+    L.setStrokingRgbColor(0.62, 0.48, 0.1), L.setLineWidth(1), L.rectangle(0.5, 0.5, 19, 19), L.stroke(),
+    L.moveTo(4, 14), L.lineTo(16, 14), L.moveTo(4, 10), L.lineTo(16, 10), L.moveTo(4, 6), L.lineTo(12, 6), L.stroke(), L.popGraphicsState()], { BBox: [0, 0, 20, 20] });
+  const note = ctx.obj({ Type: "Annot", Subtype: "Text", Rect: [x, y - 20, x + 20, y], Contents: L.PDFHexString.fromText(n.text), T: L.PDFHexString.fromText(n.author || ""),
+    Name: "Comment", F: 4, C: [1, 0.84, 0.3], AP: { N: ctx.register(ap) } });
+  page.node.addAnnot(ctx.register(note));
+}
 const EX_ORDER = EX_GROUPS.flatMap(([, ids]) => ids); // every example the gallery shows
 const EX_SEAL_ICON = new Set(["quote", "expense", "freelance", "receipts", "bundle"]); // stamp red on the cards about stamps
 const exampleTitle = (doc) => EXAMPLES[doc.exampleId || "freelance"]?.[doc.sampleLang]?.title || sampleText(doc.sampleLang).title;
@@ -7873,7 +8337,10 @@ function examplePdf(id, lang) {
       const jpg = await doc.embedJpg(dataURLBytes(canvases[ci++].toDataURL("image/jpeg", 0.9)));
       doc.addPage([595.28, 841.89]).drawImage(jpg, { x: 0, y: 0, width: 595.28, height: 841.89 });
     }
+    for (const r of T.textAt || []) { const an = anchors[r.at]; if (an) text.push({ page: an.page, x: an.x + (r.dx ?? 16), y: an.y + an.h / 2 + 8, size: r.size || 23, text: r.text }); } // 1.4: real text in a cell
     for (const r of text) await exampleTextRun(doc, r);
+    for (const n of T.annots || []) exampleNote(doc, n, anchors); // 1.4: a sticky note another program left
+    if (T.info) { if (T.info.title) doc.setTitle(T.info.title); if (T.info.author) doc.setAuthor(T.info.author); if (T.info.creator) doc.setCreator(T.info.creator); }
     return { bytes: new Uint8Array(await doc.save()), anchors };
   });
 }
@@ -8080,6 +8547,10 @@ function sendMenu() {
       { type: "separator" }, // 1.3 stamps, forms, make many
       { label: t("form.saveAs"), click: () => runCommand("saveForm") },
       { label: t("form.many"), click: () => runCommand("makeMany") },
+      { type: "separator" }, // 1.4 before sending
+      { label: t("find.menu"), click: () => runCommand("findCover") },
+      { label: t("pre.menu"), click: () => runCommand("presend") },
+      { label: t("kit.menu"), click: () => runCommand("kit") },
       ...(S.seal ? [{ type: "separator" },
         { label: t("menu.verify"), click: () => runCommand("verify") },
         { label: t("menu.sealer"), click: () => runCommand("sealer") }] : []),
@@ -8208,6 +8679,7 @@ function rerenderAll() {
   if ($("#dlg-hidden").open) renderHiddenDialog(); // 1.3 seal
   syncStampsText(); // 1.3 stamps, forms, make many
   syncKioskText(); // 1.3 sign here mode
+  if (window.__pdfeSend) syncSendText(); // 1.4 before sending
   if (S.view === "home" || !S.doc?.isSample) { if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {}); }
   // the example document is rebuilt in the new language (it is never kept, so nothing is lost)
   else if (S.doc.sampleLang !== LANG) loadExample(S.doc.exampleId || "freelance");
@@ -9072,7 +9544,8 @@ function renderManyProgress(body, foot) {
   }
   add(body, el("p", { class: "many-status", id: "many-status", tabindex: "-1", text: R.summary }),
     ...R.notes.map((n) => el("p", { class: "hint", style: "margin:0", text: n })),
-    R.files.length ? el("ul", { class: "s-list many-out", "aria-label": t("many.made") }, ...R.files.slice(0, 50).map((f) => el("li", {}, el("div", { class: "s-top" }, el("strong", { text: f.name }), f.sealed ? el("span", { class: "badge ok", text: t("log.sealed") }) : null)))) : null,
+    R.files.length ? el("ul", { class: "s-list many-out", "aria-label": t("many.made") }, ...R.files.slice(0, 50).map((f) => el("li", {}, el("div", { class: "s-top" }, el("strong", { text: f.name }), f.sealed ? el("span", { class: "badge ok", text: t("log.sealed") }) : null),
+      f.check ? el("div", { class: "s-sub" + (f.check.ok ? "" : " warn"), text: f.check.line }) : null))) : null, // 1.4: what reading the file back found
     R.files.length > 50 ? el("p", { class: "hint", style: "margin:0", text: t("many.more", { n: R.files.length - 50 }) }) : null);
   add(foot, R.reveal && canReveal() ? el("button", { class: "btn outline", type: "button", onclick: () => revealPath(R.reveal) }, t("showIn")) : null,
     el("span", { class: "grow" }), el("button", { class: "btn primary", type: "button", onclick: () => $("#dlg-many").close() }, t("dlg.close")));
@@ -9148,7 +9621,8 @@ async function runMany() {
           if (dl) await dl.save({ filename: fileName, data: blob });
           else { const a = el("a", { href: URL.createObjectURL(blob), download: fileName }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); await new Promise((r) => setTimeout(r, 250)); }
         }
-        R.files.push({ name: fileName, path, sealed: !!sealed });
+        const check = !form && mode === "list" ? await afterSaveCheck(bytes, fileName, { D, quiet: true }) : null; // 1.4: each copy read back
+        R.files.push({ name: fileName, path, sealed: !!sealed, check });
         // the seal log, like a single save (sealed files, and items marked "log every use")
         await logSave({ fileName, path, bytes, sealed, overlays: D.overlays, doc: srcName });
         bytes = null;
@@ -9946,6 +10420,756 @@ function syncKioskText() {
   else if (KIOSK.step === "slot") ksSlotStep();
 }
 window.__pdfeKiosk = { KIOSK, open: openKiosk, begin: beginKiosk, exit: ksExit, askExit: ksAskExit, placeSlot, hasSlots, back: kioskBack };
+
+/* ================================================================
+   1.4 보내기 전에 / Before sending (docs/strategy/product-plan.md section 4: specs 1, 4 and 6, P0).
+   - 찾아서 가리기 / Find and cover: shapes of personal numbers (resident and foreigner registration numbers, mobile and
+     other phone numbers, email, account numbers next to bank words, card numbers that pass the Luhn check, passport and
+     business numbers) and words the person types are looked for in each page's text layer, runs joined across pieces
+     a PDF splits a line into. What's found is shown as proposed boxes; only the ones the person keeps become ordinary
+     cover boxes (saving turns those pages into pictures, as in 1.3). Pages without a text layer are named, never guessed.
+   - 보내기 전 점검 / Before you send: a list in the save dialog (and from the menus) of what's easy to miss: cover boxes
+     and the pages that become pictures, number shapes not under a box, hidden text, fields left empty, the file's own
+     information, whether it will be sealed. A fix button where there is one. It informs and never stops a save.
+   - 제출용 사본 / Copy for one use: a thin guide over the same pieces: what kind of copy, who receives it, photos or a
+     PDF, rough boxes and the "제출용" pattern, then the check and the save (one file per recipient through make many).
+   - After a save that used either, the file is read back: the covered places must not be in it as text, and number
+     shapes left uncovered in the document are counted (a box moved off the number shows up here).
+   The matched text lives in memory for this session only; a cover box keeps just its kind (found: "rrn").
+   ================================================================ */
+const FIND_KINDS = ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno"]; // the dialog's order
+const FIND_ON = ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport"];              // checked at first
+const FIND_RANK = ["email", "card", "rrn", "frn", "mobile", "phone", "bizno", "passport", "account"]; // overlapping shapes: the first wins
+const NUMERIC = new Set(FIND_RANK);
+// words around a number that decide what it is (the same line before it, or the line above: a table's label)
+const FIND_CTX = {
+  bank: /은행|계좌|예금주|입금|송금|이체|뱅크|농협|국민|신한|우리|하나|기업|우체국|새마을|수협|신협|저축|\bbank\b|account|acct|a\/c|iban|deposit|routing/i,
+  notAccount: /주문|송장|배송|승인|접수|문서|일련|사원|고객번호|회원번호|사업자|법인|등록번호|order|invoice|tracking|serial|approval|auth|employee|ref\b|reference/i,
+  passport: /여권|passport/i,
+  rrn: /주민|등록번호|외국인|생년월일|resident|registration/i,
+};
+const DRAFT_RE = /초안|가안|검토용|내부용|내부\s?검토|수정\s?전|\b(?:draft|internal only|for review|do not distribute)\b/gi;
+const digitsOf = (s) => String(s).replace(/\D/g, "");
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function luhnOk(d) { let s = 0; for (let i = 0; i < d.length; i++) { let x = +d[d.length - 1 - i]; if (i % 2) { x *= 2; if (x > 9) x -= 9; } s += x; } return s % 10 === 0; }
+function bizOk(d) { const w = [1, 3, 7, 1, 3, 7, 1, 3, 5]; let s = 0; for (let i = 0; i < 9; i++) s += +d[i] * w[i]; s += Math.floor((+d[8] * 5) / 10); return (10 - (s % 10)) % 10 === +d[9]; }
+const splitWords = (s) => [...new Set(String(s || "").split(/[,\n，]/).map((w) => w.trim()).filter((w) => w.length >= 2))].slice(0, 30);
+// what is compared after saving: digits for numbers, lower case without spaces for the rest
+const normOf = (kind, s) => (NUMERIC.has(kind) && kind !== "email" ? digitsOf(s) : String(s).replace(/\s+/g, "").toLowerCase());
+
+// one page's text (runs joined, "\n" between lines, "\t" between columns) → { kind, s, e, cs, ce }: the match, and the
+// part to cover (the back seven digits of a registration number when only those are covered)
+function findInText(T, { kinds = FIND_ON, back = false, words = [], draft = false } = {}) {
+  const on = new Set(kinds), found = [];
+  const lineStart = (i) => T.lastIndexOf("\n", i - 1) + 1;
+  const around = (i) => { const ls = lineStart(i), ps = ls > 0 ? T.lastIndexOf("\n", ls - 2) + 1 : ls; return { line: T.slice(Math.max(ls, i - 48), i), prev: ls > 0 ? T.slice(ps, ls - 1) : "" }; };
+  const near = (i, re) => { const a = around(i); return re.test(a.line) || re.test(a.prev); };
+  const push = (kind, s, e, cs = s, ce = e) => found.push({ kind, s, e, cs, ce });
+  const each = (re, fn) => { for (const m of T.matchAll(re)) fn(m, m.index, m.index + m[0].length); };
+  const latinOnly = !/[가-힣]/.test(T);
+  if (on.has("email")) each(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, (m, s, e) => push("email", s, e));
+  if (on.has("card")) {
+    each(/(?<![\d-])\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}(?![\d-])/g, (m, s, e) => { if (luhnOk(digitsOf(m[0]))) push("card", s, e); });
+    each(/(?<![\d-])3[47]\d{2}([ -]?)\d{6}\1\d{5}(?![\d-])/g, (m, s, e) => { if (luhnOk(digitsOf(m[0]))) push("card", s, e); });
+  }
+  if (on.has("rrn") || on.has("frn")) {
+    // YYMMDD, then 1 to 4 (residents) or 5 to 8 (foreigners) and six digits; thirteen digits in a row only next to 주민/등록번호
+    each(/(?<![\d-])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))( ?[-–] ?| )?([1-8])\d{6}(?![\d-])/g, (m, s, e) => {
+      const kind = +m[3] <= 4 ? "rrn" : "frn";
+      if (!on.has(kind) || (!m[2] && !near(s, FIND_CTX.rrn))) return;
+      push(kind, s, e, back ? e - 7 : s, e);
+    });
+  }
+  if (on.has("mobile")) each(/(?<![\d+])(?:\+82[ -]?1|01)[016789]([ .-]?)\d{3,4}\1\d{4}(?![\d])/g, (m, s, e) => push("mobile", s, e));
+  if (on.has("phone")) {
+    each(/(?<![\d-])(?:\(0(?:2|[3-6][1-5]|70|50[2-8])\)|0(?:2|[3-6][1-5]|70|50[2-8]))[ .-]?\d{3,4}[ .-]\d{4}(?![\d-])/g, (m, s, e) => push("phone", s, e));
+    each(/(?<![\d-])1(?:5\d\d|6\d\d|8\d\d)-\d{4}(?![\d-])/g, (m, s, e) => push("phone", s, e)); // 1588-0000 and the like
+    if (latinOnly) each(/(?<![\w+])(?:\+\d{1,3}[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]\d{3}[ .-]\d{4}(?![\d-])/g, (m, s, e) => push("phone", s, e));
+  }
+  if (on.has("bizno")) each(/(?<![\d-])\d{3}-\d{2}-\d{5}(?![\d-])/g, (m, s, e) => { if (bizOk(digitsOf(m[0]))) push("bizno", s, e); });
+  if (on.has("passport")) each(/(?<![A-Za-z0-9])[MSRODG](?:\d{8}|\d{3}[A-Z]\d{4})(?![A-Za-z0-9])/g, (m, s, e) => { if (/^[A-Z]\d{3}[A-Z]/.test(m[0]) || near(s, FIND_CTX.passport)) push("passport", s, e); });
+  if (on.has("account")) {
+    // 10 to 14 digits, in groups or not: next to a bank word, or in three groups or more; never right after 주문, 송장, 사원 …
+    each(/(?<![\d-])\d{2,6}(?:-\d{2,7}){1,4}(?![\d-])|(?<![\d-])\d{10,14}(?![\d-])/g, (m, s, e) => {
+      const n = digitsOf(m[0]).length; if (n < 10 || n > 14) return;
+      const a = around(s);
+      if (FIND_CTX.notAccount.test(a.line.slice(-18))) return;
+      if (FIND_CTX.bank.test(a.line) || FIND_CTX.bank.test(a.prev) || (m[0].match(/-/g) || []).length >= 2) push("account", s, e);
+    });
+  }
+  for (const w of words) each(new RegExp(escapeRe(w).replace(/\s+/g, "\\s*"), "gi"), (m, s, e) => push("word", s, e));
+  if (draft) each(DRAFT_RE, (m, s, e) => push("draft", s, e));
+  // overlapping number shapes: the more specific one stays (an email's digits, a card that is also 16 digits …)
+  const rank = (k) => { const i = FIND_RANK.indexOf(k); return i < 0 ? 99 : i; };
+  found.sort((a, b) => rank(a.kind) - rank(b.kind) || a.s - b.s);
+  const kept = [];
+  for (const f of found) {
+    if (NUMERIC.has(f.kind) && kept.some((k) => NUMERIC.has(k.kind) && f.s < k.e && k.s < f.e)) continue;
+    if (kept.some((k) => k.kind === f.kind && k.s === f.s && k.e === f.e)) continue;
+    kept.push(f);
+  }
+  return kept.sort((a, b) => a.s - b.s);
+}
+
+/* ---------- a page's text with where each character is ---------- */
+const PAGE_TEXT = new WeakMap(); // pdf.js page → { text, map: [[run, char] | null], runs }
+const MEASURE = canvasOf(4, 4).getContext("2d"); MEASURE.font = "100px sans-serif";
+const CHAR_W = new Map();
+const charW = (c) => { if (!CHAR_W.has(c)) CHAR_W.set(c, MEASURE.measureText(c).width || 50); return CHAR_W.get(c); };
+async function pageText(pg, vp) {
+  if (PAGE_TEXT.has(pg)) return PAGE_TEXT.get(pg);
+  const tc = await pg.getTextContent(), runs = [], chars = [], map = [];
+  let prev = null;
+  const sep = (c) => { if (chars.length && chars[chars.length - 1] !== "\n") { chars.push(c); map.push(null); } };
+  for (const it of tc.items) {
+    if (typeof it.str !== "string") continue;
+    if (!it.str) { if (it.hasEOL) { sep("\n"); prev = null; } continue; }
+    const m = pdfjsLib.Util.transform(vp.transform, it.transform);
+    const h = Math.hypot(m[2], m[3]) || Math.abs(it.height) || 10, dl = Math.hypot(m[0], m[1]) || 1;
+    const r = { ox: m[4], oy: m[5], dx: m[0] / dl, dy: m[1] / dl, ux: m[2] / h, uy: m[3] / h, h, len: Math.abs(it.width) || 0, str: it.str };
+    // the share of the run's width each character takes (measured, then scaled to the run's width in the PDF)
+    const ws = r.str.split("").map(charW), tw = ws.reduce((a, b) => a + b, 0) || 1;
+    r.cum = [0]; for (const w of ws) r.cum.push(r.cum[r.cum.length - 1] + (w / tw) * r.len);
+    if (prev) {
+      const along = (r.ox - prev.ex) * r.dx + (r.oy - prev.ey) * r.dy, across = Math.abs((r.ox - prev.ox) * -r.dy + (r.oy - prev.oy) * r.dx);
+      const same = Math.abs(prev.dx - r.dx) < 0.05 && Math.abs(prev.dy - r.dy) < 0.05 && across < 0.5 * Math.max(h, prev.h);
+      if (!same || along < -0.5 * h) sep("\n");
+      else if (along > 1.6 * h) sep("\t");
+      else if (along > 0.22 * h && !/\s$/.test(prev.str) && !/^\s/.test(r.str)) sep(" ");
+    }
+    for (let k = 0; k < r.str.length; k++) { chars.push(r.str[k]); map.push([runs.length, k]); }
+    r.ex = r.ox + r.dx * r.len; r.ey = r.oy + r.dy * r.len;
+    runs.push(r); prev = r;
+    if (it.hasEOL) { sep("\n"); prev = null; }
+  }
+  const out = { text: chars.join(""), map, runs };
+  PAGE_TEXT.set(pg, out);
+  return out;
+}
+// the boxes (page points, y down) over characters s..e: one per line, a little larger than the letters
+function textBoxes(F, s, e, pw, ph) {
+  const pieces = [];
+  for (let i = s; i < e; i++) {
+    const at = F.map[i]; if (!at) continue;
+    const last = pieces[pieces.length - 1];
+    if (last && last.r === at[0] && last.k1 === at[1]) last.k1 = at[1] + 1; else pieces.push({ r: at[0], k0: at[1], k1: at[1] + 1 });
+  }
+  const boxes = [];
+  for (const pc of pieces) {
+    const r = F.runs[pc.r], a = r.cum[pc.k0], z = r.cum[pc.k1], pts = [];
+    for (const d of [a, z]) for (const v of [-0.3, 1.0]) pts.push([r.ox + r.dx * d + r.ux * v * r.h, r.oy + r.dy * d + r.uy * v * r.h]);
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), pad = Math.max(1.5, 0.14 * r.h);
+    const b = { x0: Math.min(...xs) - pad, y0: Math.min(...ys) - pad, x1: Math.max(...xs) + pad, y1: Math.max(...ys) + pad, h: r.h };
+    const prev = boxes[boxes.length - 1]; // the same line, touching: one box
+    if (prev && Math.abs((prev.y0 + prev.y1) / 2 - (b.y0 + b.y1) / 2) < r.h * 0.5 && b.x0 <= prev.x1 + r.h) { prev.x0 = Math.min(prev.x0, b.x0); prev.x1 = Math.max(prev.x1, b.x1); prev.y0 = Math.min(prev.y0, b.y0); prev.y1 = Math.max(prev.y1, b.y1); }
+    else boxes.push(b);
+  }
+  return boxes.map((b) => {
+    const x0 = clamp(b.x0, 0, pw), y0 = clamp(b.y0, 0, ph), x1 = clamp(b.x1, 0, pw), y1 = clamp(b.y1, 0, ph);
+    return { x: x0, y: y0, w: Math.max(MIN_PT, x1 - x0), h: Math.max(MIN_PT, y1 - y0) };
+  }).filter((b) => b.w > 0 && b.h > 0);
+}
+// the middle hidden, so the list (and a screen reader) never shows a whole number: 900101-1******, ha***@example.com
+function maskOf(kind, s) {
+  if (kind === "word" || kind === "draft") return s;
+  if (kind === "email") { const at = s.indexOf("@"), u = s.slice(0, at); return u.slice(0, Math.min(2, u.length)) + "*".repeat(Math.max(1, u.length - 2)) + s.slice(at); }
+  const n = digitsOf(s).length, reg = kind === "rrn" || kind === "frn", a = reg ? 7 : Math.ceil(n / 3), b = reg ? 0 : 2;
+  let k = 0;
+  return s.replace(/[0-9A-Za-z]/g, (c) => { if (!/\d/.test(c)) return c; k++; return k <= a || k > n - b ? c : "*"; });
+}
+const unionBox = (bs) => { const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y)); return { x: x0, y: y0, w: Math.max(...bs.map((b) => b.x + b.w)) - x0, h: Math.max(...bs.map((b) => b.y + b.h)) - y0 }; };
+// how much of a match's box the cover boxes on its page hide (0 to 1; boxes as drawn, a turned box by its bounds)
+function coveredShare(m, overlays) {
+  let hid = 0, area = 0;
+  for (const b of m.boxes) {
+    area += b.w * b.h;
+    const cs = overlays.filter((o) => o.cover && o.page === m.page);
+    // a few sample points per box: robust when several boxes overlap one another
+    let inside = 0, all = 0;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) {
+      const x = b.x + ((i + 0.5) / 6) * b.w, y = b.y + ((j + 0.5) / 3) * b.h; all++;
+      if (cs.some((o) => { const r = o.rot ? turnedBounds(o) : o; return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; })) inside++;
+    }
+    hid += (inside / all) * b.w * b.h;
+  }
+  return area ? hid / area : 0;
+}
+function turnedBounds(o) { const a = (o.rot * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), w = o.w * c + o.h * s, h = o.w * s + o.h * c; return { x: o.x + o.w / 2 - w / 2, y: o.y + o.h / 2 - h / 2, w, h }; }
+const isCoveredIn = (m, overlays) => coveredShare(m, overlays) >= 0.85;
+// the pages (S.pages, or another document's) → { matches, noText: [page indices without any text] }
+async function findInPages(pages, opts) {
+  const res = { matches: [], noText: [], pages: pages.length };
+  for (const p of pages) {
+    let F; try { F = await pageText(p.pg, p.vp); } catch (e) { console.warn("find: page", p.i + 1, e); res.noText.push(p.i); continue; }
+    if (!F.text.replace(/\s/g, "")) { res.noText.push(p.i); continue; }
+    for (const f of findInText(F.text, opts)) {
+      const boxes = textBoxes(F, f.cs, f.ce, p.w, p.h); if (!boxes.length) continue;
+      const text = F.text.slice(f.s, f.e), part = F.text.slice(f.cs, f.ce);
+      res.matches.push({ id: uid(), page: p.i, kind: f.kind, mask: maskOf(f.kind, text), norm: normOf(f.kind, part), boxes, box: unionBox(boxes) });
+    }
+  }
+  return res;
+}
+async function findInBytes(bytes, opts) {
+  const pdf = await openScanDoc(bytes);
+  try {
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 1 }); pages.push({ i: i - 1, pg, vp, w: vp.width, h: vp.height }); }
+    const res = await findInPages(pages, opts);
+    res.text = [];
+    for (const p of pages) res.text.push((await pageText(p.pg, p.vp)).text);
+    return res;
+  } finally { pdf.destroy(); }
+}
+
+/* ---------- what was decided for this document (this session only) ---------- */
+const FIND = { kinds: null, back: false, words: "", step: "setup", res: null, sel: new Set(), peek: false, focusId: null, doc: null, accepted: [], kept: [], opts: null, msg: "" };
+const docKey = () => (!S.doc ? null : S.rec?.id || (S.doc.isSample ? `ex:${S.doc.exampleId}:${S.doc.sampleLang}` : `doc:${S.doc.name}`));
+function findForDoc() { // a new document starts clean; the same one (pages edited, reopened) keeps what was decided
+  const k = docKey();
+  if (FIND.doc !== k) Object.assign(FIND, { doc: k, accepted: [], kept: [], res: null, step: "setup", opts: null, focusId: null, sel: new Set() });
+  if (!FIND.kinds) { FIND.kinds = Array.isArray(S.prefs.findKinds) ? S.prefs.findKinds.filter((x) => FIND_KINDS.includes(x)) : [...FIND_ON]; FIND.back = !!S.prefs.findBack; }
+}
+const keptOnPurpose = (m) => FIND.kept.some((k) => k.page === m.page && k.norm === m.norm);
+const lastOpts = () => FIND.opts || { kinds: FIND_ON, back: false, words: [] };
+// an example's pointer: the dialog opens with these kinds checked
+function openFindWith(kinds, back) { if (!S.doc) return; findForDoc(); FIND.kinds = [...kinds]; FIND.back = !!back; if (FIND.step !== "review") FIND.step = "setup"; openFind(); }
+
+/* ---------- the find dialog ---------- */
+const findDlg = el("dialog", { id: "dlg-find", class: "find-dlg", "aria-labelledby": "find-title" },
+  el("div", { class: "dlg-head" }, el("h2", { id: "find-title", "data-i18n": "find.title" }), el("button", { class: "btn icon", type: "button", "data-close": "", "data-i18n-label": "dlg.close" }, icon("x"))),
+  el("div", { class: "dlg-body", id: "find-body" }), el("div", { class: "dlg-foot", id: "find-foot" }));
+document.body.append(findDlg);
+findDlg.addEventListener("click", (e) => { if (e.target.closest("[data-close]") || e.target === findDlg) findDlg.close(); });
+// the close event comes later than close(): a look at the page (peek) keeps the list for coming back
+findDlg.addEventListener("close", () => { if (FIND.peek) { FIND.peek = false; return; } endReview(); });
+function openFind() {
+  if (!S.doc || S.view !== "editor") return;
+  stopCoverDraw(); findForDoc();
+  if (FIND.step === "busy") FIND.step = "setup";
+  FIND.msg = ""; renderFind();
+  if (!findDlg.open) findDlg.showModal();
+  requestAnimationFrame(() => (FIND.step === "review" ? $("#find-sum") : $("#find-go"))?.focus({ preventScroll: true }));
+}
+function openFindReview(res, opts) {
+  findForDoc();
+  FIND.res = res; FIND.opts = opts; FIND.step = "review"; FIND.focusId = null;
+  FIND.sel = new Set(res.matches.filter((m) => !m.covered).map((m) => m.id));
+  renderFind(); syncFindMarks();
+  if (!findDlg.open) findDlg.showModal();
+  requestAnimationFrame(() => $("#find-sum")?.focus({ preventScroll: true }));
+}
+function endReview() {
+  if (FIND.step === "review") { FIND.step = "setup"; FIND.res = null; FIND.focusId = null; }
+  syncFindMarks();
+}
+function renderFind() {
+  const body = $("#find-body"), foot = $("#find-foot"); body.textContent = ""; foot.textContent = "";
+  $("#find-title").textContent = t("find.title");
+  if (FIND.step === "busy") { add(body, el("p", { class: "find-status", role: "status" }, el("span", { class: "spinner" }), " ", t("find.busy"))); return; }
+  if (FIND.step === "review" && FIND.res) renderFindReview(body, foot); else renderFindSetup(body, foot);
+}
+function renderFindSetup(body, foot) {
+  const on = new Set(FIND.kinds);
+  const kind = (k) => el("label", { class: "toggle" },
+    el("input", { type: "checkbox", id: `find-k-${k}`, checked: on.has(k) || null, onchange: (e) => { if (e.target.checked) on.add(k); else on.delete(k); FIND.kinds = FIND_KINDS.filter((x) => on.has(x)); } }),
+    el("span", {}, el("b", { text: t("find.k." + k) }), el("small", { text: t("find.k." + k + ".d") })));
+  const words = el("input", { class: "text-input", id: "find-words", value: FIND.words, autocomplete: "off", spellcheck: "false", maxlength: "300", placeholder: t("find.words.ph"), "aria-describedby": "find-words-hint" });
+  words.addEventListener("input", () => { FIND.words = words.value; });
+  words.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); runFind(); } });
+  add(body, el("p", { class: "hint find-scope", text: t("find.scope") }),
+    el("fieldset", { class: "find-kinds" }, el("legend", { class: "fld-label", text: t("find.what") }), ...FIND_KINDS.map(kind)),
+    el("label", { class: "toggle find-back" }, el("input", { type: "checkbox", id: "find-back", checked: FIND.back || null, onchange: (e) => { FIND.back = e.target.checked; } }), el("span", {}, el("b", { text: t("find.back") }), el("small", { text: t("find.back.d") }))),
+    el("label", { class: "fld-label", for: "find-words", text: t("find.words") }), words,
+    el("p", { class: "hint", id: "find-words-hint", style: "margin:0", text: t("find.words.hint") }),
+    FIND.msg ? el("p", { class: "save-msg warn", role: "alert", text: FIND.msg }) : null);
+  add(foot, el("span", { class: "grow" }), el("button", { class: "btn", type: "button", "data-close": "" }, t("dlg.cancel")),
+    el("button", { class: "btn primary", type: "button", id: "find-go", onclick: runFind }, t("find.go")));
+}
+async function runFind() {
+  const words = splitWords(FIND.words), kinds = FIND.kinds || [];
+  if (!kinds.length && !words.length) { FIND.msg = t("find.needOne"); renderFind(); return; }
+  S.prefs.findKinds = kinds; S.prefs.findBack = !!FIND.back; persistPrefs();
+  const opts = { kinds, back: !!FIND.back, words };
+  FIND.step = "busy"; FIND.msg = ""; renderFind();
+  let res;
+  try { res = await findInPages(S.pages, opts); }
+  catch (e) { console.warn("find", e); res = { matches: [], noText: [], failed: true }; }
+  for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
+  if (!findDlg.open) { FIND.step = "setup"; return; }
+  openFindReview(res, opts);
+}
+const kindCounts = (list) => {
+  const n = new Map(); for (const m of list) n.set(m.kind, (n.get(m.kind) || 0) + 1);
+  const parts = [...n].map(([k, c]) => t("find.count", { kind: t("find.k." + k), n: c }));
+  return LANG === "ko" ? parts.join(", ") : new Intl.ListFormat("en", { type: "conjunction" }).format(parts);
+};
+function renderFindReview(body, foot) {
+  const R = FIND.res, list = R.matches, open = list.filter((m) => !m.covered), chosen = open.filter((m) => FIND.sel.has(m.id));
+  const sum = R.failed ? t("find.failed") : list.length ? t("find.found", { list: kindCounts(list) }) : t("find.none");
+  add(body, el("p", { class: "find-sum", id: "find-sum", tabindex: "-1", role: "status", text: sum }));
+  if (R.noText.length) {
+    add(body, el("div", { class: "find-notext", role: "note" }, icon("info"),
+      el("p", { text: t("find.noText", { list: pageList(R.noText), n: R.noText.length }) }),
+      el("button", { class: "btn sm outline", type: "button", onclick: () => drawByHand(R.noText[0]) }, t("find.draw"))));
+  }
+  add(body, el("p", { class: "hint", style: "margin:0", text: t("find.caution") }));
+  if (list.length) {
+    const all = el("input", { type: "checkbox", id: "find-all", checked: open.length && chosen.length === open.length ? true : null, disabled: !open.length || null });
+    all.indeterminate = chosen.length > 0 && chosen.length < open.length;
+    all.addEventListener("change", () => { FIND.sel = new Set(all.checked ? open.map((m) => m.id) : []); renderFind(); syncFindMarks(); $("#find-all")?.focus(); });
+    const row = (m) => {
+      const cb = el("input", { type: "checkbox", id: `find-m-${m.id}`, checked: FIND.sel.has(m.id) && !m.covered ? true : null, disabled: m.covered || null });
+      cb.addEventListener("change", () => { if (cb.checked) FIND.sel.add(m.id); else FIND.sel.delete(m.id); renderFind(); syncFindMarks(); $(`#find-m-${m.id}`)?.focus(); });
+      return el("li", { class: m.covered ? "done" : FIND.sel.has(m.id) ? "on" : null },
+        el("label", { class: "toggle", for: `find-m-${m.id}` }, cb,
+          el("span", { class: "find-what" }, el("b", { text: t("find.item", { page: m.page + 1, kind: t("find.k." + m.kind) }) }), el("span", { class: "mono", text: m.mask }))),
+        m.covered ? el("span", { class: "badge ok", text: t("find.covered") }) : null,
+        el("button", { class: "btn sm outline", type: "button", "aria-label": t("find.show.aria", { page: m.page + 1, kind: t("find.k." + m.kind) }), onclick: () => peekMatch(m) }, t("find.show")));
+    };
+    add(body, el("label", { class: "toggle find-all" }, all, el("span", { text: t("find.all", { n: open.length }) })),
+      el("ul", { class: "find-list", "aria-label": t("find.list") }, ...list.slice(0, 400).map(row)),
+      list.length > 400 ? el("p", { class: "hint", style: "margin:0", text: t("hid.more", { n: list.length - 400 }) }) : null);
+  }
+  add(foot, el("button", { class: "btn outline", type: "button", onclick: () => { FIND.step = "setup"; FIND.res = null; syncFindMarks(); renderFind(); $("#find-go")?.focus(); } }, t("find.again")),
+    el("span", { class: "grow" }), el("button", { class: "btn", type: "button", "data-close": "" }, t(chosen.length ? "find.skip" : "dlg.close")),
+    open.length ? el("button", { class: "btn primary", type: "button", id: "find-apply", disabled: !chosen.length || null, onclick: applyFind }, t("find.apply", { n: chosen.length })) : null);
+}
+// look at one on the page: the dialog steps aside, the proposed boxes stay, a toast brings the list back
+function peekMatch(m) {
+  FIND.focusId = m.id; FIND.peek = true; findDlg.close();
+  syncFindMarks();
+  const p = S.pages[m.page];
+  if (p) stage.scrollTo({ top: p.el.offsetTop + (m.box.y + m.box.h / 2) * S.zoom - stage.clientHeight / 2, left: Math.max(0, p.el.offsetLeft + (m.box.x + m.box.w / 2) * S.zoom - stage.clientWidth / 2), behavior: "auto" });
+  toast(t("find.peek"), { ms: 30000, actions: [{ label: t("find.backToList"), fn: () => backToList(m.id) }] });
+}
+function backToList(id = null) {
+  if (FIND.step !== "review" || FIND.doc !== docKey()) { openFind(); return; }
+  renderFind(); if (!findDlg.open) findDlg.showModal();
+  requestAnimationFrame(() => (id ? $(`#find-m-${id}`) : $("#find-sum"))?.focus());
+}
+// a page without text: draw by hand there; the list waits
+function drawByHand(page) {
+  FIND.peek = true; findDlg.close();
+  goToPage(page);
+  setTimeout(() => startCover(isTouch() ? null : { detail: 1 }), 250);
+  if (FIND.res?.matches.length) toast(t("find.peek"), { ms: 30000, actions: [{ label: t("find.backToList"), fn: () => backToList() }] });
+}
+function applyFind() {
+  const R = FIND.res; if (!R) return;
+  const chosen = R.matches.filter((m) => !m.covered && FIND.sel.has(m.id)), skipped = R.matches.filter((m) => !m.covered && !FIND.sel.has(m.id));
+  if (!chosen.length) return;
+  const fill = coverFill(), made = [];
+  act(() => {
+    for (const m of chosen) for (const b of m.boxes) { const o = { id: uid(), cover: fill, page: m.page, x: b.x, y: b.y, w: b.w, h: b.h, rot: 0, opacity: 1, fx: {}, found: m.kind }; S.overlays.push(o); made.push(o); }
+    S.sel = made[0]?.id || null;
+  });
+  const key = (m) => `${m.page}|${m.norm}`, gone = new Set(chosen.map(key));
+  FIND.accepted.push(...chosen.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm })));
+  FIND.kept = [...FIND.kept.filter((k) => !gone.has(key(k))), ...skipped.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm }))];
+  FIND.peek = false; FIND.step = "setup"; FIND.res = null; FIND.focusId = null; findDlg.close(); syncFindMarks(); syncKitBar();
+  announce(t("find.placed", { n: chosen.length }));
+  toast(t("find.placed", { n: chosen.length }), { ms: 10000, actions: [{ label: t("undo"), fn: undo }] });
+}
+// the proposed boxes on the pages while the list is open (or set aside to look)
+const findMarks = new Map();
+function syncFindMarks() {
+  const want = FIND.step === "review" && FIND.res && S.view === "editor" && FIND.doc === docKey() ? FIND.res.matches.filter((m) => !m.covered) : [];
+  const ids = new Set(want.map((m) => m.id));
+  for (const [id, ns] of findMarks) if (!ids.has(id)) { for (const n of ns) n.remove(); findMarks.delete(id); }
+  for (const m of want) {
+    let ns = findMarks.get(m.id);
+    if (!ns) { ns = m.boxes.map(() => el("div", { class: "find-mark", "aria-hidden": "true" })); findMarks.set(m.id, ns); }
+    const layer = S.pages[m.page]?.layer;
+    m.boxes.forEach((b, i) => {
+      const n = ns[i]; if (layer && n.parentNode !== layer) layer.append(n);
+      styleOverlay({ ...b, rot: 0, opacity: 1 }, n);
+      n.classList.toggle("off", !FIND.sel.has(m.id)); n.classList.toggle("cur", FIND.focusId === m.id);
+    });
+  }
+}
+
+/* ---------- after a save: read the file back ---------- */
+const AFTER = { last: null };
+const sendWanted = () => kitActive() || (FIND.doc === docKey() && FIND.accepted.length > 0);
+// D: { pages, overlays } of the document as built (make many's base); null: the open one
+async function afterSaveCheck(bytes, fileName, { D = null, quiet = false, keep = null } = {}) {
+  if (!sendWanted()) return null;
+  try {
+    const src = D || { pages: S.pages, overlays: S.overlays }, opts = lastOpts();
+    const pages = keep ? src.pages.filter((p) => keep.includes(p.i)) : src.pages;
+    const inDoc = await findInPages(pages, opts);
+    const under = inDoc.matches.filter((m) => isCoveredIn(m, src.overlays));
+    const open = inDoc.matches.filter((m) => !isCoveredIn(m, src.overlays) && !keptOnPurpose(m));
+    const kept = inDoc.matches.filter((m) => !isCoveredIn(m, src.overlays) && keptOnPurpose(m)).length;
+    const out = await findInBytes(bytes, opts), outNorms = new Set(out.matches.map((m) => m.norm)), hay = out.text.join("\n").replace(/\s+/g, "").toLowerCase();
+    const left = under.filter((m) => (m.kind === "word" ? hay.includes(m.norm) : outNorms.has(m.norm)));
+    const R = { file: fileName, checked: under.length, left: left.length, open: open.length, kept, noText: inDoc.noText.length, ok: !left.length && !open.length };
+    R.line = left.length ? t("after.left", { n: left.length }) : open.length ? t("after.open", { n: open.length, list: kindCounts(open) })
+      : under.length ? t("after.ok", { n: under.length }) : t("after.none");
+    if (kept && R.ok) R.line += " " + t("after.kept", { n: kept });
+    if (inDoc.noText.length) R.line += " " + t("after.noText", { n: inDoc.noText.length });
+    if (!D) { AFTER.last = R; syncKitBar(); }
+    if (!quiet) toast(R.line, { err: !R.ok, ms: 14000 });
+    return R;
+  } catch (e) { console.warn("after save check", e); return null; }
+}
+
+/* ---------- 보내기 전 점검 / Before you send: in the save dialog ---------- */
+const PRE = { raw: null, bytes: null, key: "", busy: null, clearInfo: false, resume: null };
+const preKey = () => JSON.stringify([lastOpts(), FIND.words]);
+const preBox = el("details", { class: "save-check", id: "save-check" });
+$("#save-fields").before(preBox);
+preBox.addEventListener("toggle", () => { if (preBox.open && PRE.raw) renderPreCheck(); });
+const OWN_ANNOTS = new Set(["Link", "Widget", "Popup"]);
+// what doesn't depend on the dialog's choices: read once per document version
+async function preRaw() {
+  const bytes = S.doc.bytes;
+  const key = preKey();
+  if (PRE.bytes === bytes && PRE.raw && PRE.key === key) return PRE.raw;
+  if (PRE.busy?.bytes === bytes && PRE.busy.key === key) return PRE.busy.p;
+  const p = (async () => {
+    const opts = { ...lastOpts(), words: splitWords(FIND.words), draft: false };
+    const find = await findInPages(S.pages, opts).catch(() => ({ matches: [], noText: [] }));
+    const draft = await findInPages(S.pages, { kinds: [], words: [], draft: true }).catch(() => ({ matches: [] }));
+    let hidden = null; try { hidden = await scanHiddenText(S.doc.pdf); } catch {}
+    const annots = [];
+    for (const pg of S.pages) {
+      try { for (const a of await pg.pg.getAnnotations({ intent: "display" })) if (!OWN_ANNOTS.has(a.subtype)) annots.push({ page: pg.i, kind: a.subtype, text: String(a.contentsObj?.str || a.contents || "").trim().slice(0, 80) }); } catch {}
+    }
+    let meta = { info: {}, xmp: false };
+    try { const md = await S.doc.pdf.getMetadata(); meta = { info: md?.info || {}, xmp: !!md?.metadata }; } catch {}
+    const acro = { text: 0, sig: 0 };
+    try {
+      const fo = (await S.doc.pdf.getFieldObjects()) || {};
+      for (const arr of Object.values(fo)) for (const f of arr || []) {
+        if (f.type === "signature" && !f.value) acro.sig++;
+        else if (f.type === "text" && !String(f.value ?? "").trim() && f.editable !== false) acro.text++;
+      }
+    } catch {}
+    return { find, draft, hidden, annots, meta, acro };
+  })();
+  PRE.busy = { bytes, key, p };
+  try { const raw = await p; if (S.doc?.bytes === bytes) { PRE.raw = raw; PRE.bytes = bytes; PRE.key = key; } return raw; } finally { if (PRE.busy?.p === p) PRE.busy = null; }
+}
+const INFO_KEYS = [["Title", "pre.info.title"], ["Author", "pre.info.author"], ["Subject", "pre.info.subject"], ["Keywords", "pre.info.keywords"], ["Creator", "pre.info.creator"], ["Producer", "pre.info.producer"]];
+// the list, from the raw reading and what the dialog says now (pages, text-free copy, seal, No AI notice, fields)
+function preItems() {
+  const R = PRE.raw, n = S.pages.length, items = [];
+  const range = parseRange($("#save-range").value, n), keep = range || S.pages.map((p) => p.i), kept = new Set(keep);
+  const tf = $("#save-textfree").checked, pics = picturePages(tf), fresh = !!range || tf || keep.some((i) => pics.has(i));
+  const covers = S.overlays.filter((o) => o.cover && kept.has(o.page));
+  const go = (page, box) => () => leaveToLook(page, box);
+  // must look
+  const open = R.find.matches.filter((m) => kept.has(m.page) && !isCoveredIn(m, S.overlays) && !keptOnPurpose(m));
+  if (open.length) items.push({ key: "pii", must: true, title: t("pre.pii.h", { n: open.length }), text: t("pre.pii.p", { list: kindCounts(open), pages: pageList([...new Set(open.map((m) => m.page))].sort((a, b) => a - b)) }),
+    fix: { label: t("pre.pii.fix"), fn: () => { leaveSave(); openFindReview({ matches: open.map((m) => ({ ...m, covered: false })), noText: R.find.noText }, lastOpts()); } } });
+  const hid = !tf && R.hidden ? R.hidden.findings.filter((f) => kept.has(f.page - 1) && !pics.has(f.page - 1)) : [];
+  const sure = hid.filter((f) => f.sev !== "maybe");
+  if (sure.length) items.push({ key: "hidden", must: true, title: t("pre.hid.h", { n: sure.length }), text: t("pre.hid.p", { pages: pageList([...new Set(sure.map((f) => f.page - 1))]) }),
+    fix: { label: t("hid.see"), fn: () => { HID.last = { ...R.hidden, name: S.doc.name }; openHiddenDialog(); } } });
+  const names = itemsFields(S.overlays.filter((o) => kept.has(o.page))), empty = names.filter((k) => !String(S.fields?.[k] ?? "").trim());
+  if (empty.length) items.push({ key: "fields", must: true, title: t("pre.fields.h", { n: empty.length }), text: t("pre.fields.p", { list: empty.join(", ") }),
+    fix: { label: t("pre.fields.fix"), fn: () => { const i = names.indexOf(empty[0]); const inp = $(`#save-fld-${i}`); inp?.scrollIntoView({ block: "center" }); inp?.focus(); } } });
+  const slots = S.overlays.filter((o) => o.slot && kept.has(o.page));
+  if (slots.length) items.push({ key: "slots", must: true, title: t("pre.slots.h", { n: slots.length }), text: t("pre.slots.p"), fix: { label: t("pre.look"), fn: go(slots[0].page, slots[0]) } });
+  const gans = new Map(); for (const o of S.overlays) if (o.gan) { const g = gans.get(o.gan.g) || new Set(); if (o.gan.side === "l") g.add(o.page); gans.set(o.gan.g, g); }
+  for (const [, breaks] of gans) {
+    const miss = []; for (let i = 0; i < n - 1; i++) if (!breaks.has(i)) miss.push(i);
+    if (miss.length && !range) { items.push({ key: "gan", must: true, title: t("pre.gan.h"), text: t("pre.gan.p", { list: miss.map((i) => `${i + 1}–${i + 2}`).join(", ") }), fix: { label: t("pre.look"), fn: go(miss[0]) } }); break; }
+  }
+  // for reference
+  if (covers.length) items.push({ key: "covers", ok: true, title: t("pre.covers.h", { n: covers.length }), text: t("pre.covers.p", { list: pageList([...new Set(covers.map((o) => o.page))].sort((a, b) => a - b)) }) });
+  const maybe = hid.filter((f) => f.sev === "maybe");
+  if (maybe.length && !sure.length) items.push({ key: "scan", title: t("pre.scan.h"), text: t("pre.scan.p", { pages: pageList([...new Set(maybe.map((f) => f.page - 1))]) }), fix: { label: t("hid.see"), fn: () => { HID.last = { ...R.hidden, name: S.doc.name }; openHiddenDialog(); } } });
+  const noText = R.find.noText.filter((i) => kept.has(i));
+  if (noText.length) items.push({ key: "notext", title: t("pre.notext.h", { n: noText.length }), text: t("pre.notext.p", { list: pageList(noText) }), fix: { label: t("pre.look"), fn: go(noText[0]) } });
+  const ann = R.annots.filter((a) => kept.has(a.page));
+  if (ann.length) {
+    const first = ann.find((a) => a.text);
+    items.push({ key: "annots", title: t("pre.annots.h", { n: ann.length }), text: t("pre.annots.p", { pages: pageList([...new Set(ann.map((a) => a.page))]) }) + (first ? " " + t("pre.annots.q", { text: first.text }) : ""), fix: { label: t("pre.look"), fn: go(ann[0].page) } });
+  }
+  const dr = R.draft.matches.filter((m) => kept.has(m.page));
+  if (dr.length) items.push({ key: "draft", title: t("pre.draft.h", { word: dr[0].mask }), text: t("pre.draft.p", { n: dr.length, pages: pageList([...new Set(dr.map((m) => m.page))]) }), fix: { label: t("pre.look"), fn: go(dr[0].page, dr[0].box) } });
+  if (R.acro.text || R.acro.sig) items.push({ key: "acro", title: t("pre.acro.h", { n: R.acro.text + R.acro.sig }), text: t(R.acro.sig ? "pre.acro.sig" : "pre.acro.p") });
+  // the file's own information
+  const info = INFO_KEYS.map(([k, label]) => [label, String(R.meta.info?.[k] ?? "").trim()]).filter(([, v]) => v);
+  const ai = $("#save-ai").checked;
+  const infoText = fresh ? t("pre.info.fresh") : info.length ? t("pre.info.has", { list: info.map(([l, v]) => `${t(l)} ‘${v.length > 60 ? v.slice(0, 60) + "…" : v}’`).join(", ") }) + (R.meta.xmp ? " " + t("pre.info.xmp") : "") : R.meta.xmp ? t("pre.info.xmp") : t("pre.info.none");
+  const canClear = !fresh && (info.length || R.meta.xmp);
+  items.push({ key: "info", amber: canClear && info.some(([l]) => l !== "pre.info.producer" && l !== "pre.info.creator"), title: t("pre.info.h"),
+    text: infoText + (ai ? " " + t("pre.info.ai") : ""),
+    extra: canClear ? el("label", { class: "toggle pre-clear" }, el("input", { type: "checkbox", id: "save-clear-info", checked: PRE.clearInfo || null, onchange: (e) => { PRE.clearInfo = e.target.checked; } }), el("span", { text: t("pre.info.clear") })) : null });
+  if (S.seal) items.push(sealOn() ? { key: "seal", ok: true, title: t("pre.seal.on"), text: t("pre.seal.on.p") }
+    : { key: "seal", title: t("pre.seal.off"), text: t("pre.seal.off.p"), fix: { label: t("pre.seal.fix"), fn: () => { const c = $("#save-seal"); c.checked = true; c.dispatchEvent(new Event("change")); renderPreCheck(); } } });
+  return items;
+}
+function renderPreCheck() {
+  const box = preBox; box.textContent = "";
+  const sum = el("span", { class: "pre-sum", id: "pre-sum" });
+  box.append(el("summary", {}, el("span", { class: "pre-title", text: t("pre.title") }), sum));
+  if (!PRE.raw || PRE.bytes !== S.doc?.bytes || PRE.key !== preKey()) { sum.append(el("span", { class: "spinner" }), " ", t("pre.busy")); box.classList.remove("has-must"); return; }
+  const items = preItems(), must = items.filter((x) => x.must), rest = items.filter((x) => !x.must);
+  sum.textContent = must.length ? t("pre.must", { n: must.length }) : t("pre.clean");
+  box.classList.toggle("has-must", !!must.length);
+  const row = (x) => el("div", { class: "v-check " + (x.must ? "bad" : x.ok ? "ok" : x.amber ? "amber" : ""), role: "listitem", "data-key": x.key },
+    icon(x.must ? "shieldWarn" : x.ok ? "shieldOk" : "info"), el("h4", { text: x.title }), x.text ? el("p", { text: x.text }) : null, x.extra || null,
+    x.fix ? el("div", { class: "pre-fix" }, el("button", { class: "btn sm outline", type: "button", onclick: x.fix.fn }, x.fix.label)) : null);
+  add(box, el("div", { class: "pre-body" },
+    el("p", { class: "hint", style: "margin:0", text: t("pre.scope") }),
+    must.length ? el("h4", { class: "pre-h", id: "pre-must-h", text: t("pre.must", { n: must.length }) }) : null,
+    must.length ? el("div", { class: "v-checks", role: "list", "aria-labelledby": "pre-must-h" }, ...must.map(row)) : null,
+    rest.length ? el("h4", { class: "pre-h", id: "pre-ref-h", text: t("pre.ref") }) : null,
+    rest.length ? el("div", { class: "v-checks", role: "list", "aria-labelledby": "pre-ref-h" }, ...rest.map(row)) : null));
+}
+// the save dialog opens: read (or reuse) and show; open: the menu's "Before you send…" opens the list
+async function syncSaveCheck({ open = false } = {}) {
+  if (!S.doc) return;
+  findForDoc();
+  PRE.clearInfo = false; preBox.open = !!open;
+  const ready = PRE.raw && PRE.bytes === S.doc.bytes && PRE.key === preKey();
+  renderPreCheck();
+  if (open) preBox.open = true;
+  if (ready) { finishSaveCheck(open); return; }
+  const bytes = S.doc.bytes;
+  try { await preRaw(); } catch (e) { console.warn("before you send", e); }
+  if ($("#dlg-save").open && S.doc?.bytes === bytes) finishSaveCheck(open);
+}
+function finishSaveCheck(open) {
+  renderPreCheck();
+  if (!open && preBox.classList.contains("has-must")) preBox.open = true; // something to look at: the list opens by itself
+}
+const syncPreSoon = debounce(() => { if ($("#dlg-save").open && PRE.raw) renderPreCheck(); }, 150);
+$("#save-form").addEventListener("input", (e) => { if (!e.target.closest("#save-check")) syncPreSoon(); });
+$("#save-form").addEventListener("change", (e) => { if (!e.target.closest("#save-check")) syncPreSoon(); });
+// a fix that needs the page: the save dialog steps aside, a toast brings it back with the same name
+function leaveSave() { PRE.resume = { name: $("#save-name").value }; $("#dlg-save").close(); }
+function leaveToLook(page, box = null) {
+  leaveSave();
+  const p = S.pages[page]; if (!p) return;
+  if (box && box.id && getOv(box.id)) select(box.id);
+  const y = box ? p.el.offsetTop + (box.y + box.h / 2) * S.zoom - stage.clientHeight / 2 : p.el.offsetTop - 16;
+  stage.scrollTo({ top: y, behavior: "auto" });
+  toast(t("pre.back.toast"), { ms: 30000, actions: [{ label: t("pre.back"), fn: () => openSaveDialog({ check: true, name: PRE.resume?.name || null }) }] });
+}
+// building: the file's own information (Info, and the source's XMP packet) left out when the person chose so
+function clearDocInfo(out) {
+  const { PDFDict, PDFName, PDFRef } = window.PDFLib;
+  const info = out.context.lookup(out.context.trailerInfo.Info);
+  if (info instanceof PDFDict) for (const k of info.keys()) info.delete(k);
+  const md = out.catalog.get(PDFName.of("Metadata"));
+  if (md instanceof PDFRef) out.context.delete(md);
+  out.catalog.delete(PDFName.of("Metadata"));
+}
+
+/* ---------- 제출용 사본 / Copy for one use ---------- */
+const KIT_KINDS = ["id", "license", "bank", "biz", "other"];
+// what each kind looks for, and a rough box on a photo page (fractions of the picture: x, y, w, h)
+const KIT_SPEC = {
+  id: { find: ["rrn", "frn"], back: true, box: [0.4, 0.32, 0.34, 0.1] },
+  license: { find: ["rrn", "frn"], back: true, box: [0.4, 0.38, 0.34, 0.1] },
+  bank: { find: ["rrn", "frn"], back: true, box: [0.06, 0.62, 0.88, 0.3] },
+  biz: { find: ["rrn", "frn"], back: true, box: null },
+  other: { find: FIND_ON, back: false, box: null },
+};
+const KIT = { on: false, kind: "id", to: "", list: [], step: "kind", recId: null, exId: null, busy: false, msg: "" };
+const kitList = () => KIT.to.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 50);
+function kitActive() {
+  if (!KIT.on || !S.doc || S.view !== "editor") return false;
+  return KIT.exId ? !!S.doc.isSample && S.doc.exampleId === KIT.exId : !!KIT.recId && S.rec?.id === KIT.recId;
+}
+const kitDlg = el("dialog", { id: "dlg-kit", class: "kit-dlg", "aria-labelledby": "kit-title" },
+  el("div", { class: "dlg-head" }, el("h2", { id: "kit-title", "data-i18n": "kit.title" }), el("button", { class: "btn icon", type: "button", "data-close": "", "data-i18n-label": "dlg.close" }, icon("x"))),
+  el("div", { class: "dlg-body", id: "kit-body" }), el("div", { class: "dlg-foot", id: "kit-foot" }));
+document.body.append(kitDlg);
+kitDlg.addEventListener("click", (e) => { if (KIT.busy) return; if (e.target.closest("[data-close]") || e.target === kitDlg) kitDlg.close(); });
+kitDlg.addEventListener("cancel", (e) => { if (KIT.busy) e.preventDefault(); });
+function openKit({ kind = null } = {}) {
+  if (KIOSK.on) return;
+  KIT.step = kind ? "to" : "kind"; if (kind) KIT.kind = kind; KIT.msg = ""; KIT.busy = false;
+  renderKit();
+  if (!kitDlg.open) kitDlg.showModal();
+  requestAnimationFrame(() => (KIT.step === "to" ? $("#kit-to") : $(`.kit-kind[data-kind="${KIT.kind}"]`) || $(".kit-kind"))?.focus());
+}
+function renderKit() {
+  const body = $("#kit-body"), foot = $("#kit-foot"); body.textContent = ""; foot.textContent = "";
+  $("#kit-title").textContent = t("kit.title");
+  if (KIT.busy) { add(body, el("p", { class: "find-status", role: "status" }, el("span", { class: "spinner" }), " ", t("kit.busy"))); return; }
+  if (KIT.step === "kind") {
+    add(body, el("p", { class: "hint", style: "margin:0", text: t("kit.intro") }),
+      el("div", { class: "kit-kinds", role: "group", "aria-label": t("kit.kind") }, ...KIT_KINDS.map((k) => el("button", {
+        class: "kit-kind", type: "button", "data-kind": k, "aria-pressed": String(KIT.kind === k), onclick: () => { KIT.kind = k; KIT.step = "to"; KIT.msg = ""; renderKit(); $("#kit-to")?.focus(); },
+      }, el("strong", { text: t("kit.k." + k) }), el("span", { text: t("kit.k." + k + ".d") })))));
+    add(foot, el("span", { class: "grow" }), el("button", { class: "btn", type: "button", "data-close": "" }, t("dlg.cancel")));
+    return;
+  }
+  const to = el("textarea", { class: "text-input kit-to", id: "kit-to", rows: "3", maxlength: "2000", placeholder: t("kit.to.ph"), "aria-describedby": "kit-to-hint" });
+  to.value = KIT.to;
+  const preview = el("p", { class: "kit-wm", id: "kit-wm" });
+  const syncPreview = () => { const first = kitList()[0]; preview.textContent = tplText(t("st.p.for.text", { who: `{${t("kit.field")}}` }), { fields: { [t("kit.field")]: first || t("kit.to.who") } }); };
+  to.addEventListener("input", () => { KIT.to = to.value; syncPreview(); if (KIT.msg) { KIT.msg = ""; $("#kit-msg")?.remove(); } });
+  to.addEventListener("keydown", (e) => e.stopPropagation());
+  syncPreview();
+  const hasDoc = !!S.doc && !S.doc.isSample;
+  add(body, el("p", { class: "kit-kindline" }, t("kit.kind"), " ", el("b", { text: t("kit.k." + KIT.kind) }), " ",
+      el("button", { class: "btn sm outline", type: "button", onclick: () => { KIT.step = "kind"; renderKit(); $(`.kit-kind[data-kind="${KIT.kind}"]`)?.focus(); } }, t("kit.change"))),
+    el("label", { class: "fld-label", for: "kit-to", text: t("kit.to") }), to,
+    el("p", { class: "hint", id: "kit-to-hint", style: "margin:0", text: t("kit.to.hint") }),
+    el("div", { class: "kit-wm-box" }, el("span", { class: "fld-label", text: t("kit.wm") }), preview, el("p", { class: "hint", style: "margin:0", text: t("kit.wm.note") })),
+    el("span", { class: "fld-label", text: t("kit.src") }),
+    el("div", { class: "kit-src" },
+      el("button", { class: "btn primary", type: "button", id: "kit-photos", onclick: () => kitStart("photos") }, icon("image"), t("kit.src.photos")),
+      el("button", { class: "btn outline", type: "button", id: "kit-pdf", onclick: () => kitStart("pdf") }, icon("file"), t("kit.src.pdf")),
+      hasDoc ? el("button", { class: "btn outline", type: "button", id: "kit-open", onclick: () => kitStart("open") }, icon("doc"), t("kit.src.open", { name: S.doc.name })) : null),
+    el("p", { class: "hint", style: "margin:0", text: t("kit.src.hint") }),
+    KIT.msg ? el("p", { class: "save-msg warn", id: "kit-msg", role: "alert", text: KIT.msg }) : null);
+  add(foot, el("button", { class: "btn outline", type: "button", onclick: () => { KIT.step = "kind"; renderKit(); } }, t("kit.back")), el("span", { class: "grow" }),
+    el("button", { class: "btn", type: "button", "data-close": "" }, t("dlg.cancel")));
+}
+// files without the app's file access (a browser): a file input, waited on
+function pickFiles(accept, multiple) {
+  return new Promise((res) => {
+    const inp = el("input", { type: "file", accept, multiple: multiple || null, hidden: true });
+    inp.addEventListener("change", () => { res([...inp.files]); inp.remove(); });
+    inp.addEventListener("cancel", () => { res([]); inp.remove(); });
+    document.body.append(inp); inp.click();
+  });
+}
+async function kitStart(src) {
+  const to = kitList();
+  if (!to.length) { KIT.msg = t("kit.to.need"); renderKit(); $("#kit-to")?.focus(); return; }
+  let picRects = null;
+  if (src === "photos") {
+    let items = [];
+    if (S.fs) {
+      const picked = await browse({ kind: "image", multiple: true, title: t("kit.src.photos") });
+      for (const p of picked || []) { try { items.push({ name: basename(p), src: await bytesToDataURL(await S.fs.readFile(p), mimeOf(p)) }); } catch { toast(t("open.readFail", { name: basename(p) }), true); } }
+    } else for (const f of await pickFiles("image/png,image/jpeg,image/webp,image/gif,image/bmp", true)) items.push({ name: f.name, src: await readFile(f, "url") });
+    if (!items.length) return;
+    KIT.busy = true; renderKit();
+    try {
+      const imgs = [];
+      for (const it of items.slice(0, 20)) { try { imgs.push(await pictureOf(it.src, 2400)); } catch { toast(t("img.cantRead", { name: it.name || t("img.default") }), true); } }
+      if (!imgs.length) return;
+      const out = await window.PDFLib.PDFDocument.create();
+      for (const im of imgs) await addPicturePage(out, [im], 1);
+      picRects = imgs.map((im) => picBoxes([im], 1)[0]);
+      const bytes = new Uint8Array(await out.save());
+      KIT.busy = false; kitDlg.close();
+      if (!(await openPdfBytes(bytes, cleanName(t("kit.docName", { kind: t("kit.k." + KIT.kind) })) + ".pdf"))) return;
+    } finally { KIT.busy = false; if (kitDlg.open) renderKit(); }
+  } else if (src === "pdf") {
+    if (S.fs) {
+      const picked = await browse({ kind: "pdf", title: t("kit.src.pdf") });
+      if (!picked?.length) return;
+      kitDlg.close(); await openPdfPath(picked[0]);
+    } else {
+      const [f] = await pickFiles("application/pdf,.pdf", false); if (!f) return;
+      kitDlg.close(); await openPdfFile(f);
+    }
+    if (!S.doc || S.view !== "editor") return;
+  } else { kitDlg.close(); if (!S.doc) return; showEditor(); }
+  Object.assign(KIT, { on: true, list: to, recId: S.rec?.id || null, exId: S.doc.isSample ? S.doc.exampleId : null });
+  AFTER.last = null;
+  await kitDress(picRects);
+}
+// the pattern on every page, rough boxes on photo pages, then the kind's numbers in the text for the person to confirm
+async function kitDress(picRects) {
+  const spec = KIT_SPEC[KIT.kind], field = t("kit.field"), a = await kitPattern();
+  const items = S.pages.map((p) => ({ id: uid(), assetId: a.id, page: p.i, x: 0, y: 0, w: p.w, h: p.h, rot: 0, opacity: WM_ALPHA, fx: { removeBg: false, ink: null } }));
+  if (picRects && spec.box) picRects.forEach((r, i) => {
+    if (!S.pages[i]) return;
+    const [fx, fy, fw, fh] = spec.box;
+    items.push({ id: uid(), cover: coverFill(), page: i, x: r.x + fx * r.w, y: r.y + fy * r.h, w: fw * r.w, h: fh * r.h, rot: 0, opacity: 1, fx: {}, found: "kit" });
+  });
+  act(() => { S.overlays = S.overlays.filter((o) => o.assetId !== a.id); S.overlays.push(...items); S.sel = items.find((o) => o.cover)?.id || null; });
+  setField(field, KIT.list[0]);
+  findForDoc();
+  FIND.opts = { kinds: spec.find, back: spec.back, words: [] };
+  syncKitBar();
+  const show = items.find((o) => o.cover);
+  if (show) requestAnimationFrame(() => { const p = S.pages[show.page]; if (p) stage.scrollTop = p.el.offsetTop + (show.y + show.h / 2) * S.zoom - stage.clientHeight / 2; });
+  const res = await findInPages(S.pages, FIND.opts).catch(() => ({ matches: [], noText: [] }));
+  for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
+  if (res.matches.some((m) => !m.covered)) openFindReview(res, FIND.opts);
+  else toast(t(show ? "kit.placed.rough" : res.noText.length ? "kit.placed.noText" : "kit.placed"), { ms: 12000, actions: [{ label: t("kit.save"), fn: kitSave }] });
+}
+// one Library item for the pattern, reused (the same words with {받는 곳} / {recipient})
+async function kitPattern() {
+  const text = t("st.p.for.text", { who: `{${t("kit.field")}}` });
+  let a = [...S.assets.values()].find((x) => x.tpl?.look === "wm" && x.tpl.text === text && !x.sample);
+  if (a) { if (a.hidden) touchAsset(a.id, { hidden: false }); return a; }
+  const tpl = { look: "wm", text, sub: "", font: "sans", color: WM_COLORS[0].color };
+  a = await makeAssetFromSource((await tplPreview(tpl)).toDataURL("image/png"), { kind: "text", name: t("kit.wm.name") });
+  a.tpl = tpl; a.autoRemoveBg = false;
+  await addToLibrary(a);
+  return a;
+}
+// an example that is a copy for one use: the same bar and the same after-save reading
+function kitAttach(kind, list) {
+  Object.assign(KIT, { on: true, kind, list, to: list.join("\n"), recId: S.rec?.id || null, exId: S.doc?.isSample ? S.doc.exampleId : null });
+  AFTER.last = null; findForDoc();
+  FIND.opts = { kinds: KIT_SPEC[kind].find, back: KIT_SPEC[kind].back, words: [] };
+  syncKitBar();
+}
+const kitFile = (to) => cleanName(t("kit.file", { to, kind: t("kit.k." + KIT.kind + ".file"), date: fmtDateTpl("YYYY-MM-DD") }));
+function kitSave() {
+  if (!kitActive()) return;
+  const first = String(S.fields?.[t("kit.field")] || KIT.list[0] || "").trim();
+  openSaveDialog({ check: true, name: kitFile(first || t("kit.to.who")) });
+}
+async function kitMany() {
+  if (!kitActive()) return;
+  await openMany();
+  if (!$("#dlg-many").open || MANY.running) return;
+  const field = t("kit.field");
+  if (!S.doc.isSample || !EXAMPLES[S.doc.exampleId]?.[S.doc.sampleLang]?.many) {
+    MANY.head = [field]; MANY.rows = KIT.list.map((r) => [r]);
+    MANY.pattern = t("kit.file", { to: `{${field}}`, kind: t("kit.k." + KIT.kind + ".file"), date: `{${t("st.f.date")}}` }); MANY.patternTouched = true;
+    renderMany();
+  }
+}
+const kitBar = el("div", { class: "sample-bar kit-bar", id: "kit-bar", role: "region", hidden: true });
+$("#doc-bar").after(kitBar);
+function syncKitBar() {
+  const on = kitActive();
+  kitBar.hidden = !on; kitBar.setAttribute("aria-label", t("kit.title"));
+  kitBar.classList.toggle("below", on && !$("#sample-bar").hidden);
+  if (!on) { kitBar.textContent = ""; return; }
+  const A = AFTER.last, n = KIT.list.length;
+  kitBar.classList.toggle("bad", !!A && !A.ok); kitBar.classList.toggle("good", !!A && A.ok);
+  kitBar.replaceChildren(...[
+    el("span", { class: "kit-txt", role: "status" }, el("b", { text: t("kit.bar.b", { kind: t("kit.k." + KIT.kind) }) }), " ", A ? A.line : t("kit.bar.rough")),
+    el("button", { class: "btn outline", type: "button", id: "kit-find", onclick: openFind }, t("find.btn")),
+    n > 1 ? el("button", { class: "btn outline", type: "button", id: "kit-many", onclick: kitMany }, t("kit.many", { n })) : null,
+    el("button", { class: "btn primary", type: "button", id: "kit-save", onclick: kitSave }, t("kit.save"))].filter(Boolean));
+}
+// the Library home: the way in
+function renderKitEntry() {
+  const box = $("#kit-entry"); if (!box) return;
+  if (!$("#kit-entry-btn")) box.replaceChildren(el("button", { class: "kit-entry-btn", type: "button", id: "kit-entry-btn", onclick: () => openKit() },
+    el("span", { class: "ex-ic" }, svgIcon(EX_ICONS.bankcopy || EX_ICONS.idcopy, "0 0 24 24")),
+    el("span", { class: "ex-txt" }, el("strong", { id: "kit-entry-h" }), el("span", { id: "kit-entry-p" })),
+    el("span", { class: "ex-go", "aria-hidden": "true" }, icon("next"))));
+  $("#kit-entry-h").textContent = t("kit.entry"); $("#kit-entry-p").textContent = t("kit.entry.p"); // the same button, its words in the language now
+}
+
+/* ---------- menus, commands, language ---------- */
+Object.assign(PICONS, { find: '<circle cx="6.75" cy="6.75" r="4.25"/><path d="m10 10 3.75 3.75"/><rect x="4.25" y="5.75" width="5" height="2" rx=".4" fill="currentColor"/>' });
+Object.assign(COMMANDS, { findCover: openFind, presend: () => openSaveDialog({ check: true }), kit: () => openKit() });
+EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
+function sendMenuItems() {
+  return [{ label: t("find.menu"), iconNode: svgIcon(PICONS.find), fn: openFind }, { label: t("pre.menu"), icon: "shieldOk", fn: () => openSaveDialog({ check: true }) }, { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }];
+}
+$("#btn-find").addEventListener("click", openFind);
+function syncSendText() {
+  renderKitEntry(); syncKitBar();
+  if (findDlg.open) renderFind();
+  if (kitDlg.open) renderKit();
+  if ($("#dlg-save").open) renderPreCheck();
+}
+window.__pdfeSend = { FIND, KIT, PRE, AFTER, openFindWith, findInText, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
+  afterSaveCheck, preItems: () => (PRE.raw ? preItems() : null), preRaw, syncSaveCheck, renderPreCheck, isCoveredIn, docKey };
 
 /* ================================================================
    Wiring & boot
