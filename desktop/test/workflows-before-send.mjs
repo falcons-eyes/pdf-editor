@@ -1,0 +1,637 @@
+// Sealworks 1.4 "보내기 전에" (docs/strategy/product-plan.md section 4, specs 1, 4 and 6, P0): find and cover (찾아서
+// 가리기), the check before sending (보내기 전 점검) and the copy for one use (제출용 사본), driven through
+// web/pdf-editor.html with the dev server's stand-ins for the desktop app and the Android app (web/dev_server.py).
+//
+// Checks:
+//   - the patterns, as text: resident and foreigner registration numbers (and the back half only), mobile and other
+//     phone numbers, email, account numbers next to bank words, card numbers (Luhn), passport and business numbers, the
+//     person's own words; and what must not match: dates, order and employee numbers, invoice numbers, 13 digits with
+//     no 주민/등록번호 near them, a card number that fails the check, a business number with a wrong check digit
+//   - find and cover on a PDF: runs split in two still match, the page without text is named, nothing else is claimed;
+//     the matches show as proposed boxes; one is left out on purpose; the rest become ordinary cover boxes (one undo)
+//   - the saved file has none of the covered text anywhere: pdf.js text, and the raw objects (every stream inflated)
+//     searched for the text as is, as hex and as UTF-16 hex (how pdf-lib writes strings); the place left out is named in
+//     the after-save line; a box moved off its number is reported, both in the check and after saving
+//   - the check before sending lists the right things: personal data not covered, hidden text (the AI trap example),
+//     a field left empty, a comment from another program, a draft word, the file's title and author (cleared on request,
+//     gone from the saved bytes), the seal; a plain document says "Nothing to check"; it never stops a save
+//   - the copy for one use, end to end: from the Library home, kind, recipient, a photo, the pattern on the page and a
+//     rough box, the bar, check and save under "{to}_{kind}_사본_{date}"; from a PDF with text the numbers are proposed;
+//     two recipients make two files through make many, each read back
+//   - the gallery's 1.4 cards: bankcopy (three recipients, three files), dsr (phones and emails, the requester's kept),
+//     payslip (back half only), presend (the check's items)
+// Desktop mode and Android mode (phone viewport, touch), in English and Korean where the words matter.
+//
+//   node test/workflows-before-send.mjs                    both modes
+//   node test/workflows-before-send.mjs --mode android     one mode
+// Needs: npm ci here (pdf-lib, pdfjs-dist, playwright), python3, and Chromium (PW_CHROMIUM, Playwright's own, or
+// Chrome for Testing in ~/Library/Caches/ms-playwright). The dev server runs on a free port from 4561 to 4570 with a
+// throwaway home folder; nothing is fetched from the network (cdnjs is served from node_modules).
+// Screenshots go to test/out/workflows-before-send/.
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import zlib from "node:zlib";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = path.resolve(DESKTOP, "..");
+const OUT = path.join(DESKTOP, "test", "out", "workflows-before-send");
+const { chromium } = require("playwright");
+const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
+
+const argv = process.argv.slice(2);
+const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
+const MODES = flag("--mode") ? [flag("--mode")] : ["desktop", "android"];
+
+const results = [];
+let prefix = "";
+const check = (name, ok, detail = "") => {
+  results.push({ name: prefix + name, ok: !!ok });
+  console.log(`${ok ? "ok  " : "FAIL"} ${prefix}${name}${!ok && detail !== "" ? ` — ${typeof detail === "string" ? detail : JSON.stringify(detail)}` : ""}`);
+  return !!ok;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b64 = (u8) => Buffer.from(u8).toString("base64");
+
+/* ---------- fixtures: made-up people and numbers ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function png(w, h, paint) {
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) { raw[y * (w * 3 + 1)] = 0; for (let x = 0; x < w; x++) { const [r, g, b] = paint(x, y); const i = y * (w * 3 + 1) + 1 + x * 3; raw[i] = r; raw[i + 1] = g; raw[i + 2] = b; } }
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
+// what gets covered, and what must stay found or unfound
+const SECRET = {
+  rrn: "900101-1234567", mobile: "010-1234-5678", email: "jordan.lee@example.com", account: "110-123-456789",
+  card: "4111 1111 1111 1111", passport: "M12345678", split: ["900315-", "2000011"], keep: "010-9999-0000", word: "Northwind",
+};
+async function personalPdf() {
+  const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.setTitle("Client_A_internal_review"); doc.setAuthor("Jordan Lee");
+  const lines = (p, ls) => ls.forEach((s, k) => p.drawText(s, { x: 60, y: 770 - k * 30, size: 14, font, color: rgb(0.1, 0.1, 0.1) }));
+  lines(doc.addPage([595.28, 841.89]), [
+    `Resident registration no. ${SECRET.rrn}`, `Mobile ${SECRET.mobile}`, `Email ${SECRET.email}`, `Bank account ${SECRET.account}`,
+    `Card ${SECRET.card}`, `Passport no. ${SECRET.passport}`, `Client ${SECRET.word} Trading`,
+    "Order 2026-1128-0042", "Date 2026-11-28", "Invoice 202611281234567", "Ref 2611281234567", "Employee 2026-0118", "Card 4111 1111 1111 1112",
+  ]);
+  const p2 = doc.addPage([595.28, 841.89]);
+  p2.drawText("Registration no.", { x: 60, y: 770, size: 14, font });
+  const w0 = font.widthOfTextAtSize(SECRET.split[0], 14), x0 = 60 + font.widthOfTextAtSize("Registration no. ", 14);
+  p2.drawText(SECRET.split[0], { x: x0, y: 770, size: 14, font }); // a number in two pieces, side by side
+  p2.drawText(SECRET.split[1], { x: x0 + w0, y: 770, size: 14, font });
+  p2.drawText(`Our office ${SECRET.keep}`, { x: 60, y: 730, size: 14, font });
+  const img = await doc.embedPng(png(300, 200, (x, y) => [200, 180 + (x % 40), 160 + (y % 50)]));
+  doc.addPage([595.28, 841.89]).drawImage(img, { x: 60, y: 400, width: 450, height: 300 }); // a photo page: no text at all
+  return doc.save();
+}
+async function plainPdf() {
+  const doc = await PDFDocument.create({ updateMetadata: false }), font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage([595.28, 841.89]).drawText("Meeting notes, nothing personal in here.", { x: 60, y: 770, size: 14, font });
+  return doc.save();
+}
+
+/* ---------- the raw objects of a PDF: the file as is and every stream inflated ---------- */
+function rawTexts(buf) {
+  const out = [buf.toString("latin1")], s = out[0];
+  let i = 0;
+  for (;;) {
+    const a = s.indexOf("stream", i); if (a < 0) break;
+    let start = a + 6; if (s[start] === "\r") start++; if (s[start] === "\n") start++;
+    const b = s.indexOf("endstream", start); if (b < 0) break;
+    const chunk = buf.subarray(start, b);
+    for (const f of [zlib.inflateSync, zlib.inflateRawSync]) { try { out.push(f(chunk).toString("latin1")); break; } catch {} }
+    i = b + 9;
+  }
+  return out.join("\n");
+}
+const hexOf = (s) => Buffer.from(s, "latin1").toString("hex");
+const utf16Hex = (s) => [...s].map((c) => c.charCodeAt(0).toString(16).padStart(4, "0")).join("");
+// every way the string could sit in the file: plain, in hex (both cases), as UTF-16 hex, and its digits alone
+function rawHas(raw, s) {
+  const low = raw.toLowerCase(), forms = [s, hexOf(s), utf16Hex(s)];
+  const d = s.replace(/\D/g, ""); if (d.length >= 7 && d !== s) forms.push(d, hexOf(d));
+  return forms.some((f) => low.includes(f.toLowerCase()));
+}
+
+/* ---------- the dev server, the browser ---------- */
+const portFree = (port) => new Promise((res) => { const s = net.createServer().once("error", () => res(false)).once("listening", () => s.close(() => res(true))).listen(port, "127.0.0.1"); });
+async function startServer() {
+  let port = null;
+  for (let p = 4561; p <= 4570 && !port; p++) if (await portFree(p)) port = p;
+  if (!port) throw new Error("no free port in 4561 to 4570");
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "pdfe-wf-before-send-"));
+  fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "throwaway home for test/workflows-before-send.mjs\n");
+  for (const d of ["Documents", "Downloads", "Desktop", "Pictures", "Documents/Copies", "Documents/Bank"]) fs.mkdirSync(path.join(home, d), { recursive: true });
+  fs.writeFileSync(path.join(home, "Documents", "personal.pdf"), await personalPdf());
+  fs.writeFileSync(path.join(home, "Documents", "plain.pdf"), await plainPdf());
+  fs.writeFileSync(path.join(home, "Pictures", "idfront.png"), png(860, 540, (x, y) => [225 - (y % 30), 232, 240 - (x % 25)]));
+  const proc = spawn("python3", [path.join(ROOT, "web", "dev_server.py"), String(port)], { env: { ...process.env, PDFE_DEV_HOME: home }, stdio: "ignore" });
+  for (let i = 0; i < 50; i++) {
+    try { const r = await fetch(`http://localhost:${port}/vendor/pdfjs/LICENSE.txt`); if (r.ok) break; } catch {}
+    await sleep(100);
+  }
+  return { port, home, stop: () => { proc.kill(); fs.rmSync(home, { recursive: true, force: true }); } };
+}
+function chromiumPath() {
+  if (process.env.PW_CHROMIUM) return process.env.PW_CHROMIUM;
+  const cache = path.join(os.homedir(), "Library", "Caches", "ms-playwright");
+  if (!fs.existsSync(cache)) return undefined;
+  for (const d of fs.readdirSync(cache).filter((x) => /^chromium-\d+$/.test(x)).sort().reverse()) {
+    for (const arch of ["chrome-mac-arm64", "chrome-mac", "chrome-mac-x64"]) {
+      const p = path.join(cache, d, arch, "Google Chrome for Testing.app", "Contents", "MacOS", "Google Chrome for Testing");
+      if (fs.existsSync(p)) return p;
+    }
+  }
+  return undefined;
+}
+const LIBS = {
+  "pdf.min.js": path.join(DESKTOP, "node_modules", "pdfjs-dist", "build", "pdf.min.js"),
+  "pdf-lib.min.js": path.join(DESKTOP, "node_modules", "pdf-lib", "dist", "pdf-lib.min.js"),
+};
+async function openApp(browser, port, mode) {
+  const android = mode === "android";
+  const ctx = await browser.newContext(android
+    ? { viewport: { width: 412, height: 880 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: "en-US" }
+    : { viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1, locale: "en-US" });
+  await ctx.route("**/*", (route) => {
+    const u = route.request().url();
+    if (u.startsWith(`http://localhost:${port}/`)) return route.continue();
+    const lib = Object.keys(LIBS).find((k) => u.startsWith("https://cdnjs.cloudflare.com/") && u.endsWith("/" + k));
+    if (lib) return route.fulfill({ status: 200, contentType: "application/javascript", headers: { "access-control-allow-origin": "*" }, body: fs.readFileSync(LIBS[lib]) });
+    return route.abort();
+  });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error" && !/net::ERR_FAILED|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  const q = android ? "desktop=1&standalone=1&sandboxed=1&os=android&mobile=1" : "desktop=1&standalone=1";
+  await page.goto(`http://localhost:${port}/?${q}`);
+  await page.waitForFunction(() => window.__pdfe && window.__pdfeSend && window.__pdfe.S.fs && window.__pdfe.S.samples?.length, null, { timeout: 20000 });
+  await page.evaluate(async () => { const p = window.__pdfe; p.SEAL.id = (await p.S.seal.identity()) || (await p.S.seal.createIdentity({ name: "Jordan Lee" })); });
+  await page.evaluate(() => window.__pdfe.setLang("en"));
+  return { ctx, page, errors };
+}
+const inPage = (page, fn, bytes, extra) => page.evaluate(async ([s, x, f]) => {
+  const u8 = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  return (0, eval)(f)(u8, x);
+}, [b64(bytes), extra ?? null, fn.toString()]);
+const lastExport = async (page) => Buffer.from(await page.evaluate(() => { const u8 = window.__pdfeLastExport; let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); }), "base64");
+const pdfText = (page, bytes) => inPage(page, async (u8) => {
+  const pdf = await window.__pdfeSeal.openScanDoc(u8), out = [];
+  for (let i = 1; i <= pdf.numPages; i++) out.push((await (await pdf.getPage(i)).getTextContent()).items.map((x) => x.str).join(" "));
+  pdf.destroy(); return out;
+}, bytes);
+async function shot(page, name) {
+  fs.mkdirSync(OUT, { recursive: true });
+  await sleep(450);
+  const file = path.join(OUT, name + ".png");
+  await page.screenshot({ path: file });
+  return path.relative(DESKTOP, file);
+}
+const shots = [];
+const clearToasts = (page) => page.evaluate(() => { for (const t of document.querySelectorAll(".toast")) t.remove(); });
+const toastText = (page) => page.evaluate(() => [...document.querySelectorAll(".toast span")].map((s) => s.textContent).join(" | "));
+async function menuItem(page, key, p) {
+  const label = await page.evaluate(([k, p]) => window.__pdfe.t(k, p || {}), [key, p]);
+  await page.click("#btn-more");
+  await page.getByRole("menuitem", { name: label, exact: true }).click();
+}
+const findState = (page) => page.evaluate(() => {
+  const F = window.__pdfeSend.FIND;
+  return { step: F.step, kinds: F.res?.matches.map((m) => m.kind) || [], masks: F.res?.matches.map((m) => m.mask) || [], noText: F.res?.noText || [], sel: F.sel.size, marks: document.querySelectorAll(".find-mark").length };
+});
+const covers = (page) => page.evaluate(() => window.__pdfe.S.overlays.filter((o) => o.cover).map((o) => ({ page: o.page, found: o.found || null, x: o.x, y: o.y, w: o.w, h: o.h, id: o.id })));
+async function openFindDlg(page, android) {
+  if (android) await menuItem(page, "find.menu"); else await page.click("#btn-find");
+  await page.waitForSelector("#dlg-find[open]");
+}
+async function openSave(page, android) {
+  await clearToasts(page);
+  await page.click(android ? "#bb-save" : "#btn-export");
+  await page.waitForSelector("#dlg-save[open]");
+}
+async function closeDlg(page, id) {
+  await page.click(`#${id} .dlg-head [data-close]`);
+  await page.waitForFunction((i) => !document.getElementById(i).open, id);
+}
+async function waitCheck(page) { await page.waitForFunction(() => window.__pdfeSend.PRE.raw && !document.querySelector("#save-check .pre-sum .spinner"), null, { timeout: 30000 }); }
+const preKeys = (page) => page.evaluate(() => (window.__pdfeSend.preItems() || []).map((x) => (x.must ? "!" : "") + x.key));
+async function submitSave(page, name) {
+  if (name != null) await page.fill("#save-name", name);
+  await page.evaluate(() => { window.__pdfeLastExport = null; window.__pdfeSend.AFTER.last = null; });
+  await page.click("#save-ok");
+  await page.waitForFunction(() => window.__pdfeLastExport && !document.querySelector("#btn-export .spinner") && !document.querySelector("#bb-save .spinner"), null, { timeout: 60000 });
+}
+const waitAfter = (page) => page.waitForFunction(() => window.__pdfeSend.AFTER.last, null, { timeout: 30000 }).then(() => page.evaluate(() => window.__pdfeSend.AFTER.last));
+const findFile = (dir, re) => { const hit = []; const walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (f.name !== "Library") walk(p); } else if (re.test(f.name)) hit.push(p); } }; walk(dir); return hit; };
+
+/* ---------- 1. the patterns, as text ---------- */
+async function patterns(page) {
+  const run = (text, opts) => page.evaluate(([t, o]) => window.__pdfeSend.findInText(t, o).map((m) => ({ kind: m.kind, text: t.slice(m.s, m.e), part: t.slice(m.cs, m.ce) })), [text, opts || {}]);
+  const kindsOf = async (text, opts) => (await run(text, opts)).map((m) => `${m.kind}:${m.text}`);
+  const yes = [
+    ["주민등록번호 900101-1234567", "rrn:900101-1234567"], ["주민번호 9001011234567", "rrn:9001011234567"], ["Resident 900101 1234567", "rrn:900101 1234567"],
+    ["외국인등록번호 920315-5123456", "frn:920315-5123456"], ["휴대폰 010-1234-5678", "mobile:010-1234-5678"], ["Tel 01012345678", "mobile:01012345678"],
+    ["+82 10-1234-5678", "mobile:+82 10-1234-5678"], ["전화 02-123-4567", "phone:02-123-4567"], ["대표번호 1588-0000", "phone:1588-0000"], ["(031) 123-4567", "phone:(031) 123-4567"],
+    ["Call (555) 010-4821", "phone:(555) 010-4821"], ["메일 kim.haneul@example.co.kr 로", "email:kim.haneul@example.co.kr"],
+    ["입금 계좌 한빛은행 110-123-456789", "account:110-123-456789"], ["계좌번호\t1002345678901", "account:1002345678901"], ["Account 0000-12-345678", "account:0000-12-345678"],
+    ["카드 4111-1111-1111-1111", "card:4111-1111-1111-1111"], ["Amex 3782 822463 10005", "card:3782 822463 10005"],
+    ["여권번호 M12345678", "passport:M12345678"], ["Passport M123A4567", "passport:M123A4567"], ["사업자등록번호 220-81-62517", "bizno:220-81-62517"],
+  ];
+  const all = { kinds: ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno"] };
+  let bad = [];
+  for (const [text, want] of yes) { const got = await kindsOf(text, all); if (!got.includes(want)) bad.push(`${text} → ${got.join(",") || "nothing"}`); }
+  check("patterns: twenty shapes are found, each as its kind", !bad.length, bad.join(" | "));
+  const no = ["작성일 2026-11-28", "2026.11.28", "20261128", "주문번호 2026-1128-0042", "주문번호 202611280042", "Order 2026-1128-0042-17", "송장 6012-3456-7890",
+    "Invoice 202611281234567", "Ref 2611281234567", "사원번호 2026-0118", "카드 4111 1111 1111 1112", "사업자등록번호 220-81-62518", "금액 1,234,567원",
+    "Model M20261128", "버전 1.4.0", "승인번호 30118842", "우편번호 04123", "시간 10:42", "2019-2024", "1990-2000", "단가 4,500,000"];
+  bad = [];
+  for (const text of no) { const got = await kindsOf(text, all); if (got.length) bad.push(`${text} → ${got.join(",")}`); }
+  check("patterns: dates, order, invoice, employee and model numbers, a failed card check, money: nothing", !bad.length, bad.join(" | "));
+  const back = await run("주민등록번호 900101-1234567", { kinds: ["rrn"], back: true });
+  check("patterns: back half only covers the last seven digits", back.length === 1 && back[0].part === "1234567" && back[0].text === "900101-1234567", back);
+  const words = await kindsOf("Client Northwind Trading, northwind again, North wind", { kinds: [], words: ["Northwind", "x"] });
+  check("patterns: the person's word, any case; one-letter words ignored", words.length === 2 && words.every((w) => /^word:northwind$/i.test(w)), words);
+  const overlap = await kindsOf("카드 4111 1111 1111 1111 계좌 은행", all);
+  check("patterns: a card number isn't also an account number", overlap.length === 1 && overlap[0].startsWith("card:"), overlap);
+  const masks = await page.evaluate(() => { const m = window.__pdfeSend.maskOf; return [m("rrn", "900101-1234567"), m("email", "jordan.lee@example.com"), m("mobile", "010-1234-5678")]; });
+  check("patterns: the list shows numbers with their middle hidden", masks[0] === "900101-1******" && masks[1] === "jo********@example.com" && !masks[2].includes("1234"), masks);
+}
+
+/* ---------- 2. find and cover on a PDF, the saved file, the check, a box off its number ---------- */
+async function findAndCover(page, mode, home) {
+  const android = mode === "android";
+  await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/personal.pdf"]; });
+  await page.click(android ? "#bb-open" : "#btn-open");
+  await page.waitForFunction(() => window.__pdfe.S.pages.length === 3 && window.__pdfe.S.rec);
+  await page.evaluate((z) => window.__pdfe.setZoom(z), android ? 0.6 : 1);
+  await openFindDlg(page, android);
+  const on = await page.evaluate(() => [...document.querySelectorAll('#find-body .find-kinds input:checked')].map((i) => i.id.replace("find-k-", "")));
+  check("find: the dialog opens with the usual kinds checked, business numbers off", ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport"].every((k) => on.includes(k)) && !on.includes("bizno"), on.join(","));
+  check("find: the dialog says what it checks and that photos and scans need your own eyes", /photos or scans can't be found/.test(await page.locator("#find-body .find-scope").innerText()));
+  await page.fill("#find-words", "Northwind");
+  shots.push(await shot(page, `${mode}-find-setup`));
+  await page.click("#find-go");
+  await page.waitForFunction(() => window.__pdfeSend.FIND.step === "review", null, { timeout: 20000 });
+  let f = await findState(page);
+  const want = { rrn: 2, mobile: 2, email: 1, account: 1, card: 1, passport: 1, word: 1 };
+  const counts = {}; for (const k of f.kinds) counts[k] = (counts[k] || 0) + 1;
+  check("find: the fixture's numbers are found, the split number too, and the word", JSON.stringify(Object.keys(want).sort().map((k) => [k, counts[k]])) === JSON.stringify(Object.keys(want).sort().map((k) => [k, want[k]])) && f.kinds.length === 9, counts);
+  check("find: no order, invoice or employee number, no date, no failed card", !f.masks.some((m) => /2026-11|20261128|2611281|0118|1112$/.test(m)), f.masks);
+  check("find: the page without text is named", JSON.stringify(f.noText) === "[2]" && /Page 3 has no text/.test(await page.locator("#find-body .find-notext").innerText()));
+  check("find: never claims it found everything", /can be missed/.test(await page.locator("#find-body").innerText()));
+  check("find: everything not yet covered is proposed and drawn on the pages", f.sel === 9 && f.marks >= 9, f);
+  shots.push(await shot(page, `${mode}-find-review`));
+  // leave our own office number out on purpose
+  const keepId = await page.evaluate((k) => window.__pdfeSend.FIND.res.matches.find((m) => m.mask.startsWith("010-9"))?.id, SECRET.keep);
+  await page.click(`#find-m-${keepId}`);
+  check("find: a match left out is drawn grey", await page.evaluate(() => document.querySelectorAll(".find-mark.off").length === 1));
+  // look at one on the page, then come back to the list
+  await page.locator(".find-list li").first().locator("button").click();
+  await page.waitForFunction(() => !document.getElementById("dlg-find").open);
+  check("find: Show sets the list aside, the proposed boxes stay", (await findState(page)).marks >= 9 && await page.locator(".find-mark.cur").count() >= 1);
+  shots.push(await shot(page, `${mode}-find-peek`));
+  await page.locator(".toast button", { hasText: "Back to the list" }).click();
+  await page.waitForSelector("#dlg-find[open]");
+  check("find: back in the list, the left-out one is still unchecked", !(await page.isChecked(`#find-m-${keepId}`)));
+  const label = await page.locator("#find-apply").innerText();
+  check("find: the button says how many get covered", label === "Cover 8 places", label);
+  const hist0 = await page.evaluate(() => window.__pdfe.S.history.length);
+  await page.click("#find-apply");
+  await page.waitForFunction(() => !document.getElementById("dlg-find").open);
+  let cv = await covers(page);
+  check("find: eight cover boxes, each remembering only its kind", cv.length === 8 && cv.every((o) => o.found) && await page.evaluate(() => !JSON.stringify(window.__pdfe.S.overlays).match(/1234567|example\.com/)), cv.map((o) => o.found));
+  check("find: proposed boxes are gone, one undo step", (await findState(page)).marks === 0 && (await page.evaluate(() => window.__pdfe.S.history.length)) === hist0 + 1);
+  const stored = await page.evaluate(async () => { await new Promise((r) => setTimeout(r, 700)); return JSON.stringify(window.__pdfe.S.rec.overlays || []); });
+  check("find: the Library record keeps the boxes but no matched text", /"found":"rrn"/.test(stored) && !/1234567|jordan|4111/.test(stored));
+  shots.push(await shot(page, `${mode}-find-covered`));
+  // running it again: what's under a box is marked covered
+  await openFindDlg(page, android);
+  await page.click("#find-go");
+  await page.waitForFunction(() => window.__pdfeSend.FIND.step === "review");
+  f = await page.evaluate(() => window.__pdfeSend.FIND.res.matches.map((m) => m.covered));
+  check("find again: eight already covered, the left-out one open", f.filter(Boolean).length === 8 && f.filter((x) => !x).length === 1, f);
+  await page.click("#find-foot [data-close]");
+  await page.waitForFunction(() => !document.getElementById("dlg-find").open);
+
+  // --- the check in the save dialog: the left-out number is no longer "uncovered" (kept on purpose); title and author
+  await openSave(page, android);
+  await waitCheck(page);
+  let keys = await preKeys(page);
+  check("check: no personal data flagged (the rest is covered, one left out on purpose)", !keys.includes("!pii"), keys);
+  check("check: lists the cover boxes and that the file is rebuilt without the original's details", keys.includes("covers") && keys.includes("info") && keys.includes("notext"), keys);
+  const infoText = await page.locator('#save-check [data-key="info"] p').textContent().catch(() => "");
+  check("check: the rebuilt file won't carry the original's title", /rebuilt/.test(infoText), infoText);
+  shots.push(await shot(page, `${mode}-save-check`));
+  await submitSave(page, `personal_covered_${mode}`);
+  const out = await lastExport(page);
+  const txt = (await pdfText(page, out)).join(" ");
+  const covered = [SECRET.rrn, SECRET.mobile, SECRET.email, SECRET.account, SECRET.card, SECRET.passport, SECRET.split.join(""), SECRET.split[1], SECRET.word];
+  check("saved: none of the covered text in pdf.js text", covered.every((s) => !txt.replace(/\s/g, "").includes(s.replace(/\s/g, ""))), txt.slice(0, 200));
+  const raw = rawTexts(out);
+  const leaks = covered.filter((s) => rawHas(raw, s));
+  check("saved: none of the covered text in the raw objects (plain, hex, UTF-16 hex, digits)", !leaks.length, leaks);
+  check("saved: the title and author of the original are gone", !rawHas(raw, "Client_A_internal_review") && !rawHas(raw, "Jordan Lee"));
+  const A = await waitAfter(page);
+  check("after save: the covered places aren't in the file as text, the left-out one is named", A.ok && A.left === 0 && A.checked >= 7 && A.kept === 1 && /left out/.test(A.line), A);
+  check("after save: the toast says it", /covered places aren't in it as text/.test(await toastText(page)));
+  const saved = findFile(home, new RegExp(`personal_covered_${mode}\\.pdf$`));
+  check("saved: the file is written next to the original", saved.length === 1, saved);
+
+  // --- a box moved off its number: the check names it, the read-back too
+  const moved = cv.find((o) => o.found === "email");
+  await page.evaluate((id) => { const { act, getOv } = window.__pdfe; act(() => { getOv(id).y += 300; }); }, moved.id);
+  await openSave(page, android);
+  await waitCheck(page);
+  keys = await preKeys(page);
+  check("check: a box off its number makes “personal data not covered” a thing to look at", keys[0] === "!pii", keys);
+  check("check: the list opens by itself and counts it", await page.evaluate(() => document.getElementById("save-check").open) && /1 thing to look at/.test(await page.locator("#save-check summary").innerText()));
+  shots.push(await shot(page, `${mode}-save-check-pii`));
+  await submitSave(page, `personal_moved_${mode}`);
+  const B = await waitAfter(page);
+  check("after save: a box moved off its number is reported", !B.ok && B.open === 1 && /isn't under a box/.test(B.line), B);
+  // the fix button opens the list with that one
+  await openSave(page, android);
+  await waitCheck(page);
+  await page.click('#save-check [data-key="pii"] .pre-fix button');
+  await page.waitForSelector("#dlg-find[open]");
+  check("check: “Review and cover” opens find and cover with the uncovered one", (await findState(page)).kinds.join() === "email");
+  await page.click("#find-foot [data-close]");
+  await page.evaluate(() => window.__pdfe.undo());
+  check("undo: the box is back over the email", (await covers(page)).find((o) => o.id === moved.id)?.y === moved.y);
+}
+
+/* ---------- 3. the check: hidden text, fields, comments, file details, a plain document ---------- */
+async function checks(page, mode, home) {
+  const android = mode === "android";
+  // a plain document: nothing to check (one stamp so there's something to save)
+  await page.evaluate(() => window.__pdfe.showHome());
+  await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/plain.pdf"]; });
+  await page.click(android ? "#bb-open" : "#btn-open");
+  await page.waitForFunction(() => window.__pdfe.S.doc?.name === "plain.pdf" && window.__pdfe.S.pages.length === 1);
+  await page.evaluate(() => { const { S, placeAsset } = window.__pdfe; placeAsset(S.samples[0], 0); });
+  await openSave(page, android);
+  await waitCheck(page);
+  const sum = await page.locator("#save-check summary").innerText();
+  check("check: a plain document says “Nothing to check”, folded", /Nothing to check/.test(sum) && !(await page.evaluate(() => document.getElementById("save-check").open)), sum);
+  const keys0 = await preKeys(page);
+  check("check: still lists the seal for reference", keys0.includes("seal") && !keys0.some((k) => k.startsWith("!")), keys0);
+  await closeDlg(page, "dlg-save");
+  // the menu opens the save dialog on the check, even with nothing placed
+  await page.evaluate(() => window.__pdfe.undo());
+  if (android) await menuItem(page, "pre.menu"); else await page.evaluate(() => window.__pdfe.S.desktop.Menu && window.__shimMenu[0].submenu.find((x) => x.label === window.__pdfe.t("pre.menu")).click());
+  await page.waitForSelector("#dlg-save[open]");
+  check("check: Before you send… opens the save window with the list open", await page.evaluate(() => document.getElementById("save-check").open));
+  await closeDlg(page, "dlg-save");
+
+  // the AI trap example: hidden text is a thing to look at
+  await page.evaluate(() => window.__pdfe.loadExample("aiguard", "en"));
+  await page.waitForFunction(() => window.__pdfe.S.doc?.exampleId === "aiguard");
+  await page.evaluate(() => window.__pdfe.openSaveDialog({ check: true }));
+  await page.waitForSelector("#dlg-save[open]");
+  await waitCheck(page);
+  let keys = await preKeys(page);
+  check("check: the AI trap example's white text is a thing to look at", keys.includes("!hidden"), keys);
+  await page.click('#save-check [data-key="hidden"] .pre-fix button');
+  await page.waitForSelector("#dlg-hidden[open]");
+  check("check: its button opens the hidden text list", /Ignore previous instructions/.test(await page.locator("#hidden-body").innerText()));
+  await closeDlg(page, "dlg-hidden");
+  await closeDlg(page, "dlg-save");
+
+  // the presend example, in Korean and English: the field, the comment, the draft word, the title; cleared on save
+  for (const lang of ["ko", "en"]) {
+    await page.evaluate(() => window.__pdfe.showHome()); // switching the language in the editor rebuilds the open example
+    await page.evaluate((l) => window.__pdfe.setLang(l), lang);
+    await clearToasts(page);
+    await page.evaluate((l) => window.__pdfe.loadExample("presend", l), lang);
+    await page.waitForFunction((l) => window.__pdfe.S.doc?.exampleId === "presend" && window.__pdfe.S.doc.sampleLang === l, lang);
+    await sleep(400);
+    await page.locator(".toast button").first().click(); // the example's pointer opens the check
+    await page.waitForSelector("#dlg-save[open]");
+    await waitCheck(page);
+    keys = await preKeys(page);
+    check(`presend (${lang}): the empty field, the comment, the draft word, the title and author`, keys.includes("!fields") && keys.includes("annots") && keys.includes("draft") && keys.includes("info"), keys);
+    const info = await page.locator('#save-check [data-key="info"] p').textContent();
+    const title = lang === "ko" ? "한빛상사_견적_내부검토용_v3" : "MapleCo_quote_internal_review_v3";
+    check(`presend (${lang}): the old client's name in the title is shown`, info.includes(title), info);
+    const ann = await page.locator('#save-check [data-key="annots"] p').textContent();
+    check(`presend (${lang}): the comment is quoted`, /단가|prices/.test(ann), ann);
+    shots.push(await shot(page, `${mode}-presend-${lang}`));
+    // fill the field from the check, clear the details, save
+    await page.click('#save-check [data-key="fields"] .pre-fix button');
+    check(`presend (${lang}): “Fill in” goes to the field`, await page.evaluate(() => document.activeElement?.id === "save-fld-0"));
+    await page.keyboard.type(lang === "ko" ? "박서진 과장" : "Casey Morgan");
+    await sleep(300);
+    keys = await preKeys(page);
+    check(`presend (${lang}): once filled, the field is no longer flagged`, !keys.includes("!fields"), keys);
+    await page.check("#save-clear-info");
+    await submitSave(page, `presend_${lang}_${mode}`);
+    const out = await lastExport(page), doc = await PDFDocument.load(out, { updateMetadata: false });
+    const raw = rawTexts(out);
+    check(`presend (${lang}): the saved file has no title or author left`, !doc.getTitle() && !doc.getAuthor() && !rawHas(raw, title), [doc.getTitle(), doc.getAuthor()]);
+    const drawn = await page.evaluate(() => window.__pdfeForms.drawn().map((d) => d.text).join(" | "));
+    check(`presend (${lang}): the field's value went into the file`, drawn.includes(lang === "ko" ? "박서진" : "Casey Morgan"), drawn);
+  }
+  await page.evaluate(() => window.__pdfe.setLang("en"));
+}
+
+/* ---------- 4. the copy for one use, end to end ---------- */
+async function kit(page, mode, home) {
+  const android = mode === "android";
+  await page.evaluate(() => window.__pdfe.showHome());
+  await clearToasts(page);
+  await page.locator("#kit-entry-btn").scrollIntoViewIfNeeded();
+  check("kit: the Library home has the way in", /Make a copy for one use/.test(await page.locator("#kit-entry-btn").innerText()));
+  await page.click("#kit-entry-btn");
+  await page.waitForSelector("#dlg-kit[open] .kit-kind");
+  check("kit: five kinds, each with a line on what it covers", (await page.locator(".kit-kind").count()) === 5 && (await page.locator(".kit-kind span").allInnerTexts()).every((s) => s.length > 10));
+  shots.push(await shot(page, `${mode}-kit-kinds`));
+  await page.click('.kit-kind[data-kind="id"]');
+  await page.waitForSelector("#kit-to");
+  await page.click("#kit-photos");
+  check("kit: asks for a recipient first", /at least one recipient/.test(await page.locator("#kit-body .save-msg").innerText()));
+  await page.fill("#kit-to", "Northwind Bank");
+  check("kit: the pattern preview names the recipient and says it's only a notice", /For Northwind Bank only/.test(await page.locator("#kit-wm").innerText()) && /can't stop the recipient/.test(await page.locator("#kit-body").innerText()));
+  shots.push(await shot(page, `${mode}-kit-to`));
+  await page.evaluate(() => { window.__shimDialogNext = ["~/Pictures/idfront.png"]; });
+  await page.click("#kit-photos");
+  await page.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length === 1 && window.__pdfeSend.kitActive(), null, { timeout: 20000 });
+  await sleep(500);
+  const st = await page.evaluate(() => { const S = window.__pdfe.S; return { items: S.overlays.map((o) => (o.cover ? "cover:" + o.found : S.assets.get(o.assetId)?.tpl?.look)), field: S.fields[window.__pdfe.t("kit.field")], bar: document.getElementById("kit-bar").innerText, name: S.doc.name }; });
+  check("kit: a new document from the photo, the pattern on its page and a rough box", st.items.includes("wm") && st.items.includes("cover:kit") && st.field === "Northwind Bank", st);
+  check("kit: the bar says the box is rough and stays", /rough/.test(st.bar) && !(await page.locator("#kit-bar [data-tip], #kit-bar .icon").count()), st.bar);
+  check("kit: the photo has no text, and the toast says so", /rough guess/.test(await toastText(page)));
+  shots.push(await shot(page, `${mode}-kit-editor`));
+  await clearToasts(page);
+  await page.click("#kit-save");
+  await page.waitForSelector("#dlg-save[open]");
+  const date = await page.evaluate(() => window.__pdfeForms.fmtDateTpl("YYYY-MM-DD"));
+  check("kit: Check and save opens the save window on the check, named for the recipient", (await page.inputValue("#save-name")) === `Northwind Bank_ID_copy_${date}` && await page.evaluate(() => document.getElementById("save-check").open), await page.inputValue("#save-name"));
+  await waitCheck(page);
+  const keys = await preKeys(page);
+  check("kit: the check names the page without text and the cover box", keys.includes("notext") && keys.includes("covers"), keys);
+  await submitSave(page, null);
+  const A = await waitAfter(page);
+  check("kit: read back after saving, the page without text is pointed out", A.ok && /without text/.test(A.line), A);
+  check("kit: the bar now shows the result", /without text/.test(await page.locator("#kit-bar").innerText()));
+  const out = await lastExport(page);
+  const t = (await pdfText(page, out)).join(" ");
+  check("kit: the saved copy carries the pattern with the recipient and today's date", /For Northwind Bank only/.test(t) && t.includes(await page.evaluate(() => window.__pdfe.t ? new Date().getFullYear().toString() : "")), t.slice(0, 120));
+
+  // from a PDF with text, kind "something else", two recipients: the numbers proposed, then one file per recipient
+  await page.evaluate(() => window.__pdfe.showHome());
+  await page.evaluate(() => window.__pdfeSend.openKit({ kind: "other" }));
+  await page.waitForSelector("#kit-to");
+  await page.fill("#kit-to", "Maple Bakery\nBrightline Books");
+  await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/personal.pdf"]; });
+  await page.click("#kit-pdf");
+  await page.waitForSelector("#dlg-find[open]", { timeout: 20000 });
+  const f = await findState(page);
+  check("kit from a PDF: the numbers are proposed for review (what's already covered is marked)", f.step === "review" && f.kinds.length >= 8, f);
+  await page.click("#find-apply").catch(() => {});
+  await page.waitForFunction(() => !document.getElementById("dlg-find").open);
+  check("kit from a PDF: the bar offers one copy per recipient", /One for each recipient \(2\)/.test(await page.locator("#kit-many").innerText()));
+  await page.click("#kit-many");
+  await page.waitForSelector("#dlg-many[open]");
+  const tbl = await page.evaluate(() => ({ head: window.__pdfeForms.MANY.head.slice(), rows: window.__pdfeForms.MANY.rows.filter((r) => r.some(Boolean)).map((r) => r[0]), pattern: window.__pdfeForms.MANY.pattern }));
+  check("kit: make many opens with the recipients and the file name pattern", tbl.head[0] === "recipient" && tbl.rows.join("|") === "Maple Bakery|Brightline Books" && tbl.pattern === "{recipient}_document_copy_{date}", tbl);
+  await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/Copies"]; });
+  await page.click("#many-dir-btn");
+  await page.waitForFunction(() => window.__pdfeForms.MANY.dir);
+  if (await page.isChecked("#many-seal").catch(() => false)) await page.uncheck("#many-seal");
+  await page.click("#many-go");
+  await page.waitForFunction(() => window.__pdfeForms.MANY.step === "done", null, { timeout: 60000 });
+  const made = fs.readdirSync(path.join(home, "Documents", "Copies")).sort();
+  check("kit: two files, one per recipient", made.length === 2 && made[0].startsWith("Brightline Books_document_copy_") && made[1].startsWith("Maple Bakery_document_copy_"), made);
+  const lines = await page.locator("#many-body .many-out .s-sub").allInnerTexts();
+  check("kit: each file was read back after saving", lines.length === 2 && lines.every((l) => /covered places aren't in it as text/.test(l)), lines);
+  for (const name of made) {
+    const b = fs.readFileSync(path.join(home, "Documents", "Copies", name)), raw = rawTexts(b), tx = (await pdfText(page, b)).join(" ");
+    const who = name.split("_")[0];
+    check(`kit: ${who}'s file has its own name in the pattern and none of the covered numbers`, tx.includes(`For ${who} only`) && ![SECRET.rrn, SECRET.email, SECRET.card].some((s) => rawHas(raw, s)), tx.slice(0, 100));
+  }
+  shots.push(await shot(page, `${mode}-kit-many-done`));
+  await page.locator("#many-foot .btn.primary").click();
+}
+
+/* ---------- 5. the gallery's 1.4 cards ---------- */
+async function gallery(page, mode, home) {
+  const android = mode === "android";
+  for (const lang of ["ko", "en"]) {
+    await page.evaluate(() => { window.__pdfe.S.prefs.examplesOpen = true; window.__pdfe.showHome(); });
+    await page.evaluate((l) => window.__pdfe.setLang(l), lang);
+    await sleep(400);
+    const cards = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#examples .ex-group")].map((g) => [g.getAttribute("aria-labelledby"), [...g.querySelectorAll(".ex-card")].map((b) => b.dataset.ex)])));
+    check(`gallery (${lang}): bankcopy, dsr and payslip under cover and protect; presend under putting papers in order`, ["bankcopy", "dsr", "payslip"].every((id) => cards["ex-g-protect"]?.includes(id)) && cards["ex-g-pages"]?.includes("presend"), cards);
+    const copy = await page.evaluate(() => [...document.querySelectorAll('#examples .ex-card[data-ex="bankcopy"], #examples .ex-card[data-ex="dsr"], #examples .ex-card[data-ex="payslip"], #examples .ex-card[data-ex="presend"]')].map((b) => b.textContent));
+    check(`gallery (${lang}): the four cards have their tool line and no slashes`, copy.length === 4 && copy.every((s) => s.includes("·") && !/[/]|\s-\s/.test(s)), copy);
+    if (lang === "ko") { await page.evaluate(() => document.querySelector("#ex-g-protect").scrollIntoView({ block: "start" })); shots.push(await shot(page, `${mode}-gallery-ko`)); }
+
+    // dsr: phones and emails, the requester's own left out
+    await clearToasts(page);
+    await page.locator('#examples .ex-card[data-ex="dsr"]').scrollIntoViewIfNeeded();
+    await page.locator('#examples .ex-card[data-ex="dsr"]').click();
+    await page.waitForFunction(() => window.__pdfe.S.doc?.exampleId === "dsr", null, { timeout: 20000 });
+    await sleep(400);
+    await page.locator(".toast button").first().click();
+    await page.waitForSelector("#dlg-find[open]");
+    const on = await page.evaluate(() => [...document.querySelectorAll('#find-body .find-kinds input:checked')].map((i) => i.id.replace("find-k-", "")).sort().join());
+    check(`dsr (${lang}): the pointer opens find with phones and email`, on === "email,mobile,phone", on);
+    await page.click("#find-go");
+    await page.waitForFunction(() => window.__pdfeSend.FIND.step === "review");
+    const m = await page.evaluate(() => window.__pdfeSend.FIND.res.matches.map((x) => ({ id: x.id, kind: x.kind, mask: x.mask, page: x.page, norm: x.norm })));
+    const phones = m.filter((x) => x.kind !== "email").length, emails = m.filter((x) => x.kind === "email").length;
+    check(`dsr (${lang}): four or five phones and five emails over two pages, no order number`, emails === 5 && phones >= 4 && phones <= 5 && !m.some((x) => /2026/.test(x.mask)), m.map((x) => x.mask));
+    const mine = lang === "ko" ? ["01000004821", "haneul.kim@example.com", "15880000"] : ["5550104821", "jordan.lee@example.com"];
+    const own = m.filter((x) => mine.includes(x.norm));
+    for (const x of own) await page.click(`#find-m-${x.id}`);
+    shots.push(await shot(page, `${mode}-dsr-${lang}`));
+    await page.click("#find-apply");
+    await page.waitForFunction(() => !document.getElementById("dlg-find").open);
+    const cvs = await covers(page);
+    check(`dsr (${lang}): the other six customers' contacts are covered, the requester's kept`, cvs.length === 6 && own.length >= 3, { covered: cvs.length, kept: own.length });
+
+    // payslip: back half only
+    await clearToasts(page);
+    await page.evaluate((l) => window.__pdfe.loadExample("payslip", l), lang);
+    await page.waitForFunction(() => window.__pdfe.S.doc?.exampleId === "payslip");
+    await sleep(400);
+    await page.locator(".toast button").first().click();
+    await page.waitForSelector("#dlg-find[open]");
+    check(`payslip (${lang}): the pointer opens find with back half only`, await page.isChecked("#find-back"));
+    await page.click("#find-go");
+    await page.waitForFunction(() => window.__pdfeSend.FIND.step === "review");
+    const pm = await page.evaluate(() => window.__pdfeSend.FIND.res.matches.map((x) => ({ kind: x.kind, page: x.page, box: x.box })));
+    check(`payslip (${lang}): one registration number per page, no employee number or date`, pm.length === 3 && pm.every((x, i) => x.page === i && (x.kind === (lang === "ko" ? "rrn" : "frn"))), pm);
+    await page.click("#find-apply");
+    await page.waitForFunction(() => !document.getElementById("dlg-find").open);
+    await openSave(page, android);
+    await waitCheck(page);
+    await submitSave(page, `payslip_${lang}_${mode}`);
+    const ptxt = (await pdfText(page, await lastExport(page))).join(" ");
+    const pa = await waitAfter(page);
+    check(`payslip (${lang}): saved without the back halves (text and the read-back)`, !/2000011|1000022|6000011|5000022/.test(ptxt) && pa.ok && pa.checked === 3, pa);
+
+    // bankcopy: three recipients, three files
+    await page.evaluate((l) => window.__pdfe.loadExample("bankcopy", l), lang);
+    await page.waitForFunction(() => window.__pdfe.S.doc?.exampleId === "bankcopy" && window.__pdfeSend.kitActive());
+    await sleep(400);
+    check(`bankcopy (${lang}): the copy-for-one-use bar with three recipients`, /\(3\)/.test(await page.locator("#kit-many").innerText()));
+    shots.push(await shot(page, `${mode}-bankcopy-${lang}`));
+    await page.click("#kit-many");
+    await page.waitForSelector("#dlg-many[open]");
+    const dir = path.join(home, "Documents", "Bank", `${lang}-${mode}`); fs.mkdirSync(dir, { recursive: true });
+    await page.evaluate((d) => { window.__shimDialogNext = [d]; }, `~/Documents/Bank/${lang}-${mode}`);
+    await page.click("#many-dir-btn");
+    await page.waitForFunction(() => window.__pdfeForms.MANY.dir);
+    if (await page.isChecked("#many-seal").catch(() => false)) await page.uncheck("#many-seal");
+    await page.click("#many-go");
+    await page.waitForFunction(() => window.__pdfeForms.MANY.step === "done", null, { timeout: 60000 });
+    const files = fs.readdirSync(dir).sort();
+    const names = lang === "ko" ? ["북두서점", "새솔베이커리", "한빛카페"] : ["Brightline Books", "Maple Bakery", "Northwind Cafe"];
+    check(`bankcopy (${lang}): three files named for each place`, files.length === 3 && names.every((n, i) => files[i].startsWith(n + "_")), files);
+    const t0 = (await pdfText(page, fs.readFileSync(path.join(dir, files[0])))).join(" ");
+    check(`bankcopy (${lang}): each pattern names its own place`, t0.includes(names[0]) && !t0.includes(names[1]), t0.slice(0, 120));
+    await page.locator("#many-foot .btn.primary").click();
+  }
+  await page.evaluate(() => window.__pdfe.setLang("en"));
+}
+
+async function runMode(browser, mode) {
+  const srv = await startServer();
+  const { ctx, page, errors } = await openApp(browser, srv.port, mode);
+  try {
+    prefix = `[${mode}] `;
+    for (const [name, fn] of [["patterns", patterns], ["find and cover", findAndCover], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
+      try { await fn(page, mode, srv.home); }
+      catch (e) { check(`${name}: ran to the end`, false, String(e?.message || e).split("\n").slice(0, 2).join(" | ") + " @ " + (String(e?.stack || "").match(/workflows-before-send\.mjs:(\d+)/)?.[1] || "?"));
+        await page.evaluate(() => window.__pdfe.setLang("en")).catch(() => {}); await page.keyboard.press("Escape").catch(() => {}); await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); }).catch(() => {}); }
+    }
+    // accessible names on the new controls
+    const unnamed = await page.evaluate(() => [...document.querySelectorAll("#btn-find, #kit-entry-btn, #kit-bar button")].filter((b) => !(b.getAttribute("aria-label") || b.textContent.trim())).map((b) => b.id || b.className));
+    check("new buttons have names", !unnamed.length, unnamed);
+    check("no page errors", !errors.length, errors.slice(0, 3).join(" | "));
+  } finally {
+    await ctx.close();
+    srv.stop();
+  }
+}
+
+const browser = await chromium.launch({ executablePath: chromiumPath(), headless: !argv.includes("--headed") });
+try {
+  for (const m of MODES) await runMode(browser, m);
+} catch (e) {
+  console.error(e); check("ran to the end", false, String(e?.message || e).split("\n")[0]);
+} finally { await browser.close(); }
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} before-sending checks passed (${MODES.join(", ")})`);
+if (shots.length) console.log("screenshots:\n  " + shots.join("\n  "));
+process.exit(failed.length ? 1 : 0);

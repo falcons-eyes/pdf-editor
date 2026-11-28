@@ -177,7 +177,7 @@ async function runMode(browser, mode) {
       }));
       const wantGroups = await Promise.all(["sign", "pages", "protect", "many", "seal"].map((g) => T(`ex.g.${g}`)));
       check("gallery: five groups, in order", gal.groups.join("|") === wantGroups.join("|"), gal.groups.join(" | "));
-      check("gallery: 18 cards, every example the gallery lists", gal.cards.length === 18 && gal.cards.every((c) => gal.ids.includes(c.id)) && NEW.every((id) => gal.cards.some((c) => c.id === id)), `${gal.cards.length} cards`);
+      check("gallery: 22 cards (18 from 1.3, 4 from 1.4), every example the gallery lists", gal.cards.length === 22 && gal.cards.every((c) => gal.ids.includes(c.id)) && NEW.every((id) => gal.cards.some((c) => c.id === id)), `${gal.cards.length} cards`);
       check("gallery: every card has its tool line and its headline", gal.cards.every((c) => c.use && c.h), JSON.stringify(gal.cards.filter((c) => !c.use).map((c) => c.id)));
       check("gallery: the sign here example is in the first group", await page.evaluate(() => !!document.querySelector('#ex-g-sign + .ex-list .ex-card[data-ex="consent"]')));
       const copy = await page.evaluate(() => [...document.querySelectorAll("#examples .ex-card")].map((b) => b.textContent));
