@@ -133,6 +133,17 @@ the page's own "Seal and save" + "Verify seal", back button, VIEW/SEND intents (
 through the app's own FileProvider `content://` URIs), restart persistence, open-with, and finally the
 real DocumentsUI save and open panels (tapped through uiautomator). Stops the emulator at the end.
 
+The debug build is `com.falconoon.sealworks.dev` ("Sealworks Dev"), so it installs beside a store copy on a
+real phone and never touches its data. With `--serial` on a real phone the test leaves the phone's animation
+settings alone; the real save-panel step leaves one small `real_saf_*.pdf` in the folder DocumentsUI picks
+(usually Download), which is safe to delete.
+
+`node test/device-touch.mjs --serial <adb serial> [--install]` drives a real phone with its own touch input
+(`adb shell input motionevent`): place a stamp, tap to select, drag it into the next page (it lands under the
+finger) and, held at the screen's bottom edge, to a far page (the view scrolls; one undo step), touch and hold
+for the item's actions, "Move to page…", and the sizes a finger has to hit (handles, bottom bar, menu rows).
+Screenshots go to `test/out/device/` (on a foldable, of the main display).
+
 Debug-only test hook (like `PDFE_TEST_NO_DIALOGS` on desktop): `window.__sealworksTest.Files.testHook({ enable, pick? })`
 — while on, save/open/access panels answer themselves with files in `filesDir/test-docs/` (served by the
 FileProvider, read and written through the ContentResolver), open-with records the URI, confirmations

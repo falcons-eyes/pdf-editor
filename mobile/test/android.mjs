@@ -24,7 +24,8 @@ const OUT = path.join(MOBILE, "test", "out");
 const SDK = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || path.join(os.homedir(), "Library", "Android", "sdk");
 const ADB = path.join(SDK, "platform-tools", "adb");
 const EMULATOR = path.join(SDK, "emulator", "emulator");
-const PKG = "com.falconoon.sealworks";
+const PKG = "com.falconoon.sealworks.dev"; // the debug build's id (applicationIdSuffix), beside any store install
+const ACT = `${PKG}/com.falconoon.sealworks.MainActivity`;
 const APK = path.join(MOBILE, "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
 const AVD = process.env.SEALWORKS_AVD || "Pixel_7";
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
@@ -144,14 +145,15 @@ async function main() {
   let booted = false;
   for (let i = 0; i < 240 && !booted; i++) { try { booted = sh("getprop sys.boot_completed") === "1"; } catch {} if (!booted) await sleep(1000); }
   if (!check("emulator booted", booted, `${AVD} ${SERIAL} API ${sh("getprop ro.build.version.sdk")}`)) return;
-  sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0");
+  // animations off on the emulator only: on a real phone they are the owner's settings
+  if (startEmulator) sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0");
   sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard || true");
 
   try { adb("uninstall", PKG); } catch {}
   adb("install", "-r", "-t", APK);
   const perms = sh(`dumpsys package ${PKG} | grep -E "android.permission" || true`);
   check("installed; no INTERNET or storage permission requested", !/INTERNET|STORAGE|MEDIA_/.test(perms), perms.split("\n").filter(Boolean).map((s) => s.trim()).join(", ") || "none");
-  sh(`am start -W -n ${PKG}/.MainActivity`);
+  sh(`am start -W -n ${ACT}`);
   let { c } = await attach();
 
   // reload with the network log on: every request must stay on https://localhost (or data:/blob:)
@@ -395,7 +397,7 @@ async function main() {
   await sleep(1200);
   const top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1");
   check("back at the library root: the app goes to the background", !top.includes(PKG), top.trim());
-  sh(`am start -W -n ${PKG}/.MainActivity`);
+  sh(`am start -W -n ${ACT}`);
   await sleep(800);
 
   // ---- PDFs sent to the app while it runs (VIEW and SEND through content:// URIs) ----
@@ -407,20 +409,20 @@ async function main() {
   };
   await c.eval(() => { window.__opened = []; return true; });
   const viewUri = pushDoc("view-test.pdf");
-  sh(`am start -W -a android.intent.action.VIEW -d ${viewUri} -t application/pdf -n ${PKG}/.MainActivity`);
+  sh(`am start -W -a android.intent.action.VIEW -d ${viewUri} -t application/pdf -n ${ACT}`);
   const viewOk = await c.waitFor(() => window.__pdfe.S.view === "editor" && /^\/android\/[a-z0-9]+\/view-test\.pdf$/.test(window.__pdfe.S.rec?.source?.path || "") && window.__pdfe.S.pages.length > 0, 20_000);
   check("VIEW intent while running -> onOpenFile -> opened in the editor", viewOk, await c.eval(() => window.__pdfe.S.rec?.source?.path || window.__pdfe.S.view));
   await sleep(800);
   shot("04-opened-by-view-intent");
   const sendUri = pushDoc("send-test.pdf");
-  sh(`am start -W -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM ${sendUri} -n ${PKG}/.MainActivity`);
+  sh(`am start -W -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM ${sendUri} -n ${ACT}`);
   check("SEND intent -> opened", await c.waitFor(() => /\/send-test\.pdf$/.test(window.__pdfe.S.rec?.source?.path || "") && window.__pdfe.S.pages.length > 0, 20_000));
 
   // ---- cold start with a VIEW intent; documents and the identity survive a restart ----
   c.close();
   sh(`am force-stop ${PKG}`);
   const coldUri = pushDoc("cold-start.pdf");
-  sh(`am start -W -a android.intent.action.VIEW -d ${coldUri} -t application/pdf -n ${PKG}/.MainActivity`);
+  sh(`am start -W -a android.intent.action.VIEW -d ${coldUri} -t application/pdf -n ${ACT}`);
   ({ c } = await attach());
   const cold = await c.waitFor(() => window.__pdfe && window.__pdfe.S.view === "editor" && /\/cold-start\.pdf$/.test(window.__pdfe.S.rec?.source?.path || "") && window.__pdfe.S.pages.length > 0, 40_000);
   check("VIEW intent at cold start -> queued until the page listens -> opened", cold, await c.eval(() => window.__pdfe?.S.rec?.source?.path || window.__pdfe?.S.view).catch((e) => e.message));

@@ -897,11 +897,14 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
 .touch .doc-acts .btn.icon.sm { width: 44px; height: 44px; }
 .touch .ex-toggle { height: 44px; }
 .touch .lang-sw button, .touch .status .about-btn { height: 26px; padding: 0 6px; }
-/* handles: drawn a little larger, hit 44 px wide; the rotation knob sits further out */
+/* handles: drawn a little larger, hit 44 px wide, set out past the corners so a small stamp's body (a name
+   stamp is about 70 × 25 px on a phone) is still there to grab and drag; the rotation knob sits further out */
 .touch .h { width: 18px; height: 18px; border-width: 2px; border-radius: 4px; }
 .touch .h::before { content: ""; position: absolute; inset: -13px; border-radius: 50%; }
-.touch .h.tl { left: -10px; top: -10px; } .touch .h.br { right: -10px; bottom: -10px; }
-.touch .h.tr { right: -10px; top: -10px; } .touch .h.bl { left: -10px; bottom: -10px; }
+.touch .h.tl { left: -24px; top: -24px; } .touch .h.br { right: -24px; bottom: -24px; }
+.touch .h.tr { right: -24px; top: -24px; } .touch .h.bl { left: -24px; bottom: -24px; }
+/* a row of a menu is a full finger tall */
+.touch .menu [role^="menuitem"] { min-height: 48px; }
 .touch .h.rot { top: -52px; margin-left: -10px; width: 20px; height: 20px; border-radius: 50%; }
 .touch .h.rot::after { left: 7px; top: 18px; width: 2px; height: 32px; }
 /* an unselected item lets a finger scroll the page (a tap selects it); a selected one is dragged */
@@ -1025,7 +1028,11 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
     display: block; position: absolute; z-index: 5; right: 12px; bottom: 12px; pointer-events: none; padding: 4px 10px; border-radius: 12px;
     background: color-mix(in oklab, var(--fg) 72%, transparent); color: var(--bg); font-family: var(--font-num); font-size: 12px; font-variant-numeric: tabular-nums;
   }
-  .page-pill:empty, .sel-bar:not([hidden]) ~ .page-pill { display: none; }
+  .page-pill:empty, .sel-bar:not([hidden]):not(.away) ~ .page-pill { display: none; }
+  /* while an item is dragged the quick actions step aside (they sit where the finger holds to scroll) and the
+     page number says where it will land */
+  .sel-bar.away { opacity: 0; pointer-events: none; transition: opacity .12s; }
+  .page-pill.drag { font-size: 15px; padding: 6px 14px; bottom: 16px; right: 50%; transform: translateX(50%); background: var(--accent); color: #fff; }
 
   dialog { width: min(600px, calc(100vw - 32px)); }
   .dlg-foot { flex-wrap: wrap; }
@@ -1259,6 +1266,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     <div class="sel-bar" id="sel-bar" role="region" data-i18n-label="sel.bar" hidden>
       <button class="btn" id="sb-adjust" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/></svg><span data-i18n="sel.adjust"></span></button>
       <button class="btn" id="sb-dup" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.75A1.25 1.25 0 0 1 4.25 2.5H10.5"/></svg><span data-i18n="insp.dup"></span></button>
+      <button class="btn" id="sb-move" type="button" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="1.75" width="7" height="9" rx="1"/><path d="M6.5 13.75h6.75a.75.75 0 0 0 .75-.75V5.5M11.5 11.5l2.5 2.25M11.5 11.5l2.5-2.25" transform="translate(0 0)"/></svg><span data-i18n="sel.move"></span></button>
       <button class="btn" id="sb-gan" type="button" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 2.5H2.5v11H8M8 2.5h5.5v11H8"/><circle cx="8" cy="8" r="2.75"/></svg><span data-i18n="sel.gan"></span></button>
       <button class="btn danger" id="sb-del" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.75 9.5h6.5L12 4"/></svg><span data-i18n="sel.remove"></span></button>
     </div>
@@ -1347,6 +1355,16 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     <div class="preview-box"><canvas id="txt-preview"></canvas></div>
   </div>
   <div class="dlg-foot"><span class="grow"></span><button class="btn" data-close data-i18n="dlg.cancel"></button><button class="btn primary" id="txt-save" disabled data-i18n="lib.add"></button></div>
+</dialog>
+
+<dialog id="dlg-move" aria-labelledby="dlg-move-title">
+  <div class="dlg-head"><h2 id="dlg-move-title" data-i18n="move.title"></h2><button class="btn icon" data-close data-i18n-label="dlg.close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
+  <form class="dlg-body" id="move-form" method="dialog" novalidate>
+    <div class="opt-row"><label class="lbl" for="move-page" data-i18n="move.label"></label><input class="text-input move-page" id="move-page" type="number" inputmode="numeric" min="1" step="1" autocomplete="off" aria-describedby="move-of move-err"><span class="hint" id="move-of"></span></div>
+    <p class="hint" data-i18n="move.hint"></p>
+    <p class="hint err" id="move-err" role="alert" hidden></p>
+  </form>
+  <div class="dlg-foot"><span class="grow"></span><button class="btn" data-close data-i18n="dlg.cancel"></button><button class="btn primary" id="move-ok" type="button" data-i18n="move.ok"></button></div>
 </dialog>
 
 <dialog id="dlg-save" aria-labelledby="dlg-save-title">
@@ -1713,6 +1731,14 @@ const STR = {
   "insp.ink.tip": ["{ink} 잉크", "{ink} ink"],
   "insp.dup": ["복제", "Duplicate"], "insp.center": ["가운데로", "Center"], "insp.center.tip": ["쪽 가운데로", "Center on the page"],
   "insp.all": ["모든 쪽의 같은 위치에 넣기", "Put on every page at the same spot"],
+  "insp.move": ["다른 쪽으로 옮기기…", "Move to page…"],
+  "move.title": ["다른 쪽으로 옮기기", "Move to another page"],
+  "move.label": ["옮길 쪽", "Page"],
+  "move.of": ["전체 {n}쪽, 지금 {p}쪽", "of {n} (now on {p})"],
+  "move.hint": ["쪽 안의 위치는 그대로예요. 끌어서 옮길 때는 화면 위나 아래 끝에 대고 있으면 쪽이 넘어가요.", "It keeps its spot on the page. When dragging, hold at the top or bottom edge of the screen to scroll to other pages."],
+  "move.ok": ["옮기기", "Move"],
+  "move.bad": ["1부터 {n} 사이의 쪽 번호를 넣어 주세요.", "Enter a page from 1 to {n}."],
+  "move.done": ["{p}쪽으로 옮겼어요", "Moved to page {p}"],
   "insp.delete": ["문서에서 지우기", "Remove from document"],
   "insp.allDone": ["{n}개 쪽에 같은 위치로 넣었습니다. ⌘Z로 되돌릴 수 있습니다.", pl("Added to 1 more page at the same spot. Undo with ⌘Z.", "Added to {n} more pages at the same spot. Undo with ⌘Z.")],
   "insp.allAlready": ["모든 쪽에 이미 들어가 있습니다.", "It's already on every page."],
@@ -2067,7 +2093,7 @@ const STR = {
   "bb.label": ["작업", "Actions"],
   "open.short": ["PDF 열기", "Open PDF"],
   "sheet.expand": ["패널 크게 보기", "Expand panel"], "sheet.shrink": ["패널 작게 보기", "Shrink panel"], "sheet.close": ["패널 닫기", "Close panel"],
-  "sel.bar": ["고른 항목", "Selected item"], "sel.adjust": ["조정", "Adjust"], "sel.gan": ["간인", "Across pages"], "sel.remove": ["지우기", "Remove"],
+  "sel.bar": ["고른 항목", "Selected item"], "sel.adjust": ["조정", "Adjust"], "sel.gan": ["간인", "Across pages"], "sel.remove": ["지우기", "Remove"], "sel.move": ["쪽 이동", "To page"],
   // 1.3 pages, cover, text-free copy
   "pages.btn": ["쪽 정리", "Pages"],
   "pages.tip": ["쪽을 더하거나 순서를 바꾸고, 돌리거나 지웁니다", "Add pages, change their order, turn or remove them"],
@@ -3592,6 +3618,7 @@ function openItemMenu(o, at) {
     { label: t("insp.dup"), icon: "copy", fn: duplicateSel },
     { label: t("insp.center"), icon: "center", fn: centerSel },
     { label: t("insp.all"), icon: "pages", fn: applyToAllPages, disabled: S.pages.length < 2 },
+    { label: t("insp.move"), icon: "pages", fn: openMoveDlg, disabled: S.pages.length < 2 },
     canGanin(o) ? { label: t("gan.make"), icon: "ganin", fn: ganinSel } : null,
     { sep: true },
     { label: t("insp.delete"), icon: "trash", danger: true, fn: deleteSel },
@@ -3694,7 +3721,7 @@ compactMQ.addEventListener("change", () => {
 coarseMQ.addEventListener("change", () => { syncTouch(); syncLibrary(); syncInspector(); });
 
 // the selected item's quick actions (compact layout), shown while the sheet is closed
-function syncSelBar() { const o = getOv(S.sel); $("#sel-bar").hidden = !(S.view === "editor" && o && !SHEET.side); $("#sb-dup").hidden = !!o?.gan; $("#sb-gan").hidden = !canGanin(o); fitSelBar(); }
+function syncSelBar() { const o = getOv(S.sel); $("#sel-bar").hidden = !(S.view === "editor" && o && !SHEET.side); $("#sb-dup").hidden = !!o?.gan; $("#sb-move").hidden = !!o?.gan || S.pages.length < 2; $("#sb-gan").hidden = !canGanin(o); fitSelBar(); }
 // a narrow phone can't fit four labelled buttons: keep the 간인 label, show the familiar ones as icons only
 function fitSelBar() {
   const bar = $("#sel-bar"); bar.classList.remove("tight");
@@ -3706,6 +3733,7 @@ function fitSelBar() {
 $("#sb-adjust").addEventListener("click", () => openSheet("editor", "insp"));
 $("#sb-dup").addEventListener("click", () => duplicateSel());
 $("#sb-gan").addEventListener("click", () => ganinSel());
+$("#sb-move").addEventListener("click", () => openMoveDlg());
 $("#sb-del").addEventListener("click", () => deleteSel());
 
 // the bottom toolbar (compact layout)
@@ -4186,6 +4214,79 @@ function pageUnderPointer(clientX, clientY) {
   return null;
 }
 
+// the moving item follows the pointer, across pages (a 간인 piece stays on its page); also called while the view
+// scrolls under a pointer held at the stage's edge
+function dragMoveTo(o, e) {
+  let p = S.pages[o.page];
+  // over a page, or else (in the margin above the first page, a wide gap) the nearest one
+  const over = pageUnderPointer(e.clientX, e.clientY) || nearestPage(e.clientY);
+  if (over && over.i !== o.page && !o.gan) { // a 간인 piece stays on its page
+    // drag.start − drag.o0 is where the pointer holds the item, the same on any page: keep it, so the item
+    // lands under the pointer on the new page (not at the old page's coordinates, clamped to an edge)
+    o.page = over.i; p = over; const n = overlayEls.get(o.id);
+    // moving the element to the other page's layer drops its pointer capture: take it again, or the drag stops
+    // as soon as the pointer leaves the pages
+    if (n) { p.layer.append(n); try { n.setPointerCapture(drag.pointerId); } catch {} n.classList.add("dragging"); }
+    drag.o0 = { ...drag.o0, page: o.page };
+  }
+  const pt = pagePoint(p, e.clientX, e.clientY);
+  let nx = drag.o0.x + (pt.x - drag.start.x), ny = drag.o0.y + (pt.y - drag.start.y);
+  if (!drag.moved && Math.hypot(pt.x - drag.start.x, pt.y - drag.start.y) * S.zoom < 2) return;
+  if (!drag.moved) $("#sel-bar").classList.add("away");
+  if (drag.pillPage !== o.page) {
+    if (drag.pillPage != null && lastPointer === "touch") navigator.vibrate?.(8); // a light tick on each new page
+    drag.pillPage = o.page;
+    const pill = $("#page-pill"); pill.classList.add("drag"); pill.textContent = S.pages.length > 1 ? `${o.page + 1} / ${S.pages.length}` : "";
+  }
+  drag.moved = true;
+  let gx = null, gy = null;
+  if (!e.altKey && !o.rot) {
+    const tol = 6 / S.zoom;
+    let best = tol, sx = 0, sy = 0;
+    for (const line of [0, p.w / 2, p.w]) for (const f of [0, 0.5, 1]) { const d = line - (nx + o.w * f); if (Math.abs(d) < best) { best = Math.abs(d); gx = line; sx = d; } }
+    if (gx != null) nx += sx;
+    best = tol;
+    for (const line of [0, p.h / 2, p.h]) for (const f of [0, 0.5, 1]) { const d = line - (ny + o.h * f); if (Math.abs(d) < best) { best = Math.abs(d); gy = line; sy = d; } }
+    if (gy != null) ny += sy;
+  }
+  o.x = nx; o.y = ny; clampInside(o);
+  showGuides(p, gx, gy);
+  showMeasure(p, o.x + o.w / 2, o.y, `${fmtMM(o.x)} , ${fmtMM(o.y)} mm`);
+}
+// a pointer held near the stage's top or bottom (or side) edge scrolls the view, faster the closer it is, so a
+// dragged item can reach any page; it stops when the pointer leaves the edge or the drag ends
+let edgeRaf = 0;
+function edgeScroll(pt) {
+  const r = stage.getBoundingClientRect(), zone = Math.max(28, Math.min(64, r.height * 0.09));
+  const speed = (d) => (d < zone ? Math.ceil(((zone - Math.max(0, d)) / zone) * 22) : 0);
+  const vy = speed(pt.clientY - r.top) ? -speed(pt.clientY - r.top) : speed(r.bottom - pt.clientY);
+  const vx = speed(pt.clientX - r.left) ? -speed(pt.clientX - r.left) : speed(r.right - pt.clientX);
+  if (!vy && !vx) { cancelAnimationFrame(edgeRaf); edgeRaf = 0; return; }
+  if (edgeRaf) return;
+  const step = () => {
+    edgeRaf = 0;
+    if (!drag || drag.mode !== "move" || drag.paused || !drag.last) return;
+    const o = getOv(drag.id); if (!o) return;
+    const r2 = stage.getBoundingClientRect(), l = drag.last;
+    const dy = speed(l.clientY - r2.top) ? -speed(l.clientY - r2.top) : speed(r2.bottom - l.clientY);
+    const dx = stage.scrollWidth > stage.clientWidth ? (speed(l.clientX - r2.left) ? -speed(l.clientX - r2.left) : speed(r2.right - l.clientX)) : 0;
+    if (!dy && !dx) return;
+    const t0 = stage.scrollTop, l0 = stage.scrollLeft;
+    stage.scrollTop += dy; stage.scrollLeft += dx;
+    if (stage.scrollTop === t0 && stage.scrollLeft === l0) return; // at the end: nothing more to scroll
+    dragMoveTo(o, l); styleSel(o);
+    edgeRaf = requestAnimationFrame(step);
+  };
+  edgeRaf = requestAnimationFrame(step);
+}
+function nearestPage(clientY) {
+  let best = null, bd = Infinity;
+  for (const p of S.pages) {
+    const r = p.el.getBoundingClientRect(), d = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
 /* ---------- pointer interaction ---------- */
 let drag = null;
 const guides = { v: null, h: null, m: null };
@@ -4227,36 +4328,15 @@ pagesEl.addEventListener("pointerdown", (e) => {
   try { ovEl.setPointerCapture(e.pointerId); } catch {}
   ovEl.classList.add("dragging");
 });
-pagesEl.addEventListener("pointermove", (e) => {
+document.addEventListener("pointermove", (e) => {
   if (HOLD.timer && e.pointerId === HOLD.ptr && Math.hypot(e.clientX - HOLD.x, e.clientY - HOLD.y) > 10) cancelHold();
   if (!drag || e.pointerId !== drag.pointerId || drag.paused) return;
   const o = getOv(drag.id); if (!o) return;
   let p = S.pages[o.page];
   if (drag.mode === "move") {
-    const over = pageUnderPointer(e.clientX, e.clientY);
-    if (over && over.i !== o.page && !o.gan) { // a 간인 piece stays on its page
-      const cur = pagePoint(p, e.clientX, e.clientY), np = pagePoint(over, e.clientX, e.clientY);
-      drag.start = { x: drag.start.x + (np.x - cur.x), y: drag.start.y + (np.y - cur.y) };
-      o.page = over.i; p = over; const n = overlayEls.get(o.id); if (n) p.layer.append(n);
-      drag.o0 = { ...drag.o0, page: o.page };
-    }
-    const pt = pagePoint(p, e.clientX, e.clientY);
-    let nx = drag.o0.x + (pt.x - drag.start.x), ny = drag.o0.y + (pt.y - drag.start.y);
-    if (!drag.moved && Math.hypot(pt.x - drag.start.x, pt.y - drag.start.y) * S.zoom < 2) return;
-    drag.moved = true;
-    let gx = null, gy = null;
-    if (!e.altKey && !o.rot) {
-      const tol = 6 / S.zoom;
-      let best = tol, sx = 0, sy = 0;
-      for (const line of [0, p.w / 2, p.w]) for (const f of [0, 0.5, 1]) { const d = line - (nx + o.w * f); if (Math.abs(d) < best) { best = Math.abs(d); gx = line; sx = d; } }
-      if (gx != null) nx += sx;
-      best = tol;
-      for (const line of [0, p.h / 2, p.h]) for (const f of [0, 0.5, 1]) { const d = line - (ny + o.h * f); if (Math.abs(d) < best) { best = Math.abs(d); gy = line; sy = d; } }
-      if (gy != null) ny += sy;
-    }
-    o.x = nx; o.y = ny; clampInside(o);
-    showGuides(p, gx, gy);
-    showMeasure(p, o.x + o.w / 2, o.y, `${fmtMM(o.x)} , ${fmtMM(o.y)} mm`);
+    drag.last = { clientX: e.clientX, clientY: e.clientY, altKey: e.altKey };
+    dragMoveTo(o, drag.last);
+    edgeScroll(drag.last);
   } else if (drag.mode === "resize") {
     const pt = pagePoint(p, e.clientX, e.clientY);
     const t = (drag.o0.rot * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
@@ -4286,14 +4366,16 @@ pagesEl.addEventListener("pointermove", (e) => {
 });
 const endDrag = (e) => {
   if (!drag || (e && e.pointerId !== drag.pointerId)) return;
+  cancelAnimationFrame(edgeRaf); edgeRaf = 0;
+  $("#sel-bar").classList.remove("away"); $("#page-pill").classList.remove("drag"); updateCurrentPage();
   overlayEls.get(drag.id)?.classList.remove("dragging");
   const o = getOv(drag.id);
   if (o && drag.mode === "resize" && drag.moved) touchAsset(o.assetId, { lastW: o.w });
   drag = null; clearGuides(); endGesture();
   syncOverlays(); syncInspector();
 };
-pagesEl.addEventListener("pointerup", endDrag);
-pagesEl.addEventListener("pointercancel", endDrag);
+document.addEventListener("pointerup", endDrag);
+document.addEventListener("pointercancel", endDrag);
 for (const ev of ["pointerup", "pointercancel"]) pagesEl.addEventListener(ev, (e) => { if (e.pointerId === HOLD.ptr) cancelHold(); });
 
 /* ---------- touch gestures: tap, double-tap, touch and hold, pinch ---------- */
@@ -4560,6 +4642,7 @@ function syncInspector() {
       el("button", { class: "btn", type: "button", onclick: duplicateSel, title: kbd("⌘D") }, icon("copy"), t("insp.dup")),
       el("button", { class: "btn", type: "button", onclick: () => centerSel(), title: t("insp.center.tip") }, icon("center"), t("insp.center")),
       el("button", { class: "btn wide", type: "button", onclick: applyToAllPages, disabled: S.pages.length < 2 }, icon("pages"), t("insp.all")),
+      o.gan ? null : el("button", { class: "btn wide", type: "button", onclick: openMoveDlg, disabled: S.pages.length < 2 }, icon("pages"), t("insp.move")),
       canGanin(o) ? el("button", { class: "btn wide", type: "button", id: "f-ganin", onclick: ganinSel, title: t("gan.make.tip") }, icon("ganin"), t("gan.make")) : null,
       el("button", { class: "btn wide danger", type: "button", onclick: deleteSel, title: kbd("⌫") }, icon("trash"), t("insp.delete"))),
   ].filter(Boolean));
@@ -4597,6 +4680,38 @@ function applyToAllPages() {
   });
   toast(added ? t("insp.allDone", { n: added }) : t("insp.allAlready"));
 }
+// "Move to page…": the item keeps its spot (as a share of the page, for pages of another size), one undo step
+function moveSelToPage(i) {
+  const o = getOv(S.sel); if (!o || o.gan || i === o.page || !S.pages[i]) return false;
+  const p0 = S.pages[o.page], p = S.pages[i];
+  const fx = (o.x + o.w / 2) / p0.w, fy = (o.y + o.h / 2) / p0.h;
+  act(() => {
+    if (ovIsWm(o)) { o.page = i; o.x = 0; o.y = 0; o.w = p.w; o.h = p.h; }
+    else { o.page = i; o.x = fx * p.w - o.w / 2; o.y = fy * p.h - o.h / 2; clampInside(o); }
+  });
+  // after the dialog has handed focus back (which may scroll), show the item where it went
+  setTimeout(() => { const n = overlayEls.get(o.id); n?.focus({ preventScroll: true }); n?.scrollIntoView({ block: "center", inline: "nearest" }); }, 50);
+  announce(t("move.done", { p: i + 1 }));
+  return true;
+}
+function openMoveDlg() {
+  const o = getOv(S.sel); if (!o || o.gan || S.pages.length < 2) return;
+  closeMenu(false);
+  const d = $("#dlg-move"), inp = $("#move-page"), err = $("#move-err"), n = S.pages.length;
+  inp.max = String(n); inp.value = String(o.page + 1 < n ? o.page + 2 : o.page);
+  $("#move-of").textContent = t("move.of", { n, p: o.page + 1 });
+  err.hidden = true; inp.removeAttribute("aria-invalid");
+  d.showModal(); inp.select();
+}
+function submitMoveDlg() {
+  const inp = $("#move-page"), err = $("#move-err"), n = S.pages.length, v = Number(inp.value);
+  if (!Number.isInteger(v) || v < 1 || v > n) { err.textContent = t("move.bad", { n }); err.hidden = false; inp.setAttribute("aria-invalid", "true"); inp.focus(); return; }
+  $("#dlg-move").close();
+  moveSelToPage(v - 1);
+}
+$("#move-ok").addEventListener("click", submitMoveDlg);
+$("#move-form").addEventListener("submit", (e) => { e.preventDefault(); submitMoveDlg(); });
+
 // keyboard moves and resizes are one undo step per burst; the new position or size is announced when the keys rest
 let keyGestureT = 0, keyGestureWhat = null;
 function keyGestureSoon(what) {
@@ -6336,6 +6451,7 @@ function coverInspector(box, o) {
       el("button", { class: "btn", type: "button", onclick: duplicateSel, title: kbd("⌘D") }, icon("copy"), t("insp.dup")),
       el("button", { class: "btn", type: "button", onclick: () => centerSel(), title: t("insp.center.tip") }, icon("center"), t("insp.center")),
       el("button", { class: "btn wide", type: "button", onclick: applyToAllPages, disabled: S.pages.length < 2 }, icon("pages"), t("insp.all")),
+      o.gan ? null : el("button", { class: "btn wide", type: "button", onclick: openMoveDlg, disabled: S.pages.length < 2 }, icon("pages"), t("insp.move")),
       el("button", { class: "btn wide danger", type: "button", onclick: deleteSel, title: kbd("⌫") }, icon("trash"), t("insp.delete"))));
 }
 
@@ -11237,7 +11353,7 @@ async function boot() {
   // example items show in the library until the first real signature is added
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }
-window.__pdfe = { handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
+window.__pdfe = { openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
 boot();
 })();
 </script>

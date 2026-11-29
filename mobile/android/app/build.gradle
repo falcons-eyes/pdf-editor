@@ -51,6 +51,11 @@ android {
         }
     }
     buildTypes {
+        // a debug build installs beside the store app (its own id, name and data), so testing on a phone
+        // never touches the copy someone actually uses
+        debug {
+            applicationIdSuffix ".dev"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
