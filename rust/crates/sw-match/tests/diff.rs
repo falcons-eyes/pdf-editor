@@ -25,6 +25,17 @@ fn decide_table() {
 }
 
 #[test]
+fn a_misread_word_beside_unchanged_numbers_is_not_changed() {
+    // seed 3, the heaviest blur: the label's last consonant misread, every digit the same
+    let d = |o: &str, s: &str, lr| decide(o, s, kind_of(o), ScoreOut::Lr(lr), None);
+    assert_eq!(d("납기 2026년12월 20일", "남기 2026년 12월20일", 4.28), Decision::NeedsCheck);
+    assert_eq!(d("공급자 새벽상점 사업자등록번호123-45-67891", "공급자 새벽상정 사업자등록번호 123-45-67891", 3.17), Decision::NeedsCheck);
+    // a changed digit still reads as changed, and a changed name is still strict
+    assert_eq!(d("납기 2026년 12월 20일", "납기 2026년 12월 28일", 4.28), Decision::Changed);
+    assert_eq!(decide("임대인 김하늘", "임대인 박하늘", Kind::Name, ScoreOut::Lr(4.0), None), Decision::Changed);
+}
+
+#[test]
 fn vision_alternatives_never_changed() {
     assert_eq!(decide("보증금 30,000,000원", "보증금 38,000,000원", Kind::Amount, ScoreOut::Alternatives(false), None), Decision::NeedsCheck);
     assert_eq!(decide("보증금 30,000,000원", "보증금 3O,000,000원", Kind::Amount, ScoreOut::Alternatives(true), None), Decision::Same);

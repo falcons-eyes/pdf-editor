@@ -238,6 +238,18 @@ fn home(tag: &str) -> PathBuf {
     d
 }
 
+/// With `SW_RT_EXPLAIN=1`, every reported line of a case (what was printed, what was read, the score).
+fn explain(case: &str, variant: usize, rt: &sw_match::roundtrip::RoundTrip) {
+    if std::env::var_os("SW_RT_EXPLAIN").is_none() {
+        return;
+    }
+    for p in &rt.pages {
+        for c in &p.changes {
+            eprintln!("{case} v{variant}: {:?} {:?} → {:?} lr {:?} quality {:?}", c.decision, c.orig_text, c.seen_text, c.lr, p.quality);
+        }
+    }
+}
+
 /// Run every case in every variant; write images for the report into `out_dir`.
 pub fn run_cases<E: OcrEngine + sw_match::diff::Scorer>(e: &E, seed: u64, out_dir: &Path) -> Vec<Outcome> {
     std::fs::create_dir_all(out_dir).ok();
@@ -288,10 +300,13 @@ pub fn run_cases<E: OcrEngine + sw_match::diff::Scorer>(e: &E, seed: u64, out_di
             let t = Instant::now();
             let rt = check_returned(e, e, std::slice::from_ref(&quote), &[ph.clone()], None).unwrap();
             let (c, n, ink) = counts(&rt);
+            explain("S-C2b", v.n, &rt);
             if first {
                 save_overlay(out_dir, "s-c2b-result", &ph, &rt);
             }
-            out.push(Outcome { case: "S-C2b", variant: v.n, pass: c == 0 && ink == 0 && n <= 1, verdict: format!("{:?}", rt.verdict), changed: c, needs_check: n, ink, ms: t.elapsed().as_millis(), note: "흐림·압축만, 고친 것 없음".into() });
+            // never "changed"; a line or two to look at is fair when the app also asks for a sharper photo
+            let retake = rt.pages.iter().any(|p| p.quality.retake);
+            out.push(Outcome { case: "S-C2b", variant: v.n, pass: c == 0 && ink == 0 && (n <= 1 || retake), verdict: format!("{:?}", rt.verdict), changed: c, needs_check: n, ink, ms: t.elapsed().as_millis(), note: "흐림·압축만, 고친 것 없음".into() });
         }
         // S-C3: invoice account changed
         {

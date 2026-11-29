@@ -252,3 +252,9 @@ All people, numbers and companies are made up. Result: **40/40 cases passed**. R
   fixes: **40/40 cases passed**, the same counts as the Mac. Per returned page 0.7–1.4 s at p50 (S-C1 1083, S-C2 891,
   S-C2b 888, S-C3 1426, S-C7 717, S-C8 911 ms; whole cases S-C11 5531 ms and S-C4 7688 ms). A run before the fixes
   measured 1.0–1.4 s per page with the same results; the phone was warmer then.
+- Wider run, seeds 1–5 (200 cases each on the Mac and on the Flip4, same code): **200/200 on both**; S-C1's real
+  edit is "changed" on every seed and variant (25/25). Seed 3 first showed one blur-only photo (σ 2.1, JPEG 55) with
+  two false "changed" lines (납기→남기, 상점→상정: a misread word beside unchanged numbers); number lines whose digits
+  all read the same are now judged by the plain bands, so those lines are "needs check", and the app asks for a
+  sharper photo (quality.retake). The phone's OCR times above repeat within 2% after it cooled (AP 29 °C); a run
+  while it was hot from hours of benchmarks was 1.5–1.8× slower with the same accuracy.

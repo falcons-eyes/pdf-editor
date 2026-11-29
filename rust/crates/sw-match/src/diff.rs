@@ -126,7 +126,12 @@ pub fn decide(orig: &str, seen: &str, kind: Kind, score: ScoreOut, pii: Option<b
         ScoreOut::Alternatives(true) => Decision::Same,
         ScoreOut::Alternatives(false) => Decision::NeedsCheck,
         ScoreOut::Lr(lr) => {
-            let strict = kind != Kind::Other;
+            // the strict bands guard numbers: on an amount, date or account line whose digits all read the same,
+            // the difference is in the words around them and the plain bands judge it (a heavy blur turns 납기
+            // into 남기; that is no edit to the date)
+            let digits = |t: &str| t.chars().filter(|c| c.is_ascii_digit()).collect::<String>();
+            let numbers_same = matches!(kind, Kind::Amount | Kind::Date | Kind::Account) && digits(orig) == digits(seen);
+            let strict = kind != Kind::Other && !numbers_same;
             if strict {
                 if lr < STRICT_SAME {
                     Decision::Same
