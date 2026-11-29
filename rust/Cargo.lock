@@ -5957,6 +5957,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sw-ocr-bridge"
+version = "0.1.0"
+dependencies = [
+ "ab_glyph",
+ "image",
+ "imageproc",
+ "serde",
+ "serde_json",
+ "sw-model",
+ "sw-ocr",
+]
+
+[[package]]
 name = "sw-pdf"
 version = "0.1.0"
 dependencies = [
