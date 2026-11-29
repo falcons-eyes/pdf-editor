@@ -119,3 +119,20 @@ fn odd_xmp_does_not_crash_the_print() {
     let out = sw_match::xmp::put_print(&with_xmp(&text_pdf(), odd), &p).unwrap();
     assert_eq!(sw_match::xmp::get_print(&out).map(|h| h.doc_digest), Some(p.doc_digest), "{}", xmp_of(&out));
 }
+
+#[test]
+fn a_planted_print_elsewhere_is_never_read() {
+    // someone else's sw:print in another description (other prefix order, other namespaces): ours must be the
+    // one read after put_print, and a file holding two prints reads as having none
+    let planted = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:sw="https://sealworks.falconoon.com/ns/print/1.0/" rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>x</dc:title><sw:print>eyJ2ZXJzaW9uIjoxLCJwYWdlcyI6W10sImRvY19kaWdlc3QiOlswLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDBdfQ==</sw:print></rdf:Description></rdf:RDF></x:xmpmeta>"#;
+    let p = build_print(&text_pdf(), &Stub).unwrap();
+    let raw = with_xmp(&text_pdf(), planted);
+    assert!(sw_match::xmp::get_print(&raw).is_some(), "the planted print reads on its own");
+    let out = sw_match::xmp::put_print(&raw, &p).unwrap();
+    assert_eq!(sw_match::xmp::get_print(&out).map(|h| h.doc_digest), Some(p.doc_digest), "{}", xmp_of(&out));
+    assert_eq!(xmp_of(&out).matches("<sw:print>").count(), 1);
+    assert!(xmp_of(&out).contains("<dc:title>x</dc:title>"), "other fields kept");
+    // two prints in one file: neither is trusted
+    let two = planted.replace("</rdf:RDF>", r#"<rdf:Description rdf:about="" xmlns:sw="https://sealworks.falconoon.com/ns/print/1.0/"><sw:print>AAAA</sw:print></rdf:Description></rdf:RDF>"#);
+    assert!(sw_match::xmp::get_print(&with_xmp(&text_pdf(), &two)).is_none());
+}

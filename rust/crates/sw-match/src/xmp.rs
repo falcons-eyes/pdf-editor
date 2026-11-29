@@ -50,13 +50,19 @@ impl From<&DocPrint> for PrintHashes {
     }
 }
 
-/// `xml` without any `sw:print` description; everything else (the "no AI" notice, other tools' fields) kept.
+/// `xml` without any print: our own descriptions go whole, and every other `<sw:print>…</sw:print>` element,
+/// wherever it sits, is cut out — the same element `get_print` reads, so nothing it could read survives.
+/// Everything else (the "no AI" notice, other tools' fields) is kept.
 pub fn strip_print(xml: &str) -> String {
     let mut x = xml.to_string();
     let head = format!("<rdf:Description rdf:about=\"\" xmlns:sw=\"{NS}\">");
     while let Some(a) = x.find(&head) {
         let Some(end) = x[a..].find("</rdf:Description>") else { break };
         x.replace_range(a..a + end + "</rdf:Description>".len(), "");
+    }
+    while let Some(a) = x.find(OPEN) {
+        let end = x[a..].find(CLOSE).map(|e| a + e + CLOSE.len()).unwrap_or(a + OPEN.len());
+        x.replace_range(a..end, "");
     }
     x
 }
@@ -95,10 +101,14 @@ pub fn put_print(pdf: &[u8], p: &DocPrint) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// The print hashes in a PDF's XMP, if any.
+/// The print hashes in a PDF's XMP, if it holds exactly one.
 pub fn get_print(pdf: &[u8]) -> Option<PrintHashes> {
     let doc = Document::load_mem(pdf).ok()?;
     let xml = sw_seal::xmp::metadata_of(&doc)?;
+    // exactly one print, or none is trusted (put_print always leaves exactly one)
+    if xml.matches(OPEN).count() != 1 {
+        return None;
+    }
     let a = xml.find(OPEN)? + OPEN.len();
     let b = a + xml[a..].find(CLOSE)?;
     let json = base64::engine::general_purpose::STANDARD.decode(xml[a..b].trim()).ok()?;
