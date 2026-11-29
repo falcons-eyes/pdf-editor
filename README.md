@@ -4,7 +4,7 @@
 
 **Put your signature and stamp on a PDF, save a new copy, and seal it so any later edit shows.**
 
-Free and source-available for Mac and Windows, with Android and the app stores coming soon. Since 1.3 it also combines pages, covers private details, makes a batch of certificates and collects signatures on a tablet. You don't print, scan, upload or make an account, and your files never leave your device.
+Free and source-available for Mac, Windows and Android ([Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks)), with the Mac App Store and Microsoft Store coming soon. Since 1.3 it also combines pages, covers private details, makes a batch of certificates and collects signatures on a tablet. You don't print, scan, upload or make an account, and your files never leave your device.
 
 [**Download (macOS · Windows)**](https://github.com/falcons-eyes/pdf-editor/releases/latest) · [Website](https://sealworks.falconoon.com) · [How it works](#three-steps) · [Examples](#made-for-moments-like-these) · [Paperwork](#more-than-signatures) · [Seal](#seal-tamper-evident-pdfs) · [First launch](#first-launch) · [한국어](README.ko.md)
 
@@ -160,7 +160,7 @@ Windows (version 1.1, taken on a Windows runner)
 | Windows 10 or 11 (64-bit) | `Sealworks-1.3.1-setup-x64.exe` (installer) |
 | Windows, without installing | `Sealworks-1.3.1-portable-x64.exe` (runs as is) |
 
-Mac App Store, Microsoft Store and Google Play (Android 8 or later): coming soon. Store versions install and update like any other app.
+[Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks) (Android 8 or later): available now, version 1.2. Mac App Store and Microsoft Store: coming soon. Store versions install and update like any other app.
 
 > Not sure which Mac you have? Choose Apple menu › **About This Mac**. If it says `Chip  Apple M…`, you have Apple silicon. If it says `Processor  … Intel …`, you have an Intel Mac.
 

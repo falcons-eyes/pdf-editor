@@ -32,7 +32,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png">
 <link rel="stylesheet" href="/assets/style.css">
 <script src="/assets/site.js" defer></script>
-<!-- Structured data (not executed). softwareVersion follows the GitHub release; store URLs go into downloadUrl/sameAs only after launch. -->
+<!-- Structured data (not executed). softwareVersion follows the GitHub release; a store URL goes into sameAs once that store is live. -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -45,6 +45,7 @@
   "operatingSystem": "macOS 13 or later, Windows 10, Windows 11 (64-bit)",
   "softwareVersion": "1.3.1",
   "downloadUrl": "https://github.com/falcons-eyes/pdf-editor/releases/latest",
+  "sameAs": ["https://play.google.com/store/apps/details?id=com.falconoon.sealworks"],
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "featureList": [
@@ -128,7 +129,7 @@
       "name": "Why do I see a warning the first time?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The GitHub downloads aren’t signed with paid Apple or Microsoft certificates, so the first launch shows a warning once. The support page shows how to open it. The store versions are in review."
+        "text": "The GitHub downloads aren’t signed with paid Apple or Microsoft certificates, so the first launch shows a warning once. The support page shows how to open it. The Mac App Store version is in review."
       }
     }
   ]
@@ -178,8 +179,8 @@
         </div>
         <div class="hero-meta">
           <div class="store-strip" aria-labelledby="stores-soon">
-            <!-- Store launch day (only the store that is live): replace this title with "Also on Google Play and the Mac App Store. Cover boxes and Sign here mode arrive there in the next update." and link the badge. -->
-            <p id="stores-soon" class="store-strip-title">Coming soon to the app stores</p>
+            <!-- Mac App Store launch day: change this title to "Also on Google Play and the Mac App Store." and link the badge. -->
+            <p id="stores-soon" class="store-strip-title">Android is on Google Play. Mac App Store and Microsoft Store coming soon.</p>
             <ul class="badge-list">
               <li class="badge-item" data-store="mac">
                 <!-- Mac App Store link at launch: wrap the <picture> below in <a href="https://apps.apple.com/app/idXXXXXXXXXX">. -->
@@ -189,8 +190,7 @@
                 </picture>
               </li>
               <li class="badge-item" data-store="play">
-                <!-- Google Play link at launch: wrap the badge below in <a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">. -->
-                <span class="store-badge"><img src="/assets/badges/google-play-en-us.png" width="148" height="44" alt="Get it on Google Play"></span>
+                <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks"><img src="/assets/badges/google-play-en-us.png" width="148" height="44" alt="Get it on Google Play"></a>
               </li>
               <li class="badge-item" data-store="ms">
                 <!-- Microsoft Store link at launch: wrap the <picture> below in <a href="https://apps.microsoft.com/detail/XXXXXXXXXXXX">. -->
@@ -293,9 +293,8 @@
         <p>Opening, signing, stamping and sealing all work offline.</p>
       </li>
       <li>
-        <!-- Google Play launch day: "Check it under App info › Permissions on Google Play." -->
         <h3>The Android app has no internet permission.</h3>
-        <p>You can see it in the <a href="https://github.com/falcons-eyes/pdf-editor">source</a> now, and in the Play Store’s permission list once it’s out.</p>
+        <p>Check it under App info › Permissions on <a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">Google Play</a>, or in the <a href="https://github.com/falcons-eyes/pdf-editor">source</a>.</p>
       </li>
       <li>
         <h3>The source is public.</h3>
@@ -393,7 +392,7 @@
       <div class="qa">
         <!-- Store launch day: change the last sentence (and the FAQPage text, which the build copies from here). -->
         <h3 id="faq-warning">Why do I see a warning the first time?</h3>
-        <p>The GitHub downloads aren’t signed with paid Apple or Microsoft certificates, so the first launch shows a warning once. The support page shows <a href="/support/#first-launch">how to open it</a>. The store versions are in review.</p>
+        <p>The GitHub downloads aren’t signed with paid Apple or Microsoft certificates, so the first launch shows a warning once. The support page shows <a href="/support/#first-launch">how to open it</a>. The Mac App Store version is in review.</p>
       </div>
     </div>
   </div>
@@ -420,7 +419,7 @@
       </div>
       <div class="panel stores">
         <h3>App stores</h3>
-        <p>Coming soon. Store versions install and update like any other app. The stores get version 1.2 first; 1.3 features such as Pages, Forms and Sign here mode follow in the next update.</p>
+        <p>The Android app is on Google Play now; the Mac App Store and Microsoft Store versions are coming soon. Store versions install and update like any other app. Google Play has version 1.2; 1.3 features such as Pages, Forms and Sign here mode follow in the next update.</p>
         <ul class="store-list">
           <li class="badge-item" data-store="mac">
             <!-- Mac App Store link at launch: wrap the <picture> below in <a href="https://apps.apple.com/app/idXXXXXXXXXX">. -->
@@ -430,8 +429,7 @@
             </picture>
           </li>
           <li class="badge-item" data-store="play">
-            <!-- Google Play link at launch: wrap the badge below in <a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">. -->
-            <span class="store-badge"><img src="/assets/badges/google-play-en-us.png" width="148" height="44" alt="Get it on Google Play" loading="lazy"></span>
+            <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks"><img src="/assets/badges/google-play-en-us.png" width="148" height="44" alt="Get it on Google Play" loading="lazy"></a>
             <p class="store-req">For phones and tablets with Android 8 or later</p>
           </li>
           <li class="badge-item" data-store="ms">

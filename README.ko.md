@@ -4,7 +4,7 @@
 
 **PDF에 서명과 도장을 놓고 새 파일로 저장하세요. 봉인해 두면 나중에 고친 티가 납니다.**
 
-Mac·Windows용 무료 소스 공개 앱입니다. 1.3부터는 쪽 정리, 가리기, 수료증 여러 장 만들기, 손님 서명 받기까지 합니다. Android와 앱 스토어 버전도 곧 나옵니다. 출력도, 스캔도, 업로드도, 계정도 필요 없습니다. 파일은 내 기기 밖으로 나가지 않습니다.
+Mac·Windows·Android용 무료 소스 공개 앱입니다. 1.3부터는 쪽 정리, 가리기, 수료증 여러 장 만들기, 손님 서명 받기까지 합니다. Android 앱은 [Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks)에서 받을 수 있고, Mac App Store와 Microsoft Store 버전은 곧 나옵니다. 출력도, 스캔도, 업로드도, 계정도 필요 없습니다. 파일은 내 기기 밖으로 나가지 않습니다.
 
 [**다운로드 (macOS · Windows)**](https://github.com/falcons-eyes/pdf-editor/releases/latest) · [웹사이트](https://sealworks.falconoon.com/ko/) · [사용법](#3단계면-끝) · [예시](#이럴-때-쓰세요) · [서류 정리](#서명-말고도-서류-일을-해요) · [봉인](#봉인-고치면-티가-나는-pdf) · [처음 열 때 안내](#처음-열-때-안내) · [English](README.md)
 
@@ -160,7 +160,7 @@ Windows (1.1 버전, Windows 빌드 서버에서 찍은 영어 화면)
 | Windows 10 · 11 (64비트) | `Sealworks-1.3.1-setup-x64.exe` (설치형) |
 | Windows, 설치 없이 | `Sealworks-1.3.1-portable-x64.exe` (바로 실행) |
 
-Mac App Store, Microsoft Store, Google Play(Android 8 이상): 곧 나옵니다. 스토어 버전은 다른 앱처럼 설치하고 업데이트합니다.
+[Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks)(Android 8 이상): 지금 받을 수 있습니다(1.2 버전). Mac App Store, Microsoft Store: 곧 나옵니다. 스토어 버전은 다른 앱처럼 설치하고 업데이트합니다.
 
 > 내 Mac이 어느 쪽인지 모르겠다면: 화면 왼쪽 위 사과 메뉴 › **이 Mac에 관하여**에서 `칩`이 Apple M…이면 Apple Silicon, `프로세서`가 Intel…이면 Intel입니다.
 

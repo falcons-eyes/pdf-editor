@@ -32,7 +32,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png">
 <link rel="stylesheet" href="/assets/style.css">
 <script src="/assets/site.js" defer></script>
-<!-- Structured data (not executed). softwareVersion follows the GitHub release; store URLs go into downloadUrl/sameAs only after launch. -->
+<!-- Structured data (not executed). softwareVersion follows the GitHub release; a store URL goes into sameAs once that store is live. -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -46,6 +46,7 @@
   "operatingSystem": "macOS 13 이상, Windows 10, Windows 11 (64비트)",
   "softwareVersion": "1.3.1",
   "downloadUrl": "https://github.com/falcons-eyes/pdf-editor/releases/latest",
+  "sameAs": ["https://play.google.com/store/apps/details?id=com.falconoon.sealworks"],
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
   "featureList": [
@@ -130,7 +131,7 @@
       "name": "처음 열 때 경고가 떠요.",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "GitHub에서 받는 파일은 Apple·Microsoft의 유료 인증서로 서명하지 않아서 처음 한 번 경고가 떠요. 지원 페이지의 그림 안내대로 한 번 허락하면 그다음부터는 그냥 열려요. 스토어 버전은 심사 중이에요."
+        "text": "GitHub에서 받는 파일은 Apple·Microsoft의 유료 인증서로 서명하지 않아서 처음 한 번 경고가 떠요. 지원 페이지의 그림 안내대로 한 번 허락하면 그다음부터는 그냥 열려요. Mac App Store 버전은 심사 중이에요."
       }
     }
   ]
@@ -180,8 +181,8 @@
         </div>
         <div class="hero-meta">
           <div class="store-strip" aria-labelledby="stores-soon">
-            <!-- Store launch day (only the store that is live): replace this title with "Android와 Mac은 스토어에서도 받을 수 있어요. 스토어판에는 가리기와 서명 받기 모드가 다음 업데이트로 들어가요." and link the badge. -->
-            <p id="stores-soon" class="store-strip-title">앱 스토어에도 곧 나와요</p>
+            <!-- Mac App Store launch day: change this title to "Android와 Mac은 스토어에서도 받을 수 있어요." and link the badge. -->
+            <p id="stores-soon" class="store-strip-title">Android는 Google Play에서 받아요. Mac App Store와 Microsoft Store는 곧 나와요.</p>
             <ul class="badge-list">
               <li class="badge-item" data-store="mac">
                 <!-- Mac App Store link at launch: wrap the <picture> below in <a href="https://apps.apple.com/kr/app/idXXXXXXXXXX">. -->
@@ -191,8 +192,7 @@
                 </picture>
               </li>
               <li class="badge-item" data-store="play">
-                <!-- Google Play link at launch: wrap the badge below in <a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">. -->
-                <span class="store-badge"><img src="/assets/badges/google-play-ko.png" width="148" height="44" alt="Google Play에서 다운로드"></span>
+                <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks"><img src="/assets/badges/google-play-ko.png" width="148" height="44" alt="Google Play에서 다운로드"></a>
               </li>
               <li class="badge-item" data-store="ms">
                 <!-- Microsoft Store link at launch: wrap the <picture> below in <a href="https://apps.microsoft.com/detail/XXXXXXXXXXXX?hl=ko-kr">. -->
@@ -295,9 +295,8 @@
         <p><span class="nowrap">Wi-Fi</span>를 꺼도 열기, 서명, 도장, 봉인이 다 돼요.</p>
       </li>
       <li>
-        <!-- Google Play launch day: "Google Play의 앱 정보 › 앱 권한에서 확인해 보세요." -->
         <h3>Android 앱에는 인터넷 권한이 없어요</h3>
-        <p><a href="https://github.com/falcons-eyes/pdf-editor">소스 코드</a>의 설정 파일에서 볼 수 있고 스토어에 나오면 앱 권한 목록에서도 볼 수 있어요.</p>
+        <p><a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">Google Play</a>의 앱 정보 › 앱 권한에서 확인해 보세요. <a href="https://github.com/falcons-eyes/pdf-editor">소스 코드</a>의 설정 파일에서도 볼 수 있어요.</p>
       </li>
       <li>
         <h3>소스 코드를 공개해요</h3>
@@ -395,7 +394,7 @@
       <div class="qa">
         <!-- Store launch day: change the last sentence (and the FAQPage text, which the build copies from here). -->
         <h3 id="faq-warning">처음 열 때 경고가 떠요.</h3>
-        <p>GitHub에서 받는 파일은 Apple·Microsoft의 유료 인증서로 서명하지 않아서 처음 한 번 경고가 떠요. 지원 페이지의 <a href="/ko/support/#first-launch">그림 안내</a>대로 한 번 허락하면 그다음부터는 그냥 열려요. 스토어 버전은 심사 중이에요.</p>
+        <p>GitHub에서 받는 파일은 Apple·Microsoft의 유료 인증서로 서명하지 않아서 처음 한 번 경고가 떠요. 지원 페이지의 <a href="/ko/support/#first-launch">그림 안내</a>대로 한 번 허락하면 그다음부터는 그냥 열려요. Mac App Store 버전은 심사 중이에요.</p>
       </div>
     </div>
   </div>
@@ -422,7 +421,7 @@
       </div>
       <div class="panel stores">
         <h3>앱 스토어</h3>
-        <p>곧 나와요. 스토어 버전은 다른 앱처럼 설치하고 업데이트해요. 스토어에는 1.2 버전이 먼저 올라가요. 쪽 정리, 서식, 서명 받기 모드 같은 1.3 기능은 그다음 업데이트로 들어가요.</p>
+        <p>Android 앱은 지금 Google Play에서 받을 수 있고, Mac App Store와 Microsoft Store 버전은 곧 나와요. 스토어 버전은 다른 앱처럼 설치하고 업데이트해요. Google Play에는 1.2 버전이 올라가 있어요. 쪽 정리, 서식, 서명 받기 모드 같은 1.3 기능은 그다음 업데이트로 들어가요.</p>
         <ul class="store-list">
           <li class="badge-item" data-store="mac">
             <!-- Mac App Store link at launch: wrap the <picture> below in <a href="https://apps.apple.com/kr/app/idXXXXXXXXXX">. -->
@@ -432,8 +431,7 @@
             </picture>
           </li>
           <li class="badge-item" data-store="play">
-            <!-- Google Play link at launch: wrap the badge below in <a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">. -->
-            <span class="store-badge"><img src="/assets/badges/google-play-ko.png" width="148" height="44" alt="Google Play에서 다운로드" loading="lazy"></span>
+            <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks"><img src="/assets/badges/google-play-ko.png" width="148" height="44" alt="Google Play에서 다운로드" loading="lazy"></a>
             <p class="store-req">Android 8 이상의 휴대폰과 태블릿</p>
           </li>
           <li class="badge-item" data-store="ms">
