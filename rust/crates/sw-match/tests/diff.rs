@@ -1,0 +1,113 @@
+mod common;
+use common::*;
+use sw_match::diff::{decide, kind_of, Decision, Kind, ScoreOut};
+
+#[test]
+fn kinds() {
+    assert_eq!(kind_of("보증금 30,000,000원"), Kind::Amount);
+    assert_eq!(kind_of("계약일 2026년 11월 29일"), Kind::Date);
+    assert_eq!(kind_of("지급계좌 110-234-567890"), Kind::Account);
+    assert_eq!(kind_of("임대인 김하늘"), Kind::Name);
+    assert_eq!(kind_of("관리비는 임차인이 부담한다"), Kind::Other);
+}
+
+#[test]
+fn decide_table() {
+    let d = |o: &str, s: &str, k, lr| decide(o, s, k, ScoreOut::Lr(lr), None);
+    assert_eq!(d("특약 없음", "특약 없음.", Kind::Other, 1.0), Decision::Same);
+    assert_eq!(d("보증금 30,000,000원", "보증금 38,000,000원", Kind::Amount, 9.0), Decision::Changed);
+    assert_eq!(d("보증금 30,000,000원", "보증금 38,000,000원", Kind::Amount, 1.5), Decision::NeedsCheck);
+    assert_eq!(d("보증금 30,000,000원", "보증금 3O,000,000원", Kind::Amount, 4.0), Decision::NeedsCheck);
+    assert_eq!(d("보증금 30,000,000원", "보증금 30,000,O00원", Kind::Amount, 0.5), Decision::Same);
+    assert_eq!(d("계약일 2026년 11월 29일", "계약일 2026년 13월 29일", Kind::Date, 9.0), Decision::NeedsCheck);
+    assert_eq!(d("해지할 수 있다", "해지할 수 없다", Kind::Other, 7.0), Decision::Changed);
+    assert_eq!(d("관리비는 임차인", "관리비는 임대인", Kind::Other, 7.0), Decision::NeedsCheck);
+}
+
+#[test]
+fn vision_alternatives_never_changed() {
+    assert_eq!(decide("보증금 30,000,000원", "보증금 38,000,000원", Kind::Amount, ScoreOut::Alternatives(false), None), Decision::NeedsCheck);
+    assert_eq!(decide("보증금 30,000,000원", "보증금 3O,000,000원", Kind::Amount, ScoreOut::Alternatives(true), None), Decision::Same);
+}
+
+#[test]
+fn pii_compares_hashes() {
+    assert_eq!(decide("#ab", "900101-2234567", Kind::Other, ScoreOut::Lr(0.0), Some(false)), Decision::Changed);
+    assert_eq!(decide("#ab", "900101-1234567", Kind::Other, ScoreOut::Lr(0.0), Some(true)), Decision::Same);
+}
+
+#[cfg(feature = "paddle-rec")]
+mod with_models {
+    use super::*;
+    use sw_match::print::build_print;
+    use sw_match::roundtrip::{check_returned, Original, Verdict};
+
+    fn original() -> Original {
+        let e = paddle();
+        let pdf = image_pdf(&page(LEASE));
+        Original { print: build_print(&pdf, &e).unwrap(), pdf: Some(pdf) }
+    }
+
+    fn changed(i: usize, to: &str) -> image::RgbaImage {
+        let mut l = LEASE.to_vec();
+        l[i] = to;
+        page(&l)
+    }
+
+    #[test]
+    #[ignore = "needs models: run fetch-models.sh"]
+    fn changed_deposit_is_changed() {
+        let e = paddle();
+        let rt = check_returned(&e, &e, &[original()], &[photo(&changed(3, "보증금 38,000,000원"), 2.0, 0.6, 80)], None).unwrap();
+        assert_eq!(rt.verdict, Verdict::Changed, "{rt:?}");
+        let c: Vec<_> = rt.pages[0].changes.iter().filter(|c| c.decision == Decision::Changed).collect();
+        assert_eq!(c.len(), 1, "{c:?}");
+        assert_eq!(c[0].kind, Kind::Amount);
+        assert!(c[0].seen_text.contains("38,000,000"));
+    }
+
+    #[test]
+    #[ignore = "needs models: run fetch-models.sh"]
+    fn blur_is_not_change() {
+        let e = paddle();
+        let rt = check_returned(&e, &e, &[original()], &[photo(&page(LEASE), 3.0, 1.4, 50)], None).unwrap();
+        eprintln!("blur changes: {:?}", rt.pages[0].changes.iter().map(|c| (&c.orig_text, &c.seen_text, c.lr, c.decision)).collect::<Vec<_>>());
+        assert!(rt.pages[0].changes.iter().all(|c| c.decision != Decision::Changed), "{:?}", rt.pages[0].changes);
+        assert!(matches!(rt.verdict, Verdict::Same | Verdict::InkOnly | Verdict::NeedsCheck), "{:?}", rt.verdict);
+    }
+
+    #[test]
+    #[ignore = "needs models: run fetch-models.sh"]
+    fn negation_is_changed() {
+        let e = paddle();
+        let rt = check_returned(&e, &e, &[original()], &[photo(&changed(5, "임차인은 계약 기간 중 해지할 수 없다"), 1.0, 0.5, 85)], None).unwrap();
+        assert!(rt.pages[0].changes.iter().any(|c| c.decision == Decision::Changed && c.seen_text.contains("없다")), "{:?}", rt.pages[0].changes);
+    }
+
+    #[test]
+    #[ignore = "needs models: run fetch-models.sh"]
+    fn cropped_photo_marks_missing_lines_unseen() {
+        let e = paddle();
+        let full = page(LEASE);
+        let top = image::imageops::crop_imm(&full, 0, 0, W, 560).to_image();
+        let rt = check_returned(&e, &e, &[original()], &[photo(&top, 1.0, 0.5, 85)], None).unwrap();
+        let ch = &rt.pages[0].changes;
+        assert!(ch.iter().all(|c| c.decision != Decision::Changed), "{ch:?}");
+        assert!(ch.iter().any(|c| c.decision == Decision::Unseen && c.orig_text.contains("계약일")), "{ch:?}");
+    }
+
+    #[test]
+    #[ignore = "needs models: run fetch-models.sh"]
+    fn repeated_amount_changed_once() {
+        let e = paddle();
+        let mut l = LEASE.to_vec();
+        l.push("보증금 30,000,000원은 계약일에 지급한다");
+        let pdf = image_pdf(&page(&l));
+        let orig = Original { print: build_print(&pdf, &e).unwrap(), pdf: Some(pdf) };
+        let mut r = l.clone();
+        r[3] = "보증금 38,000,000원";
+        let rt = check_returned(&e, &e, &[orig], &[photo(&page(&r), 1.5, 0.5, 85)], None).unwrap();
+        let n = rt.pages[0].changes.iter().filter(|c| c.decision == Decision::Changed).count();
+        assert_eq!(n, 1, "{:?}", rt.pages[0].changes);
+    }
+}

@@ -15,6 +15,7 @@ pub mod fonts;
 mod device;
 mod fingerprint;
 mod hidden;
+mod images;
 // shared with sw-pdf (one copy of the banded JPEG encoder)
 #[path = "../../sw-pdf/src/jpeg.rs"]
 mod jpeg;
@@ -23,6 +24,7 @@ mod raster;
 
 pub use fingerprint::{prints_match, PageFingerprint};
 pub use fonts::{set_cjk_font, CjkStyle};
+pub use images::PageImage;
 pub use hidden::{HiddenFinding, HiddenKind, HiddenReport, Severity, HID_MAX_PAGES};
 pub use picture::{encode_jpeg, picture_scale, picture_threads, CoverBox, JPEG_PAGES_AT_ONCE, CoverColor, PICTURE_DPI, MAX_CANVAS_PX};
 pub use raster::{doc_key, CacheKey, PageCache, RenderSession};
@@ -118,6 +120,11 @@ pub fn text_runs(doc_bytes: &[u8], page: usize) -> Result<Vec<TextRun>> {
 /// The hidden text check (1.3 "숨은 글자 검사") over the first [`HID_MAX_PAGES`] pages.
 pub fn hidden_text(doc_bytes: &[u8]) -> Result<Vec<HiddenFinding>> {
     Ok(RenderDoc::open(doc_bytes.to_vec())?.hidden_text().findings)
+}
+
+/// The raster images page `page` (0-based) draws, decoded, with their corners in view space.
+pub fn page_images(doc_bytes: &[u8], page: usize) -> Result<Vec<PageImage>> {
+    RenderDoc::open(doc_bytes.to_vec())?.page_images(page)
 }
 
 /// The forms fingerprint (`fp` in forms.json) of a document.

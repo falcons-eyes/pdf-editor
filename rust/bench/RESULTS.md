@@ -181,3 +181,74 @@ node rust/bench/js/report.mjs                    # this file
 
 ## App-level numbers for the Rust app (added by the lead, 2026-11-28)
 Case 9 for Rust was measured with `PDFE_HOME_OVERRIDE=<tmp> target/release/sealworks --selftest <out> --pages 50` under `/usr/bin/time -l`: first frame 260 ms after start, peak RSS 178 MiB for the whole scripted session, open 17 ms, save 18 ms, seal and save 165 ms. These are single runs, not the 10-run median of the other cases, and the Rust app isn't yet packaged as a signed .app, so treat them as indicative. Re-run `node rust/bench/js/bench-app.mjs --rust-app <app>` once the app opens a PDF passed on the command line.
+
+## OCR (sw-ocr), 2026-11-29
+
+`cargo run -p sw-bench --features ocr -- ocr` on a Mac14,5 (Apple M2 Max), dev profile with opt-level 2 for every crate
+(close to release for this code). Fixtures: `clean_set(1)` and `photo_set(1)`, 30 made-up documents each
+(ID card, driver's license, bank book, business registration, payslip, Korean/English letter; the photo set adds
+perspective tilt, rotation, blur, glare and JPEG). Engines: PaddleOCR PP-OCRv5 mobile det + Korean rec on tract,
+and Apple Vision (accurate, ko-KR + en-US). Cover boxes are padded as `textBoxes` pads real text. Targets: found
+≥ 99% (clean) / 95% (photo) per kind, every found target ≥ 98% covered, p50 ≤ 1 s per page. No commits yet.
+
+| engine | set | rrn | card | account | phone | covered (min / mean) | CER | ms/page p50 / max | result |
+|---|---|---|---|---|---|---|---|---|---|
+| paddle | clean | 15/15 | 5/5 | 10/10 | 15/15 | 0.986 / 0.999 | 0.043 | 470 / 613 | PASS |
+| paddle + priors | clean | 15/15 | 5/5 | 10/10 | 15/15 | 1.000 / 1.000 | 0.043 | 616 / 853 | PASS |
+| paddle | photo | 15/15 | 5/5 | 10/10 | 15/15 | 0.985 / 0.999 | 0.060 | 395 / 535 | PASS |
+| paddle + priors | photo | 15/15 | 5/5 | 10/10 | 15/15 | 0.986 / 1.000 | 0.060 | 572 / 732 | PASS |
+| vision | clean | 15/15 | 5/5 | 10/10 | 15/15 | 1.000 / 1.000 | 0.019 | 161 / 347 | PASS |
+| vision + priors | clean | 15/15 | 5/5 | 10/10 | 15/15 | 1.000 / 1.000 | 0.019 | 453 / 560 | PASS |
+| vision | photo | 15/15 | 5/5 | 10/10 | 14/15 | 1.000 / 1.000 | 0.031 | 154 / 174 | FAIL |
+| vision + priors | photo | 15/15 | 5/5 | 10/10 | 15/15 | 1.000 / 1.000 | 0.031 | 450 / 585 | PASS |
+
+- Vision's first call after the system has not used it for a while loads its models (one run measured 23 s for
+  that first page); after that pages take about 0.2 s.
+- Plain Vision's one photo miss: `biz-2-photo`, phone `02-949-0264` read as `02-9490264` (a dropped hyphen),
+  which the phone pattern rejects. The "+ priors" rows run the pipeline (field re-reads of loose digit runs, three
+  shifted crops each, the phone pattern built into the read) and catch it.
+- "+ priors" maxima include sideways retries: a page with fewer than two confident lines is read again in the other
+  three rotations.
+- Phone (Galaxy Z Flip4, SM-F721N, Snapdragon 8+ Gen 1, Android 16): `sw-bench ocr` cross-built for
+  aarch64-linux-android (release, NDK 30) and run from `adb shell` with the models in `/data/local/tmp`. Paddle
+  only (Vision is Apple-only). Accuracy matches the Mac row for row; time is about 1.4–1.9× the Mac:
+
+| engine | set | rrn | card | account | phone | covered (min / mean) | CER | ms/page p50 / max | result |
+|---|---|---|---|---|---|---|---|---|---|
+| paddle | clean | 15/15 | 5/5 | 10/10 | 15/15 | 0.986 / 0.999 | 0.043 | 637 / 965 | PASS |
+| paddle + priors | clean | 15/15 | 5/5 | 10/10 | 15/15 | 1.000 / 1.000 | 0.043 | 939 / 1252 | PASS |
+| paddle | photo | 15/15 | 5/5 | 10/10 | 15/15 | 0.985 / 0.999 | 0.060 | 662 / 901 | PASS |
+| paddle + priors | photo | 15/15 | 5/5 | 10/10 | 15/15 | 0.986 / 1.000 | 0.060 | 1080 / 1367 | FAIL |
+
+  The one FAIL is time only: "+ priors" on photos is 1.08 s per page at p50 against the 1 s target (every number
+  was still found). The field re-reads (three shifted crops per loose digit run) are where the time goes; running
+  them only for runs that fail their checksum is the obvious next cut.
+
+## 종이 대조 (sw-match, sw-index), 2026-11-29
+
+`cargo run -p sw-bench --features ocr -- roundtrip --seed 2` on a Mac14,5, dev profile with opt-level 2. Thresholds were
+tuned on seed 1 only; this table is seed 2 (held out), 8 cases × 5 photo variants (tilt 4–8°, blur σ up to 1.5 with
+JPEG 55–85, a lighting gradient, pen and stamp positions). Engine: PaddleOCR (reading and CTC scores).
+All people, numbers and companies are made up. Result: **40/40 cases passed**. Re-run after the final-review fixes
+(stricter "needs check" rules for cut-off lines, ink over print, added text, unseen lines): still 40/40, no new
+"needs check".
+
+| case | variants passed | changed (sum) | needs check (max per case) | ink (sum) | ms p50 | note |
+|---|---|---|---|---|---|---|
+| S-C1 | 5/5 | 5 | 0 | 9 | 677 | 보증금 30,000,000 → 38,000,000 + 도장·서명 |
+| S-C2 | 5/5 | 0 | 0 | 5 | 577 | 서명만 더함 |
+| S-C2b | 5/5 | 0 | 0 | 0 | 563 | 흐림·압축만, 고친 것 없음 |
+| S-C3 | 5/5 | 0 | 0 | 0 | 1059 | 이 청구서의 계좌(새벽은행 …-5666)가 6월에 받은 이 거래처 통장 사본(한빛은행 …-7890)과 달라요. 송금 전에 전화로 확인하세요. |
+| S-C7 | 5/5 | 0 | 0 | 0 | 510 | 원본 PDF 없이 기기 지문으로 대조 (주민번호는 해시로만 비교) |
+| S-C8 | 5/5 | 0 | 0 | 0 | 623 | 1차·2차·최종 가운데 최종본 스캔 |
+| S-C11 | 5/5 | 0 | 0 | 0 | 3856 | 20개 문서(8개 사진) |
+| S-C4 | 5/5 | 0 | 0 | 0 | 4401 | 신분증·면허증 사진 묶음 |
+
+- "ms p50" is per returned page, including OCR of the photo. S-C3, S-C11 and S-C4 times are for the whole case (2
+  photos, 20 documents with 8 photos, 10 ID photos).
+- S-C7 checks a scan against the device's fingerprint record after the original PDF was deleted: the
+  registration number is compared by HMAC only, and ink is reported as not checked (no page to compare with).
+- Phone (Galaxy Z Flip4, release build for aarch64-linux-android, `adb shell`), same seed 2 after the final-review
+  fixes: **40/40 cases passed**, the same counts as the Mac. Per returned page 0.7–1.4 s at p50 (S-C1 1083, S-C2 891,
+  S-C2b 888, S-C3 1426, S-C7 717, S-C8 911 ms; whole cases S-C11 5531 ms and S-C4 7688 ms). A run before the fixes
+  measured 1.0–1.4 s per page with the same results; the phone was warmer then.

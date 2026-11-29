@@ -7,6 +7,9 @@ members = [
   "crates/sw-seal",
   "crates/sw-store",
   "crates/sw-i18n",
+  "crates/sw-ocr",
+  "crates/sw-match",
+  "crates/sw-index",
   "app",
   "bench",
 ]
@@ -28,6 +31,16 @@ debug = "line-tables-only"   # smaller target dir (disk is tight)
 
 [profile.dev.package."*"]
 opt-level = 2                 # PDF parsing and rendering are slow unoptimized
+
+# per-pixel loops (OCR pre-processing, fixture drawing) are slow unoptimized too
+[profile.dev.package.sw-ocr]
+opt-level = 2
+[profile.dev.package.sw-bench]
+opt-level = 2
+[profile.dev.package.sw-match]
+opt-level = 2
+[profile.dev.package.sw-index]
+opt-level = 2
 
 [profile.release]
 lto = "thin"

@@ -7,15 +7,34 @@ description = "Benchmarks: the current JS stack vs the Rust crates, same cases (
 
 # Each crate is optional so the harness builds while the crates are still being written:
 #   cargo build --release -p sw-bench --features render,pdf,seal
+[lib]
+name = "sw_bench"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sw-bench"
+path = "src/main.rs"
+
 [features]
 default = ["render"]
 render = ["dep:sw-render"]
 pdf = ["dep:sw-pdf", "render"]
 seal = ["dep:sw-seal"]
+# OCR fixtures, scoring and the engine report (sw-bench ocr)
+ocr = ["dep:sw-ocr", "sw-ocr/vision", "dep:sw-model", "dep:sw-match", "dep:sw-index", "dep:sw-seal", "dep:lopdf", "dep:ab_glyph", "dep:imageproc", "dep:regex"]
 
 [dependencies]
 serde_json.workspace = true
+serde.workspace = true
 image.workspace = true
 sw-render = { path = "../crates/sw-render", optional = true }
 sw-pdf = { path = "../crates/sw-pdf", optional = true }
 sw-seal = { path = "../crates/sw-seal", optional = true }
+sw-ocr = { path = "../crates/sw-ocr", optional = true }
+ab_glyph = { version = "0.2", optional = true }
+regex = { version = "1", optional = true }
+sw-model = { path = "../crates/sw-model", optional = true }
+sw-match = { path = "../crates/sw-match", optional = true }
+sw-index = { path = "../crates/sw-index", optional = true }
+lopdf = { version = "0.47", default-features = false, optional = true }
+imageproc = { version = "0.27", default-features = false, optional = true }

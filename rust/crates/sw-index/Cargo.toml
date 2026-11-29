@@ -1,0 +1,17 @@
+[package]
+name = "sw-index"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Library search over PDF text and OCR, with personal numbers kept only as keyed hashes"
+
+[dependencies]
+sw-model = { path = "../sw-model" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2 = "0.10"
+hmac = "0.12"
+rand = "0.8"
+sw-seal = { path = "../sw-seal" }
+regex = "1"

@@ -31,6 +31,7 @@ pub mod form;
 pub mod item;
 pub mod json;
 pub mod maybe;
+pub mod page_text;
 pub mod prefs;
 pub mod seal_log;
 
@@ -40,6 +41,7 @@ pub use error::{Error, Result};
 pub use form::{Form, FormPrint, Kiosk, PageSize};
 pub use item::{Fx, Gan, Item, Slot};
 pub use maybe::Maybe;
+pub use page_text::{CharQuad, PageText};
 pub use prefs::{fp_key, Prefs, TrustedSealer};
 pub use seal_log::{LogItem, SealLogRecord, Sealer, LOG_MAX};
 

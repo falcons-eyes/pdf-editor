@@ -89,6 +89,38 @@ fn main() {
     if case == "wait-window" {
         std::process::exit(winwait::main(&args[1..]));
     }
+    if case == "roundtrip" {
+        #[cfg(feature = "ocr")]
+        {
+            let files = sw_ocr::paddle::models::ModelFiles::in_dir(&sw_ocr::paddle::models::ModelFiles::default_dir());
+            let e = sw_ocr::paddle::PaddleEngine::load(&files, Default::default()).expect("paddle models (run crates/sw-ocr/fetch-models.sh)");
+            let seed = flag("--seed").and_then(|v| v.parse().ok()).unwrap_or(2);
+            let outs = sw_bench::ocr::roundtrip::run_cases(&e, seed, &ctx.out.join("roundtrip"));
+            let (md, json) = sw_bench::ocr::roundtrip::report(&outs);
+            println!("{md}");
+            ctx.write("roundtrip.json", serde_json::to_string_pretty(&json).unwrap().as_bytes());
+            return;
+        }
+        #[cfg(not(feature = "ocr"))]
+        {
+            eprintln!("roundtrip: build with --features ocr");
+            std::process::exit(3);
+        }
+    }
+    if case == "ocr" {
+        #[cfg(feature = "ocr")]
+        {
+            let (md, json) = sw_bench::ocr::run(1);
+            println!("{md}");
+            ctx.write("ocr.json", serde_json::to_string_pretty(&json).unwrap().as_bytes());
+            return;
+        }
+        #[cfg(not(feature = "ocr"))]
+        {
+            eprintln!("ocr: build with --features ocr");
+            std::process::exit(3);
+        }
+    }
     let all = cases::all();
     if case == "list" {
         for (id, title, avail) in &all {
