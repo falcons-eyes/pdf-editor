@@ -1,0 +1,79 @@
+//! Number candidates from a free read, and re-read fields spliced back into the page text.
+
+use sw_model::{CharQuad, PageText};
+use sw_ocr::field::{spec, FieldRead};
+use sw_ocr::numbers::{number_candidates, splice_fields};
+use sw_ocr::pipeline::Candidate;
+use sw_ocr::{CharBox, Quad};
+
+/// One row of text, every char 10 px wide and 20 px tall, starting at x = 0 (spaces get boxes too).
+fn row(s: &str) -> PageText {
+    let mut t = PageText::default();
+    for (i, c) in s.chars().enumerate() {
+        let x = i as f32 * 10.0;
+        t.push_char(c, Some(CharQuad { quad: [[x, 0.0], [x + 10.0, 0.0], [x + 10.0, 20.0], [x, 20.0]], estimated: false }));
+    }
+    t
+}
+
+/// The region over chars `a..b` of `row`, a little larger than the chars.
+fn region(a: usize, b: usize) -> Quad {
+    let (x0, x1) = (a as f32 * 10.0 - 2.0, b as f32 * 10.0 + 2.0);
+    [[x0, -3.0], [x1, -3.0], [x1, 23.0], [x0, 23.0]]
+}
+
+fn read(text: &str, x0: f32, margin: f32) -> FieldRead {
+    let chars = (0..text.chars().count())
+        .map(|i| {
+            let x = x0 + i as f32 * 10.0;
+            CharBox { quad: [[x, 1.0], [x + 9.0, 1.0], [x + 9.0, 19.0], [x, 19.0]], estimated: false }
+        })
+        .collect();
+    FieldRead { text: Some(text.into()), margin, chars, checked: false, failed: false }
+}
+
+fn cand(name: &str, a: usize, b: usize) -> Candidate {
+    Candidate { page: 0, region: region(a, b), spec: spec(name).unwrap() }
+}
+
+#[test]
+fn thirteen_digits_make_one_rrn_candidate() {
+    let c = number_candidates(&row("주민 900101-1234567"));
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].spec.name, "rrn");
+}
+
+#[test]
+fn a_field_read_replaces_the_chars_inside_its_region() {
+    let t = row("전화 010-1234-5b78");
+    let r = read("010-1234-5678", 30.0, 0.9);
+    let want: Vec<Quad> = r.chars.iter().map(|c| c.quad).collect();
+    let out = splice_fields(&t, &[(cand("phone", 3, 16), r)]);
+    assert_eq!(out.text, "전화 010-1234-5678");
+    let got: Vec<Quad> = out.boxes[3..16].iter().map(|b| b.unwrap().quad).collect();
+    assert_eq!(got, want);
+    assert_eq!(out.boxes.len(), out.text.chars().count());
+}
+
+#[test]
+fn failed_or_empty_reads_leave_the_text_alone() {
+    let t = row("전화 010-1234-5b78");
+    let failed = FieldRead { failed: true, ..read("010-1234-5678", 30.0, 0.9) };
+    assert_eq!(splice_fields(&t, &[(cand("phone", 3, 16), failed)]), t);
+    let empty = FieldRead { text: None, ..read("010-1234-5678", 30.0, 0.9) };
+    assert_eq!(splice_fields(&t, &[(cand("phone", 3, 16), empty)]), t);
+}
+
+#[test]
+fn of_two_reads_for_one_region_the_higher_margin_wins() {
+    let t = row("번호 110-123-456789");
+    let out = splice_fields(&t, &[(cand("phone", 3, 17), read("010-1234-5678", 30.0, 0.6)), (cand("account", 3, 17), read("110-123-456780", 30.0, 0.8))]);
+    assert_eq!(out.text, "번호 110-123-456780");
+}
+
+#[test]
+fn a_card_read_without_its_check_is_not_spliced() {
+    let t = row("카드 4111 1111 1111 1112");
+    let out = splice_fields(&t, &[(cand("card", 3, 22), read("4111 1111 1111 1111", 30.0, 0.9))]);
+    assert_eq!(out, t);
+}

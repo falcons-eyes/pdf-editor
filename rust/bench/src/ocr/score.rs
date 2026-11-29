@@ -10,7 +10,7 @@ use regex::Regex;
 use std::collections::BTreeMap;
 use std::time::Instant;
 use sw_model::PageText;
-use sw_ocr::pipeline::{Candidate, PageResult, Pipeline, PipelineOptions};
+use sw_ocr::pipeline::{PageResult, Pipeline, PipelineOptions};
 use sw_ocr::{OcrEngine, OcrRequest, Quad};
 
 #[derive(Clone, Debug, Default)]
@@ -145,36 +145,6 @@ fn cer(truth: &str, got: &str) -> f32 {
 
 /// Field re-read candidates the way a find port would raise them: a run of 9 to 16 digits (with spaces, dots or
 /// hyphens) that the strict patterns may have missed, re-read with every spec whose digit count fits.
-fn loose_candidates(text: &PageText) -> Vec<Candidate> {
-    let re = Regex::new(r"[0-9][0-9 .\-]{7,24}[0-9]").unwrap();
-    let mut out = Vec::new();
-    for m in re.find_iter(&text.text) {
-        let n = digits(m.as_str()).len();
-        let (s, e) = (text.char_index(m.start()), text.char_index(m.end()));
-        let qs: Vec<Quad> = text.quads(s..e).into_iter().map(|c| c.quad).collect();
-        if qs.is_empty() {
-            continue;
-        }
-        let b = bbox(&qs);
-        let pad = 0.15 * (b[3] - b[1]);
-        let region = [[b[0] - pad, b[1] - pad], [b[2] + pad, b[1] - pad], [b[2] + pad, b[3] + pad], [b[0] - pad, b[3] + pad]];
-        let names: &[&str] = match n {
-            13 => &["rrn"],
-            16 => &["card"],
-            9 => &["phone"],
-            10 => &["phone", "account", "bizno"],
-            11 => &["phone", "account"],
-            12..=14 => &["account"],
-            _ => &[],
-        };
-        for name in names {
-            if let Some(spec) = sw_ocr::field::spec(name) {
-                out.push(Candidate { page: 0, region, spec });
-            }
-        }
-    }
-    out
-}
 
 /// [`score`] through the pipeline: free read, then re-reads of loose candidates; a target counts as found
 /// from the page text or from a field read with the same digits.
@@ -185,7 +155,7 @@ pub fn score_with_priors(engine: &dyn OcrEngine, set: &[Fixture]) -> Score {
     let (mut covers, mut cers, mut times) = (Vec::new(), Vec::new(), Vec::new());
     for f in set {
         let t = Instant::now();
-        let res = p.run_photo(&f.image, &|_, text| loose_candidates(text));
+        let res = p.run_photo(&f.image, &|_, text| sw_ocr::numbers::number_candidates(text));
         times.push(t.elapsed().as_secs_f32() * 1000.0);
         let (text, fields) = match res {
             Ok(PageResult::Read { text, fields, .. }) => (text, fields),

@@ -1,0 +1,123 @@
+//! Number candidates for [`crate::pipeline::Pipeline`] and the step that puts its re-reads back into the page text.
+//!
+//! The candidates are the bench's "priors" (spec E4): any run of digits that could be a registration, card, phone,
+//! account or business number gets re-read with that field's charset and pattern. A re-read that passes its own
+//! check then replaces what the free read saw in that region, so the find code downstream sees the better text.
+
+use crate::field::{Check, FieldRead};
+use crate::pipeline::Candidate;
+use crate::Quad;
+use regex::Regex;
+use std::sync::OnceLock;
+use sw_model::{CharQuad, PageText};
+
+fn digits(s: &str) -> usize {
+    s.chars().filter(|c| c.is_ascii_digit()).count()
+}
+
+fn bbox(qs: &[Quad]) -> [f32; 4] {
+    let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    for q in qs {
+        for p in q {
+            b = [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])];
+        }
+    }
+    b
+}
+
+/// Runs of 9 to 26 digits, spaces, dots and dashes that start and end with a digit, each with the fields its
+/// digit count could be: 13 registration, 16 card, 9 phone, 10 phone/account/business, 11 phone/account,
+/// 12 to 14 account. The region is the run's box grown by 0.15 of its height.
+pub fn number_candidates(text: &PageText) -> Vec<Candidate> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| Regex::new(r"[0-9][0-9 .\-]{7,24}[0-9]").unwrap());
+    let mut out = Vec::new();
+    for m in re.find_iter(&text.text) {
+        let (s, e) = (text.char_index(m.start()), text.char_index(m.end()));
+        let qs: Vec<Quad> = text.quads(s..e).into_iter().map(|c| c.quad).collect();
+        if qs.is_empty() {
+            continue;
+        }
+        let b = bbox(&qs);
+        let pad = 0.15 * (b[3] - b[1]);
+        let region = [[b[0] - pad, b[1] - pad], [b[2] + pad, b[1] - pad], [b[2] + pad, b[3] + pad], [b[0] - pad, b[3] + pad]];
+        let names: &[&str] = match digits(m.as_str()) {
+            13 => &["rrn"],
+            16 => &["card"],
+            9 => &["phone"],
+            10 => &["phone", "account", "bizno"],
+            11 => &["phone", "account"],
+            12..=14 => &["account"],
+            _ => &[],
+        };
+        out.extend(names.iter().filter_map(|n| crate::field::spec(n)).map(|spec| Candidate { page: 0, region, spec }));
+    }
+    out
+}
+
+/// A read worth trusting: it has text, did not fail, and passed the check its field has (a card or business
+/// number must have its check digit confirmed; a digit-count check was already applied when it was read).
+fn usable(c: &Candidate, r: &FieldRead) -> bool {
+    r.text.is_some() && !r.failed && (matches!(c.spec.check, Check::None | Check::Digits(..)) || r.checked)
+}
+
+/// `text` with every region's best usable re-read in place of the chars whose box centres fall inside the
+/// region (from the first such char to the last). Candidates with the same region compete: the highest margin
+/// wins. A read whose char boxes don't match its text gets the region's chars' union box sliced evenly.
+pub fn splice_fields(text: &PageText, fields: &[(Candidate, FieldRead)]) -> PageText {
+    // the best read per region
+    let mut best: Vec<(&Candidate, &FieldRead)> = Vec::new();
+    for (c, r) in fields.iter().filter(|(c, r)| usable(c, r)) {
+        match best.iter_mut().find(|(b, _)| b.region == c.region) {
+            Some(slot) if r.margin > slot.1.margin => *slot = (c, r),
+            Some(_) => {}
+            None => best.push((c, r)),
+        }
+    }
+    // each one's char range in `text`
+    let mut edits: Vec<(std::ops::Range<usize>, &FieldRead)> = best
+        .into_iter()
+        .filter_map(|(c, r)| {
+            let b = bbox(&[c.region]);
+            let inside: Vec<usize> = text
+                .boxes
+                .iter()
+                .enumerate()
+                .filter_map(|(i, q)| {
+                    let q = q.as_ref()?;
+                    let (x, y) = (q.quad.iter().map(|p| p[0]).sum::<f32>() / 4.0, q.quad.iter().map(|p| p[1]).sum::<f32>() / 4.0);
+                    (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]).then_some(i)
+                })
+                .collect();
+            Some((*inside.first()?..*inside.last()? + 1, r))
+        })
+        .collect();
+    // last first, so earlier ranges stay valid; of two overlapping ranges the one starting later is kept
+    edits.sort_by_key(|(r, _)| std::cmp::Reverse(r.start));
+    let mut chars: Vec<char> = text.text.chars().collect();
+    let mut boxes = text.boxes.clone();
+    let mut done_from = usize::MAX;
+    for (range, read) in edits {
+        if range.end > done_from {
+            continue;
+        }
+        let new: Vec<char> = read.text.as_deref().unwrap_or_default().chars().collect();
+        let quads: Vec<Option<CharQuad>> = if read.chars.len() == new.len() {
+            read.chars.iter().map(|c| Some(CharQuad { quad: c.quad, estimated: c.estimated })).collect()
+        } else {
+            let old: Vec<Quad> = boxes[range.clone()].iter().flatten().map(|q| q.quad).collect();
+            let b = bbox(&old);
+            let w = (b[2] - b[0]) / new.len().max(1) as f32;
+            (0..new.len())
+                .map(|i| {
+                    let x = b[0] + i as f32 * w;
+                    Some(CharQuad { quad: [[x, b[1]], [x + w, b[1]], [x + w, b[3]], [x, b[3]]], estimated: true })
+                })
+                .collect()
+        };
+        done_from = range.start;
+        chars.splice(range.clone(), new);
+        boxes.splice(range, quads);
+    }
+    PageText { text: chars.into_iter().collect(), boxes }
+}
