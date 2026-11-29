@@ -109,6 +109,14 @@ pub(crate) fn edit(a: &str, b: &str) -> usize {
 
 /// The decision for one line. `pii`: for a line whose personal number is stored only as a hash, whether the
 /// seen number hashes the same.
+/// The numbers of a line as written: every digit, the separators and signs next to digits (, . - / : % $ ₩ +),
+/// and the unit and date words that carry value (원 만 억 조 천 백 년 월 일 시 분 달 러), in order, spaces left out.
+fn number_skeleton(t: &str) -> String {
+    t.chars()
+        .filter(|c| c.is_ascii_digit() || ",.-/:%$₩+".contains(*c) || "원만억조천백년월일시분달러".contains(*c))
+        .collect()
+}
+
 pub fn decide(orig: &str, seen: &str, kind: Kind, score: ScoreOut, pii: Option<bool>) -> Decision {
     if let Some(eq) = pii {
         return if eq {
@@ -126,12 +134,14 @@ pub fn decide(orig: &str, seen: &str, kind: Kind, score: ScoreOut, pii: Option<b
         ScoreOut::Alternatives(true) => Decision::Same,
         ScoreOut::Alternatives(false) => Decision::NeedsCheck,
         ScoreOut::Lr(lr) => {
-            // the strict bands guard numbers: on an amount, date or account line whose digits all read the same,
-            // the difference is in the words around them and the plain bands judge it (a heavy blur turns 납기
-            // into 남기; that is no edit to the date)
-            let digits = |t: &str| t.chars().filter(|c| c.is_ascii_digit()).collect::<String>();
-            let numbers_same = matches!(kind, Kind::Amount | Kind::Date | Kind::Account) && digits(orig) == digits(seen);
-            let strict = kind != Kind::Other && !numbers_same;
+            // the strict bands guard numbers: on an amount, date or account line whose numbers read exactly the
+            // same — digits, separators, decimal point and units in order (3000만원 ≠ 3000억원, 30,000,000 ≠
+            // 3,000,0000) — the difference is in the words around them and the plain bands judge it (a heavy blur
+            // turns 납기 into 남기; that is no edit to the date)
+            // any line with a digit is a number line, whatever kind_of made of it (24개월, 5%, 3000만원)
+            let has_num = orig.chars().chain(seen.chars()).any(|c| c.is_ascii_digit());
+            let numbers_same = has_num && kind != Kind::Name && number_skeleton(orig) == number_skeleton(seen);
+            let strict = (kind != Kind::Other || has_num) && !numbers_same;
             if strict {
                 if lr < STRICT_SAME {
                     Decision::Same

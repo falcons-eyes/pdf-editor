@@ -36,6 +36,25 @@ fn a_misread_word_beside_unchanged_numbers_is_not_changed() {
 }
 
 #[test]
+fn same_digits_with_another_unit_or_grouping_are_still_strict() {
+    // the digits alone are the same, the value is not: these keep the strict bands, so an LR of 1.2 (under the
+    // plain "same" bound of 1.5, over the strict one of 1.0) is never "same", and a clear one is never let off
+    let d = |o: &str, s: &str, lr| decide(o, s, kind_of(o), ScoreOut::Lr(lr), None);
+    for (o, s) in [
+        ("보증금 3000만원", "보증금 3000억원"),
+        ("보증금 30,000,000원", "보증금 3,000,0000원"),
+        ("금리 3.5%", "금리 35%"),
+        ("계약일 2026년 11월 29일", "계약일 2026년 1월 129일"),
+        ("기간 24개월", "기간 12개월"),
+    ] {
+        assert_ne!(d(o, s, 1.2), Decision::Same, "{o} → {s}");
+        assert!(matches!(d(o, s, 6.0), Decision::Changed | Decision::NeedsCheck), "{o} → {s}");
+    }
+    // a misread label beside the same numbers still relaxes
+    assert_eq!(d("납기 2026년12월 20일", "남기 2026년 12월20일", 1.2), Decision::Same);
+}
+
+#[test]
 fn vision_alternatives_never_changed() {
     assert_eq!(decide("보증금 30,000,000원", "보증금 38,000,000원", Kind::Amount, ScoreOut::Alternatives(false), None), Decision::NeedsCheck);
     assert_eq!(decide("보증금 30,000,000원", "보증금 3O,000,000원", Kind::Amount, ScoreOut::Alternatives(true), None), Decision::Same);
