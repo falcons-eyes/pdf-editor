@@ -82,14 +82,22 @@ fn in_quad(q: &Quad, x: f32, y: f32) -> bool {
 
 /// The cover box the app draws over matched characters: their bounding box grown by `max(1.5, 0.14 x height)`
 /// on every side, as `textBoxes` in web/pdf-editor.html does for real text.
-fn cover_box(qs: &[Quad]) -> [f32; 4] {
+/// The cover box for characters found by OCR in a photo: their boxes are estimates (tilt, blur, the detector's
+/// margin), so it grows by `max(2, 0.25 x height)`, not the text layer's 0.14. The app pads OCR finds the same way.
+pub(crate) fn cover_box_ocr(qs: &[Quad]) -> [f32; 4] {
+    let b = bbox(qs);
+    let pad = (0.25 * (b[3] - b[1])).max(2.0);
+    [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]
+}
+
+pub(crate) fn cover_box(qs: &[Quad]) -> [f32; 4] {
     let b = bbox(qs);
     let pad = (0.14 * (b[3] - b[1])).max(1.5);
     [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]
 }
 
 /// Share of `target`'s pixels inside the rectangle `cover`.
-fn coverage(target: &Quad, cover: [f32; 4]) -> f32 {
+pub(crate) fn coverage(target: &Quad, cover: [f32; 4]) -> f32 {
     let b = bbox(&[*target]);
     let (mut all, mut inside) = (0usize, 0usize);
     for y in b[1].floor() as i32..=b[3].ceil() as i32 {

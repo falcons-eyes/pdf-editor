@@ -109,3 +109,30 @@ fn tampered_print_record_is_ignored() {
     let back = load_records(&h, &k);
     assert!(matches!(back[0], Err(Error::Tampered(_))), "{:?}", back[0]);
 }
+
+#[test]
+fn a_record_moved_to_another_name_does_not_open() {
+    // the file name is the document digest: a record copied over another document's name must not pass as it
+    let h = home();
+    let k = sw_index::index_key(&h).unwrap();
+    let path = save_record(&h, &k, &print()).unwrap();
+    let other = path.with_file_name(format!("{}.bin", "ab".repeat(32)));
+    std::fs::rename(&path, &other).unwrap();
+    let back = load_records(&h, &k);
+    assert_eq!(back.len(), 1);
+    assert!(matches!(back[0], Err(Error::Tampered(_))), "{:?}", back[0].as_ref().map(|p| p.doc_digest));
+}
+
+#[test]
+fn records_are_not_sealed_with_the_raw_index_key() {
+    // the index key also keys the personal-number HMACs; records use a key derived from it for this one purpose
+    use aes_gcm::aead::{Aead, KeyInit};
+    let h = home();
+    let k = sw_index::index_key(&h).unwrap();
+    let path = save_record(&h, &k, &print()).unwrap();
+    let raw = std::fs::read(&path).unwrap();
+    let body = &raw[raw.iter().position(|&b| b == b'\n').unwrap() + 1..];
+    let (nonce, ct) = body.split_at(12);
+    let c = aes_gcm::Aes256Gcm::new((&k.0).into());
+    assert!(c.decrypt(nonce.into(), ct).is_err(), "the raw index key opens the record");
+}

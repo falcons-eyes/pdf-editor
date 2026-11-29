@@ -242,3 +242,39 @@ fn user_words_match_with_one_slip() {
     let words: Vec<&str> = hits.iter().map(|(w, _)| w.as_str()).collect();
     assert_eq!(words, vec!["Northwind"]); // 3-char words must match exactly; 4+ chars allow one slip
 }
+
+/// Reads a fixed text for every field crop (or one wrong crop out of three) and counts the crops.
+struct Counting {
+    reads: std::sync::atomic::AtomicUsize,
+    wrong_first: bool,
+}
+impl OcrEngine for Counting {
+    fn read(&self, req: &OcrRequest) -> sw_ocr::Result<OcrPage> {
+        Ok(OcrPage { width: req.image.width(), height: req.image.height(), lines: vec![], engine: "stub" })
+    }
+    fn read_field(&self, _: &FieldRequest) -> sw_ocr::Result<FieldRead> {
+        let n = self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let t = if self.wrong_first && n == 0 { "920315-2345670" } else { "920315-2345678" };
+        Ok(FieldRead { text: Some(t.into()), margin: 1.0, ..FieldRead::default() })
+    }
+    fn name(&self) -> &'static str {
+        "stub"
+    }
+}
+
+#[test]
+fn a_vote_stops_once_the_majority_is_settled() {
+    // three crops, majority wins: when the first two agree the third can't change the outcome, so it is not read
+    let cand = |_: usize, _: &sw_model::PageText| vec![Candidate { page: 0, region: [[10.0, 10.0], [300.0, 10.0], [300.0, 40.0], [10.0, 40.0]], spec: spec("rrn").unwrap() }];
+    let e = Counting { reads: 0.into(), wrong_first: false };
+    let p = Pipeline::new(&e, PipelineOptions { jitter: 3, ..PipelineOptions::default() });
+    let PageResult::Read { fields, .. } = p.run_photo(&white(1000, 700), &cand).unwrap() else { panic!() };
+    assert_eq!(fields[0].1.text.as_deref(), Some("920315-2345678"));
+    assert_eq!(e.reads.load(std::sync::atomic::Ordering::SeqCst), 2, "the third crop was read");
+    // when the first two disagree the third decides, and the majority still wins
+    let e = Counting { reads: 0.into(), wrong_first: true };
+    let p = Pipeline::new(&e, PipelineOptions { jitter: 3, ..PipelineOptions::default() });
+    let PageResult::Read { fields, .. } = p.run_photo(&white(1000, 700), &cand).unwrap() else { panic!() };
+    assert_eq!(fields[0].1.text.as_deref(), Some("920315-2345678"));
+    assert_eq!(e.reads.load(std::sync::atomic::Ordering::SeqCst), 3);
+}

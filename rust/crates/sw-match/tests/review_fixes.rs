@@ -129,6 +129,19 @@ mod with_models {
 
     #[test]
     #[ignore = "needs models: run fetch-models.sh"]
+    fn ink_not_checked_when_the_original_cannot_be_drawn() {
+        // the print is good but the kept PDF is unreadable: the signature can't be looked for, so ink is not
+        // "none found" but "not checked" (as when the PDF is gone, S-C7)
+        let e = paddle();
+        let o = Original { print: build_print(&image_pdf(&page(LEASE)), &e).unwrap(), pdf: Some(b"%PDF-1.7 broken".to_vec()) };
+        let mut signed = page(LEASE);
+        pen(&mut signed, 700.0, 1500.0);
+        let rt = check_returned(&e, &e, &[o], &[photo(&signed, 1.0, 0.5, 85)], None).unwrap();
+        assert!(!rt.ink_checked, "{rt:?}");
+    }
+
+    #[test]
+    #[ignore = "needs models: run fetch-models.sh"]
     fn identical_lines_report_the_edited_one() {
         let e = paddle();
         let lines: &[&str] = &["견적서", "품목 A", "금액 1,000,000원", "품목 B", "금액 1,000,000원", "합계 2,000,000원"];

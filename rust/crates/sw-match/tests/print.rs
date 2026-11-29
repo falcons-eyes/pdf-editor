@@ -83,3 +83,39 @@ fn stamped_amount_is_in_the_print_once_each() {
     let again = build_print(&text_pdf(), &Stub).unwrap();
     assert_eq!(p.doc_digest, again.doc_digest);
 }
+
+/// `pdf` with `xml` as its catalog's XMP.
+fn with_xmp(pdf: &[u8], xml: &str) -> Vec<u8> {
+    let mut doc = Document::load_mem(pdf).unwrap();
+    let id = doc.add_object(Stream::new(dictionary! { "Type" => "Metadata", "Subtype" => "XML" }, xml.as_bytes().to_vec()));
+    let root = doc.trailer.get(b"Root").and_then(Object::as_reference).unwrap();
+    doc.get_dictionary_mut(root).unwrap().set("Metadata", id);
+    let mut out = Vec::new();
+    doc.save_to(&mut out).unwrap();
+    out
+}
+const NOTICE: &str = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:tdm="http://www.w3.org/ns/tdmrep/"><tdm:reservation>1</tdm:reservation></rdf:Description></rdf:RDF></x:xmpmeta>"#;
+fn xmp_of(pdf: &[u8]) -> String {
+    sw_seal::xmp::metadata_of(&Document::load_mem(pdf).unwrap()).unwrap_or_default()
+}
+
+#[test]
+fn print_keeps_the_no_ai_notice() {
+    let p = build_print(&text_pdf(), &Stub).unwrap();
+    let out = sw_match::xmp::put_print(&with_xmp(&text_pdf(), NOTICE), &p).unwrap();
+    assert!(sw_seal::xmp::ai_notice_in(&xmp_of(&out)), "{}", xmp_of(&out));
+    assert_eq!(sw_match::xmp::get_print(&out).unwrap().doc_digest, p.doc_digest);
+    // a second print replaces the first and still keeps the notice
+    let twice = sw_match::xmp::put_print(&out, &p).unwrap();
+    assert_eq!(xmp_of(&twice).matches("<sw:print>").count(), 1);
+    assert!(sw_seal::xmp::ai_notice_in(&xmp_of(&twice)));
+}
+
+#[test]
+fn odd_xmp_does_not_crash_the_print() {
+    // a stray </sw:print> before the sw description (someone else's tool, or a hand edit)
+    let odd = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:note></sw:print></dc:note></rdf:Description><rdf:Description rdf:about="" xmlns:sw="https://sealworks.falconoon.com/ns/print/1.0/"><sw:print>AAAA</sw:print></rdf:Description></rdf:RDF></x:xmpmeta>"#;
+    let p = build_print(&text_pdf(), &Stub).unwrap();
+    let out = sw_match::xmp::put_print(&with_xmp(&text_pdf(), odd), &p).unwrap();
+    assert_eq!(sw_match::xmp::get_print(&out).map(|h| h.doc_digest), Some(p.doc_digest), "{}", xmp_of(&out));
+}

@@ -42,6 +42,14 @@ pub fn index_key(store_dir: &Path) -> Result<IndexKey> {
 }
 
 /// HMAC-SHA256 of the digits of `s` (everything else dropped).
+/// A 32-byte key for one purpose, derived from the index key (HMAC-SHA256 of the label), so the key that
+/// hashes personal numbers never also encrypts.
+pub fn derive_key(k: &IndexKey, label: &str) -> [u8; 32] {
+    let mut m = Hmac::<Sha256>::new_from_slice(&k.0).expect("any key length");
+    m.update(label.as_bytes());
+    m.finalize().into_bytes().into()
+}
+
 pub fn hmac_digits(k: &IndexKey, s: &str) -> [u8; 32] {
     let digits: String = s.chars().filter(|c| c.is_ascii_digit()).collect();
     let mut m = Hmac::<Sha256>::new_from_slice(&k.0).expect("any key length");

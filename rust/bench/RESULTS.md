@@ -258,3 +258,9 @@ All people, numbers and companies are made up. Result: **40/40 cases passed**. R
   all read the same are now judged by the plain bands, so those lines are "needs check", and the app asks for a
   sharper photo (quality.retake). The phone's OCR times above repeat within 2% after it cooled (AP 29 °C); a run
   while it was hot from hours of benchmarks was 1.5–1.8× slower with the same accuracy.
+- Faster re-reads (a field vote stops once two of its three crops agree; the third can't change the winner): Flip4,
+  cooled (AP 27.5 °C), "+ priors" photo **834 ms** p50 (was 1073), clean 813 (was 933), now under the 1 s target on
+  every row; Mac "+ priors" photo 504 ms (was 572). Accuracy unchanged row for row.
+- S-C4 now measures what the spec claims, the back seven digits covered (≥ 98% of their ink under the cover box), not
+  only read. That found one ID photo on seed 5 at 97.97% with the text layer's pad, so boxes from OCR grow by
+  max(2, 0.25 × height). Seeds 1–5 after all of this: 200/200 on the Mac and on the Flip4.

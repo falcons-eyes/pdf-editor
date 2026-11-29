@@ -238,6 +238,14 @@ fn home(tag: &str) -> PathBuf {
     d
 }
 
+/// The part of a number's ink box after its hyphen ("920315-2345678" → the "2345678" end), by character share.
+fn back_part(q: &[[f32; 2]; 4], text: &str) -> [[f32; 2]; 4] {
+    let n = text.chars().count().max(1) as f32;
+    let k = text.chars().position(|c| c == '-').map(|i| (i + 1) as f32 / n).unwrap_or(0.5);
+    let lerp = |a: [f32; 2], b: [f32; 2], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    [lerp(q[0], q[1], k), q[1], q[2], lerp(q[3], q[2], k)]
+}
+
 /// With `SW_RT_EXPLAIN=1`, every reported line of a case (what was printed, what was read, the score).
 fn explain(case: &str, variant: usize, rt: &sw_match::roundtrip::RoundTrip) {
     if std::env::var_os("SW_RT_EXPLAIN").is_none() {
@@ -415,14 +423,28 @@ pub fn run_cases<E: OcrEngine + sw_match::diff::Scorer>(e: &E, seed: u64, out_di
             for f in &set {
                 let kind = if f.kind == super::fixtures::Kind::IdCard { sw_ocr::presets::DocKind::Id } else { sw_ocr::presets::DocKind::License };
                 let p = sw_ocr::pipeline::Pipeline::new(e, sw_ocr::pipeline::PipelineOptions { kind, ..Default::default() });
-                let truth = &f.targets.iter().find(|t| t.what == "rrn").unwrap().text;
-                if let Ok(sw_ocr::pipeline::PageResult::Read { text, fields, .. }) = p.run_photo(&f.image, &|_, _| vec![]) {
-                    if fields.iter().any(|(_, r)| r.text.as_deref() == Some(truth.as_str())) || text.text.contains(truth.as_str()) {
+                // the spec's claim: the back seven digits are covered (≥ 98% of their ink under the cover box the
+                // app would draw over the personal number it found)
+                let target = f.targets.iter().find(|t| t.what == "rrn").unwrap();
+                let back = back_part(&target.quad, &target.text);
+                if let Ok(sw_ocr::pipeline::PageResult::Read { text, .. }) = p.run_photo(&f.image, &|_, _| vec![]) {
+                    let best = sw_index::pii::pii_spans(&text.text)
+                        .into_iter()
+                        .filter(|(_, k)| *k == sw_index::pii::PiiKind::Rrn)
+                        .map(|(r, _)| {
+                            let qs: Vec<_> = text.quads(text.char_index(r.start)..text.char_index(r.end)).into_iter().map(|c| c.quad).collect();
+                            if qs.is_empty() { 0.0 } else { super::score::coverage(&back, super::score::cover_box_ocr(&qs)) }
+                        })
+                        .fold(0.0f32, f32::max);
+                    if best >= 0.98 {
                         ok += 1;
+                    } else if std::env::var_os("SW_RT_EXPLAIN").is_some() {
+                        let found: Vec<_> = sw_index::pii::pii_spans(&text.text).into_iter().map(|(r, k)| (k, text.text[r].to_string())).collect();
+                        eprintln!("S-C4 v{}: {} back digits {:.3} covered; personal numbers found {:?}; text {:?}", v.n, f.name, best, found, text.text);
                     }
                 }
             }
-            out.push(Outcome { case: "S-C4", variant: v.n, pass: ok == set.len(), verdict: format!("{ok}/{} 주민번호 읽음", set.len()), changed: 0, needs_check: 0, ink: 0, ms: t.elapsed().as_millis(), note: "신분증·면허증 사진 묶음".into() });
+            out.push(Outcome { case: "S-C4", variant: v.n, pass: ok == set.len(), verdict: format!("{ok}/{} 뒷자리 가림", set.len()), changed: 0, needs_check: 0, ink: 0, ms: t.elapsed().as_millis(), note: "신분증·면허증 사진 묶음 (뒷자리 가림)".into() });
         }
     }
     out

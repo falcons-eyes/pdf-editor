@@ -28,6 +28,14 @@ fn unsealed(pdf: &[u8]) -> Result<Vec<u8>> {
         cat.remove(b"AcroForm");
         cat.remove(b"Perms");
     }
+    // the restored copy is a new document: the original's fingerprint stays with the original (attached)
+    if let Some(xml) = sw_seal::xmp::metadata_of(&doc) {
+        let stripped = crate::xmp::strip_print(&xml);
+        if stripped != xml {
+            let id = doc.add_object(lopdf::Stream::new(lopdf::dictionary! { "Type" => "Metadata", "Subtype" => "XML" }, stripped.into_bytes()));
+            doc.get_dictionary_mut(root).map_err(pdf_err)?.set("Metadata", id);
+        }
+    }
     let page_ids: Vec<_> = doc.get_pages().values().copied().collect();
     for pid in page_ids {
         let annots: Vec<Object> = match doc.get_dictionary(pid).ok().and_then(|d| d.get(b"Annots").ok().cloned()) {

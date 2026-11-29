@@ -417,15 +417,22 @@ impl<'e> Pipeline<'e> {
         r
     }
 
-    /// `jitter` field reads of `region` shifted up and down by 4% of its height (then 8%, …); the text most
-    /// reads agree on wins, the read with the best margin among those is returned. Every read failing gives
+    /// Up to `jitter` field reads of `region` shifted up and down by 4% of its height (then 8%, …), stopping as
+    /// soon as one text holds a majority of them; the text most reads agree on wins, the read with the best
+    /// margin among those is returned. Every read failing gives
     /// `failed`.
     fn vote(&self, img: &RgbaImage, region: &Quad, spec: &'static FieldSpec) -> FieldRead {
         let b = bounds(region);
         let h = b[3] - b[1];
         let mut reads: Vec<FieldRead> = Vec::new();
         let mut errors = 0;
-        for k in 0..self.opts.jitter.max(1) as i32 {
+        let n = self.opts.jitter.max(1) as usize;
+        for k in 0..n as i32 {
+            // stop once one text holds a majority of all `n` crops: the rest can't change who wins (on a phone
+            // this saves a third of the re-read time whenever two crops agree)
+            if reads.iter().filter_map(|r| r.text.as_ref()).any(|t| reads.iter().filter(|o| o.text.as_ref() == Some(t)).count() * 2 > n) {
+                break;
+            }
             let step = (k + 1) / 2;
             let sign = if k % 2 == 1 { -1.0 } else { 1.0 };
             let dy = sign * step as f32 * 0.04 * h;

@@ -63,6 +63,8 @@ mod with_models {
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 80).encode_image(&image::DynamicImage::ImageRgba8(ph).to_rgb8()).unwrap();
         let out = restore(&sealed, &rt, &[("photo-1.jpg".into(), jpeg)], "2026-11-29", &fonts()).unwrap();
         assert_eq!(sw_seal::verify(&out).unwrap().status, sw_seal::Status::None);
+        // the restored copy is a new document: it does not carry the original's fingerprint
+        assert!(sw_match::xmp::get_print(&out).is_none(), "the original's sw:print came along");
         let n = names(&out);
         assert!(n.contains(&"original.pdf".to_string()) && n.contains(&"photo-1.jpg".to_string()), "{n:?}");
         assert_eq!(sw_seal::verify(&attached(&out, "original.pdf")).unwrap().status, sw_seal::Status::Intact);

@@ -152,6 +152,7 @@ pub fn check_returned(engine: &dyn OcrEngine, scorer: &dyn Scorer, originals: &[
     let prints: Vec<DocPrint> = originals.iter().map(|o| o.print.clone()).collect();
     let (pairs, missing_pages) = pair_pages(&prints, &read);
     let mut pages = Vec::new();
+    let mut all_ink_ok = true;
     for (r, pair) in pairs.iter().enumerate() {
         let ret = &read[r];
         let Some(pair) = pair else {
@@ -263,6 +264,8 @@ pub fn check_returned(engine: &dyn OcrEngine, scorer: &dyn Scorer, originals: &[
             }
         }
         changes.sort_by_key(|c| (kind_rank(c.kind), c.box_orig[1] as i64));
+        // ink is looked for only when the original page draws and the photo aligns; otherwise it is "not checked"
+        let mut ink_ok = true;
         let ink = match (&originals[pair.original_doc].pdf, to_orig, to_photo, ret.image.as_ref()) {
             (Some(pdf), Some(to_o), Some(to_p), Some(img)) => {
                 let s = crate::ink::INK_DPI / 72.0;
@@ -273,11 +276,19 @@ pub fn check_returned(engine: &dyn OcrEngine, scorer: &dyn Scorer, originals: &[
                         imageproc::geometric_transformations::warp_into(img, p, imageproc::geometric_transformations::Interpolation::Bilinear, imageproc::geometric_transformations::Border::Constant(image::Rgba([255, 255, 255, 255])), &mut warped);
                         crate::ink::find_ink_all(&render, &warped, s, &to_p)
                     }
-                    Err(_) => (vec![], vec![]),
+                    Err(_) => {
+                        ink_ok = false;
+                        (vec![], vec![])
+                    }
                 }
+            }
+            (Some(_), ..) => {
+                ink_ok = false;
+                (vec![], vec![])
             }
             _ => (vec![], vec![]),
         };
+        all_ink_ok &= ink_ok;
         let (ink, mut over_print) = ink;
         if let (Some(pdf), Some(to_o), Some(img)) = (&originals[pair.original_doc].pdf, to_orig, ret.image.as_ref()) {
             let boxes: Vec<[f32; 4]> = (0..page.lines.len()).map(orig_box).collect();
@@ -333,7 +344,7 @@ pub fn check_returned(engine: &dyn OcrEngine, scorer: &dyn Scorer, originals: &[
     } else {
         Verdict::Same
     };
-    let ink_checked = originals.iter().all(|o| o.pdf.is_some());
+    let ink_checked = all_ink_ok && originals.iter().all(|o| o.pdf.is_some());
     Ok(RoundTrip { verdict, ink_checked, pages, missing_pages })
 }
 

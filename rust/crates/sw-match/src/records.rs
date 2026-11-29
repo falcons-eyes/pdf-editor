@@ -1,7 +1,8 @@
 //! Fingerprint records on the device, `<store>/prints/<hex doc digest>.bin`: the full print (text too, so a
 //! returned copy can be checked even after the PDF is gone), with personal numbers replaced by their HMAC,
-//! encrypted with AES-256-GCM under the index key. The GCM tag is the tamper check: an edited record does not
-//! decrypt and is ignored.
+//! encrypted with AES-256-GCM under a key derived from the index key for records only, with the file's
+//! name (the document digest) as associated data. The GCM tag is the tamper check: an edited record, or one
+//! copied over another document's name, does not decrypt and is ignored.
 
 use crate::print::DocPrint;
 use crate::{Error, Result};
@@ -10,7 +11,12 @@ use std::path::{Path, PathBuf};
 use sw_index::pii::mask_pii;
 use sw_index::IndexKey;
 
-const MAGIC: &[u8] = b"SWPR1\n";
+const MAGIC: &[u8] = b"SWPR2\n";
+const KEY_LABEL: &str = "sealworks print record v2";
+
+fn cipher(k: &IndexKey) -> aes_gcm::Aes256Gcm {
+    aes_gcm::Aes256Gcm::new((&sw_index::keys::derive_key(k, KEY_LABEL)).into())
+}
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
@@ -31,11 +37,13 @@ pub fn save_record(store_dir: &Path, k: &IndexKey, p: &DocPrint) -> Result<PathB
     let plain = serde_json::to_vec(&masked).map_err(|e| Error::Store(e.to_string()))?;
     let mut nonce = [0u8; 12];
     rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut nonce);
-    let c = aes_gcm::Aes256Gcm::new((&k.0).into());
-    let ct = c.encrypt((&nonce).into(), plain.as_slice()).map_err(|_| Error::Store("encryption failed".into()))?;
+    let name = hex(&p.doc_digest);
+    let ct = cipher(k)
+        .encrypt((&nonce).into(), aes_gcm::aead::Payload { msg: plain.as_slice(), aad: name.as_bytes() })
+        .map_err(|_| Error::Store("encryption failed".into()))?;
     let dir = prints_dir(store_dir);
     std::fs::create_dir_all(&dir).map_err(|e| Error::Store(e.to_string()))?;
-    let path = dir.join(format!("{}.bin", hex(&p.doc_digest)));
+    let path = dir.join(format!("{name}.bin"));
     let tmp = path.with_extension("tmp");
     std::fs::write(&tmp, [MAGIC, &nonce, &ct].concat()).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| Error::Store(e.to_string()))?;
     Ok(path)
@@ -48,8 +56,8 @@ fn open(k: &IndexKey, raw: &[u8], name: &str) -> Result<DocPrint> {
         return Err(bad());
     }
     let (nonce, ct) = body.split_at(12);
-    let c = aes_gcm::Aes256Gcm::new((&k.0).into());
-    let plain = c.decrypt(nonce.into(), ct).map_err(|_| bad())?;
+    let aad = name.strip_suffix(".bin").unwrap_or(name);
+    let plain = cipher(k).decrypt(nonce.into(), aes_gcm::aead::Payload { msg: ct, aad: aad.as_bytes() }).map_err(|_| bad())?;
     serde_json::from_slice(&plain).map_err(|_| bad())
 }
 

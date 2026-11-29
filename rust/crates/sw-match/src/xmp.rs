@@ -50,19 +50,26 @@ impl From<&DocPrint> for PrintHashes {
     }
 }
 
+/// `xml` without any `sw:print` description; everything else (the "no AI" notice, other tools' fields) kept.
+pub fn strip_print(xml: &str) -> String {
+    let mut x = xml.to_string();
+    let head = format!("<rdf:Description rdf:about=\"\" xmlns:sw=\"{NS}\">");
+    while let Some(a) = x.find(&head) {
+        let Some(end) = x[a..].find("</rdf:Description>") else { break };
+        x.replace_range(a..a + end + "</rdf:Description>".len(), "");
+    }
+    x
+}
+
 const OPEN: &str = "<sw:print>";
 const CLOSE: &str = "</sw:print>";
 
 fn packet(existing: Option<&str>, b64: &str) -> String {
     let desc = format!("<rdf:Description rdf:about=\"\" xmlns:sw=\"{NS}\">{OPEN}{b64}{CLOSE}</rdf:Description>");
     if let Some(x) = existing {
-        // drop an older print, then add ours before </rdf:RDF>
-        let mut x = x.to_string();
-        if let (Some(a), Some(b)) = (x.find("<rdf:Description rdf:about=\"\" xmlns:sw="), x.find(CLOSE)) {
-            if let Some(end) = x[b..].find("</rdf:Description>") {
-                x.replace_range(a..b + end + "</rdf:Description>".len(), "");
-            }
-        }
+        // drop every older print (each one's own description, found from where it starts, so a stray
+        // </sw:print> elsewhere can't skew the cut), then add ours before </rdf:RDF>
+        let mut x = strip_print(x);
         if let Some(i) = x.find("</rdf:RDF>") {
             x.insert_str(i, &desc);
             return x;
