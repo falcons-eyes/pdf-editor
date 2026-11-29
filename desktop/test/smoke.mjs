@@ -248,6 +248,28 @@ async function main() {
     check("pathForFile on an in-memory File is null", api.pathForBlobFile === null);
     check("openExternal refuses non-https", /^EPERM/.test(api.badUrl), api.badUrl);
     check("files written into the override home", fs.existsSync(path.join(home, "Out", "api", "a", "t.txt")));
+
+    // desktop.ocrPage: the addon in the packaged app (asarUnpack) reads a drawn phone number; a non-image is "failed"
+    const ocr = await page.evaluate(async () => {
+      const d = await window.claude.use("desktop");
+      if (typeof d.ocrPage !== "function") return { missing: true };
+      const c = document.createElement("canvas"); c.width = 1200; c.height = 200;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = "#000"; g.font = "40px sans-serif"; g.textBaseline = "middle"; g.fillText("휴대폰 010-1234-5678", 60, 100);
+      const png = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+      const t0 = performance.now();
+      try {
+        const v = await d.ocrPage(png, []);
+        const ms = Math.round(performance.now() - t0), t1 = performance.now();
+        await d.ocrPage(png, []);
+        const again = Math.round(performance.now() - t1);
+        // contextBridge passes an error's message only: the code is its prefix, as with the fs errors
+        let bad = null; try { await d.ocrPage(new Uint8Array([1, 2, 3]), []); } catch (e) { bad = /^(\w+):/.exec(e.message)?.[1] || e.message; }
+        return { text: v.text, engine: v.engine, boxes: v.boxes.length, chars: [...v.text].length, ms, again, bad };
+      } catch (e) { return { error: `${e.code}: ${e.message}` }; }
+    });
+    check("desktop.ocrPage reads a drawn phone number", !ocr.missing && !ocr.error && ocr.text.includes("010-1234-5678") && ocr.boxes === ocr.chars, ocr.error || `${ocr.engine} ${ocr.ms} ms first, ${ocr.again} ms again: ${JSON.stringify(ocr.text)}`);
+    check("desktop.ocrPage: a non-image is rejected as failed", ocr.bad === "failed", String(ocr.bad));
     check("desktop.sandboxed matches the build", api.sandboxed === EXPECT_SANDBOX, String(api.sandboxed));
     check("desktop.links: privacy, support, repo (https)", /^https:\/\/github\.com\/falcons-eyes\/pdf-editor\/blob\/main\/PRIVACY\.md$/.test(api.links?.privacy) && /^https:\/\/github\.com\/falcons-eyes\/pdf-editor\/issues$/.test(api.links?.support) && api.links?.repo === "https://github.com/falcons-eyes/pdf-editor", JSON.stringify(api.links));
     const linked = (() => { try { return fs.lstatSync(path.join(home, "Out", "link-out")).isSymbolicLink(); } catch { return false; } })();

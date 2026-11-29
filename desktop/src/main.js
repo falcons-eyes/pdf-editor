@@ -773,6 +773,29 @@ function registerIpc() {
   handle("pdfe:open-file-ready", async () => { openListening = true; return pendingOpen.splice(0); });
   handle("pdfe:lang", async (l) => { setLanguage(l); return null; });
 
+  // desktop.ocrPage: the text of a scanned page for find and cover (native/sw_ocr.node, rust/crates/sw-ocr-node;
+  // Vision on a Mac, PaddleOCR with resources/ocr-models on Windows). Loaded on first use; the read runs off the
+  // main thread. Failures come back as "EOCR: <unavailable|models|failed>: message".
+  let ocrAddon = null;
+  const ocrRead = async (png, words) => {
+    if (!ocrAddon) {
+      let a;
+      // native/<arch>/ when one build carries two architectures (Microsoft Store x64 + arm64), else native/
+      const dir = path.join(__dirname, "..", "native"), own = path.join(dir, process.arch, "sw_ocr.node");
+      try { a = require(fs.existsSync(own) ? own : path.join(dir, "sw_ocr.node")); }
+      catch (err) { throw new Error(`unavailable: the OCR addon is missing (${err.message})`); }
+      a.init(process.platform !== "darwin" && app.isPackaged ? path.join(process.resourcesPath, "ocr-models") : undefined);
+      ocrAddon = a;
+    }
+    return JSON.parse(await ocrAddon.readPage(png, words));
+  };
+  handle("pdfe:ocr", async (png, words) => {
+    if (!(png instanceof Uint8Array) || !png.length) throw fsError("EINVAL", "ocr: png must be bytes");
+    const w = Array.isArray(words) ? words.filter((x) => typeof x === "string").slice(0, 30) : [];
+    try { return await ocrRead(Buffer.from(png.buffer, png.byteOffset, png.byteLength), w); }
+    catch (err) { throw fsError("EOCR", String(err?.message || err)); }
+  });
+
   // desktop.seal: identity, sign, verify (the private key stays in this process)
   const seal = createSeal({
     dir: SEAL_DIR, safeStorage, appVersion: app.getVersion(), lang: () => (L(), lang),

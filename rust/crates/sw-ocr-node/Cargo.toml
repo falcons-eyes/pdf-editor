@@ -1,0 +1,17 @@
+[package]
+name = "sw-ocr-node"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The desktop app's OCR addon (napi): sw-ocr-bridge for Electron's main process"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+sw-ocr-bridge = { path = "../sw-ocr-bridge" }
+napi = { version = "2", default-features = false, features = ["napi4"] }
+napi-derive = "2"
+
+[build-dependencies]
+napi-build = "2"

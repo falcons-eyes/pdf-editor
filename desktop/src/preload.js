@@ -155,6 +155,15 @@ const desktop = {
   onOpenFile,
   openExternal: (url) => call("pdfe:open-external", String(url)),
   seal,
+  // the text of a scanned page: { engine, width, height, text, boxes } (pixels, a box per char). Rejects with a
+  // message that starts "unavailable: ", "models: " or "failed: " (only the message crosses contextBridge)
+  ocrPage: async (png, words = []) => {
+    try { return await call("pdfe:ocr", png, words); }
+    catch (e) {
+      const m = String(e.message).replace(/^EOCR: /, "");
+      throw new Error(/^(unavailable|models|failed): /.test(m) ? m : `failed: ${m}`);
+    }
+  },
   setLanguage: async (lang) => { await call("pdfe:lang", String(lang)); },
 };
 

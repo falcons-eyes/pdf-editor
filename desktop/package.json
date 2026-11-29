@@ -18,16 +18,18 @@
     "build:page": "node scripts/build-page.mjs",
     "icon": "electron scripts/make-icon.cjs",
     "icon:appx": "electron scripts/make-appx-assets.cjs",
+    "build:ocr": "node scripts/build-ocr.mjs",
     "start": "npm run build:page && electron .",
-    "pack": "npm run build:page && electron-builder --dir --publish never",
-    "dist:mac": "npm run build:page && electron-builder --mac dmg --arm64 --x64 --publish never",
-    "dist:win": "npm run build:page && electron-builder --win nsis portable --x64 --publish never",
-    "dist:mas": "npm run build:page && electron-builder --config electron-builder.mas.cjs --mac mas --universal --publish never",
-    "dist:mas-dev": "npm run build:page && electron-builder --config electron-builder.mas.cjs --mac mas-dev --universal --publish never",
-    "dist:msstore": "npm run build:page && electron-builder --config electron-builder.msstore.cjs --win appx --x64 --arm64 --publish never",
+    "pack": "npm run build:page && npm run build:ocr && electron-builder --dir --publish never",
+    "dist:mac": "npm run build:page && npm run build:ocr -- --universal && electron-builder --mac dmg --arm64 --x64 --publish never",
+    "dist:win": "npm run build:page && npm run build:ocr && electron-builder --win nsis portable --x64 --publish never",
+    "dist:mas": "npm run build:page && npm run build:ocr -- --universal && electron-builder --config electron-builder.mas.cjs --mac mas --universal --publish never",
+    "dist:mas-dev": "npm run build:page && npm run build:ocr -- --universal && electron-builder --config electron-builder.mas.cjs --mac mas-dev --universal --publish never",
+    "dist:msstore": "npm run build:page && npm run build:ocr -- --target x86_64-pc-windows-msvc && npm run build:ocr -- --target aarch64-pc-windows-msvc && electron-builder --config electron-builder.msstore.cjs --win appx --x64 --arm64 --publish never",
     "test": "node test/seal.mjs && node test/unit.mjs && node test/smoke.mjs",
     "test:seal": "node test/seal.mjs",
     "test:unit": "node test/unit.mjs",
+    "test:ocr": "node test/ocr.mjs",
     "test:sandbox": "node scripts/sandbox-local.mjs"
   },
   "dependencies": {
@@ -58,6 +60,7 @@
       "src/**/*",
       "app/**/*",
       "package.json",
+      "native/**/*",
       "!**/*.map",
       "!node_modules/pdf-lib/{es,src,dist}/**",
       "!node_modules/node-forge/{dist,flash}/**",
@@ -66,6 +69,9 @@
       "!node_modules/**/*.md"
     ],
     "asar": true,
+    "asarUnpack": [
+      "native/**"
+    ],
     "electronFuses": {
       "runAsNode": false,
       "enableCookieEncryption": true,
@@ -174,7 +180,19 @@
           ]
         }
       ],
-      "icon": "build/icon.ico"
+      "icon": "build/icon.ico",
+      "extraResources": [
+        {
+          "from": "../rust/crates/sw-ocr/models",
+          "to": "ocr-models",
+          "filter": [
+            "det.onnx",
+            "det.yml",
+            "rec.onnx",
+            "rec.yml"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,

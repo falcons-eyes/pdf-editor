@@ -9,6 +9,7 @@ members = [
   "crates/sw-i18n",
   "crates/sw-ocr",
   "crates/sw-ocr-bridge",
+  "crates/sw-ocr-node",
   "crates/sw-match",
   "crates/sw-index",
   "app",
