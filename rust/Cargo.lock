@@ -5871,6 +5871,7 @@ dependencies = [
  "sw-match",
  "sw-model",
  "sw-ocr",
+ "sw-ocr-bridge",
  "sw-pdf",
  "sw-render",
  "sw-seal",

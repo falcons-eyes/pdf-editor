@@ -110,7 +110,7 @@ fn main() {
     if case == "ocr" {
         #[cfg(feature = "ocr")]
         {
-            let (md, json) = sw_bench::ocr::run(1);
+            let (md, json) = sw_bench::ocr::run(flag("--seed").and_then(|v| v.parse().ok()).unwrap_or(1));
             println!("{md}");
             ctx.write("ocr.json", serde_json::to_string_pretty(&json).unwrap().as_bytes());
             return;

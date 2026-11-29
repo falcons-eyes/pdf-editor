@@ -15,6 +15,10 @@ fn digits(s: &str) -> usize {
     s.chars().filter(|c| c.is_ascii_digit()).count()
 }
 
+fn digit_string(s: &str) -> String {
+    s.chars().filter(|c| c.is_ascii_digit()).collect()
+}
+
 fn bbox(qs: &[Quad]) -> [f32; 4] {
     let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
     for q in qs {
@@ -62,8 +66,9 @@ fn usable(c: &Candidate, r: &FieldRead) -> bool {
 }
 
 /// `text` with every region's best usable re-read in place of the chars whose box centres fall inside the
-/// region (from the first such char to the last). Candidates with the same region compete: the highest margin
-/// wins. A read whose char boxes don't match its text gets the region's chars' union box sliced evenly.
+/// region (from the first such digit to the last). When those chars already fit a field raised for
+/// the region they stay, unless the re-read is of that same field with the same digits and no fewer separators (a shape fix). Candidates
+/// with the same region compete: the highest margin wins. A read whose char boxes don't match its text gets the region's chars' union box sliced evenly.
 pub fn splice_fields(text: &PageText, fields: &[(Candidate, FieldRead)]) -> PageText {
     // the best read per region
     let mut best: Vec<(&Candidate, &FieldRead)> = Vec::new();
@@ -74,6 +79,7 @@ pub fn splice_fields(text: &PageText, fields: &[(Candidate, FieldRead)]) -> Page
             None => best.push((c, r)),
         }
     }
+    let chars: Vec<char> = text.text.chars().collect();
     // each one's char range in `text`
     let mut edits: Vec<(std::ops::Range<usize>, &FieldRead)> = best
         .into_iter()
@@ -89,12 +95,24 @@ pub fn splice_fields(text: &PageText, fields: &[(Candidate, FieldRead)]) -> Page
                     (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]).then_some(i)
                 })
                 .collect();
-            Some((*inside.first()?..*inside.last()? + 1, r))
+            // from the first digit to the last: the padding can take in a space or a letter on either side
+            let digit = |i: &&usize| chars[**i].is_ascii_digit();
+            let range = *inside.iter().find(digit)?..*inside.iter().rev().find(digit)? + 1;
+            // the free read already fits a field raised for this region: keep it (a re-read crop can take in a
+            // neighbouring char, and a confident read of the wrong field can still win on margin)
+            let free: String = chars[range.clone()].iter().collect();
+            let fits: Vec<&str> = fields.iter().filter(|(o, _)| o.region == c.region && o.spec.passes(&free)).map(|(o, _)| o.spec.name).collect();
+            // a re-read of a field the free read already fits, with the same digits, only fixes the shape (a lost
+            // dash the page's patterns need); a re-read of another field would change what kind of number it is
+            let new = r.text.as_deref().unwrap_or_default();
+            let seps = |s: &str| s.chars().filter(|c| !c.is_ascii_digit()).count();
+            let shape_fix = digit_string(&free) == digit_string(new) && seps(new) >= seps(&free) && fits.contains(&c.spec.name);
+            (fits.is_empty() || shape_fix).then_some((range, r))
         })
         .collect();
     // last first, so earlier ranges stay valid; of two overlapping ranges the one starting later is kept
     edits.sort_by_key(|(r, _)| std::cmp::Reverse(r.start));
-    let mut chars: Vec<char> = text.text.chars().collect();
+    let mut chars = chars;
     let mut boxes = text.boxes.clone();
     let mut done_from = usize::MAX;
     for (range, read) in edits {

@@ -116,13 +116,18 @@ pub(crate) fn coverage(target: &Quad, cover: [f32; 4]) -> f32 {
 
 /// Best coverage of `target` by any match of its kind with the same digits; None if none matches.
 fn find(text: &PageText, re: &Regex, target: &super::fixtures::Target) -> Option<f32> {
+    find_by(text, re, target, cover_box)
+}
+
+/// [`find`] with the cover box drawn by `cover` (the page pads OCR matches more: [`cover_box_ocr`]).
+fn find_by(text: &PageText, re: &Regex, target: &super::fixtures::Target, cover: fn(&[Quad]) -> [f32; 4]) -> Option<f32> {
     let want = digits(&target.text);
     re.find_iter(&text.text)
         .filter(|m| digits(m.as_str()) == want)
         .map(|m| {
             let (s, e) = (text.char_index(m.start()), text.char_index(m.end()));
             let qs: Vec<Quad> = text.quads(s..e).into_iter().map(|c| c.quad).collect();
-            if qs.is_empty() { 0.0 } else { coverage(&target.quad, cover_box(&qs)) }
+            if qs.is_empty() { 0.0 } else { coverage(&target.quad, cover(&qs)) }
         })
         .reduce(f32::max)
 }
@@ -237,6 +242,44 @@ pub fn score(engine: &dyn OcrEngine, set: &[Fixture]) -> Score {
     s
 }
 
+/// What the apps get: [`sw_ocr_bridge::read_image_with`] (the pipeline's free read with the confirmed re-reads
+/// spliced in), then the page's find over that text, covered with the page's OCR padding ([`cover_box_ocr`]).
+pub fn score_bridge(engine: &dyn OcrEngine, set: &[Fixture]) -> Score {
+    let pats = patterns();
+    let mut s = Score { covered_min: 1.0, ..Score::default() };
+    let (mut covers, mut cers, mut times) = (Vec::new(), Vec::new(), Vec::new());
+    for f in set {
+        let t = Instant::now();
+        let text = sw_ocr_bridge::read_image_with(engine, &f.image, &[]).unwrap_or_else(|_| {
+            s.failed_reads += 1;
+            PageText::default()
+        });
+        times.push(t.elapsed().as_secs_f32() * 1000.0);
+        let mut lines: Vec<_> = f.lines.iter().collect();
+        lines.sort_by(|a, b| a.quad[0][1].total_cmp(&b.quad[0][1]));
+        cers.push(cer(&lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join("\n"), &text.text));
+        for target in &f.targets {
+            let re = &pats.iter().find(|(k, _)| *k == target.what).expect("pattern").1;
+            let e = s.found.entry(target.what).or_insert((0, 0));
+            e.1 += 1;
+            match find_by(&text, re, target, cover_box_ocr) {
+                Some(c) => {
+                    e.0 += 1;
+                    covers.push(c);
+                }
+                None => s.misses.push(format!("{}: {} {}", f.name, target.what, target.text)),
+            }
+        }
+    }
+    s.cer = cers.iter().sum::<f32>() / cers.len().max(1) as f32;
+    s.covered_mean = covers.iter().sum::<f32>() / covers.len().max(1) as f32;
+    s.covered_min = covers.iter().copied().fold(1.0, f32::min);
+    times.sort_by(f32::total_cmp);
+    s.ms_per_page_p50 = times.get(times.len() / 2).copied().unwrap_or(0.0);
+    s.ms_per_page_max = times.last().copied().unwrap_or(0.0);
+    s
+}
+
 /// One Markdown table: a row per (engine, set) with PASS or FAIL against that set's targets.
 /// Found must reach the mark for every kind; every found target must be covered to the mark; p50 time under it.
 pub fn report(rows: &[(&str, Targets, Score)]) -> String {
@@ -265,3 +308,21 @@ pub fn report(rows: &[(&str, Targets, Score)]) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bridge_row_meets_the_bar() {
+        let dir = sw_ocr::paddle::models::ModelFiles::default_dir();
+        let e = sw_ocr::paddle::PaddleEngine::load(&sw_ocr::paddle::models::ModelFiles::in_dir(&dir), Default::default()).expect("paddle models");
+        let s = score_bridge(&e, &super::super::fixtures::clean_set(1));
+        assert!(s.found.values().all(|(f, n)| f == n), "{:?} misses {:?}", s.found, s.misses);
+        assert!(s.covered_min >= 0.98, "covered min {}", s.covered_min);
+        assert_eq!(s.failed_reads, 0);
+    }
+}
+
+
+

@@ -4,7 +4,7 @@ pub mod fixtures;
 pub mod roundtrip;
 pub mod score;
 
-use score::{report, score, score_with_priors, Targets};
+use score::{report, score, score_bridge, score_with_priors, Targets};
 
 /// Every engine this build and host can run: Paddle when its models verify, Vision on Apple platforms.
 pub fn engines() -> Vec<Box<dyn sw_ocr::OcrEngine>> {
@@ -35,6 +35,8 @@ pub fn run(seed: u64) -> (String, serde_json::Value) {
             rows.push((e.name(), t, score(e.as_ref(), set)));
             let name: &'static str = if e.name() == "paddle" { "paddle + priors" } else { "vision + priors" };
             rows.push((name, t, score_with_priors(e.as_ref(), set)));
+            let name: &'static str = if e.name() == "paddle" { "paddle bridge" } else { "vision bridge" };
+            rows.push((name, t, score_bridge(e.as_ref(), set)));
         }
     }
     let json = serde_json::json!(rows

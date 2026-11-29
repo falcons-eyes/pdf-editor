@@ -224,6 +224,32 @@ and Apple Vision (accurate, ko-KR + en-US). Cover boxes are padded as `textBoxes
   was still found). The field re-reads (three shifted crops per loose digit run) are where the time goes; running
   them only for runs that fail their checksum is the obvious next cut.
 
+### The apps' bridge path, 2026-11-30
+
+The "bridge" rows measure what the desktop and Android apps get from `sw-ocr-bridge` (find and cover on scanned
+pages): the "+ priors" pipeline, then the confirmed field re-reads spliced into the page text
+(`sw_ocr::numbers::splice_fields`), then the find patterns over that one text, covered with the page's OCR padding
+(`max(2, 0.25 × height)`). A target counts as found only if it is in the spliced text; the "+ priors" rows also
+accept a field read that the text missed. `sw-bench ocr --seed N` (release build), Mac14,5:
+
+| seed | paddle bridge clean | paddle bridge photo | vision bridge clean | vision bridge photo |
+|---|---|---|---|---|
+| 1 | PASS, 1.000, 327 ms | PASS, 1.000, 305 ms | PASS, 1.000, 371 ms | PASS, 1.000, 332 ms |
+| 2 | PASS, 1.000, 333 ms | PASS, 1.000, 300 ms | PASS, 1.000, 344 ms | PASS, 1.000, 340 ms |
+| 3 | PASS, 1.000, 329 ms | PASS, 1.000, 295 ms | PASS, 1.000, 359 ms | PASS, 1.000, 326 ms |
+| 4 | PASS, 1.000, 327 ms | PASS, 1.000, 292 ms | PASS, 1.000, 343 ms | PASS, 1.000, 342 ms |
+| 5 | PASS, 1.000, 331 ms | PASS, 1.000, 290 ms | PASS, 1.000, 345 ms | PASS, 1.000, 312 ms |
+
+(Each cell: result, covered minimum, ms per page at p50. All 55 targets found in every cell.)
+
+The first splice rule (replace whatever the free read had inside the candidate's region) lost up to two numbers a
+set. The region's padding took in a space or a neighbouring letter ("at 010-…", "…4344평"), so a correct free read
+looked broken and a worse re-read replaced it. In other cases a confident re-read of the wrong field (a business
+number's 3-2-5 shape over a phone number) won on margin. The rule now in place: splice from the first digit inside
+the region to the last, and keep a free read that already fits any field raised for the region, unless the
+re-read is of that same field with the same digits and no fewer separators (Vision's `02-9490264` becomes
+`02-949-0264`). Tests: `rust/crates/sw-ocr/tests/numbers.rs`.
+
 ## 종이 대조 (sw-match, sw-index), 2026-11-29
 
 `cargo run -p sw-bench --features ocr -- roundtrip --seed 2` on a Mac14,5, dev profile with opt-level 2. Thresholds were

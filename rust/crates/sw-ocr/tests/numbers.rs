@@ -66,7 +66,7 @@ fn failed_or_empty_reads_leave_the_text_alone() {
 
 #[test]
 fn of_two_reads_for_one_region_the_higher_margin_wins() {
-    let t = row("번호 110-123-456789");
+    let t = row("번호 110-l23-456789"); // the free read misread a digit, so neither field fits it
     let out = splice_fields(&t, &[(cand("phone", 3, 17), read("010-1234-5678", 30.0, 0.6)), (cand("account", 3, 17), read("110-123-456780", 30.0, 0.8))]);
     assert_eq!(out.text, "번호 110-123-456780");
 }
@@ -75,5 +75,54 @@ fn of_two_reads_for_one_region_the_higher_margin_wins() {
 fn a_card_read_without_its_check_is_not_spliced() {
     let t = row("카드 4111 1111 1111 1112");
     let out = splice_fields(&t, &[(cand("card", 3, 22), read("4111 1111 1111 1111", 30.0, 0.9))]);
+    assert_eq!(out, t);
+}
+
+#[test]
+fn a_free_read_that_already_fits_the_field_is_kept() {
+    // the re-read crop took in the char before the number and read it as a digit
+    let t = row("은행901-484-613699");
+    let out = splice_fields(&t, &[(cand("account", 2, 16), read("1901-484-613699", 10.0, 1.0))]);
+    assert_eq!(out, t);
+}
+
+#[test]
+fn the_space_before_a_number_stays() {
+    // the region's padding reaches the space before the number
+    let t = row("전화 010-1234-5b78");
+    let out = splice_fields(&t, &[(cand("phone", 2, 16), read("010-1234-5678", 30.0, 0.9))]);
+    assert_eq!(out.text, "전화 010-1234-5678");
+}
+
+#[test]
+fn a_free_read_that_fits_any_field_of_its_region_is_kept() {
+    // 10 digits: phone, account or business number; the business re-read wins on margin, but the free read is a
+    // well-formed phone number (and not a business number's 3-2-5 shape)
+    let t = row("전화 031-123-4567");
+    let bizno = FieldRead { checked: true, ..read("031-12-34567", 30.0, 1.0) };
+    let out = splice_fields(&t, &[(cand("phone", 3, 15), read("031-123-4567", 30.0, 0.2)), (cand("bizno", 3, 15), bizno)]);
+    assert_eq!(out, t);
+}
+
+#[test]
+fn a_re_read_with_the_same_digits_replaces_the_free_read() {
+    // the free read lost a dash; the re-read can't change the number, only its shape
+    let t = row("전화 02-9490264");
+    let out = splice_fields(&t, &[(cand("phone", 3, 13), read("02-949-0264", 30.0, 1.0))]);
+    assert_eq!(out.text, "전화 02-949-0264");
+}
+
+#[test]
+fn a_re_read_that_drops_a_dash_is_not_taken() {
+    let t = row("계좌 466-321-584393");
+    let out = splice_fields(&t, &[(cand("account", 3, 17), read("466-321584393", 30.0, 1.0))]);
+    assert_eq!(out, t);
+}
+
+#[test]
+fn neighbouring_chars_inside_the_padding_are_not_taken() {
+    // the region's padding reaches the "t" before and the "평" after the number
+    let t = row("call at 010-2394-4344평일");
+    let out = splice_fields(&t, &[(cand("phone", 6, 22), read("010239434", 60.0, 0.9))]);
     assert_eq!(out, t);
 }

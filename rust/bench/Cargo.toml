@@ -21,7 +21,7 @@ render = ["dep:sw-render"]
 pdf = ["dep:sw-pdf", "render"]
 seal = ["dep:sw-seal"]
 # OCR fixtures, scoring and the engine report (sw-bench ocr)
-ocr = ["dep:sw-ocr", "sw-ocr/vision", "dep:sw-model", "dep:sw-match", "dep:sw-index", "dep:sw-seal", "dep:lopdf", "dep:ab_glyph", "dep:imageproc", "dep:regex"]
+ocr = ["dep:sw-ocr", "dep:sw-ocr-bridge", "sw-ocr/vision", "dep:sw-model", "dep:sw-match", "dep:sw-index", "dep:sw-seal", "dep:lopdf", "dep:ab_glyph", "dep:imageproc", "dep:regex"]
 
 [dependencies]
 serde_json.workspace = true
@@ -31,6 +31,7 @@ sw-render = { path = "../crates/sw-render", optional = true }
 sw-pdf = { path = "../crates/sw-pdf", optional = true }
 sw-seal = { path = "../crates/sw-seal", optional = true }
 sw-ocr = { path = "../crates/sw-ocr", optional = true }
+sw-ocr-bridge = { path = "../crates/sw-ocr-bridge", optional = true }
 ab_glyph = { version = "0.2", optional = true }
 regex = { version = "1", optional = true }
 sw-model = { path = "../crates/sw-model", optional = true }
