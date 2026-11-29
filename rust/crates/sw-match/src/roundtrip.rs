@@ -86,6 +86,11 @@ fn is_hashed(text: &str) -> bool {
     text.split('#').skip(1).any(|t| t.len() >= 64 && t[..64].chars().all(|c| c.is_ascii_hexdigit()))
 }
 
+fn regex_hash() -> &'static regex::Regex {
+    static R: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    R.get_or_init(|| regex::Regex::new("#[0-9a-f]{64}").unwrap())
+}
+
 fn kind_rank(k: Kind) -> u8 {
     match k {
         Kind::Amount | Kind::Date => 0,
@@ -102,6 +107,25 @@ fn hashes_in(t: &str) -> Vec<String> {
 /// A line whose personal numbers are stored only as hashes (a device record): the numbers compare by HMAC.
 /// The rest of the line (outside the numbers) must match too, else it needs a look; without the key nothing
 /// can be compared and it needs a look.
+/// Whether `piece` (spacing ignored) reads as part of `line`: some stretch of `line` as long as `piece` is within
+/// one edit in five of it. On a line whose personal number is kept only as a hash, the hash and the piece's
+/// digits and dashes are left out of the comparison.
+fn fragment_of(piece: &str, line: &str) -> bool {
+    let hashed = is_hashed(line);
+    let line = if hashed { regex_hash().replace_all(line, "").into_owned() } else { line.to_string() };
+    let p: Vec<char> = piece.chars().filter(|c| !c.is_whitespace() && !(hashed && (c.is_ascii_digit() || *c == '-'))).collect();
+    let l: Vec<char> = line.chars().filter(|c| !c.is_whitespace()).collect();
+    if hashed && p.iter().filter(|c| c.is_alphanumeric()).count() < 3 {
+        return true;
+    }
+    if p.is_empty() || p.len() > l.len() + 1 {
+        return false;
+    }
+    let ps: String = p.iter().collect();
+    let n = p.len().min(l.len());
+    (0..=l.len() - n).any(|s| crate::diff::edit(&ps, &l[s..s + n].iter().collect::<String>()) <= p.len() / 5)
+}
+
 pub fn pii_line_decision(orig: &str, seen: &str, key: Option<&IndexKey>) -> Decision {
     let Some(k) = key else { return Decision::NeedsCheck };
     let masked_seen = sw_index::pii::mask_pii(seen, k);
@@ -285,9 +309,10 @@ pub fn check_returned(engine: &dyn OcrEngine, scorer: &dyn Scorer, originals: &[
                     [x, y]
                 }));
                 let on_page = m[0] >= 0.0 && m[1] >= 0.0 && m[2] <= pw && m[3] <= ph;
-                let near_line = (0..page.lines.len()).any(|i| overlaps(m, orig_box(i), 0.0));
-                // readable words where the original is blank are added text, even where they also show as ink
-                if on_page && !near_line {
+                // readable words the original does not have are added text, even where they also show as ink or
+                // sit against a printed line; a piece of a line the reader split off is not
+                let fragment = (0..page.lines.len()).any(|i| overlaps(m, orig_box(i), 2.0) && fragment_of(t, &page.lines[i].text));
+                if on_page && !fragment {
                     changes.push(Change { page: pair.original_page, orig_text: String::new(), seen_text: t.clone(), kind: kind_of(t), lr: None, decision: Decision::NeedsCheck, box_orig: m, box_seen: *q });
                 }
             }
@@ -310,4 +335,19 @@ pub fn check_returned(engine: &dyn OcrEngine, scorer: &dyn Scorer, originals: &[
     };
     let ink_checked = originals.iter().all(|o| o.pdf.is_some());
     Ok(RoundTrip { verdict, ink_checked, pages, missing_pages })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fragment_of;
+
+    #[test]
+    fn fragments_of_a_line_are_not_added_text() {
+        assert!(fragment_of("임차인 이도윤", "임대인 김하늘 임차인 이도윤"));
+        assert!(fragment_of("임차인 이도운", "임대인 김하늘 임차인 이도윤"), "one misread in six");
+        assert!(!fragment_of("단 보증금은 돌려주지 않음", "보증금 30,000,000원"));
+        let h = format!("성명 김하늘 주민등록번호 #{}", "ab".repeat(32));
+        assert!(fragment_of("주민등록번호 920315-1234567", &h), "hash stands in for the digits");
+        assert!(!fragment_of("주민등록번호 920315-1234567 위임함", &h));
+    }
 }

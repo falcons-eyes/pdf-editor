@@ -44,9 +44,9 @@ fn kind_of(s: &str) -> Option<PiiKind> {
         .or_else(|| (n >= 9 && !is_bizno(s)).then_some(PiiKind::Account))
 }
 
-/// The text with OCR look-alikes next to digits folded (O/o→0, l/I/|→1, S→5, B→8) and every dash
-/// (– — − ‐ ‑ － ﹣) made '-', each replacement one ASCII byte; returns it with, per byte of the folded text,
-/// the byte offset in the original.
+/// The text with OCR look-alikes next to digits folded (O/o→0, l/I/|→1, S→5, B→8), every Unicode dash
+/// (U+2010–2015, − ﹘ ﹣ －) made '-', and '.', '/', '_', '·' between two digits made '-', each replacement one
+/// ASCII byte; returns it with, per byte of the folded text, the byte offset in the original.
 fn fold(text: &str) -> (String, Vec<usize>) {
     let chars: Vec<(usize, char)> = text.char_indices().collect();
     let digitish = |i: usize| chars.get(i).is_some_and(|(_, c)| c.is_ascii_digit());
@@ -59,7 +59,8 @@ fn fold(text: &str) -> (String, Vec<usize>) {
             'l' | 'I' | '|' if near => Some('1'),
             'S' if near => Some('5'),
             'B' if near => Some('8'),
-            '–' | '—' | '−' | '‐' | '‑' | '－' | '﹣' => Some('-'),
+            '\u{2010}'..='\u{2015}' | '\u{2212}' | '\u{FE58}' | '\u{FE63}' | '\u{FF0D}' => Some('-'),
+            '.' | '/' | '_' | '·' if i > 0 && digitish(i - 1) && digitish(i + 1) => Some('-'),
             _ => None,
         };
         match f {
@@ -95,7 +96,27 @@ pub fn pii_spans(text: &str) -> Vec<(std::ops::Range<usize>, PiiKind)> {
         let end = if r.end >= map.len() { text.len() } else { map[r.end] };
         map[r.start]..end
     };
-    spans_folded(&folded).into_iter().map(|(r, k)| (back(r), k)).collect()
+    let mut out: Vec<_> = spans_folded(&folded).into_iter().map(|(r, k)| (back(r), k)).collect();
+    // folding turns a passport's leading S or O into a digit, so passports are also looked for in the text as written
+    for r in passport_spans(text) {
+        if !out.iter().any(|(o, _)| o.start < r.end && r.start < o.end) {
+            out.push((r, PiiKind::Passport));
+        }
+    }
+    out.sort_by_key(|(r, _)| r.start);
+    out
+}
+
+fn passport_spans(text: &str) -> Vec<std::ops::Range<usize>> {
+    passport()
+        .find_iter(text)
+        .filter(|m| {
+            let before = text[..m.start()].chars().next_back();
+            let after = text[m.end()..].chars().next();
+            !(before.is_some_and(|c| c.is_ascii_alphanumeric()) || after.is_some_and(|c| c.is_ascii_digit()))
+        })
+        .map(|m| m.range())
+        .collect()
 }
 
 fn spans_folded(text: &str) -> Vec<(std::ops::Range<usize>, PiiKind)> {
@@ -116,14 +137,9 @@ fn spans_folded(text: &str) -> Vec<(std::ops::Range<usize>, PiiKind)> {
             }
         }
     }
-    for m in passport().find_iter(text) {
-        let before = text[..m.start()].chars().next_back();
-        let after = text[m.end()..].chars().next();
-        if before.is_some_and(|c| c.is_ascii_alphanumeric()) || after.is_some_and(|c| c.is_ascii_digit()) {
-            continue;
-        }
-        if !out.iter().any(|(r, _)| r.start < m.end() && m.start() < r.end) {
-            out.push((m.range(), PiiKind::Passport));
+    for r in passport_spans(text) {
+        if !out.iter().any(|(o, _)| o.start < r.end && r.start < o.end) {
+            out.push((r, PiiKind::Passport));
         }
     }
     out.sort_by_key(|(r, _)| r.start);

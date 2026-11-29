@@ -18,6 +18,24 @@ fn pii_shapes_are_all_found() {
 }
 
 #[test]
+fn pii_found_after_letter_folding_and_other_separators() {
+    let found = |s: &str| !pii_spans(s).is_empty();
+    // a passport letter that folds to a digit (S→5, O→0) must still be caught
+    assert!(found("여권 S123A4567"), "S passport");
+    assert!(found("여권 O123A4567"), "O passport");
+    assert!(found("여권번호S123A4567"), "S passport, no space");
+    // other dashes and separators between the two halves of a resident number
+    for sep in ["\u{2012}", "\u{2015}", "\u{FE58}", ".", "/", "_", "·"] {
+        let t = format!("주민번호 920315{sep}1234567");
+        assert_eq!(pii_spans(&t).iter().map(|(_, k)| *k).collect::<Vec<_>>(), vec![PiiKind::Rrn], "{t}");
+    }
+    assert!(found("카드 1234.5678.9012.3456"), "dotted card");
+    assert!(found("계좌 110/123/456789"), "slashed account");
+    // dates and decimals written with dots stay readable
+    assert!(!found("계약일 2026.11.29 금리 3.5%"));
+}
+
+#[test]
 fn pii_line_needs_the_rest_of_the_line_too() {
     use sw_match::roundtrip::pii_line_decision;
     use sw_match::diff::Decision;
@@ -94,6 +112,19 @@ mod with_models {
         let rt = check_returned(&e, &e, &[original(LEASE)], &[ph], None).unwrap();
         assert!(rt.pages[0].changes.iter().any(|c| c.orig_text.is_empty() && c.seen_text.contains("반환") && c.decision == Decision::NeedsCheck), "{:?}", rt.pages[0].changes);
         assert_ne!(rt.verdict, Verdict::InkOnly);
+    }
+
+    #[test]
+    #[ignore = "needs models: run fetch-models.sh"]
+    fn added_text_squeezed_against_a_line_needs_a_look() {
+        let e = paddle();
+        let mut img = page(LEASE);
+        // small typed words tucked right under the deposit line (line 3 at y 420 px, 32 px tall)
+        draw(&mut img, &font(), "단 보증금은 돌려주지 않음", 20.0, 300.0, 452.0, [20, 20, 20]);
+        let rt = check_returned(&e, &e, &[original(LEASE)], &[photo(&img, 1.0, 0.5, 85)], None).unwrap();
+        assert_ne!(rt.verdict, Verdict::Same, "{rt:?}");
+        assert_ne!(rt.verdict, Verdict::InkOnly, "{rt:?}");
+        assert!(rt.pages[0].changes.iter().any(|c| c.decision != Decision::Same && (c.seen_text.contains("돌려") || c.seen_text.contains("않음"))), "{:?}", rt.pages[0].changes);
     }
 
     #[test]
