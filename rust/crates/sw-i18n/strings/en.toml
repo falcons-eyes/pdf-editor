@@ -1063,3 +1063,4 @@
 "pre.pending.p" = "{n, plural, one {Page {list} is a scan with no text layer. Run Find and cover to read it and look for numbers.} other {Pages {list} are scans with no text layer. Run Find and cover to read them and look for numbers.}}"
 "pre.ocr.h" = "{n, plural, one {1 page read from the scan} other {{n} pages read from the scan}}"
 "pre.ocr.p" = "{n, plural, one {Page {list} was read from the scan. It may be misread: check it yourself.} other {Pages {list} were read from the scan. They may be misread: check them yourself.}}"
+"kit.placed.read" = "The pattern is on every page. The photo was read, but no numbers were found to cover. It may be misread: check it yourself, and draw a box over anything that needs covering."

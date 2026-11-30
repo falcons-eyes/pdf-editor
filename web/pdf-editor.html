@@ -2567,6 +2567,7 @@ const STR = {
   "kit.back": ["뒤로", "Back"],
   "kit.busy": ["사본을 만드는 중…", "Making the copy…"],
   "kit.docName": ["{kind} 사본", "{kind} copy"],
+  "kit.placed.read": ["제출용 무늬를 모든 쪽에 넣었습니다. 사진의 글자를 읽었지만 가릴 번호는 찾지 못했습니다. 잘못 읽었을 수 있으니 눈으로 확인하고, 가릴 곳이 있으면 직접 상자를 그리세요.", "The pattern is on every page. The photo was read, but no numbers were found to cover. It may be misread: check it yourself, and draw a box over anything that needs covering."],
   "kit.placed": ["제출용 무늬를 모든 쪽에 넣었습니다. 가릴 번호는 찾지 못했으니, 가릴 곳이 있으면 직접 상자를 그리세요.", "The pattern is on every page. No numbers were found to cover. If something needs covering, draw a box."],
   "kit.placed.rough": ["상자 위치는 대략입니다. 가려야 할 곳을 다 덮었는지 꼭 확인하고 필요하면 옮기거나 더 그리세요.", "The box is only a rough guess. Check that it covers everything, and move it or draw more if needed."],
   "kit.placed.noText": ["사진에는 글자가 없어서 번호를 찾을 수 없습니다. 가릴 곳에 직접 상자를 그리세요.", "The photo has no text, so numbers can't be found. Draw a box over what needs covering."],
@@ -10765,33 +10766,57 @@ const isCoveredIn = (m, overlays) => coveredShare(m, overlays) >= 0.85;
    { text, boxes } with a box per char in the PNG's pixels. What comes back is kept per page for this session only,
    in memory, and found in like any page's text. An engine that says "unavailable" is not asked again this session. */
 const OCR_TEXT = new WeakMap(); // pdf.js page → { text, ocr: { quads } } (quads per UTF-16 unit, page points)
-const OCR = { off: false, gen: 0 }; // gen grows with every page read (the check before saving reads it again)
+const OCR = { off: false, gen: 0, warm: false }; // gen grows with every page read (the check before saving reads it again)
+const OCR_PENDING = new WeakMap(); // pdf.js page → its read in progress (a stop and a new find share it, not read twice)
+const OCR_FAILED = new WeakSet(); // pages whose read failed this session: unreadable until find tries them again
 const OCR_SCALE = 300 / 72, OCR_MAX_SIDE = 4096;
 const ocrBridge = () => (!OCR.off && typeof S.desktop?.ocrPage === "function" ? S.desktop.ocrPage.bind(S.desktop) : null);
 const abortError = () => new DOMException("stopped", "AbortError");
 async function ocrPageText(p, signal) {
   if (OCR_TEXT.has(p.pg)) return OCR_TEXT.get(p.pg);
+  let job = OCR_PENDING.get(p.pg);
+  if (!job) { job = readScan(p).finally(() => OCR_PENDING.delete(p.pg)); OCR_PENDING.set(p.pg, job); }
+  const F = await job; // a stop doesn't cancel the read itself: what it reads is kept for the next find
+  if (signal?.aborted) throw abortError();
+  return F;
+}
+async function readScan(p) {
   const read = ocrBridge(); if (!read) throw new Error("unavailable: no OCR here");
   const s = Math.min(OCR_SCALE, OCR_MAX_SIDE / Math.max(p.w, p.h)), vp = p.pg.getViewport({ scale: s, rotation: p.vp.rotation });
   const c = canvasOf(Math.max(1, Math.floor(vp.width)), Math.max(1, Math.floor(vp.height)));
   await p.pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp }).promise;
-  if (signal?.aborted) throw abortError();
   // toDataURL, not toBlob: Android's WebView takes about 4 s for any toBlob, 40 ms for this (A4 at 300 dpi)
-  const url = c.toDataURL("image/png"), bin = atob(url.slice(url.indexOf(",") + 1)), png = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) png[i] = bin.charCodeAt(i);
+  const png = pngBytes(c);
   c.width = c.height = 0;
   let v;
   try { v = await read(png, []); }
-  catch (e) { if (/^unavailable:/.test(String(e?.message))) OCR.off = true; throw e; }
+  catch (e) { if (/^unavailable:/.test(String(e?.message))) OCR.off = true; else OCR_FAILED.add(p.pg); throw e; }
   const quads = [];
   Array.from(String(v?.text || "")).forEach((ch, k) => {
     const b = Array.isArray(v.boxes?.[k]) && v.boxes[k].length === 8 ? v.boxes[k].map((x) => x / s) : null;
     for (let u = 0; u < ch.length; u++) quads.push(b);
   });
   const F = { text: String(v?.text || ""), ocr: { quads } };
-  OCR_TEXT.set(p.pg, F); OCR.gen++;
-  if (signal?.aborted) throw abortError();
+  OCR_TEXT.set(p.pg, F); OCR_FAILED.delete(p.pg); OCR.gen++;
   return F;
+}
+function pngBytes(c) {
+  const url = c.toDataURL("image/png"), bin = atob(url.slice(url.indexOf(",") + 1)), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+// the engine starts with the first read (Vision loads its models once after an install: up to 25 s): when find
+// opens on a document with a scan, a blank read starts it while the person picks what to find
+async function ocrWarm() {
+  if (OCR.warm || !ocrBridge() || !S.doc) return;
+  for (const p of S.pages) {
+    let F; try { F = await pageText(p.pg, p.vp); } catch { continue; }
+    if (F.text.replace(/\s/g, "") || OCR_TEXT.has(p.pg)) continue;
+    OCR.warm = true;
+    const c = canvasOf(32, 32), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 32, 32);
+    ocrBridge()?.(pngBytes(c), []).catch((e) => { if (/^unavailable:/.test(String(e?.message))) OCR.off = true; });
+    return;
+  }
 }
 // the boxes (page points, y down) over OCR chars s..e: one per line (a "\n" or "\t" ends it), padded by
 // max(2, 0.25 × the glyph height). The height comes from each char's own quad (its left edge), so a page read
@@ -10835,7 +10860,7 @@ async function findInPages(pages, opts) {
   let n = 0;
   for (const p of scans) {
     if (OCR_TEXT.has(p.pg)) { take(OCR_TEXT.get(p.pg), p, true); res.ocrRead.push(p.i); continue; }
-    if (!toRead.includes(p) || !ocrBridge()) { (ocrBridge() && opts.ocr !== "run" ? res.ocrPending : res.noText).push(p.i); continue; }
+    if (!toRead.includes(p) || !ocrBridge()) { (ocrBridge() && opts.ocr !== "run" && !OCR_FAILED.has(p.pg) ? res.ocrPending : res.noText).push(p.i); continue; }
     opts.onProgress?.(++n, toRead.length);
     let F;
     try { F = await ocrPageText(p, opts.signal); }
@@ -10881,7 +10906,7 @@ findDlg.addEventListener("click", (e) => { if (e.target.closest("[data-close]") 
 findDlg.addEventListener("close", () => { if (FIND.peek) { FIND.peek = false; return; } FIND.abort?.abort(); endReview(); });
 function openFind() {
   if (!S.doc || S.view !== "editor") return;
-  stopCoverDraw(); findForDoc();
+  stopCoverDraw(); findForDoc(); ocrWarm();
   if (FIND.step === "busy") FIND.step = "setup";
   FIND.msg = ""; renderFind();
   if (!findDlg.open) findDlg.showModal();
@@ -11121,7 +11146,7 @@ function preItems() {
   // must look
   const open = R.find.matches.filter((m) => kept.has(m.page) && !isCoveredIn(m, S.overlays) && !keptOnPurpose(m));
   if (open.length) items.push({ key: "pii", must: true, title: t("pre.pii.h", { n: open.length }), text: t("pre.pii.p", { list: kindCounts(open), pages: pageList([...new Set(open.map((m) => m.page))].sort((a, b) => a - b)) }),
-    fix: { label: t("pre.pii.fix"), fn: () => { leaveSave(); openFindReview({ matches: open.map((m) => ({ ...m, covered: false })), noText: R.find.noText }, lastOpts()); } } });
+    fix: { label: t("pre.pii.fix"), fn: () => { leaveSave(); openFindReview({ matches: open.map((m) => ({ ...m, covered: false })), noText: R.find.noText, ocrRead: R.find.ocrRead || [] }, lastOpts()); } } });
   const hid = !tf && R.hidden ? R.hidden.findings.filter((f) => kept.has(f.page - 1) && !pics.has(f.page - 1)) : [];
   const sure = hid.filter((f) => f.sev !== "maybe");
   if (sure.length) items.push({ key: "hidden", must: true, title: t("pre.hid.h", { n: sure.length }), text: t("pre.hid.p", { pages: pageList([...new Set(sure.map((f) => f.page - 1))]) }),
@@ -11362,7 +11387,7 @@ async function kitDress(picRects) {
   if (!res || ctl.signal.aborted || docKey() !== doc) return; // stopped, or another document is open now
   for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
   if (res.matches.some((m) => !m.covered)) openFindReview(res, FIND.opts);
-  else toast(t(show ? "kit.placed.rough" : res.noText.length ? "kit.placed.noText" : "kit.placed"), { ms: 12000, actions: [{ label: t("kit.save"), fn: kitSave }] });
+  else toast(t(show ? "kit.placed.rough" : res.noText.length ? "kit.placed.noText" : res.ocrRead?.length ? "kit.placed.read" : "kit.placed"), { ms: 12000, actions: [{ label: t("kit.save"), fn: kitSave }] });
 }
 // one Library item for the pattern, reused (the same words with {받는 곳} / {recipient})
 async function kitPattern() {

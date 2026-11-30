@@ -31,7 +31,7 @@ const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const ROOT = path.resolve(DESKTOP, "..");
 const OUT = path.join(DESKTOP, "test", "out", "workflows-ocr");
 const { chromium } = require("playwright");
-const { PDFDocument, StandardFonts } = require("pdf-lib");
+const { PDFDocument, StandardFonts, degrees } = require("pdf-lib");
 
 const argv = process.argv.slice(2);
 const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
@@ -58,8 +58,9 @@ function png(w, h, paint) {
 }
 const gray = () => png(120, 160, (x, y) => [200 + (x % 30), 200, 190 + (y % 40)]);
 // page 1 has text (an email address); pages 2 and 3 are scans (a picture, no text)
-async function scanPdf() {
+async function scanPdf(title = "scan") { // the title keeps two copies apart (the app knows a document by its bytes)
   const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica), img = await doc.embedPng(gray());
+  doc.setTitle(title);
   doc.addPage([595.28, 841.89]).drawText("Email jordan.lee@example.com", { x: 60, y: 770, size: 14, font });
   for (let i = 0; i < 2; i++) doc.addPage([595.28, 841.89]).drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 });
   return doc.save();
@@ -67,6 +68,12 @@ async function scanPdf() {
 async function hugePdf() {
   const doc = await PDFDocument.create(), img = await doc.embedPng(gray());
   doc.addPage([6000, 8000]).drawImage(img, { x: 0, y: 0, width: 6000, height: 8000 });
+  return doc.save();
+}
+// a scan whose page is turned with /Rotate 90 (portrait in the file, landscape on screen)
+async function rotatedPdf() {
+  const doc = await PDFDocument.create(), img = await doc.embedPng(gray());
+  const p = doc.addPage([595.28, 841.89]); p.drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 }); p.setRotation(degrees(90));
   return doc.save();
 }
 async function plainPdf() {
@@ -85,8 +92,9 @@ async function startServer() {
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "throwaway home for test/workflows-ocr.mjs\n");
   for (const d of ["Documents", "Downloads", "Desktop", "Pictures"]) fs.mkdirSync(path.join(home, d), { recursive: true });
   fs.writeFileSync(path.join(home, "Documents", "scan.pdf"), await scanPdf());
-  fs.writeFileSync(path.join(home, "Documents", "scan2.pdf"), await scanPdf());
+  fs.writeFileSync(path.join(home, "Documents", "scan2.pdf"), await scanPdf("scan2"));
   fs.writeFileSync(path.join(home, "Documents", "huge.pdf"), await hugePdf());
+  fs.writeFileSync(path.join(home, "Documents", "rotated.pdf"), await rotatedPdf());
   fs.writeFileSync(path.join(home, "Documents", "plain.pdf"), await plainPdf());
   fs.writeFileSync(path.join(home, "Pictures", "idfront.png"), png(860, 540, (x, y) => [225 - (y % 30), 232, 240 - (x % 25)]));
   const proc = spawn("python3", [path.join(ROOT, "web", "dev_server.py"), String(port)], { env: { ...process.env, PDFE_DEV_HOME: home }, stdio: "ignore" });
@@ -139,15 +147,18 @@ async function openApp(browser, port, mode) {
 // Every page reads as these two lines: 20 px per char, line 1 at y 100–140, line 2 at y 300–340 (pixels of the PNG
 // it was sent). Calls are recorded with the PNG's size; `delay` slows each read; `fail` rejects with that message.
 const STUB_TEXT = "주민등록번호 900101-1234567\n휴대폰 010-1234-5678";
-async function stub(page, { delay = 0, fail = null, turned = false } = {}) {
-  await page.evaluate(([text, delay, fail, turned]) => {
+async function stub(page, { delay = 0, fail = null, turned = false, failOn = [], text = STUB_TEXT } = {}) {
+  await page.evaluate(([text, delay, fail, turned, failOn]) => {
     const calls = (window.__ocrCalls = []);
     window.__pdfeSend.OCR.off = false; // a new engine: "unavailable" from the last one no longer holds
     window.__pdfe.S.desktop.ocrPage = async (png, words) => {
       const bmp = await createImageBitmap(new Blob([png], { type: "image/png" }));
-      calls.push({ w: bmp.width, h: bmp.height, words, t: performance.now() });
+      const warm = bmp.width <= 64 && bmp.height <= 64; // the engine warming up when the dialog opens
+      (warm ? (window.__ocrWarm = (window.__ocrWarm || 0) + 1) : calls.push({ w: bmp.width, h: bmp.height, words, t: performance.now() }));
+      if (warm) return { engine: "stub", width: bmp.width, height: bmp.height, text: "", boxes: [] };
       if (delay) await new Promise((r) => setTimeout(r, delay));
       if (fail) throw new Error(fail);
+      if (failOn.includes(calls.length)) throw new Error("failed: this page could not be read");
       const boxes = []; let line = 0, col = 0;
       for (const c of text) {
         if (c === "\n") { boxes.push(null); line++; col = 0; continue; }
@@ -162,7 +173,7 @@ async function stub(page, { delay = 0, fail = null, turned = false } = {}) {
       }
       return { engine: "stub", width: bmp.width, height: bmp.height, text, boxes };
     };
-  }, [STUB_TEXT, delay, fail, turned]);
+  }, [text, delay, fail, turned, failOn]);
 }
 const calls = (page) => page.evaluate(() => window.__ocrCalls || []);
 async function openDoc(page, mode, name, pages) {
@@ -188,6 +199,11 @@ const findRes = (page) => page.evaluate(() => {
   const R = window.__pdfeSend.FIND.res;
   return R && { matches: R.matches.map((m) => ({ page: m.page, kind: m.kind, ocr: !!m.ocr, box: m.box, boxes: m.boxes })), noText: R.noText, ocrRead: R.ocrRead || [], ocrPending: R.ocrPending || [] };
 });
+// the save dialog's own close button (on a phone it is a sheet: close() alone leaves the sheet's state behind)
+async function closeSave(page) {
+  await page.click("#dlg-save .dlg-head [data-close]");
+  await page.waitForFunction(() => !document.getElementById("dlg-save").open);
+}
 const closeFind = (page) => page.evaluate(() => { const d = document.getElementById("dlg-find"); if (d.open) d.close(); });
 async function shot(page, name) {
   fs.mkdirSync(OUT, { recursive: true });
@@ -294,10 +310,10 @@ async function presend(page, mode) {
   await stub(page);
   await page.click(mode === "android" ? "#bb-save" : "#btn-export");
   await page.waitForSelector("#dlg-save[open]");
-  await page.waitForFunction(() => window.__pdfeSend.PRE.raw && window.__pdfeSend.preItems(), null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__pdfeSend.PRE.raw && window.__pdfeSend.preItems() && !document.querySelector("#save-check .pre-sum .spinner"), null, { timeout: 30000 });
   let keys = await page.evaluate(() => window.__pdfeSend.preItems().map((x) => x.key));
   check("the check before saving never reads: unread scans are 'not read yet'", keys.includes("pending") && !keys.includes("notext") && !keys.includes("ocr") && !(await calls(page)).length, keys);
-  await page.evaluate(() => document.getElementById("dlg-save").close());
+  await closeSave(page);
   await runFind(page, mode);
   await closeFind(page);
   await page.click(mode === "android" ? "#bb-save" : "#btn-export");
@@ -305,7 +321,7 @@ async function presend(page, mode) {
   await page.waitForFunction(() => window.__pdfeSend.PRE.raw && window.__pdfeSend.preItems() && !window.__pdfeSend.preItems().some((x) => x.key === "pending"), null, { timeout: 30000 }).catch(() => {});
   keys = await page.evaluate(() => window.__pdfeSend.preItems().map((x) => x.key));
   check("after find has read them: the check names the pages read from the scan", keys.includes("ocr") && !keys.includes("pending") && (await calls(page)).length === 2, keys);
-  await page.evaluate(() => document.getElementById("dlg-save").close());
+  await closeSave(page);
 }
 
 async function kit(page, mode) {
@@ -374,15 +390,88 @@ async function kitRace(page, mode) {
   check("another document opened while the copy reads: nothing lands on it", st.doc === "plain.pdf" && !st.res && !st.open && !st.marks, st);
 }
 
+
+async function followups(page, mode) {
+  // a page whose read failed stays unreadable: the save check calls it that, not "not read yet"
+  await openDoc(page, mode, "scan2.pdf", 3); // no covers on it yet
+  await stub(page, { failOn: [1] });
+  await runFind(page, mode);
+  let R = await findRes(page);
+  check("a failed read: that page is unread, the other is read", JSON.stringify(R.noText) === "[1]" && JSON.stringify(R.ocrRead) === "[2]", R);
+  // cover them all, then remove one box: that number is open again (not left out on purpose), so the check flags it
+  await page.evaluate(() => {
+    window.__pdfeSend.applyFind();
+    const P = window.__pdfe, i = P.S.overlays.findIndex((o) => o.cover && o.page === 2);
+    P.act(() => { P.S.overlays.splice(i, 1); });
+  });
+  await page.click(mode === "android" ? "#bb-save" : "#btn-export");
+  await page.waitForSelector("#dlg-save[open]");
+  await page.waitForFunction(() => window.__pdfeSend.PRE.raw && window.__pdfeSend.preItems() && !document.querySelector("#save-check .pre-sum .spinner"), null, { timeout: 30000 });
+  let keys = await page.evaluate(() => window.__pdfeSend.preItems().map((x) => x.key));
+  check("the save check calls the failed page unreadable, not 'not read yet'", keys.includes("notext") && !keys.includes("pending") && keys.includes("ocr"), keys);
+  // the pii fix opens the review with the "read from the scan" note
+  await page.evaluate(() => window.__pdfeSend.preItems().find((x) => x.key === "pii").fix.fn());
+  await page.waitForSelector("#dlg-find[open]");
+  check("the save check's fix keeps the 'may be misread' note", /Page 3 is a scan, so its text was read/.test(await page.locator("#find-body").innerText()));
+  await closeFind(page);
+  // Stop, then Find at once: the page being read is not read again
+  await openDoc(page, mode, "scan.pdf", 3);
+  await stub(page, { delay: 800 });
+  await openFindDlg(page, mode);
+  await page.click("#find-go");
+  await page.waitForFunction(() => (window.__ocrCalls || []).length === 1);
+  await page.click("#find-stop");
+  await page.click("#find-go");
+  await page.waitForFunction(() => window.__pdfeSend.FIND.step === "review", null, { timeout: 30000 });
+  check("stop then find at once: each page is read once", (await calls(page)).length === 2, await calls(page));
+  await closeFind(page);
+  // a page turned with /Rotate: drawn as seen (landscape), boxes inside the turned page
+  await openDoc(page, mode, "rotated.pdf", 1);
+  await stub(page);
+  await runFind(page, mode);
+  const c = await calls(page); R = await findRes(page);
+  const pw = await page.evaluate(() => [window.__pdfe.S.pages[0].w, window.__pdfe.S.pages[0].h]);
+  check("a /Rotate 90 page is drawn as it is seen (landscape)", c.length === 1 && c[0].w > c[0].h && pw[0] > pw[1], { c, pw });
+  check("and its boxes stay inside the turned page", R.matches.length === 2 && R.matches.every((m) => m.box.x + m.box.w <= pw[0] + 0.01 && m.box.y + m.box.h <= pw[1] + 0.01), R.matches.map((m) => m.box));
+  await closeFind(page);
+  // the engine warms up when the dialog opens on a document with scans (not on one without)
+  await openDoc(page, mode, "plain.pdf", 1);
+  await page.evaluate(() => { window.__ocrWarm = 0; window.__pdfeSend.OCR.warm = false; });
+  await openFindDlg(page, mode); await sleep(400); await closeFind(page);
+  const coldPlain = await page.evaluate(() => window.__ocrWarm || 0);
+  await openDoc(page, mode, "scan.pdf", 3);
+  await openFindDlg(page, mode); await sleep(600); await closeFind(page);
+  check("opening find on a scan warms the engine once; a document without scans doesn't", coldPlain === 0 && (await page.evaluate(() => window.__ocrWarm)) === 1, { coldPlain });
+}
+
+async function kitNothing(page, mode) {
+  await page.evaluate(() => window.__pdfe.showHome());
+  await stub(page, { text: "안녕하세요\n감사합니다" });
+  await page.locator("#kit-entry-btn").scrollIntoViewIfNeeded();
+  await page.click("#kit-entry-btn");
+  await page.waitForSelector("#dlg-kit[open] .kit-kind");
+  await page.click('.kit-kind[data-kind="other"]'); // no rough box: the toast is about the read
+  await page.waitForSelector("#kit-to");
+  await page.fill("#kit-to", "Northwind Bank");
+  await page.evaluate(() => { window.__shimDialogNext = ["~/Pictures/idfront.png"]; });
+  await page.click("#kit-photos");
+  await page.waitForFunction(() => window.__pdfeSend.kitActive() && (window.__ocrCalls || []).length === 1, null, { timeout: 30000 });
+  await sleep(600);
+  const toast = await page.evaluate(() => [...document.querySelectorAll(".toast span")].map((s) => s.textContent).join(" | "));
+  check("the copy, nothing found on a photo it read: the toast says it was read and may be misread", /read/.test(toast) && /misread/.test(toast), toast);
+}
+
 async function runMode(browser, mode) {
   const srv = await startServer();
   const { ctx, page, errors } = await openApp(browser, srv.port, mode);
   try {
     prefix = `[${mode}] `;
-    for (const [name, fn] of [["reads scans", readsScans], ["huge", huge], ["unavailable", unavailable], ["stop and close", stopAndClose], ["presend", presend], ["kit", kit], ["sideways", sideways], ["open while reading", openWhileReading], ["kit race", kitRace]]) {
+    for (const [name, fn] of [["reads scans", readsScans], ["huge", huge], ["unavailable", unavailable], ["stop and close", stopAndClose], ["presend", presend], ["sideways", sideways], ["open while reading", openWhileReading], ["followups", followups], ["kit", kit], ["kit race", kitRace], ["kit nothing", kitNothing]]) {
       try { await fn(page, mode); }
       catch (e) {
-        check(`${name}: ran to the end`, false, String(e?.message || e).split("\n").slice(0, 2).join(" | ") + " @ " + (String(e?.stack || "").match(/workflows-ocr\.mjs:(\d+)/)?.[1] || "?"));
+        await shot(page, `${mode}-failed-${name.replace(/\W+/g, "-")}`).catch(() => {});
+        const dlgs = await page.evaluate(() => [...document.querySelectorAll("dialog[open]")].map((d) => d.id).join(",")).catch(() => "?");
+        check(`${name}: ran to the end`, false, `[open: ${dlgs}] ` + String(e?.message || e).split("\n").slice(0, 2).join(" | ") + " @ " + (String(e?.stack || "").match(/workflows-ocr\.mjs:(\d+)/)?.[1] || "?"));
         await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); window.__pdfe.setLang("en"); }).catch(() => {});
       }
     }
