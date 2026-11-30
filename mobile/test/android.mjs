@@ -15,6 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { REAL_SCAN, REAL_SCAN_OK } from "../../desktop/test/real-scan.mjs";
 
 const require = createRequire(import.meta.url);
 const MOBILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -208,6 +209,11 @@ async function main() {
   });
   check("desktop.ocrPage reads a drawn phone number (PaddleOCR on the device)", !ocr.missing && !ocr.error && ocr.engine === "paddle" && ocr.text.includes("010-1234-5678") && ocr.boxes === ocr.chars, ocr.error || (ocr.missing ? "no ocrPage" : `${ocr.ms} ms first (models copied, engine made), ${ocr.again} ms again: ${JSON.stringify(ocr.text)}`));
   check("desktop.ocrPage: a non-image is rejected as failed", ocr.bad === "failed", String(ocr.bad));
+  // a real scan through PaddleOCR on the device: a two-page PDF of pictures, searched with find's OCR path
+  const scan = await c.eval(REAL_SCAN);
+  check("a scanned PDF: both numbers found on both pages, covered (find's OCR path, PaddleOCR)", REAL_SCAN_OK(scan), JSON.stringify(scan));
+  console.log(`     scan: ${scan.firstMs} ms first page, ${scan.secondMs} ms next page (render included); cover min ${scan.coverMin.toFixed(3)}`);
+  if (!startEmulator) check("a scanned page reads in at most 1.5 s on the phone, render included", scan.secondMs <= 1500, `${scan.secondMs} ms`);
 
   // ---- the fs API and its path rules ----
   const fsr = await c.eval(async () => {

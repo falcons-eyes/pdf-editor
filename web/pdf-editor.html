@@ -10652,7 +10652,9 @@ async function ocrPageText(p, signal) {
   const c = canvasOf(Math.max(1, Math.floor(vp.width)), Math.max(1, Math.floor(vp.height)));
   await p.pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp }).promise;
   if (signal?.aborted) throw abortError();
-  const png = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+  // toDataURL, not toBlob: Android's WebView takes about 4 s for any toBlob, 40 ms for this (A4 at 300 dpi)
+  const url = c.toDataURL("image/png"), bin = atob(url.slice(url.indexOf(",") + 1)), png = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) png[i] = bin.charCodeAt(i);
   c.width = c.height = 0;
   let v;
   try { v = await read(png, []); }

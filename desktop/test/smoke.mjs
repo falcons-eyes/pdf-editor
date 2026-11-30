@@ -22,6 +22,7 @@
 //   --simulate-msstore   PDFE_TEST_MSSTORE=1: a regular build shows the store build's import menu
 import { execFile, spawn } from "node:child_process";
 import { _electron as electron } from "playwright";
+import { REAL_SCAN, REAL_SCAN_OK } from "./real-scan.mjs";
 import { PDFDocument } from "pdf-lib";
 import fs from "node:fs";
 import os from "node:os";
@@ -676,6 +677,14 @@ async function main() {
       check("import: seal/ and .electron/ not copied", String(keyBefore) === String(keyAfter) && !fs.existsSync(path.join(storeDir, ".electron")), keyAfter ? "store key unchanged" : "no store key");
       check("import: the page reloaded with disk storage", (await page.evaluate(() => !!(window.__pdfe && window.__pdfe.Store.disk && location.href.startsWith("app://pdf-editor/")))));
     }
+
+    // a real scan through the real engine: a two-page PDF of pictures, searched with find's OCR path (last, so no
+    // reload or other document is in flight while it opens)
+    await page.waitForFunction(() => window.__pdfe && window.__pdfeSend && window.__pdfe.Store.disk, null, { timeout: 30_000 });
+    const scan = await page.evaluate(`(${REAL_SCAN.toString()})()`);
+    check("a scanned PDF: both numbers found on both pages, covered (find's OCR path, real engine)", REAL_SCAN_OK(scan), JSON.stringify(scan));
+    console.log(`     scan: ${scan.firstMs} ms first page (engine start + render), ${scan.secondMs} ms next page; cover min ${scan.coverMin.toFixed(3)}`);
+    if (!process.env.PDFE_SKIP_SPEED) check("a scanned page reads in at most 0.5 s on a Mac (after the first)", process.platform !== "darwin" || scan.secondMs <= 500, `${scan.secondMs} ms`);
 
     check("no console errors / CSP violations / failed requests", problems.length === 0, problems.slice(0, 8).join("\n      "));
   } catch (e) {

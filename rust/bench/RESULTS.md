@@ -250,6 +250,27 @@ the region to the last, and keep a free read that already fits any field raised 
 re-read is of that same field with the same digits and no fewer separators (Vision's `02-9490264` becomes
 `02-949-0264`). Tests: `rust/crates/sw-ocr/tests/numbers.rs`.
 
+On the phone (Galaxy Z Flip4, release build from `adb shell`, as above; seeds 1–3, seed 3 after a cool-down),
+every number is found and covered in the bridge rows too; the time column misses the bench's 1 s mark, as the
+"+ priors" row does once the phone warms up (seed 2):
+
+| seed | set | paddle + priors (found, covered min, ms p50) | paddle bridge (found, covered min, ms p50) |
+|---|---|---|---|
+| 1 | clean | 55/55, 1.000, 824 ms | 55/55, 1.000, 1009 ms |
+| 1 | photo | 55/55, 0.986, 963 ms | 55/55, 1.000, 1007 ms |
+| 2 | clean | 55/55, 0.986, 1234 ms | 55/55, 1.000, 1357 ms |
+| 2 | photo | 55/55, 1.000, 1200 ms | 55/55, 1.000, 1218 ms |
+| 3 | clean | 55/55, 1.000, 825 ms | 55/55, 1.000, 957 ms (PASS) |
+| 3 | photo | 55/55, 1.000, 927 ms | 55/55, 1.000, 933 ms (PASS) |
+
+In the apps (2026-11-30), a two-page A4 scan drawn at 300 dpi, opened in the editor and searched through find's
+OCR path (`desktop/test/real-scan.mjs`, run by `test/smoke.mjs` and `mobile/test/android.mjs`): both numbers found
+on both pages, covered 1.000. Per page, page drawing included: Mac (packaged app, Vision) 0.42–0.48 s with the
+machine otherwise idle, 1.2–1.3 s while other programs kept the load average near 490; the first read after a new
+build or install takes about 25 s (macOS loads Vision's models once), later launches 0.6–0.7 s for the first
+page. Flip4 (PaddleOCR) 0.82 s, first page 1.6 s (models copied out of the APK, engine made). Android's WebView
+takes about 4 s for any `canvas.toBlob`, so the page encodes with `toDataURL` (40 ms for an A4 page at 300 dpi).
+
 ## 종이 대조 (sw-match, sw-index), 2026-11-29
 
 `cargo run -p sw-bench --features ocr -- roundtrip --seed 2` on a Mac14,5, dev profile with opt-level 2. Thresholds were
