@@ -40,14 +40,21 @@ function build(target) {
   return path.join(RUST, "target", ...(target ? [target] : []), "release", libName(target));
 }
 
-fs.mkdirSync(path.dirname(OUT), { recursive: true });
+// what ships is whatever is in native/ (package.json files: native/**), and main.js prefers native/<arch>/: a
+// host or universal build starts from an empty native/; a --target build replaces only native/<arch>/ and drops the
+// generic native/sw_ocr.node, so an older build can never ride along
+const NATIVE = path.dirname(OUT);
+if (flag("--target")) fs.rmSync(OUT, { force: true });
+else fs.rmSync(NATIVE, { recursive: true, force: true });
+fs.mkdirSync(NATIVE, { recursive: true });
 if (argv.includes("--universal")) {
   const parts = ["aarch64-apple-darwin", "x86_64-apple-darwin"].map(build);
   execFileSync("lipo", ["-create", ...parts, "-output", OUT], { stdio: "inherit" });
   done(OUT);
 } else if (flag("--target")) {
   const t = flag("--target"), arch = t.startsWith("aarch64") ? "arm64" : t.startsWith("x86_64") ? "x64" : t.split("-")[0];
-  const out = path.join(path.dirname(OUT), arch, "sw_ocr.node");
+  const out = path.join(NATIVE, arch, "sw_ocr.node");
+  fs.rmSync(path.dirname(out), { recursive: true, force: true });
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.copyFileSync(build(t), out);
   done(out);
