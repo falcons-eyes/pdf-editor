@@ -3758,7 +3758,15 @@ function updateNear() {
   }
 }
 
+// a new document stops any reading of the old one's scans (find and the copy for one use): their results
+// would land on the wrong pages
+function stopReads() {
+  if (typeof FIND === "undefined") return;
+  FIND.abort?.abort(); FIND.abort = null; FIND.progress = null; KIT.abort?.abort(); KIT.abort = null;
+  if (FIND.step === "busy") { FIND.step = "setup"; if (findDlg.open) findDlg.close(); }
+}
 async function openPdfBytes(bytes, name, { sample = false, sampleLang = null, exampleId = null, path = null, recId = null, stat = null, quiet = false, keep = null, srcHash = null } = {}) {
+  stopReads();
   if (!pdfjsLib) { toast(t("engine.fail"), true); return false; }
   // 1.3 pages: a document whose pages were changed in the app opens as the Library's copy, not the unchanged original
   if (!sample && !recId) {
@@ -10669,19 +10677,20 @@ async function ocrPageText(p, signal) {
   if (signal?.aborted) throw abortError();
   return F;
 }
-// the boxes (page points, y down) over OCR chars s..e: one per row, padded by max(2, 0.25 × the row's height)
+// the boxes (page points, y down) over OCR chars s..e: one per line (a "\n" or "\t" ends it), padded by
+// max(2, 0.25 × the glyph height). The height comes from each char's own quad (its left edge), so a page read
+// sideways, where the chars run down the page, still gets one box per number and the full padding.
 function ocrBoxes(F, s, e, pw, ph) {
-  const rows = [];
+  const rows = []; let r = null;
   for (let i = s; i < e; i++) {
-    const q = F.ocr.quads[i]; if (!q || F.text[i] === "\n") continue;
-    const xs = [q[0], q[2], q[4], q[6]], ys = [q[1], q[3], q[5], q[7]];
-    const b = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }, cy = (b.y0 + b.y1) / 2;
-    const r = rows[rows.length - 1];
-    if (r && Math.abs((r.y0 + r.y1) / 2 - cy) < 0.5 * Math.max(r.y1 - r.y0, b.y1 - b.y0)) Object.assign(r, { x0: Math.min(r.x0, b.x0), y0: Math.min(r.y0, b.y0), x1: Math.max(r.x1, b.x1), y1: Math.max(r.y1, b.y1) });
-    else rows.push(b);
+    if (F.text[i] === "\n" || F.text[i] === "\t") { r = null; continue; }
+    const q = F.ocr.quads[i]; if (!q) continue;
+    const xs = [q[0], q[2], q[4], q[6]], ys = [q[1], q[3], q[5], q[7]], gh = Math.hypot(q[6] - q[0], q[7] - q[1]);
+    if (!r) rows.push((r = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, gh: 0, n: 0 }));
+    Object.assign(r, { x0: Math.min(r.x0, ...xs), y0: Math.min(r.y0, ...ys), x1: Math.max(r.x1, ...xs), y1: Math.max(r.y1, ...ys), gh: r.gh + gh, n: r.n + 1 });
   }
   return rows.map((b) => {
-    const pad = Math.max(2, 0.25 * (b.y1 - b.y0));
+    const pad = Math.max(2, 0.25 * (b.gh / b.n));
     const x0 = clamp(b.x0 - pad, 0, pw), y0 = clamp(b.y0 - pad, 0, ph), x1 = clamp(b.x1 + pad, 0, pw), y1 = clamp(b.y1 + pad, 0, ph);
     return { x: x0, y: y0, w: Math.max(MIN_PT, x1 - x0), h: Math.max(MIN_PT, y1 - y0) };
   }).filter((b) => b.w > 0 && b.h > 0);
@@ -10820,7 +10829,7 @@ async function runFind() {
   if (FIND.abort === ctl) FIND.abort = null;
   FIND.progress = null;
   for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
-  if (!findDlg.open || docKey() !== doc) { FIND.step = "setup"; return; }
+  if (!findDlg.open || docKey() !== doc) { FIND.step = "setup"; if (findDlg.open) renderFind(); return; }
   openFindReview(res, opts);
 }
 // "Stop reading": what was read stays remembered; back to the choices
@@ -11109,7 +11118,7 @@ const KIT_SPEC = {
   biz: { find: ["rrn", "frn"], back: true, box: null },
   other: { find: FIND_ON, back: false, box: null },
 };
-const KIT = { on: false, kind: "id", to: "", list: [], step: "kind", recId: null, exId: null, busy: false, msg: "" };
+const KIT = { on: false, kind: "id", to: "", list: [], step: "kind", recId: null, exId: null, busy: false, msg: "", abort: null };
 const kitList = () => KIT.to.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 50);
 function kitActive() {
   if (!KIT.on || !S.doc || S.view !== "editor") return false;
@@ -11226,7 +11235,15 @@ async function kitDress(picRects) {
   syncKitBar();
   const show = items.find((o) => o.cover);
   if (show) requestAnimationFrame(() => { const p = S.pages[show.page]; if (p) stage.scrollTop = p.el.offsetTop + (show.y + show.h / 2) * S.zoom - stage.clientHeight / 2; });
-  const res = await findInPages(S.pages, { ...FIND.opts, ocr: "run" }).catch(() => ({ matches: [], noText: [] }));
+  KIT.abort?.abort();
+  const ctl = new AbortController(), doc = docKey();
+  KIT.abort = ctl;
+  let closeToast = null;
+  const onProgress = (i, n) => { closeToast?.(); closeToast = toast(t("find.reading", { i, n }), { ms: 120000 }); };
+  const res = await findInPages(S.pages, { ...FIND.opts, ocr: "run", signal: ctl.signal, onProgress }).catch((e) => (e?.name === "AbortError" ? null : { matches: [], noText: [] }));
+  closeToast?.();
+  if (KIT.abort === ctl) KIT.abort = null;
+  if (!res || ctl.signal.aborted || docKey() !== doc) return; // stopped, or another document is open now
   for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
   if (res.matches.some((m) => !m.covered)) openFindReview(res, FIND.opts);
   else toast(t(show ? "kit.placed.rough" : res.noText.length ? "kit.placed.noText" : "kit.placed"), { ms: 12000, actions: [{ label: t("kit.save"), fn: kitSave }] });

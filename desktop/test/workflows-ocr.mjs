@@ -139,8 +139,8 @@ async function openApp(browser, port, mode) {
 // Every page reads as these two lines: 20 px per char, line 1 at y 100–140, line 2 at y 300–340 (pixels of the PNG
 // it was sent). Calls are recorded with the PNG's size; `delay` slows each read; `fail` rejects with that message.
 const STUB_TEXT = "주민등록번호 900101-1234567\n휴대폰 010-1234-5678";
-async function stub(page, { delay = 0, fail = null } = {}) {
-  await page.evaluate(([text, delay, fail]) => {
+async function stub(page, { delay = 0, fail = null, turned = false } = {}) {
+  await page.evaluate(([text, delay, fail, turned]) => {
     const calls = (window.__ocrCalls = []);
     window.__pdfeSend.OCR.off = false; // a new engine: "unavailable" from the last one no longer holds
     window.__pdfe.S.desktop.ocrPage = async (png, words) => {
@@ -151,12 +151,18 @@ async function stub(page, { delay = 0, fail = null } = {}) {
       const boxes = []; let line = 0, col = 0;
       for (const c of text) {
         if (c === "\n") { boxes.push(null); line++; col = 0; continue; }
+        if (turned) {
+          // turned 90° clockwise: char k of line l runs down from y 100 + 20k, its 40 px height across x
+          const X1 = 1000 - line * 200, X0 = X1 - 40, y = 100 + col * 20; col++;
+          boxes.push([X1, y, X1, y + 20, X0, y + 20, X0, y]);
+          continue;
+        }
         const x = 100 + col * 20, y = 100 + line * 200; col++;
         boxes.push([x, y, x + 20, y, x + 20, y + 40, x, y + 40]);
       }
       return { engine: "stub", width: bmp.width, height: bmp.height, text, boxes };
     };
-  }, [STUB_TEXT, delay, fail]);
+  }, [STUB_TEXT, delay, fail, turned]);
 }
 const calls = (page) => page.evaluate(() => window.__ocrCalls || []);
 async function openDoc(page, mode, name, pages) {
@@ -319,12 +325,61 @@ async function kit(page, mode) {
   await closeFind(page);
 }
 
+
+async function sideways(page, mode) {
+  await openDoc(page, mode, "scan.pdf", 3);
+  await stub(page, { turned: true });
+  await runFind(page, mode);
+  const c = await calls(page), R = await findRes(page), s = c[0].w / 595.28;
+  const rrn = R.matches.find((m) => m.page === 1 && m.kind === "rrn"), pad = Math.max(2, 0.25 * (40 / s));
+  // the registration number: chars 7..21, x 960–1000 px, y 240–520 px
+  const want = { x: 960 / s - pad, y: 240 / s - pad, w: 40 / s + 2 * pad, h: 280 / s + 2 * pad };
+  const near = (a, b) => Math.abs(a - b) < 0.6;
+  check("a sideways read: one box per number, padded by the glyph height", rrn && rrn.boxes.length === 1 && ["x", "y", "w", "h"].every((k) => near(rrn.boxes[0][k], want[k])), { got: rrn?.boxes, want });
+  await closeFind(page);
+}
+
+async function openWhileReading(page, mode) {
+  await openDoc(page, mode, "scan2.pdf", 3);
+  await stub(page, { delay: 900 });
+  await openFindDlg(page, mode);
+  await page.click("#find-go");
+  await page.waitForFunction(() => (window.__ocrCalls || []).length === 1);
+  // a PDF arrives from outside (a double-click in Finder, an Android VIEW intent) while the dialog reads
+  await page.evaluate(() => window.__shimOpenFile("~/Documents/plain.pdf")); // the Android stand-in makes its own document path
+  await page.waitForFunction(() => window.__pdfe.S.doc?.name === "plain.pdf", null, { timeout: 20000 }).catch(() => {});
+  await sleep(2000);
+  const st = await page.evaluate(() => ({ doc: window.__pdfe.S.doc?.name, step: window.__pdfeSend.FIND.step, res: !!window.__pdfeSend.FIND.res, open: document.getElementById("dlg-find").open, marks: document.querySelectorAll(".find-mark").length }));
+  check("a document opened while reading: the reading stops, the dialog closes, nothing lands", st.doc === "plain.pdf" && !st.open && !st.res && st.step !== "busy" && !st.marks, st);
+  check("and no further pages are read", (await calls(page)).length === 1, await calls(page));
+}
+
+async function kitRace(page, mode) {
+  await page.evaluate(() => window.__pdfe.showHome());
+  await stub(page, { delay: 1500 });
+  await page.locator("#kit-entry-btn").scrollIntoViewIfNeeded();
+  await page.click("#kit-entry-btn");
+  await page.waitForSelector("#dlg-kit[open] .kit-kind");
+  await page.click('.kit-kind[data-kind="id"]');
+  await page.waitForSelector("#kit-to");
+  await page.fill("#kit-to", "Northwind Bank");
+  await page.evaluate(() => { window.__shimDialogNext = ["~/Pictures/idfront.png"]; });
+  await page.click("#kit-photos");
+  await page.waitForFunction(() => (window.__ocrCalls || []).length === 1, null, { timeout: 20000 });
+  const toast = await page.evaluate(() => [...document.querySelectorAll(".toast span")].map((s) => s.textContent).join(" | "));
+  check("the copy for one use shows its reading", /Reading scanned pages \(1 of 1\)/.test(toast), toast);
+  await openDoc(page, mode, "plain.pdf", 1);
+  await sleep(2200);
+  const st = await page.evaluate(() => ({ doc: window.__pdfe.S.doc?.name, res: !!window.__pdfeSend.FIND.res, open: document.getElementById("dlg-find").open, marks: document.querySelectorAll(".find-mark").length }));
+  check("another document opened while the copy reads: nothing lands on it", st.doc === "plain.pdf" && !st.res && !st.open && !st.marks, st);
+}
+
 async function runMode(browser, mode) {
   const srv = await startServer();
   const { ctx, page, errors } = await openApp(browser, srv.port, mode);
   try {
     prefix = `[${mode}] `;
-    for (const [name, fn] of [["reads scans", readsScans], ["huge", huge], ["unavailable", unavailable], ["stop and close", stopAndClose], ["presend", presend], ["kit", kit]]) {
+    for (const [name, fn] of [["reads scans", readsScans], ["huge", huge], ["unavailable", unavailable], ["stop and close", stopAndClose], ["presend", presend], ["kit", kit], ["sideways", sideways], ["open while reading", openWhileReading], ["kit race", kitRace]]) {
       try { await fn(page, mode); }
       catch (e) {
         check(`${name}: ran to the end`, false, String(e?.message || e).split("\n").slice(0, 2).join(" | ") + " @ " + (String(e?.stack || "").match(/workflows-ocr\.mjs:(\d+)/)?.[1] || "?"));
