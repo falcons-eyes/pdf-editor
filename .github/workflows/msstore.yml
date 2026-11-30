@@ -49,6 +49,14 @@ jobs:
 
       - run: npm ci
 
+
+      # the OCR addon for both architectures (native/x64, native/arm64) and the PaddleOCR models
+      - name: Rust targets and OCR models
+        shell: bash
+        run: |
+          rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+          sh ../rust/crates/sw-ocr/fetch-models.sh
+
       - name: Unit tests
         run: npm run test:unit
 

@@ -43,6 +43,13 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
 
       - run: npm ci
+      # the OCR addon (rust/crates/sw-ocr-node; npm run build:ocr runs inside dist:*) with the runner's rustup:
+      # Mac builds join arm64 and x64; Windows builds carry the PaddleOCR models, fetched by their pinned SHA-256s
+      - name: Rust targets and OCR models
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then rustup target add aarch64-apple-darwin x86_64-apple-darwin; fi
+          if [ "$RUNNER_OS" = Windows ]; then sh ../rust/crates/sw-ocr/fetch-models.sh; fi
       - run: npm run ${{ matrix.dist }}
       - name: Smoke test
         run: npm test
@@ -123,6 +130,10 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
 
       - run: npm ci
+
+      # the OCR addon is universal (arm64 + x64 joined by npm run build:ocr -- --universal inside dist:mas)
+      - name: Rust targets for the OCR addon
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
       - name: Restore certificates and provisioning profile
         env:

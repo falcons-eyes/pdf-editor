@@ -66,6 +66,20 @@ The Apache Software Foundation (http://www.apache.org/).
 
 The `pdfjs-dist` package that Sealworks uses has no NOTICE file, so for PDF.js only the Apache-2.0 license text is required.
 
+### OCR engine (desktop app and Android app)
+
+Find and cover reads scanned pages on the device with Sealworks' own OCR engine (`rust/crates/sw-ocr`), built into the desktop app as `native/sw_ocr.node` and into the Android app as `libsw_ocr_jni.so`. On a Mac it reads with Apple Vision, which is part of macOS; on Windows and Android it reads with the PaddleOCR models below.
+
+| Component | Version | License | Copyright |
+| --- | --- | --- | --- |
+| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv5 mobile detection and Korean recognition models (Windows and Android builds) | PP-OCRv5 | Apache-2.0 | Copyright (c) PaddlePaddle Authors |
+| [tract](https://github.com/sonos/tract) (ONNX inference) | 0.23 | MIT OR Apache-2.0 | the tract authors |
+| [napi-rs](https://github.com/napi-rs/napi-rs) (desktop) | 2.16 | MIT | the napi-rs authors |
+| [jni-rs](https://github.com/jni-rs/jni-rs) (Android) | 0.21 | MIT OR Apache-2.0 | the jni-rs authors |
+| About 190 further Rust crates (image, imageproc, regex, nalgebra, objc2 and others) | see the list | MIT, Apache-2.0, BSD-2/3-Clause, Zlib, ISC, Unicode-3.0, IJG (all permissive) | their authors |
+
+Every Rust crate, with its version, license and the license texts it ships, is listed in [`rust/crates/sw-ocr-bridge/THIRD_PARTY_RUST.txt`](rust/crates/sw-ocr-bridge/THIRD_PARTY_RUST.txt); both apps carry that file and the PaddleOCR license in their license list.
+
 ### Build tools
 
 Tools used only to build or test Sealworks (for example electron-builder, esbuild, Playwright and the Capacitor CLI) are not included in the apps.
@@ -81,3 +95,4 @@ Sealworks에는 위 표에 적은 제3자 구성 요소가 들어 있습니다. 
 - 글꼴(OFL 1.1)은 고치지 않고 앱에 함께 넣어 배포하며, 글꼴만 따로 팔지 않습니다.
 - 데스크톱 앱에 들어 있는 Electron의 일부 구성 요소(예: FFmpeg)는 LGPL 2.1로 동적 링크됩니다. 이 구성 요소에는 LGPL이 적용되며, Sealworks 라이선스는 LGPL이 주는 권리(라이브러리를 고친 버전으로 바꾸는 것, 그 변경을 디버깅하기 위한 리버스 엔지니어링 포함)를 제한하지 않습니다.
 - Android 앱에 들어 있는 Apache Cordova의 NOTICE 내용은 위에 그대로 옮겼습니다.
+- 찾아서 가리기는 스캔한 쪽을 기기 안에서 Sealworks 자체 OCR 엔진(`rust/crates/sw-ocr`)으로 읽습니다. Mac에서는 macOS에 들어 있는 Apple Vision으로, Windows와 Android에서는 PaddleOCR PP-OCRv5 모델(Apache-2.0)로 읽습니다. 엔진에 들어간 Rust 크레이트(tract, napi-rs, jni 등 약 190개, 모두 MIT·Apache-2.0 같은 허용 라이선스)의 목록과 라이선스 전문은 [`rust/crates/sw-ocr-bridge/THIRD_PARTY_RUST.txt`](rust/crates/sw-ocr-bridge/THIRD_PARTY_RUST.txt)에 있고, 두 앱의 라이선스 목록에도 들어 있습니다.

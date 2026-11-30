@@ -1,6 +1,7 @@
 #!/bin/sh
-# Development only: fetch the PP-OCRv5 model files (Apache-2.0, PaddlePaddle) into ./models and check
-# their pinned SHA-256s. The app never downloads anything; release builds bundle these files.
+# Fetch the PP-OCRv5 model files (Apache-2.0, PaddlePaddle) into ./models and check their pinned SHA-256s:
+# for development, and for the Windows and Android builds, which bundle these files (CI runs it before
+# npm run dist:win / dist:msstore). The app never downloads anything.
 set -eu
 cd "$(dirname "$0")"
 mkdir -p models

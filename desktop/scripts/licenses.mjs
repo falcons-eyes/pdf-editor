@@ -130,5 +130,15 @@ export function writeLicenses({ out, root, require, vendorDir }) {
     index.push({ id: o.id, group: "sealworks", file: o.file, title: o.title });
   }
   writeIndex(out, index);
-  return addLicenses({ out, require, entries: COMMON, vendorDir });
+  return addLicenses({ out, require, entries: [...COMMON, ...ocrEntries(root)], vendorDir });
+}
+
+// the OCR engine both apps ship (rust/crates/sw-ocr-node, sw-ocr-jni): the PaddleOCR models (Windows and Android)
+// and every Rust crate linked into it (rust/crates/sw-ocr-bridge/THIRD_PARTY_RUST.txt, from notices.mjs there)
+export function ocrEntries(root) {
+  const read = (p) => { const f = path.join(root, p); if (!fs.existsSync(f)) fail(`${p} missing`); return fs.readFileSync(f, "utf8"); };
+  return [
+    { id: "paddleocr-models", name: "PaddleOCR PP-OCRv5 mobile models (Windows and Android)", license: "Apache-2.0", text: read("rust/crates/sw-ocr/LICENSE-paddleocr.txt") },
+    { id: "ocr-rust-crates", name: "Rust crates in the OCR engine (tract, image, napi-rs, jni and others)", license: "MIT, Apache-2.0 and other permissive licenses, each listed", text: read("rust/crates/sw-ocr-bridge/THIRD_PARTY_RUST.txt") },
+  ];
 }
