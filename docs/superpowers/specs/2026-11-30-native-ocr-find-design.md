@@ -111,7 +111,7 @@ Rust 앱(`rust/`)으로 옮긴 뒤 붙이는 방법도 있지만 그 앱은 1.3/
   앱과 같이 서명한다. Mac App Store판도 같은 파일이다(§6.1b의 "모든 배포판이 한 구성" 원칙). Vision만 쓰므로 Mac에는 모델을 넣지 않는다.
 - Windows: GitHub Actions `windows-latest`에서 x64를, Microsoft Store용으로 arm64(`aarch64-pc-windows-msvc`)도 빌드한다.
   CI는 `fetch-models.sh`와 같은 고정 해시로 모델을 받는다.
-- Android: `arm64-v8a`만 빌드한다(실기기와 Apple 실리콘 Mac의 에뮬레이터가 모두 arm64다). 앱 크기는 모델 약 18MB와 라이브러리만큼 는다.
+- Android: `arm64-v8a`만 빌드한다(실기기와 Apple 실리콘 Mac의 에뮬레이터가 모두 arm64다). 앱에 네이티브 코드가 생기므로 Play는 32비트만 쓰는 폰에 앱을 더 내주지 않는다. 32비트(`armeabi-v7a`)는 넣지 않기로 했다(대표 결정, 2026-11-30). 앱 크기는 모델 약 18MB와 라이브러리만큼 는다.
 - 라이선스: PaddleOCR 모델(Apache-2.0, `LICENSE-paddleocr.txt`)과 tract, napi-rs, jni를 `THIRD_PARTY_NOTICES.md`와 앱 안 라이선스 목록에 더한다.
 
 ### 4.7 확인할 것
