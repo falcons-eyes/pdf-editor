@@ -266,11 +266,14 @@ async function main() {
         const again = Math.round(performance.now() - t1);
         // contextBridge passes an error's message only: the code is its prefix, as with the fs errors
         let bad = null; try { await d.ocrPage(new Uint8Array([1, 2, 3]), []); } catch (e) { bad = /^(\w+):/.exec(e.message)?.[1] || e.message; }
-        return { text: v.text, engine: v.engine, boxes: v.boxes.length, chars: [...v.text].length, ms, again, bad };
+        // more than 64 MB is refused before it reaches the reader
+        let big = null; try { await d.ocrPage(new Uint8Array(64 * 1024 * 1024 + 1), []); } catch (e) { big = e.message; }
+        return { text: v.text, engine: v.engine, boxes: v.boxes.length, chars: [...v.text].length, ms, again, bad, big };
       } catch (e) { return { error: `${e.code}: ${e.message}` }; }
     });
     check("desktop.ocrPage reads a drawn phone number", !ocr.missing && !ocr.error && ocr.text.includes("010-1234-5678") && ocr.boxes === ocr.chars, ocr.error || `${ocr.engine} ${ocr.ms} ms first, ${ocr.again} ms again: ${JSON.stringify(ocr.text)}`);
     check("desktop.ocrPage: a non-image is rejected as failed", ocr.bad === "failed", String(ocr.bad));
+    check("desktop.ocrPage: an image over 64 MB is refused as too large", /^failed: .*too large/.test(String(ocr.big)), String(ocr.big).slice(0, 120));
     check("desktop.sandboxed matches the build", api.sandboxed === EXPECT_SANDBOX, String(api.sandboxed));
     check("desktop.links: privacy, support, repo (https)", /^https:\/\/github\.com\/falcons-eyes\/pdf-editor\/blob\/main\/PRIVACY\.md$/.test(api.links?.privacy) && /^https:\/\/github\.com\/falcons-eyes\/pdf-editor\/issues$/.test(api.links?.support) && api.links?.repo === "https://github.com/falcons-eyes/pdf-editor", JSON.stringify(api.links));
     const linked = (() => { try { return fs.lstatSync(path.join(home, "Out", "link-out")).isSymbolicLink(); } catch { return false; } })();

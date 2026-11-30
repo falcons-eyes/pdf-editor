@@ -789,9 +789,12 @@ function registerIpc() {
     }
     return JSON.parse(await ocrAddon.readPage(png, words));
   };
+  // what the page sends is bounded: a page drawn at most 4096 px on a side is a few MB as PNG; 64 MB is far past it
+  const OCR_MAX_PNG = 64 * 1024 * 1024;
   handle("pdfe:ocr", async (png, words) => {
     if (!(png instanceof Uint8Array) || !png.length) throw fsError("EINVAL", "ocr: png must be bytes");
-    const w = Array.isArray(words) ? words.filter((x) => typeof x === "string").slice(0, 30) : [];
+    if (png.length > OCR_MAX_PNG) throw fsError("EOCR", "failed: the page image is too large (more than 64 MB)");
+    const w = Array.isArray(words) ? words.filter((x) => typeof x === "string").slice(0, 30).map((x) => x.slice(0, 200)) : [];
     try { return await ocrRead(Buffer.from(png.buffer, png.byteOffset, png.byteLength), w); }
     catch (err) { throw fsError("EOCR", String(err?.message || err)); }
   });
