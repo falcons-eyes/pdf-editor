@@ -24,7 +24,11 @@ const OUT = path.join(MOBILE, "test", "out");
 const SDK = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || path.join(os.homedir(), "Library", "Android", "sdk");
 const ADB = path.join(SDK, "platform-tools", "adb");
 const EMULATOR = path.join(SDK, "emulator", "emulator");
-const PKG = "com.falconoon.sealworks";
+const PKG = "com.falconoon.sealworks.dev"; // the debug build's id (applicationIdSuffix), beside any store install
+const ACT = `${PKG}/com.falconoon.sealworks.MainActivity`;
+// this test uninstalls and reinstalls the app it drives: never anything but the debug build (a phone may have the
+// store app, com.falconoon.sealworks, with the owner's documents and sealer key in it)
+if (!PKG.endsWith(".dev")) throw new Error(`refusing to drive ${PKG}: only the .dev debug build may be uninstalled here`);
 const APK = path.join(MOBILE, "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
 const AVD = process.env.SEALWORKS_AVD || "Pixel_7";
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
@@ -130,6 +134,7 @@ async function tapWhere(pred, ms = 15_000) {
 let emu = null;
 async function main() {
   if (process.argv.includes("--build")) {
+    execFileSync("npm", ["run", "build:ocr"], { cwd: MOBILE, stdio: "inherit" });
     execFileSync("npm", ["run", "sync"], { cwd: MOBILE, stdio: "inherit" });
     execFileSync("./gradlew", ["assembleDebug", "--console=plain"], { cwd: path.join(MOBILE, "android"), stdio: "inherit", env: { ...process.env, JAVA_HOME: process.env.JAVA_HOME || "/Applications/Android Studio.app/Contents/jbr/Contents/Home" } });
   }
@@ -144,14 +149,19 @@ async function main() {
   let booted = false;
   for (let i = 0; i < 240 && !booted; i++) { try { booted = sh("getprop sys.boot_completed") === "1"; } catch {} if (!booted) await sleep(1000); }
   if (!check("emulator booted", booted, `${AVD} ${SERIAL} API ${sh("getprop ro.build.version.sdk")}`)) return;
-  sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0");
+  // animations off on the emulator only: on a real phone they are the owner's settings
+  if (startEmulator) sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0");
   sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard || true");
 
+  // the APK must be the debug build too (an APK with the store id would land on the store app's data)
+  const tools = path.join(SDK, "build-tools"), aapt = fs.existsSync(tools) ? fs.readdirSync(tools).sort().reverse().map((v) => path.join(tools, v, "aapt")).find((p) => fs.existsSync(p)) : null;
+  const apkPkg = aapt ? /package: name='([^']+)'/.exec(execFileSync(aapt, ["dump", "badging", APK], { encoding: "utf8" }))?.[1] : null;
+  if (apkPkg !== PKG) throw new Error(`refusing to install ${APK}: its package is ${apkPkg || "unknown (no aapt)"}, not ${PKG} (rebuild with --build)`);
   try { adb("uninstall", PKG); } catch {}
   adb("install", "-r", "-t", APK);
   const perms = sh(`dumpsys package ${PKG} | grep -E "android.permission" || true`);
   check("installed; no INTERNET or storage permission requested", !/INTERNET|STORAGE|MEDIA_/.test(perms), perms.split("\n").filter(Boolean).map((s) => s.trim()).join(", ") || "none");
-  sh(`am start -W -n ${PKG}/.MainActivity`);
+  sh(`am start -W -n ${ACT}`);
   let { c } = await attach();
 
   // reload with the network log on: every request must stay on https://localhost (or data:/blob:)
@@ -178,6 +188,26 @@ async function main() {
   const offsite = requests.filter((u) => !/^(https:\/\/localhost\/|data:|blob:)/.test(u));
   check("offline: every request stayed on https://localhost", requests.length > 5 && offsite.length === 0, `${requests.length} requests${offsite.length ? `; offsite: ${offsite.join(", ")}` : ""}`);
   console.log(`     WebView: ${/Chrome\/[\d.]+/.exec(env.ua)?.[0]}`);
+
+  // ---- desktop.ocrPage: PaddleOCR through SealworksOcrPlugin (libsw_ocr_jni.so, models copied out of the APK) ----
+  const ocr = await c.eval(async () => {
+    const d = await window.claude.use("desktop");
+    if (typeof d.ocrPage !== "function") return { missing: true };
+    const cv = document.createElement("canvas"); cv.width = 1200; cv.height = 200;
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+    g.fillStyle = "#000"; g.font = "40px sans-serif"; g.textBaseline = "middle"; g.fillText("휴대폰 010-1234-5678", 60, 100);
+    const png = new Uint8Array(await (await new Promise((r) => cv.toBlob(r, "image/png"))).arrayBuffer());
+    const t0 = performance.now();
+    try {
+      const v = await d.ocrPage(png, []);
+      const ms = Math.round(performance.now() - t0), t1 = performance.now();
+      await d.ocrPage(png, []);
+      let bad = null; try { await d.ocrPage(new Uint8Array([1, 2, 3]), []); } catch (e) { bad = e.code; }
+      return { text: v.text, engine: v.engine, boxes: v.boxes.length, chars: [...v.text].length, ms, again: Math.round(performance.now() - t1), bad };
+    } catch (e) { return { error: `${e.code}: ${e.message}` }; }
+  });
+  check("desktop.ocrPage reads a drawn phone number (PaddleOCR on the device)", !ocr.missing && !ocr.error && ocr.engine === "paddle" && ocr.text.includes("010-1234-5678") && ocr.boxes === ocr.chars, ocr.error || (ocr.missing ? "no ocrPage" : `${ocr.ms} ms first (models copied, engine made), ${ocr.again} ms again: ${JSON.stringify(ocr.text)}`));
+  check("desktop.ocrPage: a non-image is rejected as failed", ocr.bad === "failed", String(ocr.bad));
 
   // ---- the fs API and its path rules ----
   const fsr = await c.eval(async () => {
@@ -395,7 +425,7 @@ async function main() {
   await sleep(1200);
   const top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1");
   check("back at the library root: the app goes to the background", !top.includes(PKG), top.trim());
-  sh(`am start -W -n ${PKG}/.MainActivity`);
+  sh(`am start -W -n ${ACT}`);
   await sleep(800);
 
   // ---- PDFs sent to the app while it runs (VIEW and SEND through content:// URIs) ----
@@ -407,20 +437,20 @@ async function main() {
   };
   await c.eval(() => { window.__opened = []; return true; });
   const viewUri = pushDoc("view-test.pdf");
-  sh(`am start -W -a android.intent.action.VIEW -d ${viewUri} -t application/pdf -n ${PKG}/.MainActivity`);
+  sh(`am start -W -a android.intent.action.VIEW -d ${viewUri} -t application/pdf -n ${ACT}`);
   const viewOk = await c.waitFor(() => window.__pdfe.S.view === "editor" && /^\/android\/[a-z0-9]+\/view-test\.pdf$/.test(window.__pdfe.S.rec?.source?.path || "") && window.__pdfe.S.pages.length > 0, 20_000);
   check("VIEW intent while running -> onOpenFile -> opened in the editor", viewOk, await c.eval(() => window.__pdfe.S.rec?.source?.path || window.__pdfe.S.view));
   await sleep(800);
   shot("04-opened-by-view-intent");
   const sendUri = pushDoc("send-test.pdf");
-  sh(`am start -W -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM ${sendUri} -n ${PKG}/.MainActivity`);
+  sh(`am start -W -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM ${sendUri} -n ${ACT}`);
   check("SEND intent -> opened", await c.waitFor(() => /\/send-test\.pdf$/.test(window.__pdfe.S.rec?.source?.path || "") && window.__pdfe.S.pages.length > 0, 20_000));
 
   // ---- cold start with a VIEW intent; documents and the identity survive a restart ----
   c.close();
   sh(`am force-stop ${PKG}`);
   const coldUri = pushDoc("cold-start.pdf");
-  sh(`am start -W -a android.intent.action.VIEW -d ${coldUri} -t application/pdf -n ${PKG}/.MainActivity`);
+  sh(`am start -W -a android.intent.action.VIEW -d ${coldUri} -t application/pdf -n ${ACT}`);
   ({ c } = await attach());
   const cold = await c.waitFor(() => window.__pdfe && window.__pdfe.S.view === "editor" && /\/cold-start\.pdf$/.test(window.__pdfe.S.rec?.source?.path || "") && window.__pdfe.S.pages.length > 0, 40_000);
   check("VIEW intent at cold start -> queued until the page listens -> opened", cold, await c.eval(() => window.__pdfe?.S.rec?.source?.path || window.__pdfe?.S.view).catch((e) => e.message));

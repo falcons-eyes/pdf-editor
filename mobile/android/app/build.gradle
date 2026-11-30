@@ -30,6 +30,9 @@ android {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+            // the OCR model files (assets/ocr-models, from scripts/build-ocr.sh) stay uncompressed so the
+            // plugin can size them with openFd before copying them out
+            noCompress 'onnx', 'yml'
         }
     }
     buildFeatures {
@@ -51,6 +54,11 @@ android {
         }
     }
     buildTypes {
+        // a debug build installs beside the store app (its own id, name and data), so testing on a phone
+        // never touches the copy someone actually uses
+        debug {
+            applicationIdSuffix ".dev"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
