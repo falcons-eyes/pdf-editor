@@ -11,7 +11,9 @@ get PP-OCRv5_mobile_det_onnx det.yml inference.yml
 get korean_PP-OCRv5_mobile_rec_onnx rec.onnx inference.onnx
 get korean_PP-OCRv5_mobile_rec_onnx rec.yml inference.yml
 cd models
-shasum -a 256 -c <<'SUMS'
+# sha256sum where shasum is missing (Git Bash on the Windows runners)
+if command -v shasum >/dev/null 2>&1; then sum() { shasum -a 256 -c; }; else sum() { sha256sum -c; }; fi
+sum <<'SUMS'
 a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d  det.onnx
 98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699  det.yml
 92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08  rec.onnx
