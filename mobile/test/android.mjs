@@ -215,6 +215,25 @@ async function main() {
   console.log(`     scan: ${scan.firstMs} ms first page, ${scan.secondMs} ms next page (render included); cover min ${scan.coverMin.toFixed(3)}`);
   if (!startEmulator) check("a scanned page reads in at most 1.5 s on the phone, render included", scan.secondMs <= 1500, `${scan.secondMs} ms`);
 
+  // a copied model file that went bad (same size, other bytes): after a restart the plugin copies the models again
+  // once and reads, instead of answering "models" until the app's data is cleared
+  c.close();
+  sh(`am force-stop ${PKG}`);
+  sh(`run-as ${PKG} sh -c "printf X | dd of=no_backup/ocr-models/rec.yml bs=1 seek=100 conv=notrunc 2>/dev/null"`);
+  sh(`am start -W -n ${ACT}`);
+  ({ c } = await attach());
+  await c.waitFor(() => window.__pdfe && window.__pdfe.S.fs && window.__pdfe.Store.disk, 60_000);
+  const healed = await c.eval(async () => {
+    const d = await window.claude.use("desktop");
+    const cv = document.createElement("canvas"); cv.width = 1200; cv.height = 200;
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+    g.fillStyle = "#000"; g.font = "40px sans-serif"; g.textBaseline = "middle"; g.fillText("휴대폰 010-1234-5678", 60, 100);
+    const u = cv.toDataURL("image/png"), b = atob(u.slice(u.indexOf(",") + 1)), png = new Uint8Array(b.length);
+    for (let i = 0; i < b.length; i++) png[i] = b.charCodeAt(i);
+    try { return { text: (await d.ocrPage(png, [])).text }; } catch (e) { return { error: `${e.code}: ${e.message}` }; }
+  });
+  check("a model file that went bad is copied again and the read works", !healed.error && healed.text.includes("010-1234-5678"), JSON.stringify(healed));
+
   // ---- the fs API and its path rules ----
   const fsr = await c.eval(async () => {
     const d = await window.claude.use("desktop");

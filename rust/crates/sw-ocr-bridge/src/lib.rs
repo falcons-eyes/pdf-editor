@@ -63,10 +63,12 @@ type Engine = Arc<Result<Box<dyn OcrEngine>, BridgeError>>;
 static STATE: Mutex<(Option<PathBuf>, Option<Engine>)> = Mutex::new((None, None));
 
 /// Where PaddleOCR's model files are (the app's resources; None: `SW_OCR_MODELS` or the crate's `models/`).
-/// Ignored on Apple platforms, which read with Vision. A different folder makes a new engine on the next read.
+/// Ignored on Apple platforms, which read with Vision. A different folder, or an engine that failed to start
+/// (the files were then put right), makes a new engine on the next read.
 pub fn init(models_dir: Option<PathBuf>) {
     let mut s = STATE.lock().unwrap_or_else(|p| p.into_inner());
-    if s.0 != models_dir {
+    let failed = s.1.as_ref().is_some_and(|e| e.is_err());
+    if s.0 != models_dir || failed {
         *s = (models_dir, None);
     }
 }
@@ -141,6 +143,16 @@ fn read_png_inner(png: &[u8], words: &[String]) -> Result<String, BridgeError> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn init_drops_a_failed_engine() {
+        let dir = Some(std::path::PathBuf::from("/nowhere"));
+        *super::STATE.lock().unwrap() = (dir.clone(), Some(std::sync::Arc::new(Err(super::BridgeError::Models("rec.yml".into())))));
+        super::init(dir.clone());
+        let s = super::STATE.lock().unwrap();
+        assert_eq!(s.0, dir);
+        assert!(s.1.is_none(), "the failed engine is dropped, so the next read builds a new one");
+    }
+
     #[test]
     fn a_panic_becomes_failed() {
         let r: Result<String, super::BridgeError> = super::guard(|| panic!("index out of bounds"));
