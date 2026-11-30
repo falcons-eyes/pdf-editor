@@ -1042,3 +1042,15 @@
 "verify.dropAnother@a" = "You can check another PDF too."
 "sandbox.firstRun@a" = "PDFs opened or shared from another app can be checked against their original only while Sealworks is open. Files you choose with “Open new PDF” stay checkable next time."
 "home.explain.sandbox@a" = "**Permission** Originals opened or shared from another app are checked only while Sealworks is open. Choose them with “Open new PDF” to keep checking."
+
+# find and cover on scanned pages (desktop.ocrPage; docs/superpowers/specs/2026-11-30-native-ocr-find-design.md)
+"find.scope.ocr" = "Numbers and words stored as text in the PDF are found, and scanned pages without text are read to find them. Nothing is covered until you've looked at each one."
+"find.reading" = "Reading scanned pages ({i} of {n})"
+"find.stop" = "Stop reading"
+"find.stopped" = "Stopped. Pages already read are remembered."
+"find.ocr" = "Read from the scan"
+"find.ocrRead" = "{n, plural, one {Page {list} is a scan, so its text was read to find these. It may be misread: look it over once.} other {Pages {list} are scans, so their text was read to find these. They may be misread: look them over once.}}"
+"pre.pending.h" = "{n, plural, one {1 scanned page not read yet} other {{n} scanned pages not read yet}}"
+"pre.pending.p" = "{n, plural, one {Page {list} is a scan with no text layer. Run Find and cover to read it and look for numbers.} other {Pages {list} are scans with no text layer. Run Find and cover to read them and look for numbers.}}"
+"pre.ocr.h" = "{n, plural, one {1 page read from the scan} other {{n} pages read from the scan}}"
+"pre.ocr.p" = "{n, plural, one {Page {list} was read from the scan. It may be misread: check it yourself.} other {Pages {list} were read from the scan. They may be misread: check them yourself.}}"

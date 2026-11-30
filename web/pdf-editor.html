@@ -2433,6 +2433,12 @@ const STR = {
   "find.failed": ["글자를 읽지 못했습니다. 다시 시도해 주세요.", "Couldn't read the text. Please try again."],
   "find.noText": ["{list}쪽에는 글자가 없습니다. 사진이나 스캔이라 아무것도 찾을 수 없으니, 가릴 곳이 있으면 직접 상자를 그리세요.", pl("Page {list} has no text. It's a photo or a scan, so nothing on it can be found. If something there needs covering, draw a box yourself.", "Pages {list} have no text. They're photos or scans, so nothing on them can be found. If something there needs covering, draw a box yourself.")],
   "find.draw": ["직접 그리기", "Draw a box"],
+  "find.scope.ocr": ["PDF에 글자로 들어 있는 번호와 낱말을 찾고, 글자가 없는 스캔한 쪽은 글자를 읽어서 찾습니다. 찾은 곳은 하나씩 확인한 뒤에만 가립니다.", "Numbers and words stored as text in the PDF are found, and scanned pages without text are read to find them. Nothing is covered until you've looked at each one."],
+  "find.reading": ["스캔한 쪽을 읽는 중 ({i}/{n})", "Reading scanned pages ({i} of {n})"],
+  "find.stop": ["그만 읽기", "Stop reading"],
+  "find.stopped": ["읽기를 멈췄습니다. 이미 읽은 쪽은 기억해 둡니다.", "Stopped. Pages already read are remembered."],
+  "find.ocr": ["읽어서 찾음", "Read from the scan"],
+  "find.ocrRead": ["{list}쪽은 스캔이라 글자를 읽어서 찾았습니다. 잘못 읽었을 수 있으니 눈으로 한 번 확인하세요.", pl("Page {list} is a scan, so its text was read to find these. It may be misread: look it over once.", "Pages {list} are scans, so their text was read to find these. They may be misread: look them over once.")],
   "find.caution": ["정해진 모양과 다르게 쓴 번호는 놓칠 수 있습니다. 상자를 놓은 뒤에도 문서를 한 번 더 훑어보세요.", "Numbers written in an unusual way can be missed. Once the boxes are placed, look over the document again."],
   "find.all": ["모두 고르기 ({n}곳)", "Select all ({n})"],
   "find.list": ["찾은 곳", "What was found"],
@@ -2478,6 +2484,10 @@ const STR = {
   "pre.scan.p": ["{pages}쪽에는 스캔 앱이 검색용으로 깔아 둔 보이지 않는 글자가 있습니다. 보이는 내용과 같은지 확인하세요.", "Page {pages} carries invisible text a scanner app adds for searching. Check that it matches what you see."],
   "pre.notext.h": ["글자가 없는 쪽 {n}쪽", pl("1 page without text", "{n} pages without text")],
   "pre.notext.p": ["{list}쪽은 사진이나 스캔이라 번호를 찾지 못했습니다. 가릴 곳이 없는지 눈으로 확인하세요.", "Page {list} is a photo or a scan, so no numbers could be found there. Check it yourself."],
+  "pre.pending.h": ["아직 읽지 않은 스캔 {n}쪽", pl("1 scanned page not read yet", "{n} scanned pages not read yet")],
+  "pre.pending.p": ["{list}쪽은 스캔이라 글자 층이 없습니다. 찾아서 가리기를 돌리면 글자를 읽어서 번호를 찾습니다.", pl("Page {list} is a scan with no text layer. Run Find and cover to read it and look for numbers.", "Pages {list} are scans with no text layer. Run Find and cover to read them and look for numbers.")],
+  "pre.ocr.h": ["글자를 읽어서 찾은 쪽 {n}쪽", pl("1 page read from the scan", "{n} pages read from the scan")],
+  "pre.ocr.p": ["{list}쪽은 스캔을 읽어서 찾았습니다. 잘못 읽었을 수 있으니 눈으로 확인하세요.", pl("Page {list} was read from the scan. It may be misread: check it yourself.", "Pages {list} were read from the scan. They may be misread: check them yourself.")],
   "pre.annots.h": ["다른 프로그램이 남긴 메모나 표시 {n}개", pl("1 comment or mark from another program", "{n} comments or marks from another program")],
   "pre.annots.p": ["{pages}쪽에 있고 저장한 파일에도 그대로 남습니다.", "On page {pages}. They stay in the saved file."],
   "pre.annots.q": ["내용: ‘{text}’", "It says: “{text}”"],
@@ -10626,18 +10636,87 @@ function coveredShare(m, overlays) {
 }
 function turnedBounds(o) { const a = (o.rot * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), w = o.w * c + o.h * s, h = o.w * s + o.h * c; return { x: o.x + o.w / 2 - w / 2, y: o.y + o.h / 2 - h / 2, w, h }; }
 const isCoveredIn = (m, overlays) => coveredShare(m, overlays) >= 0.85;
-// the pages (S.pages, or another document's) → { matches, noText: [page indices without any text] }
-async function findInPages(pages, opts) {
-  const res = { matches: [], noText: [], pages: pages.length };
-  for (const p of pages) {
-    let F; try { F = await pageText(p.pg, p.vp); } catch (e) { console.warn("find: page", p.i + 1, e); res.noText.push(p.i); continue; }
-    if (!F.text.replace(/\s/g, "")) { res.noText.push(p.i); continue; }
-    for (const f of findInText(F.text, opts)) {
-      const boxes = textBoxes(F, f.cs, f.ce, p.w, p.h); if (!boxes.length) continue;
-      const text = F.text.slice(f.s, f.e), part = F.text.slice(f.cs, f.ce);
-      res.matches.push({ id: uid(), page: p.i, kind: f.kind, mask: maskOf(f.kind, text), norm: normOf(f.kind, part), boxes, box: unionBox(boxes) });
-    }
+/* ---------- scanned pages: read through the app's OCR (desktop.ocrPage; spec 2026-11-30-native-ocr-find) ----------
+   A page without a text layer is drawn at 300 dpi (its long side at most 4096 px) and sent as a PNG; the app answers
+   { text, boxes } with a box per char in the PNG's pixels. What comes back is kept per page for this session only,
+   in memory, and found in like any page's text. An engine that says "unavailable" is not asked again this session. */
+const OCR_TEXT = new WeakMap(); // pdf.js page → { text, ocr: { quads } } (quads per UTF-16 unit, page points)
+const OCR = { off: false, gen: 0 }; // gen grows with every page read (the check before saving reads it again)
+const OCR_SCALE = 300 / 72, OCR_MAX_SIDE = 4096;
+const ocrBridge = () => (!OCR.off && typeof S.desktop?.ocrPage === "function" ? S.desktop.ocrPage.bind(S.desktop) : null);
+const abortError = () => new DOMException("stopped", "AbortError");
+async function ocrPageText(p, signal) {
+  if (OCR_TEXT.has(p.pg)) return OCR_TEXT.get(p.pg);
+  const read = ocrBridge(); if (!read) throw new Error("unavailable: no OCR here");
+  const s = Math.min(OCR_SCALE, OCR_MAX_SIDE / Math.max(p.w, p.h)), vp = p.pg.getViewport({ scale: s, rotation: p.vp.rotation });
+  const c = canvasOf(Math.max(1, Math.floor(vp.width)), Math.max(1, Math.floor(vp.height)));
+  await p.pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp }).promise;
+  if (signal?.aborted) throw abortError();
+  const png = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+  c.width = c.height = 0;
+  let v;
+  try { v = await read(png, []); }
+  catch (e) { if (/^unavailable:/.test(String(e?.message))) OCR.off = true; throw e; }
+  const quads = [];
+  Array.from(String(v?.text || "")).forEach((ch, k) => {
+    const b = Array.isArray(v.boxes?.[k]) && v.boxes[k].length === 8 ? v.boxes[k].map((x) => x / s) : null;
+    for (let u = 0; u < ch.length; u++) quads.push(b);
+  });
+  const F = { text: String(v?.text || ""), ocr: { quads } };
+  OCR_TEXT.set(p.pg, F); OCR.gen++;
+  if (signal?.aborted) throw abortError();
+  return F;
+}
+// the boxes (page points, y down) over OCR chars s..e: one per row, padded by max(2, 0.25 × the row's height)
+function ocrBoxes(F, s, e, pw, ph) {
+  const rows = [];
+  for (let i = s; i < e; i++) {
+    const q = F.ocr.quads[i]; if (!q || F.text[i] === "\n") continue;
+    const xs = [q[0], q[2], q[4], q[6]], ys = [q[1], q[3], q[5], q[7]];
+    const b = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }, cy = (b.y0 + b.y1) / 2;
+    const r = rows[rows.length - 1];
+    if (r && Math.abs((r.y0 + r.y1) / 2 - cy) < 0.5 * Math.max(r.y1 - r.y0, b.y1 - b.y0)) Object.assign(r, { x0: Math.min(r.x0, b.x0), y0: Math.min(r.y0, b.y0), x1: Math.max(r.x1, b.x1), y1: Math.max(r.y1, b.y1) });
+    else rows.push(b);
   }
+  return rows.map((b) => {
+    const pad = Math.max(2, 0.25 * (b.y1 - b.y0));
+    const x0 = clamp(b.x0 - pad, 0, pw), y0 = clamp(b.y0 - pad, 0, ph), x1 = clamp(b.x1 + pad, 0, pw), y1 = clamp(b.y1 + pad, 0, ph);
+    return { x: x0, y: y0, w: Math.max(MIN_PT, x1 - x0), h: Math.max(MIN_PT, y1 - y0) };
+  }).filter((b) => b.w > 0 && b.h > 0);
+}
+// the pages (S.pages, or another document's) → { matches, noText, ocrRead, ocrPending }:
+//   noText      pages without text that can't be read (no OCR here, or the read failed)
+//   ocrRead     pages without text that were read (now or earlier this session); their matches have ocr: true
+//   ocrPending  pages without text not read yet (opts.ocr is not "run": only find and the copy for one use read)
+// opts.ocr "run" reads them, one by one, with opts.onProgress(i, n) before each and opts.signal to stop.
+async function findInPages(pages, opts) {
+  const res = { matches: [], noText: [], ocrRead: [], ocrPending: [], pages: pages.length }, scans = [];
+  const take = (F, p, ocr) => {
+    for (const f of findInText(F.text, opts)) {
+      const boxes = ocr ? ocrBoxes(F, f.cs, f.ce, p.w, p.h) : textBoxes(F, f.cs, f.ce, p.w, p.h); if (!boxes.length) continue;
+      const text = F.text.slice(f.s, f.e), part = F.text.slice(f.cs, f.ce);
+      res.matches.push({ id: uid(), page: p.i, kind: f.kind, mask: maskOf(f.kind, text), norm: normOf(f.kind, part), boxes, box: unionBox(boxes), ...(ocr ? { ocr: true } : {}) });
+    }
+  };
+  for (const p of pages) {
+    if (opts.signal?.aborted) throw abortError();
+    let F; try { F = await pageText(p.pg, p.vp); } catch (e) { console.warn("find: page", p.i + 1, e); res.noText.push(p.i); continue; }
+    if (!F.text.replace(/\s/g, "")) { scans.push(p); continue; }
+    take(F, p, false);
+  }
+  const toRead = opts.ocr === "run" && ocrBridge() ? scans.filter((p) => !OCR_TEXT.has(p.pg)) : [];
+  let n = 0;
+  for (const p of scans) {
+    if (OCR_TEXT.has(p.pg)) { take(OCR_TEXT.get(p.pg), p, true); res.ocrRead.push(p.i); continue; }
+    if (!toRead.includes(p) || !ocrBridge()) { (ocrBridge() && opts.ocr !== "run" ? res.ocrPending : res.noText).push(p.i); continue; }
+    opts.onProgress?.(++n, toRead.length);
+    let F;
+    try { F = await ocrPageText(p, opts.signal); }
+    catch (e) { if (e?.name === "AbortError") throw e; console.warn("find: reading page", p.i + 1, e?.message || e); res.noText.push(p.i); continue; }
+    take(F, p, true); res.ocrRead.push(p.i);
+  }
+  const byPage = (a, b) => a - b;
+  res.matches.sort((a, b) => a.page - b.page); res.noText.sort(byPage); res.ocrRead.sort(byPage); res.ocrPending.sort(byPage);
   return res;
 }
 async function findInBytes(bytes, opts) {
@@ -10653,11 +10732,11 @@ async function findInBytes(bytes, opts) {
 }
 
 /* ---------- what was decided for this document (this session only) ---------- */
-const FIND = { kinds: null, back: false, words: "", step: "setup", res: null, sel: new Set(), peek: false, focusId: null, doc: null, accepted: [], kept: [], opts: null, msg: "" };
+const FIND = { kinds: null, back: false, words: "", step: "setup", res: null, sel: new Set(), peek: false, focusId: null, doc: null, accepted: [], kept: [], opts: null, msg: "", abort: null, progress: null };
 const docKey = () => (!S.doc ? null : S.rec?.id || (S.doc.isSample ? `ex:${S.doc.exampleId}:${S.doc.sampleLang}` : `doc:${S.doc.name}`));
 function findForDoc() { // a new document starts clean; the same one (pages edited, reopened) keeps what was decided
   const k = docKey();
-  if (FIND.doc !== k) Object.assign(FIND, { doc: k, accepted: [], kept: [], res: null, step: "setup", opts: null, focusId: null, sel: new Set() });
+  if (FIND.doc !== k) { FIND.abort?.abort(); Object.assign(FIND, { doc: k, accepted: [], kept: [], res: null, step: "setup", opts: null, focusId: null, sel: new Set(), abort: null, progress: null }); }
   if (!FIND.kinds) { FIND.kinds = Array.isArray(S.prefs.findKinds) ? S.prefs.findKinds.filter((x) => FIND_KINDS.includes(x)) : [...FIND_ON]; FIND.back = !!S.prefs.findBack; }
 }
 const keptOnPurpose = (m) => FIND.kept.some((k) => k.page === m.page && k.norm === m.norm);
@@ -10672,7 +10751,7 @@ const findDlg = el("dialog", { id: "dlg-find", class: "find-dlg", "aria-labelled
 document.body.append(findDlg);
 findDlg.addEventListener("click", (e) => { if (e.target.closest("[data-close]") || e.target === findDlg) findDlg.close(); });
 // the close event comes later than close(): a look at the page (peek) keeps the list for coming back
-findDlg.addEventListener("close", () => { if (FIND.peek) { FIND.peek = false; return; } endReview(); });
+findDlg.addEventListener("close", () => { if (FIND.peek) { FIND.peek = false; return; } FIND.abort?.abort(); endReview(); });
 function openFind() {
   if (!S.doc || S.view !== "editor") return;
   stopCoverDraw(); findForDoc();
@@ -10696,7 +10775,12 @@ function endReview() {
 function renderFind() {
   const body = $("#find-body"), foot = $("#find-foot"); body.textContent = ""; foot.textContent = "";
   $("#find-title").textContent = t("find.title");
-  if (FIND.step === "busy") { add(body, el("p", { class: "find-status", role: "status" }, el("span", { class: "spinner" }), " ", t("find.busy"))); return; }
+  if (FIND.step === "busy") {
+    const [i, n] = FIND.progress || [];
+    add(body, el("p", { class: "find-status", role: "status" }, el("span", { class: "spinner" }), " ", n ? t("find.reading", { i, n }) : t("find.busy")));
+    if (n) add(foot, el("span", { class: "grow" }), el("button", { class: "btn", type: "button", id: "find-stop", onclick: stopFind }, t("find.stop")));
+    return;
+  }
   if (FIND.step === "review" && FIND.res) renderFindReview(body, foot); else renderFindSetup(body, foot);
 }
 function renderFindSetup(body, foot) {
@@ -10707,7 +10791,7 @@ function renderFindSetup(body, foot) {
   const words = el("input", { class: "text-input", id: "find-words", value: FIND.words, autocomplete: "off", spellcheck: "false", maxlength: "300", placeholder: t("find.words.ph"), "aria-describedby": "find-words-hint" });
   words.addEventListener("input", () => { FIND.words = words.value; });
   words.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); runFind(); } });
-  add(body, el("p", { class: "hint find-scope", text: t("find.scope") }),
+  add(body, el("p", { class: "hint find-scope", text: t(ocrBridge() ? "find.scope.ocr" : "find.scope") }),
     el("fieldset", { class: "find-kinds" }, el("legend", { class: "fld-label", text: t("find.what") }), ...FIND_KINDS.map(kind)),
     el("label", { class: "toggle find-back" }, el("input", { type: "checkbox", id: "find-back", checked: FIND.back || null, onchange: (e) => { FIND.back = e.target.checked; } }), el("span", {}, el("b", { text: t("find.back") }), el("small", { text: t("find.back.d") }))),
     el("label", { class: "fld-label", for: "find-words", text: t("find.words") }), words,
@@ -10721,13 +10805,27 @@ async function runFind() {
   if (!kinds.length && !words.length) { FIND.msg = t("find.needOne"); renderFind(); return; }
   S.prefs.findKinds = kinds; S.prefs.findBack = !!FIND.back; persistPrefs();
   const opts = { kinds, back: !!FIND.back, words };
-  FIND.step = "busy"; FIND.msg = ""; renderFind();
+  FIND.abort?.abort();
+  const ctl = new AbortController(), doc = docKey();
+  Object.assign(FIND, { step: "busy", msg: "", progress: null, abort: ctl }); renderFind();
+  const onProgress = (i, n) => { if (FIND.abort !== ctl) return; FIND.progress = [i, n]; if (FIND.step === "busy" && findDlg.open) renderFind(); };
   let res;
-  try { res = await findInPages(S.pages, opts); }
-  catch (e) { console.warn("find", e); res = { matches: [], noText: [], failed: true }; }
+  try { res = await findInPages(S.pages, { ...opts, ocr: "run", signal: ctl.signal, onProgress }); }
+  catch (e) {
+    if (e?.name === "AbortError") return; // stopped, closed or another document: whoever stopped it has moved on
+    console.warn("find", e); res = { matches: [], noText: [], ocrRead: [], ocrPending: [], failed: true };
+  }
+  if (FIND.abort === ctl) FIND.abort = null;
+  FIND.progress = null;
   for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
-  if (!findDlg.open) { FIND.step = "setup"; return; }
+  if (!findDlg.open || docKey() !== doc) { FIND.step = "setup"; return; }
   openFindReview(res, opts);
+}
+// "Stop reading": what was read stays remembered; back to the choices
+function stopFind() {
+  FIND.abort?.abort(); FIND.abort = null; FIND.progress = null;
+  FIND.step = "setup"; FIND.msg = t("find.stopped"); renderFind();
+  $("#find-go")?.focus();
 }
 const kindCounts = (list) => {
   const n = new Map(); for (const m of list) n.set(m.kind, (n.get(m.kind) || 0) + 1);
@@ -10743,6 +10841,7 @@ function renderFindReview(body, foot) {
       el("p", { text: t("find.noText", { list: pageList(R.noText), n: R.noText.length }) }),
       el("button", { class: "btn sm outline", type: "button", onclick: () => drawByHand(R.noText[0]) }, t("find.draw"))));
   }
+  if (R.ocrRead?.length) add(body, el("div", { class: "find-notext find-ocrnote", role: "note" }, icon("info"), el("p", { text: t("find.ocrRead", { list: pageList(R.ocrRead), n: R.ocrRead.length }) })));
   add(body, el("p", { class: "hint", style: "margin:0", text: t("find.caution") }));
   if (list.length) {
     const all = el("input", { type: "checkbox", id: "find-all", checked: open.length && chosen.length === open.length ? true : null, disabled: !open.length || null });
@@ -10754,6 +10853,7 @@ function renderFindReview(body, foot) {
       return el("li", { class: m.covered ? "done" : FIND.sel.has(m.id) ? "on" : null },
         el("label", { class: "toggle", for: `find-m-${m.id}` }, cb,
           el("span", { class: "find-what" }, el("b", { text: t("find.item", { page: m.page + 1, kind: t("find.k." + m.kind) }) }), el("span", { class: "mono", text: m.mask }))),
+        m.ocr ? el("span", { class: "badge find-ocr", text: t("find.ocr") }) : null,
         m.covered ? el("span", { class: "badge ok", text: t("find.covered") }) : null,
         el("button", { class: "btn sm outline", type: "button", "aria-label": t("find.show.aria", { page: m.page + 1, kind: t("find.k." + m.kind) }), onclick: () => peekMatch(m) }, t("find.show")));
     };
@@ -10838,7 +10938,8 @@ async function afterSaveCheck(bytes, fileName, { D = null, quiet = false, keep =
     R.line = left.length ? t("after.left", { n: left.length }) : open.length ? t("after.open", { n: open.length, list: kindCounts(open) })
       : under.length ? t("after.ok", { n: under.length }) : t("after.none");
     if (kept && R.ok) R.line += " " + t("after.kept", { n: kept });
-    if (inDoc.noText.length) R.line += " " + t("after.noText", { n: inDoc.noText.length });
+    const scans = inDoc.noText.length + (inDoc.ocrRead?.length || 0) + (inDoc.ocrPending?.length || 0);
+    if (scans) R.line += " " + t("after.noText", { n: scans });
     if (!D) { AFTER.last = R; syncKitBar(); }
     if (!quiet) toast(R.line, { err: !R.ok, ms: 14000 });
     return R;
@@ -10847,7 +10948,7 @@ async function afterSaveCheck(bytes, fileName, { D = null, quiet = false, keep =
 
 /* ---------- 보내기 전 점검 / Before you send: in the save dialog ---------- */
 const PRE = { raw: null, bytes: null, key: "", busy: null, clearInfo: false, resume: null };
-const preKey = () => JSON.stringify([lastOpts(), FIND.words]);
+const preKey = () => JSON.stringify([lastOpts(), FIND.words, OCR.gen]);
 const preBox = el("details", { class: "save-check", id: "save-check" });
 $("#save-fields").before(preBox);
 preBox.addEventListener("toggle", () => { if (preBox.open && PRE.raw) renderPreCheck(); });
@@ -10914,6 +11015,10 @@ function preItems() {
   if (maybe.length && !sure.length) items.push({ key: "scan", title: t("pre.scan.h"), text: t("pre.scan.p", { pages: pageList([...new Set(maybe.map((f) => f.page - 1))]) }), fix: { label: t("hid.see"), fn: () => { HID.last = { ...R.hidden, name: S.doc.name }; openHiddenDialog(); } } });
   const noText = R.find.noText.filter((i) => kept.has(i));
   if (noText.length) items.push({ key: "notext", title: t("pre.notext.h", { n: noText.length }), text: t("pre.notext.p", { list: pageList(noText) }), fix: { label: t("pre.look"), fn: go(noText[0]) } });
+  // scans: not read yet (the check never reads; find does), and read (the reading may be wrong)
+  const pending = (R.find.ocrPending || []).filter((i) => kept.has(i)), read = (R.find.ocrRead || []).filter((i) => kept.has(i));
+  if (pending.length) items.push({ key: "pending", title: t("pre.pending.h", { n: pending.length }), text: t("pre.pending.p", { list: pageList(pending), n: pending.length }), fix: { label: t("find.btn"), fn: () => { leaveSave(); openFind(); } } });
+  if (read.length) items.push({ key: "ocr", title: t("pre.ocr.h", { n: read.length }), text: t("pre.ocr.p", { list: pageList(read), n: read.length }), fix: { label: t("pre.look"), fn: go(read[0]) } });
   const ann = R.annots.filter((a) => kept.has(a.page));
   if (ann.length) {
     const first = ann.find((a) => a.text);
@@ -11119,7 +11224,7 @@ async function kitDress(picRects) {
   syncKitBar();
   const show = items.find((o) => o.cover);
   if (show) requestAnimationFrame(() => { const p = S.pages[show.page]; if (p) stage.scrollTop = p.el.offsetTop + (show.y + show.h / 2) * S.zoom - stage.clientHeight / 2; });
-  const res = await findInPages(S.pages, FIND.opts).catch(() => ({ matches: [], noText: [] }));
+  const res = await findInPages(S.pages, { ...FIND.opts, ocr: "run" }).catch(() => ({ matches: [], noText: [] }));
   for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
   if (res.matches.some((m) => !m.covered)) openFindReview(res, FIND.opts);
   else toast(t(show ? "kit.placed.rough" : res.noText.length ? "kit.placed.noText" : "kit.placed"), { ms: 12000, actions: [{ label: t("kit.save"), fn: kitSave }] });
@@ -11198,7 +11303,7 @@ function syncSendText() {
   if (kitDlg.open) renderKit();
   if ($("#dlg-save").open) renderPreCheck();
 }
-window.__pdfeSend = { FIND, KIT, PRE, AFTER, openFindWith, findInText, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
+window.__pdfeSend = { FIND, KIT, PRE, AFTER, OCR, openFindWith, findInText, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
   afterSaveCheck, preItems: () => (PRE.raw ? preItems() : null), preRaw, syncSaveCheck, renderPreCheck, isCoveredIn, docKey };
 
 /* ================================================================
