@@ -179,7 +179,8 @@ const calls = (page) => page.evaluate(() => window.__ocrCalls || []);
 async function openDoc(page, mode, name, pages) {
   await page.evaluate((n) => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); window.__pdfe.showHome(); window.__shimDialogNext = [`~/Documents/${n}`]; }, name);
   await page.click(mode === "android" ? "#bb-open" : "#btn-open");
-  await page.waitForFunction(([n, k]) => window.__pdfe.S.doc?.name === n && window.__pdfe.S.pages.length === k && window.__pdfe.S.rec, [name, pages], { timeout: 20000 });
+  // the editor shown (openPdfBytes ends with showEditor, which closes any menu opened before it)
+  await page.waitForFunction(([n, k]) => window.__pdfe.S.doc?.name === n && window.__pdfe.S.pages.length === k && window.__pdfe.S.rec && window.__pdfe.S.view === "editor", [name, pages], { timeout: 20000 });
 }
 async function menuItem(page, key) {
   const label = await page.evaluate((k) => window.__pdfe.t(k), key);
