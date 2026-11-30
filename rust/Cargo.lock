@@ -6047,6 +6047,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sw-ocr-jni"
+version = "0.1.0"
+dependencies = [
+ "jni 0.21.1",
+ "sw-ocr-bridge",
+]
+
+[[package]]
 name = "sw-ocr-node"
 version = "0.1.0"
 dependencies = [

@@ -12,6 +12,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 const Files = registerPlugin("SealworksFiles");
 const SealFiles = registerPlugin("SealworksSeal");
 const Sys = registerPlugin("SealworksSystem");
+const Ocr = registerPlugin("SealworksOcr");
 
 const STORE = "~/Library/Application Support/PDF Editor";
 const CHUNK = 3 * 1024 * 1024; // multiple of 3: base64 chunks join without re-encoding
@@ -34,6 +35,7 @@ const LABELS = {
 
 /* ---------------- errors ---------------- */
 const CODE_RE = /^(E[A-Z0-9]+):/;
+const OCR_CODES = new Set(["unavailable", "models", "failed"]);
 function fsError(code, message) {
   const e = new Error(`${code}: ${message}`);
   e.code = code;
@@ -358,6 +360,18 @@ function build() {
     onBack,
     openExternal: async (url) => { await call(Sys.openExternal({ url: String(url) })); },
     seal,
+    // the text of a scanned page (SealworksOcrPlugin, PaddleOCR on the device): { engine, width, height, text,
+    // boxes }; rejects with e.code "unavailable" | "models" | "failed", like the desktop preload
+    ocrPage: async (png, words = []) => {
+      const u8 = png instanceof Uint8Array ? png : new Uint8Array(png);
+      try { return await Ocr.readPage({ png: b64encode(u8), words: Array.isArray(words) ? words.map(String).slice(0, 30) : [] }); }
+      catch (e) {
+        const m = String(e?.message || e), code = OCR_CODES.has(e?.code) ? e.code : /^(unavailable|models|failed):/.exec(m)?.[1] || "failed";
+        const err = new Error(m.startsWith(`${code}:`) ? m : `${code}: ${m}`);
+        err.code = code;
+        throw err;
+      }
+    },
     setLanguage,
   };
 }

@@ -7,6 +7,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import com.falconoon.sealworks.plugins.SealKeys
 import com.falconoon.sealworks.plugins.SealworksFilesPlugin
+import com.falconoon.sealworks.plugins.SealworksOcrPlugin
 import com.falconoon.sealworks.plugins.SealworksSealPlugin
 import com.falconoon.sealworks.plugins.SealworksSystemPlugin
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -23,6 +24,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(SealworksFilesPlugin::class.java)
         registerPlugin(SealworksSealPlugin::class.java)
         registerPlugin(SealworksSystemPlugin::class.java)
+        registerPlugin(SealworksOcrPlugin::class.java)
         super.onCreate(savedInstanceState)
         // remote debugging (chrome://inspect, the CDP test) only in debug builds
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)

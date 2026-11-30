@@ -11,12 +11,13 @@
   "type": "module",
   "scripts": {
     "build:www": "node scripts/build-www.mjs",
+    "build:ocr": "sh scripts/build-ocr.sh",
     "sync": "node scripts/build-www.mjs && cap sync android",
     "icons": "node scripts/make-icons.mjs",
     "test:seal": "node scripts/build-www.mjs --seal-only && node test/seal.mjs",
     "test:android": "node test/android.mjs",
-    "apk": "npm run sync && cd android && ./gradlew assembleDebug",
-    "aab": "npm run sync && cd android && ./gradlew bundleRelease"
+    "apk": "npm run build:ocr && npm run sync && cd android && ./gradlew assembleDebug",
+    "aab": "npm run build:ocr && npm run sync && cd android && ./gradlew bundleRelease"
   },
   "dependencies": {
     "@capacitor/android": "8.6.2",

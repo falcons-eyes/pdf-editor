@@ -1,0 +1,13 @@
+[package]
+name = "sw-ocr-jni"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The Android app's OCR library (JNI): sw-ocr-bridge for the SealworksOcr Capacitor plugin"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+sw-ocr-bridge = { path = "../sw-ocr-bridge" }
+jni = { version = "0.21", default-features = false }
