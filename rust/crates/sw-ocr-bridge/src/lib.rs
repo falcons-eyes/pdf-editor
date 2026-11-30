@@ -114,9 +114,22 @@ struct PageJson<'a> {
     boxes: Vec<Option<[f32; 8]>>,
 }
 
+/// A panic anywhere in a read (the image decoder, the engine, the index math) is a failed page, never a crash of
+/// the app that called: the desktop addon runs reads from a libuv callback, where an unwinding panic aborts.
+pub(crate) fn guard<T>(f: impl FnOnce() -> Result<T, BridgeError>) -> Result<T, BridgeError> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|p| {
+        let m = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default();
+        Err(BridgeError::Failed(format!("the reader stopped unexpectedly: {m}")))
+    })
+}
+
 /// A PNG (or any image the `image` crate reads) to the JSON the page's find code takes:
 /// `{"engine","width","height","text","boxes":[[x0,y0,..,x3,y3] | null, ..]}`.
 pub fn read_png(png: &[u8], words: &[String]) -> Result<String, BridgeError> {
+    guard(|| read_png_inner(png, words))
+}
+
+fn read_png_inner(png: &[u8], words: &[String]) -> Result<String, BridgeError> {
     let img = image::load_from_memory(png).map_err(|e| BridgeError::Failed(format!("not an image: {e}")))?.to_rgba8();
     let e = engine();
     let engine = e.as_ref().as_ref().map_err(Clone::clone)?;
@@ -124,4 +137,15 @@ pub fn read_png(png: &[u8], words: &[String]) -> Result<String, BridgeError> {
     let boxes = text.boxes.iter().map(|b| b.map(|q| [q.quad[0][0], q.quad[0][1], q.quad[1][0], q.quad[1][1], q.quad[2][0], q.quad[2][1], q.quad[3][0], q.quad[3][1]])).collect();
     let json = PageJson { engine: engine.name(), width: img.width(), height: img.height(), text: &text.text, boxes };
     serde_json::to_string(&json).map_err(|e| BridgeError::Failed(e.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_panic_becomes_failed() {
+        let r: Result<String, super::BridgeError> = super::guard(|| panic!("index out of bounds"));
+        let e = r.unwrap_err();
+        assert_eq!(e.code(), "failed");
+        assert!(e.to_string().contains("index out of bounds"), "{e}");
+    }
 }
