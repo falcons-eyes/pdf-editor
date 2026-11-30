@@ -50,6 +50,10 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = macOS ]; then rustup target add aarch64-apple-darwin x86_64-apple-darwin; fi
           if [ "$RUNNER_OS" = Windows ]; then sh ../rust/crates/sw-ocr/fetch-models.sh; fi
+      # the license list both apps carry for the OCR engine's Rust crates must match what Cargo.lock links
+      - name: OCR license list is current
+        if: runner.os == 'macOS'
+        run: node ../rust/crates/sw-ocr-bridge/notices.mjs --check
 
       # builds desktop/app from web/pdf-editor.html, then the installers and the unpacked app
       - run: npm run ${{ matrix.dist }}

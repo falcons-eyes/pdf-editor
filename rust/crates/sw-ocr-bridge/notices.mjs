@@ -5,6 +5,7 @@
 // dependencies change:
 //
 //   node rust/crates/sw-ocr-bridge/notices.mjs
+//   node rust/crates/sw-ocr-bridge/notices.mjs --check    exit 1 when the committed file is out of date (CI)
 //
 // Needs cargo (rustup) and the crates' sources in the cargo registry (any build or `cargo fetch` puts them there).
 import { execFileSync } from "node:child_process";
@@ -22,6 +23,9 @@ const BUILDS = [
 ];
 const OWN = new Set(["sw-model", "sw-ocr", "sw-ocr-bridge", "sw-ocr-jni", "sw-ocr-node", "sw-render"]);
 const cargo = (args) => execFileSync("cargo", args, { cwd: RUST, encoding: "utf8", maxBuffer: 256 << 20 });
+const CHECK = process.argv.includes("--check");
+// every crate's source, for every target (the license files are read from them)
+if (CHECK) cargo(["fetch", "--locked"]);
 
 // name@version of every crate linked into any of the builds (normal dependencies: no build scripts, no tests)
 const linked = new Set();
@@ -69,5 +73,14 @@ const other = missing.filter((p) => !mitOnes.includes(p) && !bsdOnes.includes(p)
 if (other.length) throw new Error(`no standard text chosen for: ${other.map(name).join(", ")}`);
 if (mitOnes.length) out.push("=".repeat(78), `Used by: ${mitOnes.map(name).join(", ")} (MIT, from each crate's license expression; no file in the package)`, "-".repeat(78), MIT(mitOnes.map((p) => p.name).join(", ")), "");
 if (bsdOnes.length) out.push("=".repeat(78), `Used by: ${bsdOnes.map(name).join(", ")} (BSD-3-Clause, from the license expression; no file in the package)`, "-".repeat(78), BSD3(bsdOnes.map((p) => p.name).join(", ")), "");
+if (CHECK) {
+  const now = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8") : "";
+  if (now !== out.join("\n")) {
+    console.error(`${path.relative(process.cwd(), OUT)} is out of date: run node rust/crates/sw-ocr-bridge/notices.mjs and commit it`);
+    process.exit(1);
+  }
+  console.log(`${path.relative(process.cwd(), OUT)} is current: ${pkgs.length} crates`);
+  process.exit(0);
+}
 fs.writeFileSync(OUT, out.join("\n"));
 console.log(`wrote ${path.relative(process.cwd(), OUT)}: ${pkgs.length} crates, ${texts.size} distinct license texts${missing.length ? `, ${missing.length} without a file` : ""}`);
