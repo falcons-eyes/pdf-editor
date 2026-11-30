@@ -126,3 +126,44 @@ fn neighbouring_chars_inside_the_padding_are_not_taken() {
     let out = splice_fields(&t, &[(cand("phone", 6, 22), read("010239434", 60.0, 0.9))]);
     assert_eq!(out, t);
 }
+
+/// One char's box turned 90° clockwise inside an image `h` px tall: upright (x, y) lands on (h - y, x).
+fn turned(x: f32, w: f32, gh: f32, h: f32) -> CharQuad {
+    let t = |p: [f32; 2]| [h - p[1], p[0]];
+    CharQuad { quad: [t([x, 0.0]), t([x + w, 0.0]), t([x + w, gh]), t([x, gh])], estimated: false }
+}
+
+#[test]
+fn padding_follows_the_glyph_height_not_the_run_length() {
+    // a sideways number: 14 chars 10 px wide, 20 px tall, running down the image
+    let mut t = PageText::default();
+    for (i, c) in "900101-1234567".chars().enumerate() {
+        t.push_char(c, Some(turned(i as f32 * 10.0, 10.0, 20.0, 600.0)));
+    }
+    let c = number_candidates(&t);
+    assert_eq!(c.len(), 1);
+    let (xs, ys): (Vec<f32>, Vec<f32>) = c[0].region.iter().map(|p| (p[0], p[1])).unzip();
+    let w = xs.iter().cloned().fold(f32::MIN, f32::max) - xs.iter().cloned().fold(f32::MAX, f32::min);
+    let h = ys.iter().cloned().fold(f32::MIN, f32::max) - ys.iter().cloned().fold(f32::MAX, f32::min);
+    // the run is 20 px across and 140 px long; padding is 0.15 of the glyph height (3 px) on each side
+    assert!((w - 26.0).abs() < 0.5 && (h - 146.0).abs() < 0.5, "region {w} x {h}");
+}
+
+#[test]
+fn a_region_reaching_the_next_line_takes_only_its_own_line() {
+    // two lines 1.5 line heights apart; the region (as a sideways scan's padding made it) covers both
+    let mut t = PageText::default();
+    for (i, c) in "주민 900101-12345b7".chars().enumerate() {
+        let x = i as f32 * 10.0;
+        t.push_char(c, Some(CharQuad { quad: [[x, 0.0], [x + 10.0, 0.0], [x + 10.0, 20.0], [x, 20.0]], estimated: false }));
+    }
+    t.push_char('\n', None);
+    for (i, c) in "휴대 010-1234-5678".chars().enumerate() {
+        let x = i as f32 * 10.0;
+        t.push_char(c, Some(CharQuad { quad: [[x, 30.0], [x + 10.0, 30.0], [x + 10.0, 50.0], [x, 50.0]], estimated: false }));
+    }
+    let region = [[25.0, -6.0], [175.0, -6.0], [175.0, 44.0], [25.0, 44.0]];
+    let c = Candidate { page: 0, region, spec: spec("rrn").unwrap() };
+    let out = splice_fields(&t, &[(c, read("900101-1234567", 30.0, 1.0))]);
+    assert_eq!(out.text, "주민 900101-1234567\n휴대 010-1234-5678");
+}

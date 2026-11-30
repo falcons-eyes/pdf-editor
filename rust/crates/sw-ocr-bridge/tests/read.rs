@@ -85,3 +85,16 @@ fn not_a_png_is_failed() {
     assert_eq!(e.code(), "failed");
     assert!(e.to_string().starts_with("failed: "), "{e}");
 }
+
+#[test]
+fn sideways_close_lines_keep_both_numbers() {
+    // two number lines 1.5 line heights apart, the page turned 90°: neither number may swallow the other
+    let f = font();
+    let mut img = white(1600, 400);
+    draw(&mut img, &f, &format!("주민등록번호 {RRN}"), 40.0, 80.0, 120.0);
+    draw(&mut img, &f, &format!("휴대폰 {PHONE}"), 40.0, 80.0, 180.0);
+    let turned = imageproc::geometric_transformations::rotate90(&img);
+    let v: Value = serde_json::from_str(&sw_ocr_bridge::read_png(&png(&turned), &[]).unwrap()).unwrap();
+    let text = v["text"].as_str().unwrap();
+    assert!(text.contains(RRN) && text.contains(PHONE), "{text:?}");
+}
