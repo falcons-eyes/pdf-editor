@@ -853,7 +853,8 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
 .bottombar, .sheet-head, #btn-more, .sel-bar, .page-pill, .doc-acts .more { display: none; }
 .menu-veil { position: fixed; inset: 0; z-index: 90; }
 .menu {
-  position: fixed; z-index: 91; min-width: 220px; max-width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto;
+  position: fixed; z-index: 91; box-sizing: border-box; overflow-y: auto; /* inside the safe areas (placed by openMenu) */
+  min-width: 234px; max-width: min(334px, calc(100vw - 16px - var(--sal) - var(--sar))); max-height: calc(100dvh - 16px - var(--sat) - var(--sab));
   display: grid; padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(10, 14, 30, .24);
   animation: rise .14s ease-out;
 }
@@ -2820,6 +2821,15 @@ function toast(msg, opts = {}) {
   return close;
 }
 
+/* ---------- the viewport inside the safe areas, for what code places (pop-up menus, tooltips) ---------- */
+// --sat/--sab/--sal/--sar (status bar, notch, gesture bar on phones; 0 on desktops) resolved to pixels by a hidden probe
+const safeProbe = el("div", { "aria-hidden": "true", style: "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:var(--sat) var(--sar) var(--sab) var(--sal)" });
+document.body.append(safeProbe);
+function safeArea(margin = 0) {
+  const cs = getComputedStyle(safeProbe), px = (v) => parseFloat(v) || 0;
+  return { left: px(cs.paddingLeft) + margin, top: px(cs.paddingTop) + margin, right: innerWidth - px(cs.paddingRight) - margin, bottom: innerHeight - px(cs.paddingBottom) - margin };
+}
+
 /* ---------- tooltips: what an icon button does, with its shortcut ---------- */
 const tipEl = el("div", { class: "tip", role: "tooltip", "aria-hidden": "true" });
 document.body.append(tipEl);
@@ -2828,9 +2838,9 @@ function showTip(t) {
   if (!t.isConnected || !t.dataset.tip) return;
   tipEl.textContent = ""; tipEl.append(el("span", { text: t.dataset.tip }));
   if (t.dataset.key && !OS.android) tipEl.append(el("kbd", { text: t.dataset.key }));
-  const r = t.getBoundingClientRect(), tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
-  let y = r.bottom + 8; if (y + th > innerHeight - 8) y = r.top - th - 8;
-  tipEl.style.left = `${clamp(r.left + r.width / 2 - tw / 2, 8, innerWidth - tw - 8)}px`; tipEl.style.top = `${y}px`;
+  const r = t.getBoundingClientRect(), tw = tipEl.offsetWidth, th = tipEl.offsetHeight, safe = safeArea(8);
+  let y = r.bottom + 8; if (y + th > safe.bottom) y = r.top - th - 8;
+  tipEl.style.left = `${clamp(r.left + r.width / 2 - tw / 2, safe.left, safe.right - tw)}px`; tipEl.style.top = `${Math.max(safe.top, y)}px`;
   tipEl.classList.add("show");
 }
 const hideTip = () => { clearTimeout(tipTimer); tipFor = null; tipEl.classList.remove("show"); };
@@ -3570,11 +3580,12 @@ function openMenu(items, { anchor = null, at = null, label = "" } = {}) {
   veil.addEventListener("pointerdown", (e) => { e.preventDefault(); veilPressed = true; });
   veil.addEventListener("mousedown", (e) => e.preventDefault()); // focus stays in the menu
   document.body.append(veil, box);
-  const W = innerWidth, H = innerHeight, w = box.offsetWidth, h = box.offsetHeight;
+  const { left, top, right, bottom } = safeArea(8), w = box.offsetWidth, h = box.offsetHeight;
   let x, y;
-  if (anchor) { const r = anchor.getBoundingClientRect(); x = r.right - w; y = r.bottom + 4; if (y + h > H - 8) y = r.top - h - 4; }
-  else { x = (at?.x ?? W / 2) - 8; y = (at?.y ?? H / 2) + 8; if (y + h > H - 8) y = (at?.y ?? H / 2) - h - 8; }
-  box.style.left = `${clamp(x, 8, W - w - 8)}px`; box.style.top = `${clamp(y, 8, H - h - 8)}px`;
+  if (anchor) { const r = anchor.getBoundingClientRect(); x = r.right - w; y = r.bottom + 4; if (y + h > bottom) y = r.top - h - 4; }
+  else { x = (at?.x ?? innerWidth / 2) - 8; y = (at?.y ?? innerHeight / 2) + 8; if (y + h > bottom) y = (at?.y ?? innerHeight / 2) - h - 8; }
+  // the start edge wins when it doesn't fit: a too-tall menu starts under the status bar and scrolls
+  box.style.left = `${Math.max(left, Math.min(x, right - w))}px`; box.style.top = `${Math.max(top, Math.min(y, bottom - h))}px`;
   Object.assign(MENU, { el: box, veil, anchor, opener: anchor || document.activeElement });
   anchor?.setAttribute("aria-expanded", "true");
   const focusable = () => $$('[role^="menuitem"]', box);

@@ -309,6 +309,19 @@ async function main() {
   check("placed a signature", placed.after === placed.before + 1, `${placed.asset}, ${placed.before} -> ${placed.after}`);
   await sleep(800);
   shot("02-editor-signed");
+
+  // ---- the ⋮ menu stays clear of the status bar and the navigation bar (the WebView is edge to edge) ----
+  await c.eval(() => { document.querySelector("#btn-more").click(); return true; });
+  await sleep(400);
+  const menu = await c.eval(() => {
+    const inset = (k) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;${k}:0;width:1px;height:env(safe-area-inset-${k},0px)`; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; };
+    const m = document.querySelector(".menu"); if (!m) return null;
+    const r = m.getBoundingClientRect(), first = m.querySelector('[role^="menuitem"]').getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, firstTop: first.top, H: innerHeight, sat: inset("top"), sab: inset("bottom"), scrolls: m.scrollHeight > m.clientHeight };
+  });
+  shot("02b-more-menu");
+  await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; });
+  check("⋮ menu: inside the safe area (below the status bar, above the navigation bar)", menu && menu.top >= menu.sat - 0.5 && menu.firstTop >= menu.sat && menu.bottom <= menu.H - menu.sab + 0.5, JSON.stringify(menu));
   const saved = await c.eval(async () => {
     window.__pdfeLastExport = null;
     await window.__pdfe.performSave("android_signed.pdf", "~/Downloads", false);
