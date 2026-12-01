@@ -175,6 +175,17 @@ async function main() {
   // reload with the network log on: every request must stay on https://localhost (or data:/blob:)
   const requests = [];
   c.on((m) => { if (m.method === "Network.requestWillBeSent") requests.push(m.params.request.url); });
+  // console errors, by phase: a store or seal file that isn't there yet (forms.json, seal/chain.pem) is an answer,
+  // not an error; a real failure is logged as text (logcat shows "[object Object]" for an object)
+  const consoleErrors = [];
+  let phase = "boot";
+  const argText = (a) => (a.type === "string" ? a.value : a.description || (a.preview ? `{${a.preview.properties.map((p) => `${p.name}=${p.value}`).join(", ")}}` : a.type));
+  const watchConsole = (cdp) => cdp.on((m) => {
+    if (m.method !== "Runtime.consoleAPICalled" || m.params.type !== "error") return;
+    consoleErrors.push({ phase, text: m.params.args.map(argText).join(" "), objects: m.params.args.some((a) => a.type === "object" && a.subtype !== "error") });
+  });
+  watchConsole(c);
+  const errorsIn = (p) => consoleErrors.filter((e) => e.phase === p);
   await c.send("Network.enable");
   await c.send("Page.enable");
   await c.send("Page.reload", { ignoreCache: true });
@@ -183,6 +194,8 @@ async function main() {
   check("page boots: __pdfe present, disk storage enabled", up);
   await sleep(1500);
   shot("01-home");
+  check("boot: no console errors (no seal identity or forms.json yet is not an error)", !errorsIn("boot").length, errorsIn("boot"));
+  phase = "run";
 
   const env = await c.eval(async () => {
     const d = await window.claude.use("desktop");
@@ -198,6 +211,7 @@ async function main() {
   console.log(`     WebView: ${/Chrome\/[\d.]+/.exec(env.ua)?.[0]}`);
 
   // ---- desktop.ocrPage: PaddleOCR through SealworksOcrPlugin (libsw_ocr_jni.so, models copied out of the APK) ----
+  phase = "ocr";
   const ocr = await c.eval(async () => {
     const d = await window.claude.use("desktop");
     if (typeof d.ocrPage !== "function") return { missing: true };
@@ -216,9 +230,13 @@ async function main() {
   });
   check("desktop.ocrPage reads a drawn phone number (PaddleOCR on the device)", !ocr.missing && !ocr.error && ocr.engine === "paddle" && ocr.text.includes("010-1234-5678") && ocr.boxes === ocr.chars, ocr.error || (ocr.missing ? "no ocrPage" : `${ocr.ms} ms first (models copied, engine made), ${ocr.again} ms again: ${JSON.stringify(ocr.text)}`));
   check("desktop.ocrPage: a non-image is rejected as failed", ocr.bad === "failed", String(ocr.bad));
+  check("a real bridge failure (the non-image) is still logged as an error, as text", errorsIn("ocr").some((e) => /SealworksOcr\.\w+.*\bfailed\b/.test(e.text)) && !errorsIn("ocr").some((e) => e.objects), errorsIn("ocr"));
   // a real scan through PaddleOCR on the device: a two-page PDF of pictures, searched with find's OCR path
+  phase = "open";
   const scan = await c.eval(REAL_SCAN);
   check("a scanned PDF: both numbers found on both pages, covered (find's OCR path, PaddleOCR)", REAL_SCAN_OK(scan), JSON.stringify(scan));
+  check("opening a document: no console errors (no forms.json yet is not an error)", !errorsIn("open").length, errorsIn("open"));
+  phase = "run";
   console.log(`     scan: ${scan.firstMs} ms first page, ${scan.secondMs} ms next page (render included); cover min ${scan.coverMin.toFixed(3)}`);
   if (!startEmulator) check("a scanned page reads in at most 1.5 s on the phone, render included", scan.secondMs <= 1500, `${scan.secondMs} ms`);
 
@@ -229,6 +247,7 @@ async function main() {
   sh(`run-as ${PKG} sh -c "printf X | dd of=no_backup/ocr-models/rec.yml bs=1 seek=100 conv=notrunc 2>/dev/null"`);
   sh(`am start -W -n ${ACT}`);
   ({ c } = await attach());
+  watchConsole(c);
   await c.waitFor(() => window.__pdfe && window.__pdfe.S.fs && window.__pdfe.Store.disk, 60_000);
   const healed = await c.eval(async () => {
     const d = await window.claude.use("desktop");
@@ -242,6 +261,7 @@ async function main() {
   check("a model file that went bad is copied again and the read works", !healed.error && healed.text.includes("010-1234-5678"), JSON.stringify(healed));
 
   // ---- the fs API and its path rules ----
+  phase = "fs";
   const fsr = await c.eval(async () => {
     const d = await window.claude.use("desktop");
     const err = async (p) => { try { await p; return "resolved"; } catch (e) { return String(e.message).split(":")[0]; } };
@@ -273,6 +293,8 @@ async function main() {
   check("fs: 7 MB write/read round trip (chunked), utf8/base64, rename, copy, readdir, stat", fsr.big && fsr.txt === '{"k":"값"}' && fsr.b64 > 0 && fsr.list === "b.json,c.json,x/" && fsr.size === 7 * 1024 * 1024 + 5 && fsr.isFile && fsr.mtime && fsr.removed, JSON.stringify({ list: fsr.list, size: fsr.size }));
   check("fs: ENOENT for missing store files; exists() false outside", fsr.missing === "ENOENT" && fsr.statMissing === "ENOENT" && fsr.noParent === "ENOENT" && fsr.exists.join() === "true,false,false");
   check("fs: EPERM outside the store, for the seal folder and unknown documents; EINVAL for ..", fsr.outside === "EPERM" && fsr.outsideWrite === "EPERM" && fsr.root === "EPERM" && fsr.sealDir === "EPERM" && fsr.unknownDoc === "EPERM" && fsr.traversal === "EINVAL", JSON.stringify(fsr));
+  check("fs: refused calls are logged as text naming the call and the code, not [object Object]", errorsIn("fs").some((e) => /^SealworksFiles\.\w+.*EPERM: /.test(e.text)) && !errorsIn("fs").some((e) => e.objects), errorsIn("fs").slice(0, 4));
+  phase = "run";
 
   // ---- licenses: About › Third-party licenses opens the texts bundled in the APK ----
   const lic = await c.eval(async () => {

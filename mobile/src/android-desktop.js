@@ -51,6 +51,24 @@ function normalize(e) {
 }
 const call = async (p) => { try { return await p; } catch (e) { throw normalize(e); } };
 
+// Capacitor's bridge log (debug builds, loggingBehavior "debug") prints every rejected plugin call with
+// console.error(errorObject): logcat shows "[object Object]", and a probe for a file that isn't there yet (fs.exists
+// on forms.json, the seal's optional chain.pem or identity.json) reads as a failure. Log a rejection as text naming
+// the call; those "not there yet" answers go to console.debug. Every other rejection stays a console.error, and the
+// caller still gets it.
+const EXPECTED_ENOENT = new Set(["SealworksFiles.stat", "SealworksSeal.readFile"]);
+if (Capacitor.isLoggingEnabled && typeof Capacitor.logFromNative === "function") {
+  const bridgeLog = Capacitor.logFromNative;
+  Capacitor.logFromNative = (result) => {
+    if (result?.success !== false) return bridgeLog(result);
+    const what = `${result.pluginId}.${result.methodName}`, err = result.error || {};
+    let text = String(err.message || err.code || "failed");
+    if (err.code && !text.startsWith(`${err.code}:`) && !text.startsWith(err.code)) text = `${err.code}: ${text}`;
+    if (err.code === "ENOENT" && EXPECTED_ENOENT.has(what)) console.debug(`${what}: ${text}`);
+    else console.error(`${what} failed: ${text}`);
+  };
+}
+
 /* ---------------- bytes ---------------- */
 const tag = (v) => Object.prototype.toString.call(v);
 function b64encode(u8) {
