@@ -52,7 +52,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const adb = (...a) => execFileSync(ADB, ["-s", SERIAL, ...a], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
 const adbBuf = (...a) => execFileSync(ADB, ["-s", SERIAL, ...a], { maxBuffer: 64 * 1024 * 1024 });
 const sh = (cmd) => adb("shell", cmd);
-const shot = (name) => { fs.writeFileSync(path.join(OUT, `${name}.png`), adbBuf("exec-out", "screencap", "-p")); console.log(`     screenshot test/out/${name}.png`); };
+// a foldable has two displays, and screencap without -d writes a warning before the PNG: capture the first one
+// SurfaceFlinger lists (the main screen; the emulator's only one), as test/device-touch.mjs does
+let DISPLAY = null;
+const shot = (name) => {
+  if (DISPLAY === null) DISPLAY = (/Display (\d+)/.exec(sh("dumpsys SurfaceFlinger --display-id")) || [])[1] || "";
+  fs.writeFileSync(path.join(OUT, `${name}.png`), adbBuf("exec-out", "screencap", "-p", ...(DISPLAY ? ["-d", DISPLAY] : [])));
+  console.log(`     screenshot test/out/${name}.png`);
+};
 
 /* ---------------- CDP ---------------- */
 class Cdp {
