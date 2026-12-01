@@ -2807,11 +2807,16 @@ async function mapLimit(items, n, fn) {
 // toasts live in the top-most open modal dialog (the top layer), or the page when none is open
 const toastHost = () => { const box = $("#toasts"), host = $$("dialog[open]").pop() || document.body; if (box.parentNode !== host) host.append(box); return box; };
 for (const d of $$("dialog")) d.addEventListener("close", toastHost);
+// doc: true for a toast whose action works on the open document (Undo, Bring them over…): it goes when the document
+// does (back to the Library, another document opened), where its button would make no sense
+const docToasts = new Set();
+const closeDocToasts = () => { for (const close of [...docToasts]) close(); };
 function toast(msg, opts = {}) {
-  const { err = false, ms = err ? 6000 : 3400, actions = [] } = typeof opts === "boolean" ? { err: opts } : opts;
+  const { err = false, ms = err ? 6000 : 3400, actions = [], doc = false } = typeof opts === "boolean" ? { err: opts } : opts;
   const t = el("div", { class: "toast" + (err ? " err" : "") + (actions.length ? "" : " plain"), role: err ? "alert" : null }, el("span", { text: msg }));
   let timer = 0;
-  const close = () => { clearTimeout(timer); t.remove(); };
+  const close = () => { clearTimeout(timer); t.remove(); docToasts.delete(close); };
+  if (doc) docToasts.add(close);
   const arm = () => { clearTimeout(timer); timer = setTimeout(close, actions.length ? Math.max(ms, 6000) : ms); };
   for (const a of actions) t.append(el("button", { type: "button", text: a.label, onclick: () => { close(); a.fn(); } }));
   for (const ev of ["pointerenter", "focusin"]) t.addEventListener(ev, () => clearTimeout(timer));
@@ -3331,7 +3336,7 @@ function showHome() {
   if (S.view === "home") { renderHome(); return; }
   autosave.flush();
   if (S.doc?.isSample && S.doc.exampleId !== "freelance") makeSampleAssets().then(syncLibrary).catch(() => {}); // back to the first example's items
-  S.view = "home"; document.documentElement.dataset.view = "home"; closeMenu(false); closeSheet(false); syncSelBar();
+  S.view = "home"; document.documentElement.dataset.view = "home"; closeMenu(false); closeSheet(false); syncSelBar(); stopCoverDraw(); closeDocToasts();
   $("#home").hidden = false; $("#main").hidden = true; $("#tb-editor").hidden = true; $("#btn-back").hidden = true; $("#btn-export").hidden = true; $("#btn-verify-text").hidden = false;
   syncWindowTitle();
   applySide(); syncDocTitle(); renderHome(); syncStatus(); refreshFileChecks();
@@ -3831,6 +3836,7 @@ async function openPdfBytes(bytes, name, { sample = false, sampleLang = null, ex
   pagesEl.textContent = ""; thumbsEl.textContent = ""; overlayEls.clear();
   S.doc = { name, bytes, size: bytes.byteLength, pdf, isSample: sample, sampleLang, exampleId: sample ? exampleId || "freelance" : null, path };
   S.overlays = []; S.history = keep?.history || []; S.future = keep?.future || []; S.sel = null; S.cur = 0;
+  if (!keep) closeDocToasts(); // another document: the last one's Undo is gone with it
 
   const pageObjs = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
   S.pages = pageObjs.map((pg, i) => {
@@ -3877,7 +3883,7 @@ async function openPdfBytes(bytes, name, { sample = false, sampleLang = null, ex
     if (S.fs) checkRecordFiles(rec).then(() => { if (S.rec === rec) { syncDocBar(); syncDocTitle(); } });
     if (!quiet && S.overlays.length) toast(t("open.restored", { n: S.overlays.length }));
     if (earlier?.overlays?.length && !S.overlays.length) {
-      toast(t("open.earlier", { name: earlier.name, n: earlier.overlays.length }), { ms: 10000, actions: [{ label: t("open.bringOver"), fn: () => {
+      toast(t("open.earlier", { name: earlier.name, n: earlier.overlays.length }), { ms: 10000, doc: true, actions: [{ label: t("open.bringOver"), fn: () => {
         const items = earlier.overlays.filter((o) => S.assets.has(o.assetId) && o.page < S.pages.length).map((o) => ({ ...o, id: uid(), fx: { ...o.fx } }));
         act(() => { S.overlays.push(...items); });
       } }] });
@@ -4888,7 +4894,7 @@ async function openSaveDialog(opts = {}) {
   if (!S.doc || S.view !== "editor") return;
   // check, name (1.4 before you send): open with the check list unfolded (the menu's "Before you send…"), a file name to start from
   const { range = null, textFree = false, check = false, name = null } = opts instanceof Event ? {} : opts || {};
-  if (!S.overlays.length && !pagesEdited() && range == null && !textFree && !check) { toast(t("save.nothing"), { actions: [{ label: t("save.nothing.tf"), fn: () => openSaveDialog({ textFree: true }) }] }); return; }
+  if (!S.overlays.length && !pagesEdited() && range == null && !textFree && !check) { toast(t("save.nothing"), { doc: true, actions: [{ label: t("save.nothing.tf"), fn: () => openSaveDialog({ textFree: true }) }] }); return; }
   stopCoverDraw();
   const some = range != null ? parseRange(range, S.pages.length) : null;
   // a copy of some pages, or a text-free copy, is named apart from the document's own saved file
@@ -6108,7 +6114,7 @@ async function applyPagePlan(plan, { ext = null, focus = null, done = null, toas
     }
     const history = [...S.history, before].slice(-150);
     if (!(await reloadDoc(bytes, items, { history, future: [], focus, gans: [...gans.values()] }))) return null;
-    if (done) { announce(done); if (toastDone) toast(done, onUndo ? { ms: 8000, actions: [{ label: t("undo"), fn: () => { if (S.history[S.history.length - 1] === before) undo(); } }] } : {}); }
+    if (done) { announce(done); if (toastDone) toast(done, onUndo ? { ms: 8000, doc: true, actions: [{ label: t("undo"), fn: () => { if (S.history[S.history.length - 1] === before) undo(); } }] } : {}); }
     return { dropped };
   } catch (e) {
     console.warn("pages", e); toast(t("pages.fail"), true); return null;
@@ -8435,7 +8441,7 @@ function exampleSaveDefaults() {
 }
 // a pointer to try next, gone when another example opens
 let exHint = null;
-const exampleHint = (key, label, fn) => { exHint = toast(t(key), { ms: 12000, actions: [{ label: t(label), fn }] }); };
+const exampleHint = (key, label, fn) => { exHint = toast(t(key), { ms: 12000, doc: true, actions: [{ label: t(label), fn }] }); };
 EXAMPLES.aiguard.after = () => scheduleHiddenScan(S.doc?.bytes); // what opening any received PDF does (examples skip it)
 EXAMPLES.certificates.after = () => exampleHint("ex.certificates.toast", "form.many", () => openMany());
 EXAMPLES.noai.after = () => exampleHint("ex.noai.toast", "export.btn", () => openSaveDialog());
@@ -9080,7 +9086,7 @@ function tplPlace(a, o, p, at) {
 }
 function tplPlaced(a) {
   if (!a?.tpl || S.pages.length < 2 || !(isWm(a) || tplUses(a, "page"))) return;
-  toast(t(isWm(a) ? "st.allPages.wm" : "st.allPages.ask"), { ms: 9000, actions: [{ label: t("st.allPages.go"), fn: applyToAllPages }] });
+  toast(t(isWm(a) ? "st.allPages.wm" : "st.allPages.ask"), { ms: 9000, doc: true, actions: [{ label: t("st.allPages.go"), fn: applyToAllPages }] });
 }
 function setField(name, v) {
   S.fields = { ...S.fields, [name]: v };
@@ -9357,7 +9363,7 @@ function applyForm(form, { replace = false, quiet = false } = {}) {
   if (!S.doc || S.view !== "editor") return 0;
   const { items, missing } = mapItems(form, S.pages);
   act(() => { if (replace) S.overlays = []; S.overlays.push(...items); S.sel = null; });
-  if (!quiet) toast(t("form.applied", { name: form.name, n: items.length }) + (missing ? " " + t("form.missing", { n: missing }) : ""), { ms: 7000, actions: [{ label: t("undo"), fn: undo }] });
+  if (!quiet) toast(t("form.applied", { name: form.name, n: items.length }) + (missing ? " " + t("form.missing", { n: missing }) : ""), { ms: 7000, doc: true, actions: [{ label: t("undo"), fn: undo }] });
   return items.length;
 }
 // opening a PDF: offer a form whose fingerprint matches (only for a document with nothing placed yet)
@@ -9372,7 +9378,7 @@ async function scheduleFormMatch({ sample = false } = {}) {
     const f = list.find((x) => printMatches(x, fp) && x.docId !== S.rec?.id);
     if (!f || FORMS.offered.has(`${f.id}|${S.rec?.id}`)) return;
     FORMS.offered.add(`${f.id}|${S.rec?.id}`);
-    toast(t("form.match", { name: f.name }), { ms: 12000, actions: [{ label: t("form.match.go"), fn: () => { if (S.doc === doc) applyForm(f); } }] });
+    toast(t("form.match", { name: f.name }), { ms: 12000, doc: true, actions: [{ label: t("form.match.go"), fn: () => { if (S.doc === doc) applyForm(f); } }] });
   } catch (e) { console.warn("form match", e); }
 }
 
@@ -11034,7 +11040,7 @@ function peekMatch(m) {
   syncFindMarks();
   const p = S.pages[m.page];
   if (p) stage.scrollTo({ top: p.el.offsetTop + (m.box.y + m.box.h / 2) * S.zoom - stage.clientHeight / 2, left: Math.max(0, p.el.offsetLeft + (m.box.x + m.box.w / 2) * S.zoom - stage.clientWidth / 2), behavior: "auto" });
-  toast(t("find.peek"), { ms: 30000, actions: [{ label: t("find.backToList"), fn: () => backToList(m.id) }] });
+  toast(t("find.peek"), { ms: 30000, doc: true, actions: [{ label: t("find.backToList"), fn: () => backToList(m.id) }] });
 }
 function backToList(id = null) {
   if (FIND.step !== "review" || FIND.doc !== docKey()) { openFind(); return; }
@@ -11046,7 +11052,7 @@ function drawByHand(page) {
   FIND.peek = true; findDlg.close();
   goToPage(page);
   setTimeout(() => startCover(isTouch() ? null : { detail: 1 }), 250);
-  if (FIND.res?.matches.length) toast(t("find.peek"), { ms: 30000, actions: [{ label: t("find.backToList"), fn: () => backToList() }] });
+  if (FIND.res?.matches.length) toast(t("find.peek"), { ms: 30000, doc: true, actions: [{ label: t("find.backToList"), fn: () => backToList() }] });
 }
 function applyFind() {
   const R = FIND.res; if (!R) return;
@@ -11062,7 +11068,7 @@ function applyFind() {
   FIND.kept = [...FIND.kept.filter((k) => !gone.has(key(k))), ...skipped.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm }))];
   FIND.peek = false; FIND.step = "setup"; FIND.res = null; FIND.focusId = null; findDlg.close(); syncFindMarks(); syncKitBar();
   announce(t("find.placed", { n: chosen.length }));
-  toast(t("find.placed", { n: chosen.length }), { ms: 10000, actions: [{ label: t("undo"), fn: undo }] });
+  toast(t("find.placed", { n: chosen.length }), { ms: 10000, doc: true, actions: [{ label: t("undo"), fn: undo }] });
 }
 // the proposed boxes on the pages while the list is open (or set aside to look)
 const findMarks = new Map();
@@ -11248,7 +11254,7 @@ function leaveToLook(page, box = null) {
   if (box && box.id && getOv(box.id)) select(box.id);
   const y = box ? p.el.offsetTop + (box.y + box.h / 2) * S.zoom - stage.clientHeight / 2 : p.el.offsetTop - 16;
   stage.scrollTo({ top: y, behavior: "auto" });
-  toast(t("pre.back.toast"), { ms: 30000, actions: [{ label: t("pre.back"), fn: () => openSaveDialog({ check: true, name: PRE.resume?.name || null }) }] });
+  toast(t("pre.back.toast"), { ms: 30000, doc: true, actions: [{ label: t("pre.back"), fn: () => openSaveDialog({ check: true, name: PRE.resume?.name || null }) }] });
 }
 // building: the file's own information (Info, and the source's XMP packet) left out when the person chose so
 function clearDocInfo(out) {
@@ -11398,7 +11404,7 @@ async function kitDress(picRects) {
   if (!res || ctl.signal.aborted || docKey() !== doc) return; // stopped, or another document is open now
   for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
   if (res.matches.some((m) => !m.covered)) openFindReview(res, FIND.opts);
-  else toast(t(show ? "kit.placed.rough" : res.noText.length ? "kit.placed.noText" : res.ocrRead?.length ? "kit.placed.read" : "kit.placed"), { ms: 12000, actions: [{ label: t("kit.save"), fn: kitSave }] });
+  else toast(t(show ? "kit.placed.rough" : res.noText.length ? "kit.placed.noText" : res.ocrRead?.length ? "kit.placed.read" : "kit.placed"), { ms: 12000, doc: true, actions: [{ label: t("kit.save"), fn: kitSave }] });
 }
 // one Library item for the pattern, reused (the same words with {받는 곳} / {recipient})
 async function kitPattern() {

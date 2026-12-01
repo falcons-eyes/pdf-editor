@@ -313,6 +313,13 @@ async function findAndCover(page, mode, home) {
   const stored = await page.evaluate(async () => { await new Promise((r) => setTimeout(r, 700)); return JSON.stringify(window.__pdfe.S.rec.overlays || []); });
   check("find: the Library record keeps the boxes but no matched text", /"found":"rrn"/.test(stored) && !/1234567|jordan|4111/.test(stored));
   shots.push(await shot(page, `${mode}-find-covered`));
+  // its Undo belongs to this document: leaving for the Library takes the toast away
+  const placedToast = await toastText(page);
+  check("find: the toast offers Undo", /Placed 8 cover boxes/.test(placedToast) && await page.locator(".toast button", { hasText: "Undo" }).count() === 1, placedToast);
+  if (android) await page.evaluate(() => window.__pdfe.handleBack()); else await page.click("#btn-back");
+  await page.waitForFunction(() => window.__pdfe.S.view === "home");
+  check("find: back in the Library, the document's Undo toast is gone", !/cover boxes/.test(await toastText(page)) && await page.locator(".toast button", { hasText: "Undo" }).count() === 0, await toastText(page));
+  await page.evaluate(() => window.__pdfe.showEditor());
   // running it again: what's under a box is marked covered
   await openFindDlg(page, android);
   await page.click("#find-go");

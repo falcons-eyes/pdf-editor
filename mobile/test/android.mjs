@@ -453,8 +453,19 @@ async function main() {
   const afterBack = await openDialogs();
   check("back: closes the open dialog", before.length > 0 && afterBack.length === before.length - 1, `${before.join(",")} -> ${afterBack.join(",") || "none"}`);
   for (let i = 0; i < 4 && (await openDialogs()).length; i++) { sh("input keyevent KEYCODE_BACK"); await sleep(500); }
+  // an undo toast for this document (a page removed) must not follow it to the library
+  const undoToast = await c.eval(async () => {
+    const { S, deletePage } = window.__pdfe;
+    if (S.pages.length < 2) return null;
+    await deletePage(S.pages.length - 1);
+    return [...document.querySelectorAll(".toast")].filter((x) => x.querySelector("button")).pop()?.querySelector("span")?.textContent || null;
+  });
   sh("input keyevent KEYCODE_BACK");
   check("back: leaves the editor for the library", await c.waitFor(() => window.__pdfe.S.view === "home", 5000));
+  await sleep(400);
+  shot("03b-library-after-back");
+  const toastsLeft = await c.eval(() => [...document.querySelectorAll(".toast span")].map((s) => s.textContent));
+  check("back: the document's undo toast is gone from the library", !!undoToast && !toastsLeft.includes(undoToast), { undoToast, toastsLeft });
   const viaHook = await c.eval(async () => {
     const d = await window.claude.use("desktop");
     window.__backSeen = 0;
