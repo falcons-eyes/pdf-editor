@@ -34,6 +34,21 @@ fn huge_photo_is_read_scaled_and_mapped_back() {
     assert!(sw_ocr::vision::MAX_SIDE <= 4096);
 }
 
+/// A page turned a quarter either way: Vision reads the text in the turned image too, its lines running down (or
+/// up) the page; the page text still comes out line by line, top to bottom.
+#[test]
+fn sideways_page_reads_in_order() {
+    use sw_ocr::pipeline::{PageResult, Pipeline, PipelineOptions};
+    let (img, _) = page(1400, 900, 36.0);
+    let e = VisionEngine::new().unwrap();
+    for img in [imageproc::geometric_transformations::rotate90(&img), imageproc::geometric_transformations::rotate270(&img)] {
+        let p = Pipeline::new(&e, PipelineOptions::default());
+        let PageResult::Read { text, .. } = p.run_photo(&img, &|_, _| vec![]).unwrap() else { panic!() };
+        let c = cer(&PAGE_LINES.join("\n"), &text.text);
+        assert!(c <= 0.05, "CER {c}: {}", text.text);
+    }
+}
+
 /// A fax-like scan, made the way the app sees one: an A4 page at 150 dpi with 9 pt text (22 px: the bundled font is lighter than a fax's), light grain and 0.08% dark
 /// specks, saved as JPEG (quality 70), then drawn at 300 dpi. Vision's accurate level reads nothing on it as it is (the grain does it).
 fn fax_like() -> image::RgbaImage {

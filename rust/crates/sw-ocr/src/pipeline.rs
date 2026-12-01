@@ -11,7 +11,7 @@
 use crate::field::{FieldRead, FieldRequest, FieldSpec};
 use crate::presets::{preset, DocKind};
 use crate::rectify::{find_document, rectify};
-use crate::{Error, OcrEngine, OcrPage, OcrRequest, Quad, Result};
+use crate::{Error, OcrEngine, OcrLine, OcrPage, OcrRequest, Quad, Result};
 use image::RgbaImage;
 use imageproc::geometric_transformations::{rotate180, rotate270, rotate90, Projection};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -249,6 +249,30 @@ fn filter3(src: &[u8], w: usize, h: usize, f: fn(u8, u8) -> u8) -> Vec<u8> {
     out
 }
 
+/// Quarter turns clockwise that make a read's lines run left to right: Vision reads text turned a quarter too, and
+/// its line quads start along the text (Paddle's always run left to right). 0 when the lines already do, or don't
+/// agree on a direction.
+fn text_turn(p: &OcrPage) -> u8 {
+    let good: Vec<&OcrLine> = p.lines.iter().filter(|l| l.conf >= 0.5).collect();
+    let lines = if good.is_empty() { p.lines.iter().collect() } else { good };
+    let (mut sx, mut sy, mut len) = (0.0f32, 0.0f32, 0.0f32);
+    for l in lines {
+        let (dx, dy) = (l.quad[1][0] - l.quad[0][0], l.quad[1][1] - l.quad[0][1]);
+        sx += dx;
+        sy += dy;
+        len += dx.hypot(dy);
+    }
+    if len == 0.0 || sx.hypot(sy) < 0.5 * len {
+        return 0;
+    }
+    match (sx.abs() >= sy.abs(), sx > 0.0, sy > 0.0) {
+        (true, true, _) => 0,
+        (true, false, _) => 2,
+        (false, _, true) => 3, // running down: a quarter turn anticlockwise
+        (false, _, false) => 1,
+    }
+}
+
 impl<'e> Pipeline<'e> {
     pub fn new(engine: &'e dyn OcrEngine, opts: PipelineOptions) -> Self {
         Pipeline { engine, opts }
@@ -415,8 +439,9 @@ impl<'e> Pipeline<'e> {
     /// Read `img`, turned upright when it looks sideways (few confident lines: the other three turns are tried
     /// and the one with the most confident lines kept). A page that is not blank and still reads no confident line
     /// is read once more cleaned up ([`clean_scan`]); that read is kept when it has confident lines,
-    /// and the cleaned image comes back with it (re-reads should look at what was read). The page text is worked
-    /// out in the upright frame and returned there, with the turn that maps it back.
+    /// and the cleaned image comes back with it (re-reads should look at what was read). Lines read running down or
+    /// up the image are turned with it, so the page text is always worked out in the upright frame (lines left to
+    /// right) and returned there, with the turn that maps it back.
     fn upright_text(&self, img: &RgbaImage) -> Result<(PageText, Turn, Option<RgbaImage>)> {
         let read = |im: &RgbaImage| self.engine.read(&OcrRequest { image: im, roi: None, words: &self.opts.words });
         let good = |p: &OcrPage| p.lines.iter().filter(|l| l.conf >= 0.5).count();
@@ -444,7 +469,19 @@ impl<'e> Pipeline<'e> {
                 }
             }
         }
-        let (page, turn) = best;
+        let (mut page, mut turn) = best;
+        let k = text_turn(&page);
+        if k != 0 {
+            // the read image's size, then the lines turned on with it
+            let (rw, rh) = if turn.n % 2 == 1 { (h, w) } else { (w, h) };
+            let more = Turn { n: k, w: rw, h: rh };
+            for l in &mut page.lines {
+                l.quad = l.quad.map(|p| more.fwd(p));
+                l.chars.iter_mut().for_each(|c| c.quad = c.quad.map(|p| more.fwd(p)));
+            }
+            (page.width, page.height) = if k % 2 == 1 { (page.height, page.width) } else { (page.width, page.height) };
+            turn = Turn { n: (turn.n + k) % 4, w, h };
+        }
         Ok((page.to_page_text(1.0), turn, cleaned))
     }
 

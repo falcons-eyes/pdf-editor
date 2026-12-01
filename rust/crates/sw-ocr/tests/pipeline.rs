@@ -394,3 +394,53 @@ fn clean_scan_drops_lone_specks_and_keeps_strokes() {
     }
     assert!(out.get_pixel(9, 20)[0] > 200 && out.get_pixel(13, 20)[0] > 200, "the stroke grew");
 }
+
+/// Reads like Vision on a page turned a quarter: it still reads the text, but its lines run down the image
+/// (`down`, the page turned clockwise; the first line is the rightmost) or up it (anticlockwise; the first line is
+/// the leftmost), each quad's first edge along the text.
+struct ReadsTurned {
+    down: bool,
+}
+const TURNED_LINES: [&str; 3] = ["first line", "second line", "third line"];
+impl OcrEngine for ReadsTurned {
+    fn read(&self, req: &OcrRequest) -> sw_ocr::Result<OcrPage> {
+        let (w, h) = req.image.dimensions();
+        let lines = TURNED_LINES
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                let (y0, y1) = (50.0, 50.0 + 20.0 * t.len() as f32);
+                let quad = if self.down {
+                    let (x0, x1) = (w as f32 - 90.0 - 50.0 * i as f32, w as f32 - 60.0 - 50.0 * i as f32);
+                    [[x1, y0], [x1, y1], [x0, y1], [x0, y0]]
+                } else {
+                    let (x0, x1) = (60.0 + 50.0 * i as f32, 90.0 + 50.0 * i as f32);
+                    [[x0, y1], [x0, y0], [x1, y0], [x1, y1]]
+                };
+                sw_ocr::OcrLine { text: t.to_string(), quad, conf: 1.0, chars: vec![], alternatives: vec![] }
+            })
+            .collect();
+        Ok(OcrPage { width: w, height: h, lines, engine: "stub" })
+    }
+    fn read_field(&self, _: &FieldRequest) -> sw_ocr::Result<FieldRead> {
+        Ok(FieldRead::default())
+    }
+    fn name(&self) -> &'static str {
+        "stub"
+    }
+}
+
+#[test]
+fn lines_read_running_down_or_up_come_out_in_order() {
+    for down in [true, false] {
+        let e = ReadsTurned { down };
+        let p = Pipeline::new(&e, PipelineOptions::default());
+        let PageResult::Read { text, .. } = p.run_photo(&white(800, 600), &|_, _| vec![]).unwrap() else { panic!() };
+        assert_eq!(text.text, TURNED_LINES.join("\n"), "down {down}");
+        // boxes still in the photo's pixels: the first char sits at the start of the first line
+        let first = text.boxes[0].unwrap().quad;
+        let want = if down { [740.0, 50.0] } else { [60.0, 250.0] };
+        let c = [first.iter().map(|p| p[0]).sum::<f32>() / 4.0, first.iter().map(|p| p[1]).sum::<f32>() / 4.0];
+        assert!((c[0] - want[0]).abs() < 20.0 && (c[1] - want[1]).abs() < 20.0, "down {down}: first char at {c:?} {first:?}");
+    }
+}
