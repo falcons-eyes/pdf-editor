@@ -173,6 +173,82 @@ fn fit(img: &RgbaImage, max: u32) -> (std::borrow::Cow<'_, RgbaImage>, f32) {
     (std::borrow::Cow::Owned(small), k)
 }
 
+/// `img` as black ink on white paper, without its specks and grain: grey, a 3×3 maximum filter (the paper grows over
+/// lone specks up to 2 px across, the grain and the edges of strokes), a 3×3 minimum filter (strokes 3 px and wider
+/// grow back to their width), then a threshold between paper and ink (Otsu's). On a fax or a noisy scan, grain and
+/// specks can make Vision's accurate level read nothing at all; this image it reads.
+pub fn clean_scan(img: &RgbaImage) -> RgbaImage {
+    let (w, h) = img.dimensions();
+    let grey: Vec<u8> = img.pixels().map(|p| ((p[0] as u32 * 77 + p[1] as u32 * 150 + p[2] as u32 * 29) >> 8) as u8).collect();
+    let open = filter3(&filter3(&grey, w as usize, h as usize, std::cmp::max), w as usize, h as usize, std::cmp::min);
+    let t = otsu(&open);
+    let mut out = RgbaImage::new(w, h);
+    for (p, v) in out.pixels_mut().zip(open) {
+        let v = if v > t { 255 } else { 0 };
+        *p = image::Rgba([v, v, v, 255]);
+    }
+    out
+}
+
+/// The grey level that best splits `px` into two classes (Otsu: the largest between-class variance); 0 for an
+/// image of one level, so it all reads as paper.
+fn otsu(px: &[u8]) -> u8 {
+    let mut hist = [0f64; 256];
+    for &v in px {
+        hist[v as usize] += 1.0;
+    }
+    let n = px.len() as f64;
+    let total: f64 = hist.iter().enumerate().map(|(i, c)| i as f64 * c).sum();
+    let (mut wb, mut sb, mut best, mut t) = (0f64, 0f64, 0f64, 0u8);
+    for (i, &c) in hist.iter().enumerate() {
+        wb += c;
+        if wb == 0.0 {
+            continue;
+        }
+        let wf = n - wb;
+        if wf == 0.0 {
+            break;
+        }
+        sb += i as f64 * c;
+        let between = wb * wf * (sb / wb - (total - sb) / wf).powi(2);
+        if between > best {
+            best = between;
+            t = i as u8;
+        }
+    }
+    t
+}
+
+/// `f` over each pixel's 3×3 neighbourhood (rows, then columns), clipped at the edges.
+fn filter3(src: &[u8], w: usize, h: usize, f: fn(u8, u8) -> u8) -> Vec<u8> {
+    let mut rows = vec![0u8; w * h];
+    for (r, out) in src.chunks_exact(w).zip(rows.chunks_exact_mut(w)) {
+        for x in 0..w {
+            let mut v = r[x];
+            if x > 0 {
+                v = f(v, r[x - 1]);
+            }
+            if x + 1 < w {
+                v = f(v, r[x + 1]);
+            }
+            out[x] = v;
+        }
+    }
+    let mut out = rows.clone();
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x;
+            if y > 0 {
+                out[i] = f(out[i], rows[i - w]);
+            }
+            if y + 1 < h {
+                out[i] = f(out[i], rows[i + w]);
+            }
+        }
+    }
+    out
+}
+
 impl<'e> Pipeline<'e> {
     pub fn new(engine: &'e dyn OcrEngine, opts: PipelineOptions) -> Self {
         Pipeline { engine, opts }
@@ -208,7 +284,7 @@ impl<'e> Pipeline<'e> {
             }
             let scale = self.opts.render_long_side as f32 / size.0.max(size.1).max(1.0);
             let render = doc.render(i, scale).map_err(|e| Error::Image(e.to_string()))?;
-            let (mut text, turn) = match self.upright_text(&render) {
+            let (mut text, turn, _) = match self.upright_text(&render) {
                 Ok(r) => r,
                 Err(e) => {
                     out.push(PageResult::Failed(e));
@@ -256,7 +332,7 @@ impl<'e> Pipeline<'e> {
                 continue;
             };
             match self.upright_text(&small) {
-                Ok((mut text, _)) => {
+                Ok((mut text, _, _)) => {
                     map_text(&mut text, &|p| {
                         let (x, y) = to_view * (p[0], p[1]);
                         [x, y]
@@ -302,11 +378,12 @@ impl<'e> Pipeline<'e> {
             }
             None => q,
         };
-        let (mut text, turn) = match self.upright_text(&base) {
+        let (mut text, turn, cleaned) = match self.upright_text(&base) {
             Ok(r) => r,
             Err(e) => return Ok(PageResult::Failed(e)),
         };
-        let upright = turn.image(&base);
+        // fields are read again on the image the page text came from
+        let upright = turn.image(cleaned.as_ref().unwrap_or(&base));
         // page text: upright → base → source
         map_text(&mut text, &|q| to_src_pt(turn.back(q)));
         let cands = candidates(0, &text);
@@ -336,9 +413,11 @@ impl<'e> Pipeline<'e> {
     }
 
     /// Read `img`, turned upright when it looks sideways (few confident lines: the other three turns are tried
-    /// and the one with the most confident lines kept). The page text is worked out in the upright frame and
-    /// returned there, with the turn that maps it back.
-    fn upright_text(&self, img: &RgbaImage) -> Result<(PageText, Turn)> {
+    /// and the one with the most confident lines kept). A page that is not blank and still reads no confident line
+    /// is read once more cleaned up ([`clean_scan`]); that read is kept when it has confident lines,
+    /// and the cleaned image comes back with it (re-reads should look at what was read). The page text is worked
+    /// out in the upright frame and returned there, with the turn that maps it back.
+    fn upright_text(&self, img: &RgbaImage) -> Result<(PageText, Turn, Option<RgbaImage>)> {
         let read = |im: &RgbaImage| self.engine.read(&OcrRequest { image: im, roi: None, words: &self.opts.words });
         let good = |p: &OcrPage| p.lines.iter().filter(|l| l.conf >= 0.5).count();
         let (w, h) = (img.width() as f32, img.height() as f32);
@@ -353,9 +432,20 @@ impl<'e> Pipeline<'e> {
                 }
             }
         }
+        let mut cleaned = None;
+        if good(&best.0) == 0 && !is_blank(img) {
+            let clean = clean_scan(img);
+            // specks on an empty page: nothing left to read
+            if !is_blank(&clean) {
+                let p = read(&clean)?;
+                if good(&p) > 0 {
+                    best = (p, Turn { n: 0, w, h });
+                    cleaned = Some(clean);
+                }
+            }
+        }
         let (page, turn) = best;
-        let text = page.to_page_text(1.0);
-        Ok((text, turn))
+        Ok((page.to_page_text(1.0), turn, cleaned))
     }
 
     /// Re-read a PDF candidate from an embedded photo when the region is inside one, else from a render of the

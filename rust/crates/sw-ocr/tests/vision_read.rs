@@ -33,3 +33,51 @@ fn huge_photo_is_read_scaled_and_mapped_back() {
     }
     assert!(sw_ocr::vision::MAX_SIDE <= 4096);
 }
+
+/// A fax-like scan, made the way the app sees one: an A4 page at 150 dpi with 9 pt text (22 px: the bundled font is lighter than a fax's), light grain and 0.08% dark
+/// specks, saved as JPEG (quality 70), then drawn at 300 dpi. Vision's accurate level reads nothing on it as it is (the grain does it).
+fn fax_like() -> image::RgbaImage {
+    const LINES: [&str; 4] = ["주민등록번호 900101-1234567", "휴대폰 010-1234-5678", "입금 계좌번호 110-123-456789", "메모 다음 주 화요일까지 회신 부탁드립니다."];
+    let f = font();
+    let (w, h) = (1240u32, 1754u32);
+    let mut img = white(w, h);
+    for (i, t) in LINES.iter().enumerate() {
+        draw(&mut img, &f, t, 22.0, 149.0, 300.0 + 48.0 * i as f32);
+    }
+    let mut seed: u64 = 7;
+    let mut rnd = move || {
+        seed = (seed * 1103515245 + 12345) & 0x7fff_ffff;
+        seed as f32 / 0x7fff_ffff as f32
+    };
+    for p in img.pixels_mut() {
+        let n = (rnd() - 0.5) * 20.0;
+        for c in 0..3 {
+            p[c] = (p[c] as f32 + n).clamp(0.0, 255.0) as u8;
+        }
+    }
+    for _ in 0..(w as f32 * h as f32 * 0.0008) as u32 {
+        let k = (rnd() * (w * h) as f32) as u32 % (w * h);
+        img.put_pixel(k % w, k / w, image::Rgba([40, 40, 40, 255]));
+    }
+    let rgb = image::DynamicImage::ImageRgba8(img).to_rgb8();
+    let mut jpg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 70).encode_image(&rgb).unwrap();
+    let back = image::load_from_memory(&jpg).unwrap().to_rgba8();
+    image::imageops::resize(&back, w * 2, h * 2, image::imageops::FilterType::Triangle)
+}
+
+#[test]
+fn fax_like_page_is_read() {
+    use sw_ocr::pipeline::{PageResult, Pipeline, PipelineOptions};
+    let img = fax_like();
+    let e = VisionEngine::new().unwrap();
+    let raw = sw_ocr::OcrEngine::read(&e, &req(&img, None)).unwrap();
+    eprintln!("as it is: {} lines", raw.lines.len());
+    let t = std::time::Instant::now();
+    let p = Pipeline::new(&e, PipelineOptions::default());
+    let PageResult::Read { text, .. } = p.run_photo(&img, &|_, t| sw_ocr::numbers::number_candidates(t)).unwrap() else { panic!() };
+    eprintln!("pipeline: {} ms", t.elapsed().as_millis());
+    for n in ["900101-1234567", "010-1234-5678", "110-123-456789"] {
+        assert!(text.text.contains(n), "{n} not read: {:?}", text.text);
+    }
+}

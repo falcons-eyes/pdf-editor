@@ -278,3 +278,119 @@ fn a_vote_stops_once_the_majority_is_settled() {
     assert_eq!(fields[0].1.text.as_deref(), Some("920315-2345678"));
     assert_eq!(e.reads.load(std::sync::atomic::Ordering::SeqCst), 3);
 }
+
+/// Reads like Vision on a fax-like scan: nothing at all while the image has lone dark specks (a dark pixel with no
+/// dark neighbour); otherwise a line over each band of ink rows (the first two read as numbers). Counts its reads.
+struct SpeckBlind {
+    reads: std::sync::atomic::AtomicUsize,
+}
+impl OcrEngine for SpeckBlind {
+    fn read(&self, req: &OcrRequest) -> sw_ocr::Result<OcrPage> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        let img = req.image;
+        let (w, h) = img.dimensions();
+        let dark = |x: i64, y: i64| x >= 0 && y >= 0 && x < w as i64 && y < h as i64 && img.get_pixel(x as u32, y as u32)[0] < 128;
+        let mut lone = false;
+        // bands of rows with ink: [x0, y0, x1, y1]
+        let mut bands: Vec<[i64; 4]> = vec![];
+        for y in 0..h as i64 {
+            let mut row: Option<(i64, i64)> = None;
+            for x in 0..w as i64 {
+                if dark(x, y) {
+                    lone |= !(-1..=1).any(|dy| (-1..=1).any(|dx| (dx, dy) != (0, 0) && dark(x + dx, y + dy)));
+                    row = Some(row.map_or((x, x + 1), |(a, _)| (a, x + 1)));
+                }
+            }
+            let Some((x0, x1)) = row else { continue };
+            match bands.last_mut() {
+                Some(b) if b[3] == y => *b = [b[0].min(x0), b[1], b[2].max(x1), y + 1],
+                _ => bands.push([x0, y, x1, y + 1]),
+            }
+        }
+        let texts = ["900101-1234567", "010-1234-5678"];
+        let lines = if lone {
+            vec![]
+        } else {
+            bands
+                .iter()
+                .enumerate()
+                .map(|(i, b)| {
+                    let [x0, y0, x1, y1] = b.map(|v| v as f32);
+                    let text = texts.get(i).copied().unwrap_or("text").to_string();
+                    sw_ocr::OcrLine { text, quad: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], conf: 1.0, chars: vec![], alternatives: vec![] }
+                })
+                .collect()
+        };
+        Ok(OcrPage { width: w, height: h, lines, engine: "stub" })
+    }
+    fn read_field(&self, _: &FieldRequest) -> sw_ocr::Result<FieldRead> {
+        Ok(FieldRead::default())
+    }
+    fn name(&self) -> &'static str {
+        "stub"
+    }
+}
+
+/// A white page with, optionally, two bars of ink (two lines of text) and lone dark specks every 7 px.
+fn specked(ink: bool, specks: bool) -> image::RgbaImage {
+    let mut img = white(600, 400);
+    if ink {
+        for y in (100..130).chain(160..190) {
+            for x in 100..400 {
+                img.put_pixel(x, y, image::Rgba([20, 20, 20, 255]));
+            }
+        }
+    }
+    if specks {
+        for y in (3..400).step_by(7) {
+            for x in (3..600).step_by(7) {
+                if !(97..=193).contains(&y) || !(97..=403).contains(&x) {
+                    img.put_pixel(x, y, image::Rgba([40, 40, 40, 255]));
+                }
+            }
+        }
+    }
+    img
+}
+
+#[test]
+fn a_page_that_reads_empty_is_read_again_cleaned_up() {
+    let read = |img: &image::RgbaImage| {
+        let e = SpeckBlind { reads: 0.into() };
+        let p = Pipeline::new(&e, PipelineOptions::default());
+        let PageResult::Read { text, .. } = p.run_photo(img, &|_, _| vec![]).unwrap() else { panic!() };
+        (text.text, e.reads.load(Ordering::SeqCst))
+    };
+    // a clean page: one read, as before
+    let both = "900101-1234567\n010-1234-5678".to_string();
+    assert_eq!(read(&specked(true, false)), (both.clone(), 1));
+    // specks: the read and its three turns give nothing, the page without specks is read once more
+    assert_eq!(read(&specked(true, true)), (both, 5));
+    // only specks: nothing is left once they are gone, so it is not read again
+    assert_eq!(read(&specked(false, true)), (String::new(), 4));
+}
+
+#[test]
+fn clean_scan_drops_lone_specks_and_keeps_strokes() {
+    let mut img = white(40, 40);
+    let ink = image::Rgba([0, 0, 0, 255]);
+    for (x, y) in [(5, 5), (20, 5), (21, 5), (20, 6), (21, 6)] {
+        img.put_pixel(x, y, ink); // a 1 px and a 2×2 speck
+    }
+    for y in 15..35 {
+        for x in 10..13 {
+            img.put_pixel(x, y, ink); // a 3 px stroke
+        }
+    }
+    let out = sw_ocr::pipeline::clean_scan(&img);
+    assert_eq!(out.dimensions(), (40, 40));
+    for (x, y) in [(5, 5), (20, 5), (21, 6)] {
+        assert!(out.get_pixel(x, y)[0] > 200, "speck at {x},{y} stays: {:?}", out.get_pixel(x, y));
+    }
+    for y in 15..35 {
+        for x in 10..13 {
+            assert!(out.get_pixel(x, y)[0] < 50, "stroke pixel {x},{y} lost: {:?}", out.get_pixel(x, y));
+        }
+    }
+    assert!(out.get_pixel(9, 20)[0] > 200 && out.get_pixel(13, 20)[0] > 200, "the stroke grew");
+}
