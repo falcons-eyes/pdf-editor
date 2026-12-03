@@ -46,9 +46,9 @@ build.appx = {
   backgroundColor: "transparent",
   showNameOnTiles: true,
   languages: ["en-US", "ko-KR"],
-  // only runFullTrust (electron-builder always adds it, and nothing else unless listed here):
-  // the app makes no network connections, so no internetClient
-  capabilities: [],
+  // runFullTrust (electron-builder always adds it) and internetClient: the opt-in trusted time
+  // (src/tsa.js) is the app's only network connection
+  capabilities: ["internetClient"],
   addAutoLaunchExtension: false,
   electronUpdaterAware: false,
   // Windows 10 1809 is the oldest Windows 10 still serviced in LTSC; tested on Windows 11 24H2 / Server 2025

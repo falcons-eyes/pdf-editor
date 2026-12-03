@@ -143,7 +143,7 @@ The result also shows who sealed it, when, and the certificate **fingerprint**.
 | **Tells you when files change** | If the original or the file you saved is moved, renamed or edited in Finder or File Explorer, Sealworks tells you. You can reconnect a moved original. |
 | **Undo** | ⌘Z / Ctrl+Z takes back a mistake. |
 | **English or Korean** | Switch any time. [See below](#language). |
-| **Stays on your computer** | Works offline, with no upload, no account and no usage tracking. |
+| **Stays on your computer** | Works offline, with no upload, no account and no usage tracking. The opt-in trusted time sends only the seal's hash. |
 
 ## Screenshots
 
@@ -211,7 +211,7 @@ xattr -dr com.apple.quarantine "/Applications/Sealworks.app"
 
 ## Privacy and your data
 
-- Your PDFs and images are processed **only on this computer**. Sealworks doesn't send them anywhere and doesn't use the network.
+- Your PDFs and images are processed **only on this computer**. Sealworks doesn't send them anywhere and doesn't use the network. With “Add a trusted time” turned on in the Sealer, sealing sends only the signature's hash (32 bytes) to DigiCert's time server. Your document and name are never sent.
 - Sealworks **never changes your original PDF**. It works on a copy in the Library and writes a new PDF only when you choose `Save as file`.
 - The Library (document copies, where you placed signatures, your signatures and stamps, saved forms, the seal log, People I trust, settings) is kept in this folder:
 

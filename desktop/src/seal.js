@@ -15,6 +15,7 @@ const fs = require("node:fs");
 const fsp = fs.promises;
 const path = require("node:path");
 const pdfsig = require("./pdfsig");
+const { TSA_URL } = require("./tsa");
 const pki = require("./pki");
 
 // `key` names the reason; seal.js turns it into a short localized message
@@ -22,7 +23,7 @@ const err = (code, message, key) => Object.assign(new Error(`${code}: ${message}
 const MAGIC_OS = Buffer.from("PDFEK1O\n"), MAGIC_FILE = Buffer.from("PDFEK1F\n");
 const DEFAULT_REASON = { ko: "Sealworks로 봉인함", en: "Sealed with Sealworks" };
 
-// Rejections are "CODE: message" with CODE one of EPASSWORD, ENOENT, EEXIST, EINVAL, EIO and a short
+// Rejections are "CODE: message" with CODE one of EPASSWORD, ENOENT, EEXIST, EINVAL, EIO, ETSA and a short
 // message in the last setLanguage() language (the page shows it inside its own sentence).
 const MSG = {
   password: ["EPASSWORD", "비밀번호가 맞지 않습니다", "wrong password"],
@@ -47,8 +48,9 @@ const MSG = {
   badText: ["EINVAL", "입력이 올바르지 않습니다", "invalid input"],
   key: ["EIO", "봉인 키를 열 수 없습니다", "the sealer key can't be unlocked"],
   io: ["EIO", "봉인 정보를 저장하거나 읽지 못했습니다", "the sealer identity couldn't be saved or read"],
+  tsa: ["ETSA", "시간 인증 서버에서 시각을 받지 못했습니다", "couldn't get a time from the time server"],
 };
-const CODES = new Set(["EPASSWORD", "ENOENT", "EEXIST", "EINVAL", "EIO"]);
+const CODES = new Set(["EPASSWORD", "ENOENT", "EEXIST", "EINVAL", "EIO", "ETSA"]);
 function localize(e, lang) {
   const m = MSG[e?.key] || (CODES.has(e?.code) ? null : MSG.io);
   if (!m) return e;
@@ -87,7 +89,9 @@ async function writeAtomic(file, data, mode = 0o600) {
 /**
  * @param {{ dir: string, safeStorage?: Electron.SafeStorage, useOs?: boolean, appVersion?: string }} o
  */
-function createSeal({ dir, safeStorage, useOs = true, appVersion = "", lang = () => "en" }) {
+// tsa: where opt-in signature timestamps come from (tests point it at a local fake TSA)
+function createSeal({ dir, safeStorage, useOs = true, appVersion = "", lang = () => "en", tsa = {} }) {
+  tsa = { url: TSA_URL, ...tsa };
   const file = (n) => path.join(dir, n);
   let cached = null; // { fingerprint, key }
 
@@ -248,6 +252,8 @@ function createSeal({ dir, safeStorage, useOs = true, appVersion = "", lang = ()
         reason: cleanText(o?.reason, "reason", 200) ?? DEFAULT_REASON[lang],
         location: cleanText(o?.location, "location", 200),
         appName: "Sealworks", appVersion,
+        // opt-in (o.timestamp): the only network use of the seal; only the signature's hash goes out
+        timestamp: o?.timestamp === true ? { ...tsa } : null,
       });
       return exact(out);
     },

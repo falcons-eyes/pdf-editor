@@ -576,6 +576,8 @@ html:not(.has-seal) .seal-only { display: none !important; }
 .chip svg { width: 11px; height: 11px; }
 .seal-opt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
 .seal-opt .toggle { align-items: flex-start; font-size: 13px; }
+.tsa-opt .toggle { align-items: flex-start; font-size: 13px; }
+.v-rows .warn-text { color: var(--amber); }
 .seal-opt .toggle input { margin-top: 2px; }
 .seal-opt .toggle small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .seal-opt .who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--muted); min-width: 0; }
@@ -1913,6 +1915,12 @@ const STR = {
   "sealer.created": ["만든 날", "Created"], "sealer.expires": ["만료", "Expires"],
   "sealer.imported": ["가져온 인증서", "Imported certificate"],
   "sealer.fp": ["지문", "Fingerprint"],
+  "sealer.tsa": ["믿을 수 있는 시각 추가 (인터넷 사용)", "Add a trusted time (uses the internet)"],
+  "sealer.tsa.hint": ["봉인할 때 서명값의 해시(32바이트)만 DigiCert 시간 인증 서버로 보냅니다. 문서와 이름은 보내지 않습니다. 끄면 이 앱은 인터넷을 쓰지 않습니다.", "When sealing, only the signature's hash (32 bytes) goes to DigiCert's time server. The document and your name are never sent. With this off, the app doesn't use the internet."],
+  "verify.tsa": ["시각 인증", "Trusted time"],
+  "verify.tsa.ok": ["{time} ({by} 보증)", "{time} (vouched for by {by})"],
+  "verify.tsa.untrusted": ["{time} ({by}, 이 기기가 모르는 기관)", "{time} ({by}, an authority this device doesn't know)"],
+  "verify.tsa.bad": ["시각 인증이 손상되어 확인할 수 없습니다. 봉인 자체는 위 결과와 같습니다.", "The trusted time is damaged and can't be checked. The seal itself reads as shown above."],
   "sealer.fp.hint": ["받는 사람에게 이 지문을 알려 주세요. ‘봉인 확인’에 나오는 지문과 같으면 내가 봉인한 파일입니다.", "Share this fingerprint with recipients. If it matches the one shown in “Verify seal”, the file was sealed by you."],
   "sealer.warn": ["봉인 정보는 이 컴퓨터에만 있습니다. 백업 없이 컴퓨터를 잃어버리거나 초기화하면 새로 만들어야 하고, 지문도 바뀝니다.", "Your sealer identity lives only on this computer. If you lose or reset it without a backup, you'll have to make a new one, with a new fingerprint."],
   "sealer.replace.warn": ["지금의 봉인 정보를 지우고 새로 만듭니다. 이미 보낸 파일의 봉인은 그대로 확인되지만, 새 봉인은 지문이 달라집니다. 먼저 백업해 두세요.", "This deletes the current sealer identity and makes a new one. Files you already sent still verify, but new seals will have a different fingerprint. Back up first."],
@@ -2883,7 +2891,7 @@ document.addEventListener("contextmenu", (e) => { if (document.documentElement.c
 /* ================================================================
    State
    ================================================================ */
-const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true };
+const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true, sealTimestamp: false };
 const S = {
   view: "home",
   doc: null,        // { name, bytes, size, pdf, isSample, path }
@@ -4961,8 +4969,7 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
     let bytes = await buildPdf({ pages, textFree, ai, clearInfo }), sealed = null;
     // seal the finished bytes; if that fails nothing is written
     if (seal) {
-      try { bytes = new Uint8Array(await S.seal.sign(bytes, { lang: LANG, reason: t("seal.reason") })); }
-      catch (e) { throw new Error(t("seal.signFail", { msg: errMsg(e) })); }
+      bytes = await sealBytes(bytes);
       sealed = { at: Date.now(), fingerprint: SEAL.id?.fingerprint || null, name: SEAL.id?.name || null };
     }
     window.__pdfeLastExport = bytes;
@@ -5028,6 +5035,17 @@ const revealPath = (p) => S.shell?.showItemInFolder(p).catch(() => toast(t("reve
 const SEAL = { id: undefined };           // sealer identity: undefined = not asked yet, null = none
 const shortFp = (fp) => { const g = String(fp || "").split(" "); return g.slice(0, 4).join(" ") + (g.length > 4 ? " …" : ""); };
 const errMsg = (e) => String(e?.message || e || "").replace(/^[A-Z][A-Z0-9_]*:\s*/, ""); // contract errors read "CODE: message"
+// the seal's options; the trusted time (PAdES B-T) only when the user turned it on and this build can
+// `batch`: one id for every file of one "make many" run, so main asks about a failed time server once per run
+const sealOpts = (batch) => ({ lang: LANG, reason: t("seal.reason"), ...(S.prefs.sealTimestamp && S.seal?.canTimestamp ? { timestamp: true, ...(batch ? { batch } : {}) } : {}) });
+// seals finished bytes; declining "seal without the time" reads as a cancelled save
+async function sealBytes(bytes, batch = null) {
+  try { return new Uint8Array(await S.seal.sign(bytes, sealOpts(batch))); }
+  catch (e) {
+    if (isCancel(e)) throw Object.assign(new Error(t("save.canceled")), { code: "declined" });
+    throw new Error(t("seal.signFail", { msg: errMsg(e) }));
+  }
+}
 const fmtDate = (ms) => (ms ? new Date(ms).toLocaleDateString(LOCALE(), { year: "numeric", month: "long", day: "numeric" }) : t("verify.unknown"));
 const fmtDateTime = (ms) => new Date(ms).toLocaleString(LOCALE(), { dateStyle: "long", timeStyle: "short" });
 async function loadSealIdentity() {
@@ -5101,6 +5119,13 @@ function sigCard(sg) {
   const rows = el("div", { class: "v-rows" },
     el("span", { text: t("verify.signedAt") }), el("span", { text: sg.signedAt ? fmtDateTime(sg.signedAt) : t("verify.unknown") }),
     el("span", { text: t("sealer.fp") }), fpLine(sg.fingerprint));
+  // PAdES B-T: the time a time server vouches for, apart from the sealer's own clock above
+  if (sg.timestamp) {
+    const ts = sg.timestamp;
+    rows.append(el("span", { text: t("verify.tsa") }), ts.ok
+      ? el("span", { class: ts.trusted ? null : "warn-text", text: t(ts.trusted ? "verify.tsa.ok" : "verify.tsa.untrusted", { time: fmtDateTime(ts.at), by: ts.by || t("verify.unknown") }) })
+      : el("span", { class: "warn-text", text: t("verify.tsa.bad") }));
+  }
   if (tr) rows.prepend(el("span", { text: t("trust.certName") }), el("span", { text: [sg.name || t("verify.unknown"), sg.org].filter(Boolean).join(" · ") }));
   if (sg.reason) rows.append(el("span", { text: t("verify.reason") }), el("span", { text: sg.reason }));
   if (sg.location) rows.append(el("span", { text: t("verify.location") }), el("span", { text: sg.location }));
@@ -5152,6 +5177,10 @@ function renderSealer() {
           el("span", { text: t("sealer.created") }), el("span", { text: fmtDate(id.createdAt) }),
           el("span", { text: t("sealer.expires") }), el("span", { text: fmtDate(id.notAfter) }))),
       el("p", { class: "hint", style: "margin:0", text: t("sealer.fp.hint") }),
+      S.seal.canTimestamp ? el("div", { class: "tsa-opt" },
+        el("label", { class: "toggle" }, el("input", { type: "checkbox", id: "sealer-tsa", checked: !!S.prefs.sealTimestamp,
+          onchange: (e) => { S.prefs.sealTimestamp = e.target.checked; persistPrefs(); } }), el("span", { text: t("sealer.tsa") })),
+        el("p", { class: "hint", style: "margin:2px 0 0 26px", text: t("sealer.tsa.hint") })) : null,
       el("p", { class: "warn-box", text: t("sealer.warn") }), msg, sealerNav()); // 1.3 seal: people I trust, seal log
     foot.append(btn(t("sealer.backup"), () => sealerMode("backup")), btn(t("sealer.import"), pickP12), btn(t("sealer.replace"), () => sealerMode("create")), grow, close);
   } else if (m === "create") {
@@ -9758,6 +9787,7 @@ async function runMany() {
   Object.assign(MANY, { running: true, cancel: false, done: 0, total: jobs.length, step: "run" });
   renderMany();
   const R = { files: [], notes: [], renamed: 0, skipped: [], short: 0, failed: null, stopped: false, reveal: null, summary: "" };
+  const sealBatch = seal ? `many-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` : null;
   let base = null; // list: the one base document (the open one, or the form's from the Library)
   const formLike = form || { items: S.overlays.map(formItem), pages: S.pages.map((p) => ({ w: p.w, h: p.h })) };
   try {
@@ -9787,8 +9817,7 @@ async function runMany() {
         let bytes = await buildPdf({ textFree, ai, src: { bytes: D.bytes, pages: D.pages, overlays: D.overlays, pdf: D.pdf, fields } });
         let sealed = null;
         if (seal) {
-          try { bytes = new Uint8Array(await S.seal.sign(bytes, { lang: LANG, reason: t("seal.reason") })); }
-          catch (e) { throw new Error(t("seal.signFail", { msg: errMsg(e) })); }
+          bytes = await sealBytes(bytes, sealBatch);
           sealed = { at: Date.now(), fingerprint: SEAL.id?.fingerprint || null, name: SEAL.id?.name || null };
         }
         const stemName = cleanName(fillName(MANY.pattern, fields, { n: job.n, file: stem(srcName) })) || `${stem(manyName())}_${job.n}`;
@@ -10420,8 +10449,7 @@ async function ksFinish() {
     if (!C.out) {
       let bytes = C.built;
       if (KIOSK.opts.seal) {
-        try { bytes = new Uint8Array(await S.seal.sign(bytes, { lang: LANG, reason: t("seal.reason") })); }
-        catch (e) { throw new Error(t("seal.signFail", { msg: errMsg(e) })); }
+        bytes = await sealBytes(bytes);
         C.sealed = { at: Date.now(), fingerprint: SEAL.id?.fingerprint || null, name: SEAL.id?.name || null };
       }
       C.out = bytes;

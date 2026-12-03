@@ -112,7 +112,7 @@ PDF에 서명과 도장을 끌어다 놓고, 새 PDF로 저장하세요.
 • 한국어·영어 화면.
 
 개인정보
-계정이 없고, 인터넷 연결 없이 동작합니다. 앱은 사용 기록이나 문서 내용을 수집하지 않습니다.
+계정이 없고, 인터넷 연결 없이 동작합니다. 직접 켜는 ‘믿을 수 있는 시각’만 봉인할 때 서명 해시를 시간 인증 서버로 보냅니다. 앱은 사용 기록이나 문서 내용을 수집하지 않습니다.
 
 알아 두세요
 • 이 앱은 PDF의 글자를 고치는 편집기가 아니라, 서명·도장·이미지를 얹어 새 PDF를 만드는 앱입니다.
@@ -197,7 +197,7 @@ Apple 정의: "수집"은 데이터를 **기기 밖으로 보내** 개발자나 
 
 | 확인한 것 | 결과 |
 |---|---|
-| 네트워크 | 페이지 CSP가 `connect-src 'self' data: blob:` (`desktop/src/main.js` `CSP`). 폰트·pdf.js·pdf-lib는 번들에 포함(`desktop/scripts/build-page.mjs`). MAS entitlements에 `network.client`가 없어 샌드박스가 나가는 연결 자체를 막음 |
+| 네트워크 | 페이지 CSP가 `connect-src 'self' data: blob:` (`desktop/src/main.js` `CSP`). 폰트·pdf.js·pdf-lib는 번들에 포함(`desktop/scripts/build-page.mjs`). MAS entitlements의 `network.client`는 ‘믿을 수 있는 시각’(기본값 꺼짐) 하나에만 쓰고, 이때 나가는 것은 서명값의 SHA-256 해시뿐(`desktop/src/tsa.js`). 연결은 main 프로세스가 하므로 페이지 CSP는 그대로 |
 | 분석·광고·크래시 SDK | 없음. `dependencies`는 `@signpdf/signpdf`, `@signpdf/utils`, `node-forge`, `pdf-lib`뿐. MAS 빌드에서는 Electron `crashReporter`도 꺼짐 |
 | 계정 | 없음 |
 | 사용자 데이터 저장 | 서명·도장 이미지, 문서 사본, 썸네일, 설정, 봉인 신원(이름·조직·이메일, 키)은 모두 앱 컨테이너 안에만 저장 |
@@ -283,7 +283,7 @@ Apple 서류 표(Export compliance documentation for encryption): OS 암호화�
 ```
 Thank you for reviewing <App Name>.
 
-No account or sign-in is needed, and the app works fully offline. It does not use the network.
+No account or sign-in is needed, and the app works offline. The only network use is opt-in: with "Add a trusted time" turned on in the Sealer (off by default), each seal sends a 32-byte SHA-256 hash of its signature to DigiCert's RFC 3161 time server (http://timestamp.digicert.com).
 
 Quick test with the built-in example (about 1 minute):
 1. Launch the app. On the Library screen, click "Try an example document".
@@ -295,7 +295,7 @@ Quick test with the built-in example (about 1 minute):
 Notes on App Sandbox:
 - The app only reads and writes files the user picks in the open/save panels (com.apple.security.files.user-selected.read-write) and keeps security-scoped bookmarks (com.apple.security.files.bookmarks.app-scope) so it can tell the user, in later sessions, whether an original PDF was moved or changed.
 - com.apple.security.files.downloads.read-write: the Downloads folder is the default save location when no folder has been chosen yet.
-- The app has no network entitlement and collects no data.
+- com.apple.security.network.client: used only by the opt-in trusted time described above. The app collects no data.
 
 Language: English and Korean (View > Language).
 "Seal" is a tamper-evident PDF digital signature (PAdES) with a self-signed certificate. It does not claim any legal certification.

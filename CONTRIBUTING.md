@@ -16,7 +16,7 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 
 - For anything larger than a small fix, open an issue first so we can agree on the approach.
 - Keep each pull request to one topic.
-- Sealworks works offline and never uploads files. Changes must keep it that way: no network calls, analytics or remote resources.
+- Sealworks works offline and never uploads files. Changes must keep it that way: no network calls, analytics or remote resources. The one exception is the opt-in trusted time (`desktop/src/tsa.js`), off by default, which sends only a signature hash.
 - Text shown in the app comes in Korean and English. Add or change both.
 - Run the tests before you submit: `cd desktop && npm ci && npm test`.
 
@@ -51,7 +51,7 @@ If you can't agree to this, please don't open a pull request. Open an issue desc
 
 - 작은 수정보다 큰 변경이라면 먼저 이슈를 열어 방향을 맞춰 주세요.
 - 풀 리퀘스트 하나에는 주제 하나만 담아 주세요.
-- Sealworks는 인터넷 없이 동작하고 파일을 어디에도 올리지 않습니다. 변경도 이 약속을 지켜야 합니다. 네트워크 호출, 사용 기록 수집, 외부 리소스를 넣지 마세요.
+- Sealworks는 인터넷 없이 동작하고 파일을 어디에도 올리지 않습니다. 변경도 이 약속을 지켜야 합니다. 네트워크 호출, 사용 기록 수집, 외부 리소스를 넣지 마세요. 예외는 기본값이 꺼진 ‘믿을 수 있는 시각’(`desktop/src/tsa.js`) 하나이며, 서명 해시만 보냅니다.
 - 앱에 나오는 글은 한국어와 영어 두 가지입니다. 둘 다 추가하거나 고쳐 주세요.
 - 보내기 전에 테스트를 돌려 주세요: `cd desktop && npm ci && npm test`.
 

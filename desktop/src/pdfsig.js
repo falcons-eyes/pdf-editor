@@ -9,11 +9,18 @@
 // Verification works on the raw bytes: every dictionary holding a /ByteRange is parsed where it
 // sits, the /Contents must fill the ByteRange gap exactly, the covered bytes are hashed and the CMS
 // signature is checked with the embedded certificate. pdf-lib adds the AcroForm and /Perms view.
+//
+// Opt-in PAdES B-T: with `timestamp`, the signature value is time-stamped by an RFC 3161 TSA (tsa.js)
+// and the token goes into the SignerInfo's unsignedAttrs (id-aa-signatureTimeStampToken). On reading,
+// the token is checked against the signature value and the TSA's chain; a bad or untrusted token is
+// reported on the signature (`timestamp`) and never changes the seal's status.
 const crypto = require("node:crypto");
+const tls = require("node:tls");
 const { PDFDocument, PDFName, PDFNumber, PDFArray, PDFDict, PDFHexString, PDFString, PDFRef, PDFInvalidObject, PDFHeader } = require("pdf-lib");
 const { SignPdf } = require("@signpdf/signpdf");
 const { Signer, DEFAULT_BYTE_RANGE_PLACEHOLDER } = require("@signpdf/utils");
 const der = require("./der");
+const { requestTimestamp } = require("./tsa");
 const { parseIndirectAt, objectStartsBefore, makeResolver, textOf, pdfDate, isWs, isDelim } = require("./pdfobj");
 
 const MAX_PDF_BYTES = 300 * 1024 * 1024;
@@ -27,6 +34,8 @@ const OID = {
   signingCertificate: "1.2.840.113549.1.9.16.2.12",
   signingCertificateV2: "1.2.840.113549.1.9.16.2.47",
   tstInfo: "1.2.840.113549.1.9.16.1.4",
+  signatureTimeStampToken: "1.2.840.113549.1.9.16.2.14",
+  timeStamping: "1.3.6.1.5.5.7.3.8",
   sha256: "2.16.840.1.101.3.4.2.1",
   sha256WithRSA: "1.2.840.113549.1.1.11",
   ecdsaWithSHA256: "1.2.840.10045.4.3.2",
@@ -140,8 +149,8 @@ function signAlgorithm(key) {
   throw err("EINVAL", `keys of type ${key.asymmetricKeyType} can't seal (RSA or EC needed)`, "keyType");
 }
 
-/** CMS SignedData (detached) over `digest` = SHA-256 of the covered PDF bytes. */
-function buildCms({ certDer, chainDers = [], key, digest }) {
+/** The signed half of a CAdES SignerInfo over `digest` = SHA-256 of the covered PDF bytes. */
+function signCms({ certDer, key, digest }) {
   const ci = certInfo(certDer);
   const essCertIdV2 = der.seq(
     der.octet(crypto.createHash("sha256").update(ci.der).digest()), // hashAlgorithm omitted: DEFAULT sha256
@@ -153,7 +162,11 @@ function buildCms({ certDer, chainDers = [], key, digest }) {
     der.seq(der.oid(OID.signingCertificateV2), der.set(der.seq(der.seq(essCertIdV2)))),
   ].sort(Buffer.compare);
   const { alg, opts } = signAlgorithm(key);
-  const signature = crypto.sign("sha256", der.tlv(0x31, attrs), opts);
+  return { ci, attrs, alg, signature: crypto.sign("sha256", der.tlv(0x31, attrs), opts) };
+}
+
+/** CMS SignedData (detached) from signCms' parts; `token` (optional) = an RFC 3161 TimeStampToken. */
+function assembleCms({ ci, attrs, alg, signature }, chainDers = [], token = null) {
   const sha256Alg = der.seq(der.oid(OID.sha256));
   const signerInfo = der.seq(
     der.int(1),
@@ -162,6 +175,7 @@ function buildCms({ certDer, chainDers = [], key, digest }) {
     der.tlv(0xa0, attrs),
     alg,
     der.octet(signature),
+    ...(token ? [der.tlv(0xa1, der.seq(der.oid(OID.signatureTimeStampToken), der.set(token)))] : []),
   );
   const signedData = der.seq(
     der.int(1),
@@ -173,11 +187,18 @@ function buildCms({ certDer, chainDers = [], key, digest }) {
   return der.seq(der.oid(OID.signedData), der.ctx(0, signedData));
 }
 
+/** CMS SignedData (detached) over `digest` = SHA-256 of the covered PDF bytes (no timestamp). */
+function buildCms({ certDer, chainDers = [], key, digest }) {
+  return assembleCms(signCms({ certDer, key, digest }), chainDers);
+}
+
 class CadesSigner extends Signer {
   constructor(o) { super(); this.o = o; }
   async sign(covered) {
     const digest = crypto.createHash("sha256").update(covered).digest();
-    return buildCms({ ...this.o, digest });
+    const parts = signCms({ ...this.o, digest });
+    const token = this.o.timestamp ? await requestTimestamp(parts.signature, this.o.timestamp) : null;
+    return assembleCms(parts, this.o.chainDers, token);
   }
 }
 
@@ -326,12 +347,14 @@ async function signPdf(input, o) {
   // size the placeholder from a real CMS (lengths don't depend on the digest value)
   const probe = buildCms({ certDer: o.certDer, chainDers, key, digest: Buffer.alloc(32) });
   const signingTime = o.signingTime || new Date();
-  addSealPlaceholder(doc, { ...o, signingTime, contentsBytes: Math.max(probe.length + 512, o.contentsBytes || 0) });
+  // a timestamp token with its TSA chain is 5-10 KB
+  const room = probe.length + 512 + (o.timestamp ? 16384 : 0);
+  addSealPlaceholder(doc, { ...o, signingTime, contentsBytes: Math.max(room, o.contentsBytes || 0) });
   const saved = Buffer.from(await doc.save({ useObjectStreams: false, addDefaultPage: false, updateFieldAppearances: false }));
   // o.signCovered (tests only): produce the CMS some other way, e.g. with `openssl cms`
   const signer = o.signCovered
     ? Object.assign(new Signer(), { sign: async (covered) => o.signCovered(covered) })
-    : new CadesSigner({ certDer: o.certDer, chainDers, key });
+    : new CadesSigner({ certDer: o.certDer, chainDers, key, timestamp: o.timestamp || null });
   return new SignPdf().sign(saved, signer);
 }
 
@@ -375,7 +398,7 @@ function attrMap(signedAttrs) {
 }
 
 /** Verifies a CMS SignedData /Contents against the covered byte ranges. */
-function verifyCms(contents, buf, br, subFilter) {
+function verifyCms(contents, buf, br, subFilter, tsaRoots) {
   const top = der.read(contents);
   const [ctOid, ctBody] = der.children(top);
   if (der.oidString(ctOid) !== OID.signedData) throw new Error("not a CMS SignedData");
@@ -402,6 +425,16 @@ function verifyCms(contents, buf, br, subFilter) {
   if (si[j].cls === 2 && si[j].tag === 0) signedAttrs = si[j++];
   const sigAlgParts = der.children(si[j++]);
   const signature = der.octets(si[j++]);
+  let timestamp; // PAdES B-T: id-aa-signatureTimeStampToken in unsignedAttrs
+  if (si[j] && si[j].cls === 2 && si[j].tag === 1) {
+    // a damaged unsigned attribute is the timestamp's problem only: unsignedAttrs aren't signed
+    try {
+      const token = attrMap(si[j]).get(OID.signatureTimeStampToken)?.[0];
+      if (token) timestamp = verifyTimestampToken(Buffer.from(der.raw(token)), signature, { roots: tsaRoots });
+    } catch (e) {
+      timestamp = { ok: false, trusted: false, error: String(e?.message || e).replace(/^asn1: /, "").slice(0, 200) };
+    }
+  }
 
   // signer certificate
   const infos = certs.map((c) => { try { return certInfo(c); } catch { return null; } }).filter(Boolean);
@@ -457,7 +490,89 @@ function verifyCms(contents, buf, br, subFilter) {
     signatureOk = verifySignature(der.oidString(sigAlgParts[0]), sigAlgParts[1], digestHash, publicKey, parts, signature);
     digestOk = digestOk && signatureOk;
   }
-  return { signer, digestOk, signatureOk, signedAt };
+  return { signer, digestOk, signatureOk, signedAt, timestamp };
+}
+
+let systemRoots = null;
+const rootsOf = (roots) => {
+  if (roots) return roots.map((r) => { try { return new crypto.X509Certificate(toBuffer(r)); } catch { return null; } }).filter(Boolean);
+  return (systemRoots ??= tls.rootCertificates.map((p) => { try { return new crypto.X509Certificate(p); } catch { return null; } }).filter(Boolean));
+};
+
+/**
+ * Checks an RFC 3161 TimeStampToken over `sigValue`: TSTInfo imprint = hash(sigValue), the token's own
+ * CMS signature, the TSA certificate's timeStamping use, and its chain to `roots` (default: the system
+ * roots Node ships). Never throws.
+ * @returns {{ok: boolean, trusted: boolean, at?: number, by?: string, error?: string}}
+ */
+function verifyTimestampToken(token, sigValue, { roots } = {}) {
+  const out = { ok: false, trusted: false };
+  try {
+    const [ct, body] = der.children(der.read(token));
+    if (der.oidString(ct) !== OID.signedData) throw new Error("not a CMS SignedData");
+    const f = der.children(der.children(body)[0]);
+    let i = 2;
+    const [eType, eWrap] = der.children(f[i++]);
+    if (der.oidString(eType) !== OID.tstInfo || !eWrap) throw new Error("no TSTInfo in the token");
+    const tst = der.octets(der.children(eWrap)[0]);
+    const tf = der.children(der.read(tst));
+    const [imAlg, im] = der.children(tf[2]);
+    const imHash = HASHES[der.oidString(der.children(imAlg)[0])];
+    if (!imHash) throw new Error("unsupported imprint algorithm");
+    out.at = der.time(tf[4]);
+    const certs = [];
+    for (; i < f.length && f[i].cls === 2; i++) {
+      if (f[i].tag === 0) for (const c of der.children(f[i])) if (der.is(c, 16)) certs.push(Buffer.from(der.raw(c)));
+    }
+    const si = der.children(der.children(f[i])[0]);
+    let j = 1;
+    const sid = si[j++];
+    const dHash = HASHES[der.oidString(der.children(si[j++])[0])];
+    if (!dHash) throw new Error("unsupported digest algorithm");
+    if (!(si[j].cls === 2 && si[j].tag === 0)) throw new Error("no signed attributes");
+    const signedAttrs = si[j++];
+    const algParts = der.children(si[j++]);
+    const tsaSig = der.octets(si[j++]);
+    const infos = certs.map((c) => { try { return certInfo(c); } catch { return null; } }).filter(Boolean);
+    let signer = null;
+    if (der.is(sid, 16)) {
+      const [iss, ser] = der.children(sid);
+      signer = infos.find((c) => c.issuerRaw.equals(der.raw(iss)) && der.value(der.read(c.serialRaw)).equals(der.value(ser)));
+    } else if (sid.cls === 2 && sid.tag === 0) {
+      signer = infos.find((c) => { const e = c.extensions.get(OID.subjectKeyId); try { return e && der.value(der.read(e)).equals(der.value(sid)); } catch { return false; } });
+    }
+    if (!signer) throw new Error("the time server's certificate is missing from the token");
+    out.by = signer.name || signer.org || "";
+    if (!der.octets(im).equals(crypto.createHash(imHash).update(sigValue).digest())) throw new Error("the time stamp is for other data");
+    const md = attrMap(signedAttrs).get(OID.messageDigest)?.[0];
+    if (!md || !der.octets(md).equals(crypto.createHash(dHash).update(tst).digest())) throw new Error("the time stamp's content doesn't match its signature");
+    const toVerify = Buffer.from(der.raw(signedAttrs));
+    toVerify[0] = 0x31;
+    const x = new crypto.X509Certificate(signer.der);
+    if (!verifySignature(der.oidString(algParts[0]), algParts[1], dHash, x.publicKey, [toVerify], tsaSig)) throw new Error("the time stamp's signature doesn't verify");
+    const eku = x.extKeyUsage ?? x.keyUsage;
+    if (!eku?.includes(OID.timeStamping)) throw new Error("the certificate is not for time stamping");
+    out.ok = true;
+    // chain: the TSA certificate up through the token's certificates to a trusted root. Every issuer
+    // must be a CA, and every certificate on the way must be valid at the stamped time (the sealer
+    // writes every byte of the token, so a leaf key under a trusted root must not pass as a TSA).
+    const pool = certs.map((c) => { try { return new crypto.X509Certificate(c); } catch { return null; } }).filter(Boolean);
+    const trust = rootsOf(roots);
+    const validAt = (c) => Date.parse(c.validFrom) <= out.at && out.at <= Date.parse(c.validTo);
+    const issuedBy = (child, parent) => { try { return parent.ca === true && child.checkIssued(parent) && child.verify(parent.publicKey); } catch { return false; } };
+    let cur = x;
+    for (let n = 0; n < 8 && validAt(cur); n++) {
+      if (trust.some((r) => r.fingerprint256 === cur.fingerprint256 || (validAt(r) && issuedBy(cur, r)))) { out.trusted = true; break; }
+      const next = pool.find((p) => p.fingerprint256 !== cur.fingerprint256 && issuedBy(cur, p));
+      if (!next) break;
+      cur = next;
+    }
+  } catch (e) {
+    out.ok = false;
+    out.trusted = false;
+    out.error = String(e?.message || e).replace(/^asn1: /, "").slice(0, 200);
+  }
+  return out;
 }
 
 /** adbe.x509.rsa_sha1: /Contents is a DER OCTET STRING with a PKCS#1 signature, /Cert holds the certificate(s). */
@@ -590,7 +705,7 @@ function recordFromLib(f, ctx) {
 
 const TAIL_WS = (buf, from) => { for (let i = from; i < buf.length; i++) if (!isWs(buf[i])) return false; return true; };
 
-function checkRecord(buf, rec, view, myFingerprint) {
+function checkRecord(buf, rec, view, myFingerprint, tsaRoots) {
   const info = {
     name: rec.name || "", fingerprint: "", signedAt: pdfDate(rec.m), certify: false,
     coversWholeFile: false, digestOk: false, signatureOk: false, mine: false, selfSigned: false,
@@ -614,10 +729,11 @@ function checkRecord(buf, rec, view, myFingerprint) {
     info.coversWholeFile = end === buf.length || TAIL_WS(buf, end);
     const v = rec.subFilter === "adbe.x509.rsa_sha1"
       ? verifyX509Sha1(rec.contents, buf, br, rec.certs)
-      : verifyCms(rec.contents, buf, br, rec.subFilter);
+      : verifyCms(rec.contents, buf, br, rec.subFilter, tsaRoots);
     info.digestOk = v.digestOk;
     info.signatureOk = v.signatureOk;
     if (v.signedAt != null) info.signedAt = v.signedAt;
+    if (v.timestamp) info.timestamp = v.timestamp;
     info.name = v.signer.name || info.name;
     if (v.signer.org) info.org = v.signer.org;
     info.fingerprint = v.signer.fingerprint;
@@ -642,7 +758,7 @@ function checkRecord(buf, rec, view, myFingerprint) {
 /**
  * @returns {Promise<{status: "none"|"intact"|"modified"|"invalid", signatures: object[]}>}
  */
-async function verifyPdf(input, { myFingerprint } = {}) {
+async function verifyPdf(input, { myFingerprint, tsaRoots } = {}) {
   const buf = toBuffer(input);
   if (buf.length > MAX_PDF_BYTES) throw err("EINVAL", "PDFs over 300 MB can't be checked", "tooBig");
   const resolve = makeResolver(buf);
@@ -662,7 +778,7 @@ async function verifyPdf(input, { myFingerprint } = {}) {
       }
     } catch { view = null; }
   }
-  const checked = recs.map((r) => checkRecord(buf, r, view, myFingerprint)).sort((a, b) => a.end - b.end);
+  const checked = recs.map((r) => checkRecord(buf, r, view, myFingerprint, tsaRoots)).sort((a, b) => a.end - b.end);
   const signatures = checked.map((c) => c.info);
   let status = "intact";
   if (!signatures.length) status = "none";
@@ -675,4 +791,4 @@ async function verifyPdf(input, { myFingerprint } = {}) {
   return { status, signatures };
 }
 
-module.exports = { signPdf, verifyPdf, buildCms, certInfo, fingerprintOf, isSelfSigned, MAX_PDF_BYTES, OID };
+module.exports = { signPdf, verifyPdf, buildCms, verifyTimestampToken, certInfo, fingerprintOf, isSelfSigned, MAX_PDF_BYTES, OID };

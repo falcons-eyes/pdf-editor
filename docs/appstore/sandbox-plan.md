@@ -76,8 +76,8 @@
   <true/>
 
   <!-- 넣지 않는 것 (지금 기능에 쓰지 않음):
-       network.client  : 앱은 네트워크를 쓰지 않는다. 링크는 shell.openExternal로 기본 브라우저가 연다.
-                         나중에 RFC 3161 타임스탬프를 붙이면 그때 추가 (export compliance도 다시 검토)
+       network.client  : 2026-12-03 추가함. 기본값이 꺼진 RFC 3161 타임스탬프(src/tsa.js)에만 쓴다.
+                         TSA 요청은 평문 HTTP라 암호화 수출 규정 판단은 바뀌지 않음(재검토 필요)
        print, device.camera, device.microphone, device.usb : @electron/osx-sign 기본 템플릿
                          (default.mas.plist)에 들어 있지만 이 앱은 쓰지 않으므로 반드시 빼야 한다
        temporary-exception.* : 쓰지 않는다. 심사에서 강하게 질의받는다 -->

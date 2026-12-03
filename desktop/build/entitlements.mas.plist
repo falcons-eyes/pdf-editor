@@ -13,8 +13,12 @@
        next launch (re-checking an original, saving into a folder granted once). -->
   <key>com.apple.security.files.bookmarks.app-scope</key>
   <true/>
+  <!-- Outgoing connections for one opt-in feature only: "Add a trusted time" (off by default) sends
+       the seal's signature hash to an RFC 3161 time server (src/tsa.js). Nothing else uses the network. -->
+  <key>com.apple.security.network.client</key>
+  <true/>
   <!-- Not requested (see desktop/README.md, "Mac App Store build"):
-       network.client/server  the app is offline; links open in the default browser via LaunchServices
+       network.server         nothing listens; links open in the default browser via LaunchServices
        files.downloads.*      saving goes through the save panel; nothing is written without one
        cs.allow-jit           only matters under the hardened runtime, which MAS builds don't use;
                               V8/Chromium run without it in the sandbox (verified locally)

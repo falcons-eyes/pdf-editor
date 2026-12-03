@@ -17,7 +17,7 @@ Falcon Eyes Inc. (주식회사 팔콘아이즈, "we") publishes Sealworks (the "
 **We do not collect any personal information through the app.**
 
 - The app has no account or sign-in.
-- The app does not use the network. The Android app does not even ask for internet access. Your PDFs, images, signatures and stamps never leave your device.
+- The app does not use the network, with one exception you turn on yourself: with “Add a trusted time” on (desktop apps, off by default), each seal sends a 32-byte hash of its signature to DigiCert's time server, which returns a signed time. The hash reveals nothing about the document or you; DigiCert, like any server, sees your IP address. The Android app does not even ask for internet access. Your PDFs, images, signatures and stamps never leave your device.
 - The app does not send usage data, analytics, crash reports or advertising identifiers to us or to anyone else.
 - The app contains no third-party analytics, advertising or crash-reporting tools.
 
@@ -87,7 +87,7 @@ We hold no personal information about you, so there is nothing for us to access,
 
 ### 8. Changes
 
-If this policy changes, we will publish the new version here with a new effective date. If a future version of the app ever sends information off your device (for example, an optional trusted timestamp for seals), we will tell you in the app before that feature is turned on, and list here what is sent and where.
+If this policy changes, we will publish the new version here with a new effective date. If the app ever sends other information off your device, we will tell you in the app before that feature is turned on, and list here what is sent and where, as we do above for the optional trusted time.
 
 ### 9. Contact
 
@@ -110,7 +110,7 @@ If this policy changes, we will publish the new version here with a new effectiv
 **회사는 앱을 통해 어떠한 개인정보도 수집하지 않습니다.**
 
 - 앱에는 회원 가입이나 로그인이 없습니다.
-- 앱은 인터넷을 쓰지 않습니다. Android 앱은 인터넷 접근 권한 자체를 요청하지 않습니다. PDF, 이미지, 서명, 도장은 이용자의 기기 밖으로 나가지 않습니다.
+- 앱은 인터넷을 쓰지 않습니다. 예외는 이용자가 직접 켜는 기능 하나입니다. 데스크톱 앱에서 ‘믿을 수 있는 시각 추가’를 켜면(기본값은 꺼짐) 봉인할 때마다 서명값의 해시(32바이트)를 DigiCert 시간 인증 서버로 보내고, 서버는 서명한 시각을 돌려줍니다. 해시로는 문서나 이용자에 대해 알 수 없습니다. 다만 다른 서버와 마찬가지로 DigiCert는 접속한 IP 주소를 봅니다. Android 앱은 인터넷 접근 권한 자체를 요청하지 않습니다. PDF, 이미지, 서명, 도장은 이용자의 기기 밖으로 나가지 않습니다.
 - 앱은 사용 기록, 분석 정보, 오류 보고, 광고 식별자를 회사나 제3자에게 보내지 않습니다.
 - 앱에는 분석, 광고, 오류 수집용 제3자 도구가 들어 있지 않습니다.
 
@@ -180,7 +180,7 @@ If this policy changes, we will publish the new version here with a new effectiv
 
 ### 8. 방침의 변경
 
-이 방침이 바뀌면 이 페이지에 새 시행일과 함께 게시합니다. 앞으로 앱이 정보를 기기 밖으로 보내게 되는 경우(예: 봉인 시각을 외부 타임스탬프 서버에서 받는 선택 기능)에는 그 기능을 켜기 전에 앱 안에서 알리고, 무엇을 어디로 보내는지 이 방침에 적습니다.
+이 방침이 바뀌면 이 페이지에 새 시행일과 함께 게시합니다. 앱이 이 밖의 정보를 기기 밖으로 보내게 되면, 위의 ‘믿을 수 있는 시각’처럼 그 기능을 켜기 전에 앱 안에서 알리고 무엇을 어디로 보내는지 이 방침에 적습니다.
 
 ### 9. 문의처
 

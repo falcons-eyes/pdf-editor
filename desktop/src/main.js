@@ -1,5 +1,5 @@
 "use strict";
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, protocol, safeStorage, screen, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, screen, session, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const fsp = fs.promises;
@@ -597,6 +597,9 @@ const LABELS = {
     edit: "편집", undo: "실행 취소", redo: "실행 복귀", cut: "오려두기", copy: "복사하기", paste: "붙여넣기", selectAll: "모두 선택",
     window: IS_MAC ? "윈도우" : "창", minimize: "최소화", zoom: "확대/축소", front: "모두 앞으로 가져오기", close: "닫기",
     help: "도움말", repo: "GitHub 저장소", dev: "개발", reload: "새로 고침", devTools: "개발자 도구", images: "이미지", certs: "인증서 (.p12, .pfx)",
+    tsaFailQ: "이 봉인에 믿을 수 있는 시각을 받지 못했습니다",
+    tsaFailD: "시간 인증 서버에서 시각을 받지 못해, 이 봉인에는 이 컴퓨터의 시계만 남습니다. 시각 없이 봉인하거나, 취소하고 인터넷 연결을 확인한 뒤 다시 하세요.",
+    tsaWithout: "시각 없이 봉인",
     backupTitle: "봉인 정보 백업 저장", replaceQ: "지금 쓰는 봉인 정보를 바꿀까요?", replaceD: "지금 열쇠로 만든 봉인은 그대로 확인되지만, 앞으로는 새 열쇠로 봉인합니다. 백업이 없으면 지금 열쇠는 되찾을 수 없습니다.",
     removeQ: "봉인 정보를 지울까요?", removeD: "백업이 없으면 지금 열쇠는 되찾을 수 없습니다.", replaceOk: "바꾸기", removeOk: "지우기", cancel: "취소",
     privacy: "개인정보 처리방침", support: "지원", saveTitle: "PDF 저장",
@@ -617,6 +620,9 @@ const LABELS = {
     window: "Window", minimize: "Minimize", zoom: "Zoom", front: "Bring All to Front", close: "Close",
     help: "Help", repo: "GitHub repository", dev: "Develop", reload: "Reload", devTools: "Developer Tools", images: "Images", certs: "Certificates (.p12, .pfx)",
     backupTitle: "Save sealer backup", replaceQ: "Replace your current sealer identity?", replaceD: "Files you already sealed still verify, but new seals will use the new key. Without a backup, the current key can't be recovered.",
+    tsaFailQ: "Couldn't get a trusted time for this seal",
+    tsaFailD: "No time came back from the time server, so this seal would carry only this computer's clock. Seal without the trusted time, or cancel and check your connection.",
+    tsaWithout: "Seal without the time",
     removeQ: "Delete your sealer identity?", removeD: "Without a backup, the current key can't be recovered.", replaceOk: "Replace", removeOk: "Delete", cancel: "Cancel",
     privacy: "Privacy Policy", support: "Support", saveTitle: "Save PDF",
     grantFile: (n) => (n ? `To check “${n}”, allow access to it: select the file and click Allow.` : "Select the file and click Allow."),
@@ -804,7 +810,13 @@ function registerIpc() {
     dir: SEAL_DIR, safeStorage, appVersion: app.getVersion(), lang: () => (L(), lang),
     // test homes never touch the login keychain unless asked to
     useOs: !HOME_OVERRIDE || process.env.PDFE_SEAL_SAFESTORAGE === "1",
+    // the opt-in trusted time goes through Chromium's network stack (system and PAC proxies apply);
+    // test homes may point it at a local fake TSA
+    tsa: { fetch: (u, init) => net.fetch(u, init), ...(HOME_OVERRIDE && process.env.PDFE_TSA_URL ? { url: process.env.PDFE_TSA_URL, timeoutMs: 3000 } : {}) },
   });
+  // after "seal without the time" during a "make many" run, the rest of that run skips the TSA (one
+  // question per run); any other seal tries the TSA again and asks again
+  let tsaSkipBatch = null;
   const SEAL_OPS = new Set(["identity", "createIdentity", "exportIdentity", "importIdentity", "removeIdentity", "sign", "verify"]);
   confirmNative = async (q, d, ok) => {
     if (NO_DIALOGS) return true;
@@ -831,6 +843,18 @@ function registerIpc() {
     const has = await seal.identity().catch(() => null);
     if (has && ((op === "createIdentity" && args[0]?.replace) || op === "importIdentity") && !(await confirmNative(L().replaceQ, L().replaceD, L().replaceOk))) throw fsError("ECANCELED", "cancelled");
     if (has && op === "removeIdentity" && !(await confirmNative(L().removeQ, L().removeD, L().removeOk))) throw fsError("ECANCELED", "cancelled");
+    // opt-in timestamp: when the time server can't be reached, ask before sealing without the time
+    if (op === "sign" && args[1]?.timestamp === true) {
+      const batch = typeof args[1].batch === "string" && args[1].batch ? args[1].batch : null;
+      if (batch && batch === tsaSkipBatch) return seal.sign(args[0], { ...args[1], timestamp: false });
+      try { return await seal.sign(...args); } catch (e) {
+        if (e?.code !== "ETSA") throw e;
+        const why = String(e.detail || e.message || "").replace(/^ETSA: /, ""); // seal.js keeps the specifics in .detail
+        if (!(await confirmNative(L().tsaFailQ, `${L().tsaFailD}\n\n${why}`, L().tsaWithout))) throw fsError("ECANCELED", "cancelled");
+        tsaSkipBatch = batch;
+        return seal.sign(args[0], { ...args[1], timestamp: false });
+      }
+    }
     return seal[op](...args);
   });
 }

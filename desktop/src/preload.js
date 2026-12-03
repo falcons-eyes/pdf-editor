@@ -93,7 +93,8 @@ const seal = {
   exportIdentity: (o) => sealCall("exportIdentity", opt(o, ["password", "defaultName", "start"])),
   importIdentity: async (p12, o) => sealCall("importIdentity", await bytesOf(p12), opt(o, ["password"])),
   removeIdentity: async () => { await sealCall("removeIdentity"); },
-  sign: async (pdf, o) => sealCall("sign", await bytesOf(pdf), opt(o, ["reason", "location", "lang"])),
+  sign: async (pdf, o) => sealCall("sign", await bytesOf(pdf), opt(o, ["reason", "location", "lang", "timestamp", "batch"])),
+  canTimestamp: true, // opt-in PAdES B-T (src/tsa.js)
   verify: async (pdf) => sealCall("verify", await bytesOf(pdf)),
 };
 

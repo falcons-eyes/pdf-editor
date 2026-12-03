@@ -2,7 +2,8 @@
 
 Electron shell for `web/pdf-editor.html` (the same page that runs as a Claude artifact). The page is
 not edited here: `npm run build:page` wraps it in the artifact skeleton and swaps its CDN scripts and
-Google Fonts for local copies, so the app works fully offline.
+Google Fonts for local copies, so the app works offline. The one exception is opt-in: with “Add a
+trusted time” on, sealing sends the signature's SHA-256 to an RFC 3161 time server (`src/tsa.js`).
 
 Product name **Sealworks** (version 1.1.0, © Falcon Eyes Inc.). Two macOS builds share this code:
 
@@ -140,12 +141,13 @@ Electron's MAS variant (`process.mas`) inside the App Sandbox. Only these entitl
 | `app-sandbox` | required for the Mac App Store (2.4.5(i)) |
 | `files.user-selected.read-write` | open/save panels: open a PDF, import an image or .p12, choose a save folder, save, export a .p12 |
 | `files.bookmarks.app-scope` | keep those files/folders reachable on the next launch |
+| `network.client` | only for the opt-in trusted time: the signature's hash to DigiCert's RFC 3161 time server |
 
 Added by `@electron/osx-sign` when signing (not in the file): `application-identifier`,
 `developer.team-identifier` and `application-groups = ["<TEAMID>.com.falconoon.sealworks"]`. The
 group is required: the MAS Electron registers its Mach rendezvous service as
 `<TEAMID>.<bundle id>.MachPortRendezvousServer.<pid>` and aborts at launch without it (seen locally).
-Not requested: `network.*` (offline; links open in the browser), `files.downloads.*` (saves go through
+Not requested: `network.server` (nothing listens; links open in the browser), `files.downloads.*` (saves go through
 the save panel), `cs.allow-jit` (only matters under the hardened runtime, which MAS builds don't use;
 runs fine without it), camera/microphone/usb/print (in osx-sign's default template, unused). No
 `container-migration.plist`: its `Move` really moves the old folder (the DMG and Claude-installed app

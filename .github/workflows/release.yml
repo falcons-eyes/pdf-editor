@@ -169,7 +169,7 @@ jobs:
           lipo -archs "$app/Contents/MacOS/Sealworks"
           plutil -p "$app/Contents/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleVersion|CFBundleShortVersionString|ElectronTeamID|ITSAppUsesNonExemptEncryption|LSMinimumSystemVersion|LSApplicationCategoryType'
           pkgutil --check-signature "$pkg"
-          for k in device.camera device.microphone device.usb print network.client allow-jit; do
+          for k in device.camera device.microphone device.usb print network.server allow-jit; do
             if codesign -d --entitlements - --xml "$app" | grep -q "com.apple.security.$k"; then echo "::error::unexpected entitlement $k"; exit 1; fi
           done
 
