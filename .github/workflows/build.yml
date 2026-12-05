@@ -54,6 +54,11 @@ jobs:
       - name: OCR license list is current
         if: runner.os == 'macOS'
         run: node ../rust/crates/sw-ocr-bridge/notices.mjs --check
+      # the Rust apps' strings (rust/crates/sw-i18n) must hold every key of the page's STR table, in both languages
+      - name: UI strings match the web page
+        if: runner.os == 'macOS'
+        working-directory: rust
+        run: cargo test --locked -p sw-i18n
 
       # builds desktop/app from web/pdf-editor.html, then the installers and the unpacked app
       - run: npm run ${{ matrix.dist }}
