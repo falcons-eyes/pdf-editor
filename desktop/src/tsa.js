@@ -4,8 +4,9 @@
 // nonce and certReq. Nothing about the document or the signer.
 //
 // requestTimestamp checks the reply before anything is embedded: status granted, a TimeStampToken
-// whose TSTInfo carries our imprint and our nonce. The token's own signature and the TSA's
-// certificate chain are checked when the PDF is read back (pdfsig.verifyTimestampToken).
+// whose TSTInfo carries our imprint and our nonce. The answer is read up to MAX_REPLY bytes and no
+// further. The token's own signature and the TSA's certificate chain are checked by the caller before
+// sealing (pdfsig's CadesSigner) and again when the PDF is read back (pdfsig.verifyTimestampToken).
 const crypto = require("node:crypto");
 const der = require("./der");
 
@@ -18,6 +19,29 @@ const OID = {
 const MAX_REPLY = 64 * 1024;
 
 const tsaErr = (message, cause) => Object.assign(new Error(`ETSA: ${message}`), { code: "ETSA", key: "tsa", cause });
+
+const tooLarge = () => tsaErr("the time server's answer is too large");
+
+/** The body of `r`, read while it stays within `max` bytes; past that the request is aborted. */
+async function readCapped(r, max, ctl) {
+  if (Number(r.headers?.get?.("content-length")) > max) { ctl.abort(); throw tooLarge(); }
+  if (typeof r.body?.getReader !== "function") {
+    const b = Buffer.from(await r.arrayBuffer());
+    if (b.length > max) throw tooLarge();
+    return b;
+  }
+  const reader = r.body.getReader();
+  const parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) { reader.cancel().catch(() => {}); ctl.abort(); throw tooLarge(); }
+    parts.push(Buffer.from(value));
+  }
+  return Buffer.concat(parts, n);
+}
 
 /** TSTInfo of a TimeStampToken (ContentInfo SignedData, eContentType id-ct-TSTInfo), as DER nodes. */
 function tstInfoOf(token) {
@@ -59,14 +83,13 @@ async function requestTimestamp(sigValue, { url = TSA_URL, fetch = globalThis.fe
   try {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/timestamp-query" }, body: req, signal: ctl.signal, redirect: "error" });
     if (!r.ok) throw tsaErr(`the time server answered HTTP ${r.status}`);
-    reply = Buffer.from(await r.arrayBuffer());
+    reply = await readCapped(r, MAX_REPLY, ctl);
   } catch (e) {
     if (e?.code === "ETSA") throw e;
     throw tsaErr(ctl.signal.aborted ? `no answer from the time server in ${+(timeoutMs / 1000).toFixed(1)} s` : `can't reach the time server (${String(e?.cause?.code || e?.message || e).slice(0, 120)})`, e);
   } finally {
     clearTimeout(timer);
   }
-  if (reply.length > MAX_REPLY) throw tsaErr("the time server's answer is too large");
   try {
     const [statusInfo, tokenNode] = der.children(der.read(reply));
     const status = der.value(der.children(statusInfo)[0]).readUIntBE(0, 1);
@@ -82,4 +105,4 @@ async function requestTimestamp(sigValue, { url = TSA_URL, fetch = globalThis.fe
   }
 }
 
-module.exports = { requestTimestamp, tstInfoOf, TSA_URL };
+module.exports = { requestTimestamp, tstInfoOf, tsaErr, TSA_URL };

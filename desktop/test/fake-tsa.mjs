@@ -1,6 +1,7 @@
 // A fake RFC 3161 time server on 127.0.0.1 for the seal timestamp tests: a test root, a TSA
 // certificate (EKU timeStamping) under it, and real signed tokens. Modes: ok, badImprint, badNonce,
-// rejected, http500, hang. `requests` records what each request carried.
+// rejected, http500, hang, endless (an answer that never ends). `requests` records what each request
+// carried.
 import crypto from "node:crypto";
 import http from "node:http";
 import path from "node:path";
@@ -41,7 +42,7 @@ export function makeCert({ cn, issuer, issuerKey, ca, tsa }) {
 
 const genTime = (d) => der.tlv(0x18, Buffer.from(d.toISOString().replace(/[-:T]/g, "").replace(/\.\d+Z$/, "Z"), "latin1"));
 
-function makeToken({ tsaCert, chain, imprint, nonce, time = FAKE_TIME }) {
+export function makeToken({ tsaCert, chain, imprint, nonce, time = FAKE_TIME }) {
   const ci = sig.certInfo(tsaCert.der);
   const tst = der.seq(
     der.int(1), der.oid(OID.policy),
@@ -80,6 +81,13 @@ export async function fakeTsa({ root, tsaCert }) {
       state.requests.push({ ...q, contentType: req.headers["content-type"], size: body.length });
       if (state.mode === "hang") return; // never answers
       if (state.mode === "http500") { res.writeHead(500).end(); return; }
+      if (state.mode === "endless") {
+        res.writeHead(200, { "Content-Type": "application/timestamp-reply" });
+        const chunk = Buffer.alloc(16384, 0x30);
+        const timer = setInterval(() => res.write(chunk), 5);
+        res.on("close", () => { clearInterval(timer); state.endlessClosedAt = Date.now(); });
+        return;
+      }
       let resp;
       if (state.mode === "rejected") resp = der.seq(der.seq(der.int(2)));
       else {

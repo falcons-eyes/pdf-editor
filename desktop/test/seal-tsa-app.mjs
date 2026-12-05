@@ -41,7 +41,8 @@ async function main() {
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "pdfe-tsa-")));
   fs.mkdirSync(path.join(home, "Out"));
   fs.mkdirSync(path.join(home, "Downloads"));
-  const env = { ...process.env, PDFE_HOME_OVERRIDE: home, PDFE_TEST_NO_DIALOGS: "1", PDFE_TSA_URL: tsa.url };
+  fs.writeFileSync(path.join(home, "tsa-root.der"), root.der);
+  const env = { ...process.env, PDFE_HOME_OVERRIDE: home, PDFE_TEST_NO_DIALOGS: "1", PDFE_TSA_URL: tsa.url, PDFE_TSA_ROOT: path.join(home, "tsa-root.der") };
   delete env.ELECTRON_RUN_AS_NODE;
   const doc = await PDFDocument.create();
   doc.addPage([400, 300]).drawText("trusted time", { x: 40, y: 150, size: 20, font: await doc.embedFont(StandardFonts.Helvetica) });

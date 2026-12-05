@@ -20,7 +20,7 @@ const { PDFDocument, PDFName, PDFNumber, PDFArray, PDFDict, PDFHexString, PDFStr
 const { SignPdf } = require("@signpdf/signpdf");
 const { Signer, DEFAULT_BYTE_RANGE_PLACEHOLDER } = require("@signpdf/utils");
 const der = require("./der");
-const { requestTimestamp } = require("./tsa");
+const { requestTimestamp, tsaErr } = require("./tsa");
 const { parseIndirectAt, objectStartsBefore, makeResolver, textOf, pdfDate, isWs, isDelim } = require("./pdfobj");
 
 const MAX_PDF_BYTES = 300 * 1024 * 1024;
@@ -192,13 +192,21 @@ function buildCms({ certDer, chainDers = [], key, digest }) {
   return assembleCms(signCms({ certDer, key, digest }), chainDers);
 }
 
+// o.room: the /Contents bytes set aside; a CMS that doesn't fit rejects with ESPACE and the size needed
 class CadesSigner extends Signer {
   constructor(o) { super(); this.o = o; }
   async sign(covered) {
     const digest = crypto.createHash("sha256").update(covered).digest();
     const parts = signCms({ ...this.o, digest });
     const token = this.o.timestamp ? await requestTimestamp(parts.signature, this.o.timestamp) : null;
-    return assembleCms(parts, this.o.chainDers, token);
+    if (token) {
+      // never embed a time that won't read as trusted (plain HTTP: anyone on the way can answer)
+      const t = verifyTimestampToken(token, parts.signature, { roots: this.o.timestamp.roots });
+      if (!t.ok || !t.trusted) throw tsaErr(`the time stamp can't be trusted (${t.error || "its certificate doesn't lead to a trusted root"})`);
+    }
+    const cms = assembleCms(parts, this.o.chainDers, token);
+    if (this.o.room && cms.length > this.o.room) throw Object.assign(new Error(`ESPACE: the signature needs ${cms.length} bytes`), { code: "ESPACE", need: cms.length });
+    return cms;
   }
 }
 
@@ -336,26 +344,43 @@ async function signPdf(input, o) {
   if (bytes.length > MAX_PDF_BYTES) throw err("EINVAL", "PDFs over 300 MB can't be sealed", "tooBig");
   const key = o.key;
   const chainDers = (o.chainDers || []).map(toBuffer);
-  let doc;
-  try {
-    doc = await PDFDocument.load(bytes, { updateMetadata: false });
-  } catch (e) {
-    if (/encrypt/i.test(String(e?.message)) || e?.constructor?.name === "EncryptedPDFError") throw err("EINVAL", "password-protected PDFs can't be sealed", "encrypted");
-    throw err("EINVAL", `not a readable PDF (${String(e?.message || e).slice(0, 200)})`, "notPdf");
-  }
-  stripSignatures(doc);
+  const load = async () => {
+    try {
+      return await PDFDocument.load(bytes, { updateMetadata: false });
+    } catch (e) {
+      if (/encrypt/i.test(String(e?.message)) || e?.constructor?.name === "EncryptedPDFError") throw err("EINVAL", "password-protected PDFs can't be sealed", "encrypted");
+      throw err("EINVAL", `not a readable PDF (${String(e?.message || e).slice(0, 200)})`, "notPdf");
+    }
+  };
+  let doc = await load();
   // size the placeholder from a real CMS (lengths don't depend on the digest value)
   const probe = buildCms({ certDer: o.certDer, chainDers, key, digest: Buffer.alloc(32) });
   const signingTime = o.signingTime || new Date();
-  // a timestamp token with its TSA chain is 5-10 KB
-  const room = probe.length + 512 + (o.timestamp ? 16384 : 0);
-  addSealPlaceholder(doc, { ...o, signingTime, contentsBytes: Math.max(room, o.contentsBytes || 0) });
-  const saved = Buffer.from(await doc.save({ useObjectStreams: false, addDefaultPage: false, updateFieldAppearances: false }));
-  // o.signCovered (tests only): produce the CMS some other way, e.g. with `openssl cms`
-  const signer = o.signCovered
-    ? Object.assign(new Signer(), { sign: async (covered) => o.signCovered(covered) })
-    : new CadesSigner({ certDer: o.certDer, chainDers, key, timestamp: o.timestamp || null });
-  return new SignPdf().sign(saved, signer);
+  const seal = async (room) => {
+    doc ??= await load();
+    stripSignatures(doc);
+    addSealPlaceholder(doc, { ...o, signingTime, contentsBytes: room });
+    const saved = Buffer.from(await doc.save({ useObjectStreams: false, addDefaultPage: false, updateFieldAppearances: false }));
+    doc = null;
+    // o.signCovered (tests only): produce the CMS some other way, e.g. with `openssl cms`
+    const signer = o.signCovered
+      ? Object.assign(new Signer(), { sign: async (covered) => o.signCovered(covered) })
+      : new CadesSigner({ certDer: o.certDer, chainDers, key, timestamp: o.timestamp || null, room });
+    return new SignPdf().sign(saved, signer);
+  };
+  // a timestamp token with its TSA chain is usually 5-10 KB; a bigger one is sealed again with the
+  // room it needed (a second request to the TSA), since the room is part of what the seal covers
+  try {
+    return await seal(Math.max(probe.length + 512 + (o.timestamp ? 16384 : 0), o.contentsBytes || 0));
+  } catch (e) {
+    if (e?.code !== "ESPACE" || !o.timestamp) throw e;
+    try {
+      return await seal(e.need + 2048);
+    } catch (e2) {
+      if (e2?.code === "ESPACE") throw tsaErr("the time stamp doesn't fit in the seal");
+      throw e2;
+    }
+  }
 }
 
 /* ---------------- verification ---------------- */

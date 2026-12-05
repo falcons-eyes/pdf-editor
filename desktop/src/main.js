@@ -811,8 +811,13 @@ function registerIpc() {
     // test homes never touch the login keychain unless asked to
     useOs: !HOME_OVERRIDE || process.env.PDFE_SEAL_SAFESTORAGE === "1",
     // the opt-in trusted time goes through Chromium's network stack (system and PAC proxies apply);
-    // test homes may point it at a local fake TSA
-    tsa: { fetch: (u, init) => net.fetch(u, init), ...(HOME_OVERRIDE && process.env.PDFE_TSA_URL ? { url: process.env.PDFE_TSA_URL, timeoutMs: 3000 } : {}) },
+    // test homes may point it at a local fake TSA, trusted through the root certificate (DER) in
+    // PDFE_TSA_ROOT for the check at seal time (reading still uses the system roots)
+    tsa: {
+      fetch: (u, init) => net.fetch(u, init),
+      ...(HOME_OVERRIDE && process.env.PDFE_TSA_URL ? { url: process.env.PDFE_TSA_URL, timeoutMs: 3000 } : {}),
+      ...(HOME_OVERRIDE && process.env.PDFE_TSA_ROOT ? { roots: [fs.readFileSync(process.env.PDFE_TSA_ROOT)] } : {}),
+    },
   });
   // after "seal without the time" during a "make many" run, the rest of that run skips the TSA (one
   // question per run); any other seal tries the TSA again and asks again
