@@ -25,7 +25,10 @@ export function makeCert({ cn, issuer, issuerKey, ca, tsa }) {
   const keys = forge.pki.rsa.generateKeyPair(2048);
   const c = forge.pki.createCertificate();
   c.publicKey = keys.publicKey;
-  c.serialNumber = "0" + crypto.randomBytes(8).toString("hex");
+  // positive with no leading zero byte, like src/pki.js: newer OpenSSL refuses a non-minimal INTEGER
+  const serial = crypto.randomBytes(9);
+  serial[0] = (serial[0] & 0x3f) | 0x40;
+  c.serialNumber = serial.toString("hex");
   c.validity.notBefore = new Date(Date.UTC(2025, 0, 1));
   c.validity.notAfter = new Date(Date.UTC(2035, 0, 1));
   c.setSubject([{ shortName: "CN", value: cn }]);
@@ -36,6 +39,7 @@ export function makeCert({ cn, issuer, issuerKey, ca, tsa }) {
   c.setExtensions(exts);
   c.sign(issuerKey || keys.privateKey, forge.md.sha256.create());
   const certDer = Buffer.from(forge.asn1.toDer(forge.pki.certificateToAsn1(c)).getBytes(), "binary");
+  new crypto.X509Certificate(certDer); // a certificate this Node can't read would fail the tests far from here
   const keyPem = forge.pki.privateKeyToPem(keys.privateKey);
   return { forgeCert: c, forgeKey: keys.privateKey, der: certDer, key: crypto.createPrivateKey(keyPem) };
 }

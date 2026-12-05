@@ -13,7 +13,7 @@ electron-builder config, store-only behaviour in main keyed off the runtime.
 | Display name / publisher display name | "Sealworks" / "Falcon Eyes Inc." |
 | Application Id (AUMID suffix) | `Sealworks` → AUMID `<PackageFamilyName>!Sealworks` |
 | Languages | `en-US`, `ko-KR` |
-| Capabilities | `runFullTrust` only (electron-builder adds nothing else unless listed; the app makes no network connections, so no `internetClient`) |
+| Capabilities | `runFullTrust` (electron-builder always adds it) and `internetClient`: the opt-in trusted time on a seal (`src/tsa.js`) is the app's only network connection; CI fails on any other capability |
 | File types | `.pdf` in Explorer's "Open with" (`uap:FileTypeAssociation`); a packaged app can't make itself the default |
 | Version | `<major>.<minor>.<patch>.0` from package.json (the Store requires the 4th part to be 0) |
 | Min / max tested Windows | 10.0.17763.0 / 10.0.26100.0 |

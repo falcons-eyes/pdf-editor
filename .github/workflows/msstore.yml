@@ -99,7 +99,8 @@ jobs:
           [xml] $m = $xml
           $caps = @($m.Package.Capabilities.ChildNodes | ForEach-Object { $_.Name })
           Write-Host "capabilities: $($caps -join ', ')"
-          if ($caps.Count -ne 1 -or $caps[0] -ne "runFullTrust") { Write-Host "::error::capabilities must be only runFullTrust, got: $($caps -join ', ')"; exit 1 }
+          # runFullTrust (a Win32 app) and internetClient (the opt-in trusted time, src/tsa.js), nothing else
+          if ((@($caps | Sort-Object) -join ',') -ne 'internetClient,runFullTrust') { Write-Host "::error::capabilities must be runFullTrust and internetClient, got: $($caps -join ', ')"; exit 1 }
           if ($xml -notmatch '<uap:FileType>\.pdf</uap:FileType>') { Write-Host "::error::no .pdf file type association"; exit 1 }
           $assets = @($names | Where-Object { $_ -like "assets/*" })
           Write-Host "assets: $($assets.Count) files; resources.pri: $($names -contains 'resources.pri')"
