@@ -90,7 +90,7 @@ fn usable(c: &Candidate, r: &FieldRead) -> bool {
 
 /// `text` with every region's best usable re-read in place of the chars whose box centres fall inside the
 /// region (on one line: the piece nearest the region's centre; from its first digit to its last). When those chars already fit a field raised for
-/// the region they stay, unless the re-read is of that same field with the same digits and no fewer separators (a shape fix). Candidates
+/// the region they stay, unless the re-read is of that same field with the same digits and no fewer separators (a shape fix). A re-read whose digits are only part of the free read's is not taken (it would drop the rest). Candidates
 /// with the same region compete: the highest margin wins. A read whose char boxes don't match its text gets the region's chars' union box sliced evenly.
 pub fn splice_fields(text: &PageText, fields: &[(Candidate, FieldRead)]) -> PageText {
     // the best read per region
@@ -151,7 +151,11 @@ pub fn splice_fields(text: &PageText, fields: &[(Candidate, FieldRead)]) -> Page
             let shape_fix = digit_string(&free) == digit_string(new) && seps(new) >= seps(&free) && fits.contains(&c.spec.name);
             // a card's re-read always passes Luhn, so it may only put back what the free read merged
             let honest = !matches!(c.spec.check, Check::Luhn) || restores_repeats(&free, new);
-            ((fits.is_empty() || shape_fix) && honest).then_some((range, r))
+            // a re-read whose digits are only part of the free read's ("+82 10-…" read as "10-…") fixes nothing and
+            // would drop the rest
+            let (fd, nd) = (digit_string(&free), digit_string(new));
+            let drops_only = nd.len() < fd.len() && fd.contains(&nd);
+            ((fits.is_empty() || shape_fix) && honest && !drops_only).then_some((range, r))
         })
         .collect();
     // last first, so earlier ranges stay valid; of two overlapping ranges the one starting later is kept

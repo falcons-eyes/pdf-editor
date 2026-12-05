@@ -200,3 +200,15 @@ fn a_region_reaching_the_next_line_takes_only_its_own_line() {
     let out = splice_fields(&t, &[(c, read("900101-1234567", 30.0, 1.0))]);
     assert_eq!(out.text, "주민 900101-1234567\n휴대 010-1234-5678");
 }
+
+/// A re-read that only loses digits the free read had ("+82 10-4991-4444" re-read as an account "10-4991-4444")
+/// changes nothing worth having and drops part of the number: the free read stays.
+#[test]
+fn a_read_that_only_drops_digits_is_not_spliced() {
+    let t = row("Mobile\t+82 10-4991-4444");
+    let out = splice_fields(&t, &[(cand("account", 8, 23), read("10-4991-4444", 110.0, 0.9))]);
+    assert_eq!(out.text, "Mobile\t+82 10-4991-4444");
+    let t = row("번호 821049914444");
+    let out = splice_fields(&t, &[(cand("account", 3, 15), read("1049914444", 50.0, 0.9))]);
+    assert_eq!(out, t);
+}
