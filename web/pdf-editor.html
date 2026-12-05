@@ -10676,7 +10676,8 @@ function findInText(T, { kinds = FIND_ON, back = false, words = [], draft = fals
   const near = (i, re) => { const a = around(i); return re.test(a.line) || re.test(a.prev); };
   const push = (kind, s, e, cs = s, ce = e) => found.push({ kind, s, e, cs, ce });
   const each = (re, fn) => { for (const m of T.matchAll(re)) fn(m, m.index, m.index + m[0].length); };
-  const latinOnly = !/[가-힣]/.test(T);
+  // an English page: Hangul at most one letter in twenty (a scan read in Korean can put a stray one in: "Qty" as "오ty")
+  const latinOnly = (T.match(/[가-힣]/g) || []).length * 20 <= (T.match(/[A-Za-z]/g) || []).length;
   if (on.has("email")) each(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, (m, s, e) => push("email", s, e));
   if (on.has("card")) {
     each(/(?<![\d-])\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}(?![\d-])/g, (m, s, e) => { if (luhnOk(digitsOf(m[0]))) push("card", s, e); });

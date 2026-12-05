@@ -245,14 +245,16 @@ async function patterns(page) {
     ["입금 계좌 한빛은행 110-123-456789", "account:110-123-456789"], ["계좌번호\t1002345678901", "account:1002345678901"], ["Account 0000-12-345678", "account:0000-12-345678"],
     ["카드 4111-1111-1111-1111", "card:4111-1111-1111-1111"], ["Amex 3782 822463 10005", "card:3782 822463 10005"],
     ["여권번호 M12345678", "passport:M12345678"], ["Passport M123A4567", "passport:M123A4567"], ["사업자등록번호 220-81-62517", "bizno:220-81-62517"],
+    // an English page a scan read with one stray Hangul letter ("Qty" as "오ty") is still an English page
+    ["INVOICE\nItem\n오ty\tPrice\nPhone\t(593) 921-8308", "phone:(593) 921-8308"],
   ];
   const all = { kinds: ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno"] };
   let bad = [];
   for (const [text, want] of yes) { const got = await kindsOf(text, all); if (!got.includes(want)) bad.push(`${text} → ${got.join(",") || "nothing"}`); }
-  check("patterns: twenty shapes are found, each as its kind", !bad.length, bad.join(" | "));
+  check("patterns: twenty-one shapes are found, each as its kind", !bad.length, bad.join(" | "));
   const no = ["작성일 2026-11-28", "2026.11.28", "20261128", "주문번호 2026-1128-0042", "주문번호 202611280042", "Order 2026-1128-0042-17", "송장 6012-3456-7890",
     "Invoice 202611281234567", "Ref 2611281234567", "사원번호 2026-0118", "카드 4111 1111 1111 1112", "사업자등록번호 220-81-62518", "금액 1,234,567원",
-    "Model M20261128", "버전 1.4.0", "승인번호 30118842", "우편번호 04123", "시간 10:42", "2019-2024", "1990-2000", "단가 4,500,000"];
+    "Model M20261128", "버전 1.4.0", "참고번호 123.456.7890", "승인번호 30118842", "우편번호 04123", "시간 10:42", "2019-2024", "1990-2000", "단가 4,500,000"];
   bad = [];
   for (const text of no) { const got = await kindsOf(text, all); if (got.length) bad.push(`${text} → ${got.join(",")}`); }
   check("patterns: dates, order, invoice, employee and model numbers, a failed card check, money: nothing", !bad.length, bad.join(" | "));
