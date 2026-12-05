@@ -6,7 +6,9 @@
 //   sign / verify / createVerify              RSA PKCS#1 v1.5 + PSS (BigInt), ECDSA P-256/384/521 and
 //                                             secp256k1, Ed25519 (@noble/curves), DSA (BigInt)
 //   createPrivateKey / createPublicKey        PKCS#8 / SPKI DER (and PEM), KeyObject-like objects
-//   X509Certificate                           .raw, .publicKey, .verify(publicKey)
+//   X509Certificate                           .raw, .publicKey, .verify(publicKey), and for pdfsig's
+//                                             timestamp check .ca, .extKeyUsage, .validFrom/.validTo,
+//                                             .checkIssued(parent), .fingerprint256
 //   generateKeyPair("rsa")                    WebCrypto (native speed); node-forge as a fallback
 //   randomBytes                               crypto.getRandomValues
 //   createCipheriv / createDecipheriv         aes-256-gcm only (node-forge), for seal.js's file protection
@@ -458,8 +460,25 @@ export class X509Certificate {
       const f = D.children(tbs);
       const i = f[0].cls === 2 && f[0].tag === 0 ? 1 : 0;
       parts = { raw: Buffer.from(der.subarray(0, top.end)), tbs: Buffer.from(D.raw(tbs)), alg: D.children(alg), sig: Buffer.from(bitsOf(sig)), spki: Buffer.from(D.raw(f[i + 5])) };
+      parts.issuer = Buffer.from(D.raw(f[i + 2]));
+      parts.subject = Buffer.from(D.raw(f[i + 4]));
+      [parts.from, parts.to] = D.children(f[i + 3]).map((t) => D.time(t));
+      // extensions ([3] SEQUENCE OF Extension): basicConstraints and extKeyUsage, as Node reads them
+      parts.ca = false;
+      const exts = f.find((n) => n.cls === 2 && n.tag === 3);
+      for (const e of exts ? D.children(D.children(exts)[0]) : []) {
+        const ef = D.children(e);
+        const v = D.read(D.octets(ef.at(-1)));
+        const id = D.oidString(ef[0]);
+        if (id === "2.5.29.19") parts.ca = D.children(v).some((n) => D.is(n, 1) && D.value(n)[0] !== 0);
+        else if (id === "2.5.29.37") parts.eku = D.children(v).map((n) => D.oidString(n));
+      }
     } catch (e) { fail(`error:0680007B:asn1 encoding routines::header too long (${e.message})`, "ERR_OSSL_ASN1_HEADER_TOO_LONG"); }
     this.raw = parts.raw;
+    this.ca = parts.ca;
+    this.extKeyUsage = parts.eku; // undefined when the certificate has none, like Node
+    this.validFrom = parts.from == null ? "" : new Date(parts.from).toUTCString();
+    this.validTo = parts.to == null ? "" : new Date(parts.to).toUTCString();
     Object.defineProperty(this, "_p", { value: parts });
     this.publicKey = createPublicKey({ key: parts.spki, format: "der", type: "spki" });
   }
@@ -484,6 +503,8 @@ export class X509Certificate {
       return verifyDigest(key, a[1], digestOf(a[1], tbs), sig, { padding: constants.RSA_PKCS1_PADDING, dsaEncoding: "der" });
     } catch { return false; }
   }
+  /** Node's checkIssued: `parent`'s subject is this certificate's issuer. */
+  checkIssued(parent) { return parent instanceof X509Certificate && this._p.issuer.equals(parent._p.subject); }
   get fingerprint256() { return digestOf("sha256", this.raw).toString("hex").toUpperCase().match(/.{2}/g).join(":"); }
 }
 

@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
 const MOBILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -288,7 +288,34 @@ async function main() {
       const dp12 = desk.pki.exportP12({ keyDer: nb(id.keyDer), certDer: nb(id.certDer), password: "pw" });
       const mback = pki.importP12(dp12, "pw");
       check(".p12 from desktop imports on Android (same fingerprint)", sig.fingerprintOf(mback.certDer) === fp);
+
+      // ---- trusted time (PAdES B-T, sealed on desktop): Android reads the timestamp the same way ----
+      const { makeCert, fakeTsa, FAKE_TIME } = await import(pathToFileURL(path.join(DESKTOP, "test", "fake-tsa.mjs")).href);
+      const root = makeCert({ cn: "Fake TSA Root", ca: true });
+      const tsa = await fakeTsa({ root, tsaCert: makeCert({ cn: "Fake TSA", issuer: root.forgeCert, issuerKey: root.forgeKey, tsa: true }) });
+      try {
+        const tsealed = await desk.sig.signPdf(plain, { certDer: nb(id.certDer), key: nodeKey, name: "홍길동", timestamp: { url: tsa.url, timeoutMs: 2000, roots: [root.der] } });
+        const tm = (await sig.verifyPdf(tsealed, { tsaRoots: [root.der] })).signatures[0]?.timestamp;
+        check("timestamped on desktop -> Android: ok, TSA time, trusted with its root", tm?.ok && tm.trusted && tm.at === FAKE_TIME.getTime(), JSON.stringify(tm));
+        const tSys = (await sig.verifyPdf(tsealed)).signatures[0]?.timestamp;
+        check("timestamped on desktop -> Android, system roots: ok, not trusted (the fake root isn't one)", tSys?.ok === true && tSys.trusted === false, JSON.stringify(tSys));
+        check("same verify result as desktop: timestamped", await same(tsealed));
+        // optional (TSA_LIVE=1): one real DigiCert token, which Android must trust through the bundled roots
+        if (process.env.TSA_LIVE === "1") {
+          const live = await desk.sig.signPdf(plain, { certDer: nb(id.certDer), key: nodeKey, name: "홍길동", timestamp: { url: "http://timestamp.digicert.com" } });
+          const tl = (await sig.verifyPdf(live)).signatures[0]?.timestamp;
+          check("live DigiCert, sealed on desktop -> Android: ok and trusted by the bundled roots", tl?.ok && tl.trusted && Math.abs(tl.at - Date.now()) < 300e3, JSON.stringify(tl));
+          check("same verify result as desktop: live DigiCert", await same(live));
+        }
+      } finally {
+        await tsa.close();
+      }
     }
+    // the bundle carries the system roots Node ships (what desktop trusts for timestamps), not an empty list
+    const bundleText = fs.readFileSync(bundleFile, "utf8");
+    const nodeRoots = (await import("node:tls")).rootCertificates;
+    const missingRoots = nodeRoots.filter((p) => !p.split("\n").filter((l) => l && !l.startsWith("-----")).every((l) => bundleText.includes(l)));
+    check("seal bundle: the system roots for timestamps are Node's", nodeRoots.length > 100 && missingRoots.length === 0, `${nodeRoots.length - missingRoots.length}/${nodeRoots.length}`);
 
     // ---- other tools (openssl) ----
     if (openssl) {

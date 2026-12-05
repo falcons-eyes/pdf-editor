@@ -59,6 +59,14 @@ jobs:
         if: runner.os == 'macOS'
         working-directory: rust
         run: cargo test --locked -p sw-i18n
+      # the Android app bundles desktop/src's seal code (mobile/www/seal): it must still build without Node
+      # built-ins and read every seal the way desktop does
+      - name: Android seal bundle matches desktop
+        if: runner.os == 'macOS'
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run test:seal
 
       # builds desktop/app from web/pdf-editor.html, then the installers and the unpacked app
       - run: npm run ${{ matrix.dist }}

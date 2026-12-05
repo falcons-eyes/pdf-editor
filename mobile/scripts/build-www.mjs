@@ -50,6 +50,19 @@ const fromMobile = {
     });
   },
 };
+// pdfsig.js reads tls.rootCertificates to check a seal's trusted-time token (desktop seals carry one when
+// the user turns it on). The WebView has no Node, so the bundle carries the same list, taken from this
+// build's Node: Android then trusts exactly the timestamp authorities desktop trusts.
+const tlsRoots = {
+  name: "tls-roots",
+  setup(build) {
+    build.onResolve({ filter: /^node:tls$/ }, () => ({ path: "tls-roots", namespace: "sealworks" }));
+    build.onLoad({ filter: /^tls-roots$/, namespace: "sealworks" }, async () => {
+      const { rootCertificates } = await import("node:tls");
+      return { contents: `module.exports = { rootCertificates: ${JSON.stringify(rootCertificates)} };`, loader: "js" };
+    });
+  },
+};
 const SEAL_SRC = path.join(MOBILE, "src", "seal");
 const nodeAliases = {
   "node:crypto": path.join(SEAL_SRC, "node-crypto.js"),
@@ -70,7 +83,7 @@ async function buildSeal() {
     alias: nodeAliases,
     inject: [path.join(SEAL_SRC, "globals.js")],
     define: { global: "globalThis" },
-    plugins: [fromMobile],
+    plugins: [tlsRoots, fromMobile],
   });
   // the bundle must not reach for anything Node-only at runtime
   const inputs = Object.keys(r.metafile.inputs);
