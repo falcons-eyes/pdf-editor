@@ -43,6 +43,39 @@ fn thirteen_digits_make_one_rrn_candidate() {
     assert_eq!(c[0].spec.name, "rrn");
 }
 
+/// Paddle merges a repeated digit now and then ("4111" read as "411"): a run one or two digits short of a card is
+/// re-read as one.
+#[test]
+fn a_card_short_of_a_repeat_is_re_read_as_a_card() {
+    for t in ["카드 411 1111 1111 1111", "카드 411 111 1111 1111"] {
+        let c = number_candidates(&row(t));
+        assert!(c.iter().any(|c| c.spec.name == "card"), "{t}");
+    }
+}
+
+fn checked(r: FieldRead) -> FieldRead {
+    FieldRead { checked: true, ..r }
+}
+
+#[test]
+fn a_card_read_may_put_back_a_merged_repeat() {
+    let t = row("카드 411 1111 1111 1111");
+    let out = splice_fields(&t, &[(cand("card", 3, 21), checked(read("4111 1111 1111 1111", 30.0, 0.2)))]);
+    assert_eq!(out.text, "카드 4111 1111 1111 1111");
+}
+
+/// A card read that passes Luhn by changing or adding any other digit is a guess, not what the page shows (the
+/// number may be no card at all): it stays out.
+#[test]
+fn a_card_read_never_changes_or_invents_a_digit() {
+    let t = row("번호 1234 5678 9012 3456");
+    let out = splice_fields(&t, &[(cand("card", 3, 22), checked(read("1234 5678 9012 3452", 30.0, 0.9)))]);
+    assert_eq!(out, t);
+    let t = row("카드 411 1111 1111 1111");
+    let out = splice_fields(&t, &[(cand("card", 3, 21), checked(read("7411 1111 1111 1111", 30.0, 0.9)))]);
+    assert_eq!(out, t);
+}
+
 #[test]
 fn a_field_read_replaces_the_chars_inside_its_region() {
     let t = row("전화 010-1234-5b78");

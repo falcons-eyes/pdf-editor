@@ -31,7 +31,7 @@ fn bbox(qs: &[Quad]) -> [f32; 4] {
 
 /// Runs of 9 to 26 digits, spaces, dots and dashes that start and end with a digit, each with the fields its
 /// digit count could be: 13 registration, 16 card, 9 phone, 10 phone/account/business, 11 phone/account,
-/// 12 to 14 account. The region is the run's box grown by 0.15 of a glyph's height (from the chars' own quads, so
+/// 12 to 14 account, and 14 or 15 card too (a card read with a repeated digit merged). The region is the run's box grown by 0.15 of a glyph's height (from the chars' own quads, so
 /// a sideways run is not grown by its length).
 pub fn number_candidates(text: &PageText) -> Vec<Candidate> {
     static RE: OnceLock<Regex> = OnceLock::new();
@@ -54,12 +54,32 @@ pub fn number_candidates(text: &PageText) -> Vec<Candidate> {
             9 => &["phone"],
             10 => &["phone", "account", "bizno"],
             11 => &["phone", "account"],
-            12..=14 => &["account"],
+            12 => &["account"],
+            // a card that lost a repeated digit or two ("4111" read as "411"); see `restores_repeats`
+            14 => &["account", "card"],
+            15 => &["card"],
             _ => &[],
         };
         out.extend(names.iter().filter_map(|n| crate::field::spec(n)).map(|spec| Candidate { page: 0, region, spec }));
     }
     out
+}
+
+/// `new` is `free` with nothing changed but some runs of one digit made longer: the one slip a card's re-read may
+/// put right (CTC merges a repeated digit, "4111" read as "411"). Any other change that passes Luhn is a guess.
+fn restores_repeats(free: &str, new: &str) -> bool {
+    let runs = |s: &str| {
+        let mut v: Vec<(char, usize)> = Vec::new();
+        for c in s.chars().filter(char::is_ascii_digit) {
+            match v.last_mut() {
+                Some((d, n)) if *d == c => *n += 1,
+                _ => v.push((c, 1)),
+            }
+        }
+        v
+    };
+    let (a, b) = (runs(free), runs(new));
+    a.len() == b.len() && a.iter().zip(&b).all(|((c, n), (d, m))| c == d && m >= n)
 }
 
 /// A read worth trusting: it has text, did not fail, and passed the check its field has (a card or business
@@ -129,7 +149,9 @@ pub fn splice_fields(text: &PageText, fields: &[(Candidate, FieldRead)]) -> Page
             let new = r.text.as_deref().unwrap_or_default();
             let seps = |s: &str| s.chars().filter(|c| !c.is_ascii_digit()).count();
             let shape_fix = digit_string(&free) == digit_string(new) && seps(new) >= seps(&free) && fits.contains(&c.spec.name);
-            (fits.is_empty() || shape_fix).then_some((range, r))
+            // a card's re-read always passes Luhn, so it may only put back what the free read merged
+            let honest = !matches!(c.spec.check, Check::Luhn) || restores_repeats(&free, new);
+            ((fits.is_empty() || shape_fix) && honest).then_some((range, r))
         })
         .collect();
     // last first, so earlier ranges stay valid; of two overlapping ranges the one starting later is kept

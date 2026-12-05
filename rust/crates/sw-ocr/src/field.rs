@@ -173,9 +173,22 @@ pub fn constrained_decode(l: &crate::paddle::rec::Logits, dict: &[String], spec:
         c.encode_utf8(&mut b).bytes().fold(s, |s, x| dfa.next_state(s, x))
     };
     let ln = |p: f32| if p > 1e-12 { p.ln() } else { -27.6 };
-    // a state: (dfa state, last emitted allowed index + 1, or 0 after a blank)
-    type Key = (regex_automata::util::primitives::StateID, usize);
-    let mut cur: HashMap<Key, (f32, usize)> = HashMap::from([((start, 0), (0.0, usize::MAX))]);
+    // a Luhn field (the card: 16 digits, so every digit at an even place from the left is doubled) carries its sum
+    // so far: digits read % 2 * 10 + sum % 10, and only paths that end on a sum of 0 are reads
+    let luhn = matches!(spec.check, Check::Luhn);
+    let add = |l: u8, c: char| -> u8 {
+        match c.to_digit(10) {
+            Some(d) if luhn => {
+                let (odd, sum) = (l / 10, l % 10);
+                let d = if odd == 0 { if d * 2 > 9 { d * 2 - 9 } else { d * 2 } } else { d } as u8;
+                (1 - odd) * 10 + (sum + d) % 10
+            }
+            _ => l,
+        }
+    };
+    // a state: (dfa state, last emitted allowed index + 1, or 0 after a blank, Luhn sum)
+    type Key = (regex_automata::util::primitives::StateID, usize, u8);
+    let mut cur: HashMap<Key, (f32, usize)> = HashMap::from([((start, 0, 0), (0.0, usize::MAX))]);
     // back[t][i] = (key, previous node index, what happened: 0 stay, 1 extend, 2 emit)
     let mut nodes: Vec<(Key, usize, u8, usize)> = Vec::new(); // (key, prev node, kind, frame)
     let mut free = 0.0f32;
@@ -189,11 +202,11 @@ pub fn constrained_decode(l: &crate::paddle::rec::Logits, dict: &[String], spec:
                 next.insert(key, (v, nodes.len() - 1));
             }
         };
-        for (&(s, last), &(v, node)) in &cur {
-            put(&mut next, &mut nodes, (s, 0), v + ln(row[0]), node, 0);
+        for (&(s, last, lu), &(v, node)) in &cur {
+            put(&mut next, &mut nodes, (s, 0, lu), v + ln(row[0]), node, 0);
             if last > 0 {
                 let (k, _) = allowed[last - 1];
-                put(&mut next, &mut nodes, (s, last), v + ln(row[k]), node, 1);
+                put(&mut next, &mut nodes, (s, last, lu), v + ln(row[k]), node, 1);
             }
             for (ai, &(k, c)) in allowed.iter().enumerate() {
                 if ai + 1 == last || row[k] < 1e-6 {
@@ -203,21 +216,21 @@ pub fn constrained_decode(l: &crate::paddle::rec::Logits, dict: &[String], spec:
                 if dfa.is_dead_state(s2) {
                     continue;
                 }
-                put(&mut next, &mut nodes, (s2, ai + 1), v + ln(row[k]), node, 2);
+                put(&mut next, &mut nodes, (s2, ai + 1, add(lu, c)), v + ln(row[k]), node, 2);
             }
         }
         cur = next;
     }
     let (_, &(best, end)) = cur
         .iter()
-        .filter(|((s, _), _)| dfa.is_match_state(dfa.next_eoi_state(*s)))
+        .filter(|((s, _, lu), _)| dfa.is_match_state(dfa.next_eoi_state(*s)) && (!luhn || lu % 10 == 0))
         .max_by(|a, b| a.1 .0.total_cmp(&b.1 .0))?;
     // walk back
     let mut chars: Vec<(char, usize, usize)> = Vec::new();
     let mut open_end: Option<usize> = None;
     let mut n = end;
     while n != usize::MAX {
-        let ((_, last), prev, kind, t) = nodes[n];
+        let ((_, last, _), prev, kind, t) = nodes[n];
         match kind {
             1 => {
                 open_end.get_or_insert(t);

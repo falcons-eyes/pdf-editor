@@ -48,6 +48,16 @@ mod decode {
         assert_eq!(spans.len(), 14);
     }
 
+    /// The likeliest 16 digits fail Luhn ("4111111121111111"); the read is the likeliest that passes.
+    #[test]
+    fn card_reads_pass_luhn() {
+        let s = "4111111121111111";
+        let l = logits(&s.chars().enumerate().map(|(i, c)| if i == 8 { (c, 0.6, '1') } else { (c, 0.99, ' ') }).collect::<Vec<_>>());
+        let (text, margin, _) = constrained_decode(&l, &dict(), spec("card").unwrap()).expect("a read");
+        assert_eq!(text, "4111111111111111");
+        assert!(margin < 1.0 && margin > 0.0, "{margin}");
+    }
+
     #[test]
     fn impossible_pattern_reads_nothing() {
         let l = logits(&"12-34".chars().map(|c| (c, 0.99, ' ')).collect::<Vec<_>>());
