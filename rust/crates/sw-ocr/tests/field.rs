@@ -75,6 +75,19 @@ fn checks_digits() {
     assert_eq!(specs().len(), 5);
 }
 
+/// One separator all the way, as the page's card pattern wants: a read with a lost space doesn't count as a card
+/// yet, so the re-read gets to put the shape right.
+#[test]
+fn card_groups_share_one_separator() {
+    let card = spec("card").unwrap();
+    for ok in ["4111 1111 1111 1111", "4111-1111-1111-1111", "4111111111111111"] {
+        assert!(card.passes(ok), "{ok}");
+    }
+    for mixed in ["4111 1111 11111111", "41111111 11111111", "4111-1111 1111-1111", "411111111111 1111"] {
+        assert!(!card.passes(mixed), "{mixed}");
+    }
+}
+
 /// A registration number drawn at 30 px, saved as JPEG quality 40, and the crop around it.
 fn noisy_number() -> (image::RgbaImage, Quad) {
     let mut img = white(600, 120);

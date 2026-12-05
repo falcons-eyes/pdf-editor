@@ -166,6 +166,37 @@ fn portrait_card_is_read() {
     assert!(fields.iter().any(|(_, f)| f.text.as_deref() == Some("900101-1234567")), "{fields:?}");
 }
 
+/// A form scanned light: grey ink (#8a8a8a) on off-white (#fafafa), 11 pt at 200 dpi, saved as JPEG quality 70.
+/// Paddle reads the card number with one space lost ("4111 1111 11111111"), which the page's card pattern turns
+/// down; after the number re-reads it must come out in one shape.
+#[cfg(feature = "paddle")]
+#[test]
+#[ignore = "needs models: run fetch-models.sh"]
+fn light_jpeg_scan_gives_the_card_number_one_shape() {
+    let (dpi, pt) = (200.0f32, 11.0f32);
+    let (w, h, px) = ((8.27 * dpi).round() as u32, (11.69 * dpi).round() as u32, (pt * dpi / 72.0).round());
+    let lines = ["주민등록번호 900101-1234567", "휴대폰 010-1234-5678", "사무실 전화 02-345-6789", "이메일 kim.minsu@example.co.kr", "입금 계좌번호 110-123-456789", "카드번호 4111 1111 1111 1111", "메모 다음 주 화요일까지 회신 부탁드립니다."];
+    let f = font();
+    let mut img = white(w, h);
+    for (i, l) in lines.iter().enumerate() {
+        draw(&mut img, &f, l, px, w as f32 * 0.12, h as f32 * 0.18 + i as f32 * px * 2.2 - px);
+    }
+    for p in img.pixels_mut() {
+        let v = (0x8a as f32 + (0xfa - 0x8a) as f32 * p[0] as f32 / 255.0).round() as u8;
+        *p = image::Rgba([v, v, v, 255]);
+    }
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 70).encode_image(&image::DynamicImage::ImageRgba8(img).to_rgb8()).unwrap();
+    let img = image::load_from_memory(&jpeg).unwrap().to_rgba8();
+    let e = paddle();
+    let p = Pipeline::new(&e, PipelineOptions::default());
+    let PageResult::Read { text, fields, .. } = p.run_photo(&img, &|_, t| sw_ocr::numbers::number_candidates(t)).unwrap() else { panic!() };
+    let text = sw_ocr::numbers::splice_fields(&text, &fields).text;
+    // the page's pattern: four groups of four with the same separator (a space, a dash or none) between them
+    let one_shape = regex::Regex::new(r"4111 1111 1111 1111|4111-1111-1111-1111|4111111111111111").unwrap();
+    assert!(one_shape.is_match(&text), "{text}");
+}
+
 #[test]
 fn rereads_stay_bounded() {
     use sw_ocr::pipeline::capped_scale;

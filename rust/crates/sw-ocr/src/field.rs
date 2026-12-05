@@ -29,7 +29,14 @@ pub struct FieldSpec {
 
 static SPECS: [FieldSpec; 5] = [
     FieldSpec { name: "rrn", charset: "0123456789-", pattern: "[0-9]{6}-?[0-9]{7}", check: Check::None },
-    FieldSpec { name: "card", charset: "0123456789 -", pattern: "[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}", check: Check::Luhn },
+    // one separator all the way (spaces, dashes or none), like the page's card pattern: a read that lost one space
+    // doesn't fit yet, so its re-read can put the shape right
+    FieldSpec {
+        name: "card",
+        charset: "0123456789 -",
+        pattern: "[0-9]{4}( [0-9]{4}){3}|[0-9]{4}(-[0-9]{4}){3}|[0-9]{16}",
+        check: Check::Luhn,
+    },
     FieldSpec { name: "bizno", charset: "0123456789-", pattern: "[0-9]{3}-[0-9]{2}-[0-9]{5}", check: Check::BizNo },
     FieldSpec {
         name: "phone",
