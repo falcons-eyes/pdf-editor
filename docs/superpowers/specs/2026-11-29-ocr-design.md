@@ -156,6 +156,13 @@ the same space as `TextRun::view_bbox`. OCR text is then matched by the same pat
    page 7 is still caught.
 6. **The user's words.** Typed words go to Vision as `customWords`; for Paddle they are checked against each
    line's text after reading, with a small edit-distance tolerance the builder sets from the fixtures.
+   *Set from the fixtures, 2026-12-05: no tolerance.* Measured on 3,925 word occurrences from real Korean and
+   English documents (an MCST press release, the MOEL standard employment contract, an IRS W-9, scanned letters),
+   exact matching with spaces optional (what the page's find already does) found 96.8% with Paddle and 92.8% with
+   Vision, with 16 and 57 false hits. One edit allowed from 5 characters found 98.0% and 95.4%, but with 340 and 380
+   false hits; from 4 characters, about 1,200 each. Look-alike digits only (O/0, l/1) added almost nothing. Word
+   search stays exact. The page also sends no words to the engine yet (`readScan` passes `[]`), so Vision's
+   `customWords` path is unused; whether it lifts Vision's recall is still to be measured.
 
 ### Running it
 
