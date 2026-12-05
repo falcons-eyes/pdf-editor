@@ -268,6 +268,57 @@ async function patterns(page) {
   check("patterns: the list shows numbers with their middle hidden", masks[0] === "900101-1******" && masks[1] === "jo********@example.com" && !masks[2].includes("1234"), masks);
 }
 
+/* ---------- 1b. numbers a narrow table cell wrapped onto two lines (spec 2026-12-05-split-number-find) ---------- */
+async function splitPdf() {
+  const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica), p = doc.addPage([595.28, 841.89]);
+  const at = (s, x, y) => p.drawText(s, { x, y, size: 12, font });
+  at("Resident no. 900101-", 60, 700); at("Phone 02-", 330, 700); // two cells of a row, each number wrapped
+  at("1234567", 60, 684); at("123-4567", 330, 684);
+  at("Mobile 010-", 60, 600); at("1234-5678", 400, 584);           // a number to the right of the head: not its tail
+  at("Total 2026.", 60, 500); at("1234567", 60, 484);              // a date over a number: nothing
+  return doc.save();
+}
+// an OCR page's text and char quads from rows of cells: every char 8 by 14, cells joined by tabs; turn: 90° clockwise
+function ocrPage(rows, turn) {
+  let text = ""; const quads = [];
+  const rot = (x, y) => (turn ? [1000 - y, x] : [x, y]);
+  rows.forEach(([y, cells], r) => {
+    if (r) { text += "\n"; quads.push(null); }
+    cells.forEach(([x, s], c) => {
+      if (c) { text += "\t"; quads.push(null); }
+      [...s].forEach((ch, k) => { const x0 = x + k * 8; text += ch; quads.push([...rot(x0, y), ...rot(x0 + 8, y), ...rot(x0 + 8, y + 14), ...rot(x0, y + 14)]); });
+    });
+  });
+  return { text, ocr: { quads } };
+}
+async function splitNumbers(page) {
+  const all = ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno"];
+  const b64 = Buffer.from(await splitPdf()).toString("base64");
+  const inBytes = (opts) => page.evaluate(async ([b, o]) => {
+    const bin = atob(b), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return (await window.__pdfeSend.findInBytes(bytes, o)).matches.map((m) => ({ kind: m.kind, norm: m.norm, boxes: m.boxes.length }));
+  }, [b64, opts]);
+  let got = await inBytes({ kinds: all });
+  const has = (k, n, boxes) => got.some((m) => m.kind === k && m.norm === n && m.boxes === boxes);
+  check("split: a text page's number wrapped in its cell is found, a box on each line", has("rrn", "9001011234567", 2) && has("phone", "021234567", 2), got);
+  check("split: no join to a number right of the head, none to a date above a number", got.length === 2, got);
+  got = await inBytes({ kinds: ["rrn"], back: true });
+  check("split: back half only covers the wrapped part", got.length === 1 && got[0].norm === "1234567" && got[0].boxes === 1, got);
+  const lease = [[100, [[60, "주민등록번호 600507- 전화 010-"], [400, "성명 조주원"]]], [120, [[60, "2849266"], [180, "4923-6993"], [400, "(인)"]]],
+    [200, [[60, "합계 2026."]]], [220, [[60, "1234567"]]], [300, [[60, "휴대폰 010-"]]], [320, [[300, "1234-5678"]]]];
+  for (const turn of [false, true]) {
+    const F = ocrPage(lease, turn);
+    const res = await page.evaluate(([F, k]) => window.__pdfeSend.findSplit(F, true, { kinds: k }).map((m) => ({ kind: m.kind, text: m.text, pieces: m.pieces.map(([a, b]) => F.text.slice(a, b)) })), [F, all]);
+    const want = JSON.stringify([{ kind: "rrn", text: "600507-2849266", pieces: ["600507-", "2849266"] }, { kind: "mobile", text: "010-4923-6993", pieces: ["010-", "4923-6993"] }]);
+    check(`split: a scan's cells wrapped in one row are joined each to its own head${turn ? ", on a page turned 90°" : ""}`, JSON.stringify(res) === want, res);
+  }
+  // a ZIP code read with a stray dash ("94607-") earlier on the line: the line's last number is the one that wrapped,
+  // and a join makes an account number only next to a bank word
+  const F = ocrPage([[100, [[60, "Oakland, CA 94607- Tel (618)"]]], [120, [[60, "508-3534"]]]]);
+  const zip = await page.evaluate(([F, k]) => window.__pdfeSend.findSplit(F, true, { kinds: k }).map((m) => `${m.kind}:${m.text}`), [F, all]);
+  check("split: the number ending the line takes the wrapped part, not a ZIP code before it", JSON.stringify(zip) === JSON.stringify(["phone:(618) 508-3534"]), zip);
+}
+
 /* ---------- 2. find and cover on a PDF, the saved file, the check, a box off its number ---------- */
 async function findAndCover(page, mode, home) {
   const android = mode === "android";
@@ -619,7 +670,7 @@ async function runMode(browser, mode) {
   const { ctx, page, errors } = await openApp(browser, srv.port, mode);
   try {
     prefix = `[${mode}] `;
-    for (const [name, fn] of [["patterns", patterns], ["find and cover", findAndCover], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
+    for (const [name, fn] of [["patterns", patterns], ["split numbers", splitNumbers], ["find and cover", findAndCover], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
       try { await fn(page, mode, srv.home); }
       catch (e) { check(`${name}: ran to the end`, false, String(e?.message || e).split("\n").slice(0, 2).join(" | ") + " @ " + (String(e?.stack || "").match(/workflows-before-send\.mjs:(\d+)/)?.[1] || "?"));
         await page.evaluate(() => window.__pdfe.setLang("en")).catch(() => {}); await page.keyboard.press("Escape").catch(() => {}); await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); }).catch(() => {}); }

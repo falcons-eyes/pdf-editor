@@ -10722,6 +10722,88 @@ function findInText(T, { kinds = FIND_ON, back = false, words = [], draft = fals
   return kept.sort((a, b) => a.s - b.s);
 }
 
+/* ---------- numbers a narrow table cell wrapped (spec 2026-12-05-split-number-find) ----------
+   "600507-" ends a line of a cell and "2849266" starts the cell's next line; between them in the page text is the
+   rest of the row. A head (digits cut short by a separator: "600507-", "010-", "(618)") meets a tail (a word of
+   the next row that starts with a digit, no further right than the head and no further left than the head's piece
+   of text; the tail runs to the end of its piece), nearest first, heads that end a line before the others; the
+   two are joined and kept only when findInText finds a number across the join (an account number: next to a bank
+   word). */
+// one char's corners in page points, y down (top-left, top-right, bottom-right, bottom-left), or null
+function charQuad(F, i, ocr) {
+  if (ocr) { const q = F.ocr?.quads?.[i]; return q ? [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]] : null; }
+  const at = F.map?.[i]; if (!at) return null;
+  const r = F.runs[at[0]], a = r.cum[at[1]], z = r.cum[at[1] + 1];
+  const pt = (d, v) => [r.ox + r.dx * d + r.ux * v * r.h, r.oy + r.dy * d + r.uy * v * r.h];
+  return [pt(a, 1), pt(z, 1), pt(z, -0.3), pt(a, -0.3)];
+}
+// F (a page's text: OCR with quads, or a text layer with its runs) → [{ kind, text, part, pieces: [[a, b], ...] }]
+function findSplit(F, ocr, opts = {}) {
+  const T = F.text, out = [], used = new Set();
+  const segs = []; // pieces of text between tabs and line ends: { s, e, row }
+  for (let i = 0, s = 0, row = 0; i <= T.length; i++) {
+    if (i < T.length && T[i] !== "\n" && T[i] !== "\t") continue;
+    if (i > s) segs.push({ s, e: i, row });
+    if (T[i] === "\n") row++;
+    s = i + 1;
+  }
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+  const unit = (v) => { const n = Math.hypot(v[0], v[1]) || 1; return [v[0] / n, v[1] / n]; };
+  const lineStart = (i) => T.lastIndexOf("\n", i - 1) + 1;
+  const opt = { kinds: opts.kinds || FIND_ON, back: !!opts.back };
+  // heads that end their piece of text first: what wraps is the line's last number
+  const heads = [];
+  for (const g of segs) for (const m of T.slice(g.s, g.e).matchAll(/(?<![\dA-Za-z])(?:\(\d{2,4}\)|\d[\d.–-]*[-–.])(?!\s*\d)/g)) {
+    heads.push({ g, m, last: !T.slice(g.s + m.index + m[0].length, g.e).trim() });
+  }
+  heads.sort((a, b) => b.last - a.last);
+  for (const { g, m } of heads) {
+    {
+      const h0 = g.s + m.index, h1 = h0 + m[0].length, q0 = charQuad(F, h0, ocr), qz = charQuad(F, h1 - 1, ocr);
+      if (!q0 || !qz) continue;
+      // the head's frame: along its line, and down from it
+      const dir = unit(sub(q0[1], q0[0])), down = unit(sub(q0[3], q0[0])), h = Math.hypot(...sub(q0[3], q0[0])) || 1;
+      const along = (p) => dot(sub(p, q0[0]), dir), across = (p) => dot(sub(p, q0[0]), down);
+      let gs = g.s; while (gs < h0 && /\s/.test(T[gs])) gs++;
+      const qs = charQuad(F, gs, ocr), from = (qs ? along(qs[0]) : 0) - h;
+      const tails = [];
+      for (const t of segs) {
+        if (t.row <= g.row) continue;
+        // any word of the piece that starts with a digit (cells side by side can be read as one piece)
+        for (let t0 = t.s; t0 < t.e; t0++) {
+          if (used.has(t0) || !/\d/.test(T[t0]) || (t0 > t.s && T[t0 - 1] !== " ")) continue;
+          const qt = charQuad(F, t0, ocr); if (!qt) continue;
+          const x = along(qt[0]), y = across(qt[0]);
+          if (y > 0.6 * h && y < 2.6 * h && x >= from && x <= 0.5 * h) tails.push({ t0, e: t.e, y, d: Math.abs(x) });
+        }
+      }
+      tails.sort((a, b) => Math.round(a.y / h) - Math.round(b.y / h) || a.d - b.d);
+      // the line above (a table's label), the head's line up to the head, a space after "(618)", the tail's piece
+      const ls = lineStart(h0), ps = ls > 0 ? lineStart(ls - 1) : ls;
+      const before = (ls > ps ? T.slice(ps, ls) : "") + T.slice(ls, h1), src = [];
+      for (let i = ls > ps ? ps : ls; i < h1; i++) src.push(i);
+      const sep = m[0].endsWith(")") ? " " : "";
+      for (const t of tails) {
+        const J = before.length + sep.length, joined = before + sep + T.slice(t.t0, t.e);
+        const map = [...src, ...[...sep].map(() => -1)]; for (let i = t.t0; i < t.e; i++) map.push(i);
+        // an account number only next to a bank word (its dashes alone could be any two numbers joined)
+        const f = findInText(joined, opt).find((f) => f.s < before.length && f.e > J && (f.kind !== "account" || FIND_CTX.bank.test(before)));
+        if (!f) continue;
+        const pieces = [];
+        for (let k = f.cs; k < f.ce; k++) {
+          const i = map[k]; if (i < 0) continue;
+          const last = pieces[pieces.length - 1];
+          if (last && last[1] === i) last[1] = i + 1; else pieces.push([i, i + 1]);
+        }
+        out.push({ kind: f.kind, text: joined.slice(f.s, f.e), part: joined.slice(f.cs, f.ce), pieces });
+        used.add(t.t0);
+        break;
+      }
+    }
+  }
+  return out.sort((a, b) => a.pieces[0][0] - b.pieces[0][0]);
+}
+
 /* ---------- a page's text with where each character is ---------- */
 const PAGE_TEXT = new WeakMap(); // pdf.js page → { text, map: [[run, char] | null], runs }
 const MEASURE = canvasOf(4, 4).getContext("2d"); MEASURE.font = "100px sans-serif";
@@ -10890,10 +10972,15 @@ function ocrBoxes(F, s, e, pw, ph) {
 async function findInPages(pages, opts) {
   const res = { matches: [], noText: [], ocrRead: [], ocrPending: [], pages: pages.length }, scans = [];
   const take = (F, p, ocr) => {
-    for (const f of findInText(F.text, opts)) {
-      const boxes = ocr ? ocrBoxes(F, f.cs, f.ce, p.w, p.h) : textBoxes(F, f.cs, f.ce, p.w, p.h); if (!boxes.length) continue;
-      const text = F.text.slice(f.s, f.e), part = F.text.slice(f.cs, f.ce);
-      res.matches.push({ id: uid(), page: p.i, kind: f.kind, mask: maskOf(f.kind, text), norm: normOf(f.kind, part), boxes, box: unionBox(boxes), ...(ocr ? { ocr: true } : {}) });
+    const boxesOf = (a, b) => (ocr ? ocrBoxes(F, a, b, p.w, p.h) : textBoxes(F, a, b, p.w, p.h));
+    let found = findInText(F.text, opts).map((f) => ({ kind: f.kind, text: F.text.slice(f.s, f.e), part: F.text.slice(f.cs, f.ce), pieces: [[f.cs, f.ce]] }));
+    // numbers a table cell wrapped: a number found inside one of their pieces alone gives way
+    const split = findSplit(F, ocr, opts);
+    const inside = (f) => NUMERIC.has(f.kind) && split.some((x) => x.pieces.some(([a, b]) => f.pieces[0][0] < b && a < f.pieces[0][1]));
+    if (split.length) found = [...found.filter((f) => !inside(f)), ...split];
+    for (const f of found) {
+      const boxes = f.pieces.flatMap(([a, b]) => boxesOf(a, b)); if (!boxes.length) continue;
+      res.matches.push({ id: uid(), page: p.i, kind: f.kind, mask: maskOf(f.kind, f.text), norm: normOf(f.kind, f.part), boxes, box: unionBox(boxes), ...(ocr ? { ocr: true } : {}) });
     }
   };
   for (const p of pages) {
@@ -11509,7 +11596,7 @@ function syncSendText() {
   if (kitDlg.open) renderKit();
   if ($("#dlg-save").open) renderPreCheck();
 }
-window.__pdfeSend = { FIND, KIT, PRE, AFTER, OCR, openFindWith, findInText, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
+window.__pdfeSend = { FIND, KIT, PRE, AFTER, OCR, openFindWith, findInText, findSplit, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
   afterSaveCheck, preItems: () => (PRE.raw ? preItems() : null), preRaw, syncSaveCheck, renderPreCheck, isCoveredIn, docKey };
 
 /* ================================================================
