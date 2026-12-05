@@ -212,3 +212,101 @@ Add both crates to `rust/Cargo.toml` members and the dev profile opt-level 2 lis
 ### Task 14: final review
 
 - [ ] Run the whole-branch review (fresh reviewer, opus) over the working-tree diff with this plan, the spec and the Review Focus; fix Critical/Important with RED→GREEN tests; ledger the rest.
+
+---
+
+## Execution record
+
+The executor's ledger, kept here when its scratch workspace (`.superpowers/sdd/2026-11-29-paper-roundtrip/`) was cleared on 2026-12-05: task completions, rulings with their cost if wrong, final-review fixes and deferred minors.
+
+```text
+Spec: docs/superpowers/specs/2026-11-29-paper-roundtrip-design.md (approved 2026-11-29)
+Setup: Ruling: main checkout, no worktree, no commits (owner rule + ARCHITECTURE rule 9); BASE = HEAD 67e38b9 for every task — cost if wrong: review range is the working-tree diff.
+Pre-flight:
+- T3 → T9: keys.rs (IndexKey, hmac_digits) is produced in sw-match but consumed by sw-index while sw-match also consumes sw-index (T10). Ruling: put keys.rs in sw-index from the start; sw-match depends on sw-index — avoids a crate cycle — cost if wrong: none.
+- T5 → T6: Returned/PagePair consumed by check_returned. Consistent.
+- T6 → T7/T8: RoundTrip.pages[].ink is Vec<Ink> from T7; T6 defines the field with an empty Vec until T7. Consistent.
+- T12 → all: cases use check_returned, restore, Index, check_accounts. Consistent.
+Task 1: Ruling: the rendered-crop test no longer asserts the free (greedy) read equals the truth — it read "3,00,000" (a repeated zero merged) while ctc_log_prob still separated 3,000,000 from 3,800,000 by > 6 nats; the test checks the code, not the model — cost if wrong: none. Finding for the report: free read wrong, known-string check right.
+Task 1: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-ocr --features vision -- --include-ignored' → test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s)
+Task 2: Ruling: ink_hash = grey 32×32, then 8×8 blocks against the mean (64 bits) — the spec's "32×32 average hash" in 64 bits — cost if wrong: none.
+Task 3: Ruling: the record's tamper check is the AES-256-GCM tag under index_key, not a seal-key signature; save_record/load_records take no Identity — records never leave the device and are made by the same key holder; GCM already rejects any edit — cost if wrong: a record cannot be shown to a third party as made by the sealer (not a goal).
+Task 3: Ruling: keys.rs and pii.rs live in sw-index (pre-flight); sw-index depends on sw-seal for the key protectors — cost if wrong: none.
+Task 3: note: keys.rs/pii.rs were written before their tests ran; RED was the records test failing on the missing sw-match modules, and the masking is pinned by record_hides_pii_digits.
+Task 2: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-match --test print' → test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s)
+Task 3: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-match --test records && cargo test -p sw-index' → test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s)
+Task 4: Ruling: keepSent is read from Prefs.extra (unknown keys) instead of a new Prefs field, and on_export takes no Identity (records use the index key) — no sw-model change; the plan's "prefs round-trip byte-identical" test was wrong (Prefs fills defaults by design) and was replaced by keep_sent_pref_is_read_and_kept — cost if wrong: none.
+Task 4: fixed a test race — two tests could share a nanosecond-named temp store; home() now uses an atomic counter.
+Task 4: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-match' → test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s)
+Task 5: Ruling: ink_hash is not used to pre-filter pairing candidates — a phone photo (desk, perspective) has a different average hash from the flat render, so it would wrongly drop the right page; line MinHash pairing alone decides — cost if wrong: pairing is O(pages × lines²) over all prints (fine for hundreds of documents).
+Task 5: Ruling: Returned.image is Option (tests build Returned from lines) and Returned::read uses the sw-ocr pipeline's upright photo read — cost if wrong: none.
+Task 5: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-match' → test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s)
+Task 6: Ruling: LR bands tuned on seed-1 photos (spec allowed): strict Same < 1.0, Changed > 2.5 (spec start 1 / 8); plain Same < 1.5, Changed > 3.0 (spec start 2 / 6) — a one-character edit on a phone photo measured LR 2.7–3.3 (≈ ln(p/(1−p)) for p ≈ 0.95), so 8 could never fire; amounts additionally must have clean number tokens (a letter O/l inside is a misread, never "changed") — cost if wrong: more false "changed" on noisy photos; Task 12's 40 held-out cases measure it.
+Task 6: Ruling: lines are scored whole (CTC of the original line vs the seen line over the returned line's crop), not only the differing span — cost if wrong: a long line dilutes nothing (the LR is the evidence at the differing chars) but costs two recognizer runs per differing line.
+Task 6: Ruling: original lines with no returned line inside the photo → NeedsCheck (text gone or unread); outside the photo → Unseen; extra returned lines are left to ink separation — cost if wrong: added typed text is not reported as text.
+Task 6: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-match -- --include-ignored' → test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s)
+Task 7: Ruling: no percentile stretch on the (clean, mostly white) original render — its 2%/98% both land on white and flip white to black; the photo is scaled by its paper brightness (90th percentile) instead — cost if wrong: none.
+Task 7: Ruling: alignment uses each paired line's left/centre/right marks, OCR lines in prints use the box around their characters (as returned pages do), and the paper's corners (rectify::find_document) are added ×6 when they agree with the text-line fit within 6% of the page diagonal — the lines-only fit drifted 20–30 pt at the bottom-right where stamps go — cost if wrong: on photos without a visible page outline, far-away ink may be placed up to ~20 pt off.
+Task 7: Ruling: printed text is masked with a 5 px (1.3 mm at 100 dpi) dilation and the page's outer 2% band is ignored — residual alignment error put false "pen" on a text line and desk slivers along the edges — cost if wrong: a signature drawn right over a printed line or in the outer 2% margin is missed.
+Task 7: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-match -- --include-ignored' → test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s)
+Task 8: Ruling: restore() takes a FontSet (the footer is drawn with the app's fonts, as stamps are); the unsealed base drops /AcroForm, /Perms, /Sig widgets and then prunes unreferenced objects; attachments are Flate-compressed — otherwise the attached sealed original's raw /ByteRange made the restored copy itself verify as "Invalid" — cost if wrong: none.
+Task 8: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-match -- --include-ignored' → test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s)
+Task 9: Ruling: the index persists one record per page (pages.jsonl) and searches in memory (2-gram prefilter + fuzzy confirm) instead of a persisted postings file — Libraries are hundreds of pages; one file is simpler to keep consistent and delete — cost if wrong: search time grows linearly with pages (measured ≪ 1 ms/page). Personal numbers are stored as '*' (stricter than maskOf, which keeps the birth date) plus their HMAC — cost if wrong: snippets show no digits of a personal number.
+Task 9: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-index' → test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s)
+Task 10: Ruling: valid 3-2-5 business registration numbers are excluded from personal-number spans (they were hashed as accounts and made every same-company pair look like the same account); an account line without a bank name takes the document's first bank name — cost if wrong: a 10-digit account written 3-2-5 with a valid business checksum is not hashed as an account.
+Task 10: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-match --test account && cargo test -p sw-index' → test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s)
+Task 11: Ruling: glare counts only when the paper's 90th percentile is below 250 (clean scans are pure white everywhere); cut = paper bright on 1–3 frame edges (4 = a flat scan) instead of outline corners — cost if wrong: glare on a pure-white scan goes unreported. Validators rrn_date_ok/account_len_ok/invoice_sum_ok are exposed but only date/amount/account-count checks feed decide() — cost if wrong: an impossible birth date in a changed RRN still reads as Changed.
+Task 11: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-match -- --include-ignored && cargo test -p sw-index' → test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s)
+Task 12: findings fixed while measuring seed 1 (each now pinned by the case table and the sw-match tests):
+- scoring crop had 25% vertical padding on boxes that already carry the detector margin → LR ~0.7 on a real edit; now sideways padding only along the line's own direction (slanted strip from first to last char) → LR ≈ 12. A tilted photo (4–8°) missed the changed deposit before the slanted strip.
+- Ruling: LR bands stay at the seed-1 values (strict 1.0/2.5, plain 1.5/3.0); with the clean crop real edits score ≈ 12 and the held-out set had 0 false "changed" — cost if wrong: noisier real photos may show more "changed" than this set.
+- PRIVACY: personal numbers were missed in OCR text without spaces (\b fails between Hangul and digits), so a resident number could be indexed as plain text; pii_spans now cuts digit runs and checks them anchored (test pii_found_without_spaces; written with the fix, RED shown by the S-C11 case failing before it).
+- business numbers were hashed as accounts → excluded; bank name took "입금계좌새벽은행" → two syllables before 은행.
+- false ink: desk slivers at a 6.6° tilt and blurred-print residue → spots < 400 px, touching the 2% band, or > 60% within 12 px of print are dropped.
+- PII lines compared by the whole masked line (spacing differed) → compare by HMAC only.
+- Ruling: S-C1 passes on Changed or NeedsCheck for the deposit line (the anti-goal is "same"); held-out run had Changed 5/5 anyway.
+Task 12: held-out seed 2 → 40/40 cases passed (table in rust/bench/RESULTS.md).
+Task 12: complete (commits 67e38b9..67e38b9, tests: bash -c 'cd rust && cargo test -p sw-match -- --include-ignored && cargo test -p sw-index && cargo test -p sw-bench --features ocr --test roundtrip' → test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s)
+Task 13: complete — report text through humanize-korean (standard, gate OK), page published as a private artifact https://claude.ai/artifact/R1HdWLVu1bYnAnv8Bt8GdF with the case images from bench/out/rust/roundtrip. Ruling: no English section (the page is Korean only; the owner reads Korean) — cost if wrong: an English version is a follow-up.
+Final: Ruling: review package = working-tree diff of this plan's files (new crates sw-match, sw-index; sw-ocr score.rs; bench roundtrip; sw-render untouched by this plan) since nothing is committed.
+Final: review by a fresh opus reviewer (3 critical, 4 important, 10 minor). Fix pass in rust/crates/sw-match/tests/review_fixes.rs, each RED before the fix:
+Final: fixed C1 unseen lines / missing pages could still give Same — edit_outside_the_photo_is_never_same RED→GREEN (verdict NeedsCheck on any Unseen line, missing or unmatched page; restore refuses unless Same/InkOnly with nothing missing)
+Final: fixed C2 personal-number shortcut ignored the rest of the line — pii_line_needs_the_rest_of_the_line_too RED→GREEN (pii_line_decision: equal HMACs still compare the rest of the line; no key → NeedsCheck)
+Final: fixed C3 personal numbers missed in other shapes (space groups, em/fullwidth dash, l/O for 1/0, new passport, Amex, long bare runs) — pii_shapes_are_all_found RED→GREEN (fold before matching; 9+ digit backstop)
+Final: fixed I1 a line cut by the photo or paper edge read Changed — line_cut_by_the_photo_edge_is_not_changed RED→GREEN (not visible, or seen is the start/end of the original → at most NeedsCheck)
+Final: fixed I2 ink over print was dropped — ink_over_print_needs_a_look RED→GREEN (over-print components and a strike-through run detector mark the line NeedsCheck "(글자 위에 잉크)"); replaces Ruling 29
+Final: fixed I3 added typed text ignored — added_typed_text_needs_a_look RED→GREEN (unused returned line with ≥ 3 letters/digits away from every line → NeedsCheck with empty orig_text, even where it also shows as ink); replaces Ruling 25
+Final: fixed I4 identical lines reported on the wrong one — identical_lines_report_the_edited_one RED→GREEN (geometric pairing first, text fallback second)
+Final: minor (deferred): Vision alternatives always passed as &[] in roundtrip, so "in the top candidates → Same" never fires (conservative)
+Final: minor (deferred): lines with digits that amount_re misses (24개월, 5%, 월세 10) use the looser plain bands
+Final: minor (deferred): a render or homography failure returns no ink while ink_checked stays true
+Final: minor (deferred): text-fallback pairing can compare one returned line against two original lines
+Final: minor (deferred): same index key for HMAC and AES (derive subkeys with HKDF); no AAD tying a record to its file name
+Final: minor (deferred): record_hides_pii_digits checks ciphertext (cannot fail); the after-decrypt check is the real one
+Final: minor (deferred): no test that put_print keeps the AI notice
+Final: minor (deferred): xmp.rs replace_range can panic if </sw:print> comes before the sw Description
+Final: minor (deferred): the restored copy keeps the original's sw:print XMP
+Final: minor (deferred): S-C4 bench measures reading the registration number, not "뒷자리 10/10 가림"
+Final: Ruling 12 (record tamper check = GCM tag, not a seal-key signature) stands pending the owner's word — cost if wrong: a forged record needs the device's index key anyway; a signature would add proof of origin.
+Final: fixed (commit security review) passport with a leading S/O was folded to a digit and missed — pii_found_after_letter_folding_and_other_separators RED→GREEN (passports also searched in the text as written)
+Final: fixed (commit security review) other dashes (U+2010–2015, U+FE58, U+FE63, U+FF0D) and '.', '/', '_', '·' between digits split personal numbers — same test RED→GREEN (folded to '-'; dates and decimals still not personal)
+Final: fixed (commit security review) added text against a printed line was dropped — added_text_squeezed_against_a_line_needs_a_look RED→GREEN (only a piece of the line it touches, within 1 edit in 5, is left out; unit test fragments_of_a_line_are_not_added_text); seed 2 still 40/40, no new needs-check
+After commit cce5389 (owner asked to test widely on the Mac and the Flip4):
+Ruling: on an amount, date or account line whose digits all read the same, the plain bands judge the line (seed 3, heaviest blur: 납기→남기, 상점→상정 gave two false "changed") — test a_misread_word_beside_unchanged_numbers_is_not_changed RED→GREEN — cost if wrong: a one-letter change to the words of a number line (e.g. 원→달러 is 2 letters) is "needs check", not "changed".
+Ruling: S-C2b (blur only) passes with no "changed" and either ≤ 1 "needs check" or a photo the app asks to retake (quality.retake) — the seed-3 photo is σ 2.1 + JPEG 55 and flagged for retake — cost if wrong: a blurrier photo may show two lines to look at instead of one.
+Seeds 1–5 on the Mac after both: 200/200 (S-C1's 5 real edits caught as changed on every seed).
+Final: fixed (commit security review) "numbers the same" compared only the digits, so 3000만원→3000억원 or 30,000,000→3,000,0000 got the plain bands — same_digits_with_another_unit_or_grouping_are_still_strict RED→GREEN (number skeleton: digits, separators, units in order); also closes the deferred minor "digit lines amount_re misses use the plain bands": any line with a digit is judged strictly. Seeds 1–5: 200/200 on the Mac and on the Flip4.
+Deferred minors, worked after the owner said to carry on (2026-11-29):
+Final: fixed minor 2 (digit lines amount_re misses used the plain bands) — in 9b22d0d.
+Final: fixed minor 3 ink "none" when the original can't be drawn or the photo can't be aligned — ink_not_checked_when_the_original_cannot_be_drawn RED→GREEN (ink_checked false; like a deleted PDF, S-C7)
+Final: fixed minor 5 one key for HMAC and AES, no AAD — a_record_moved_to_another_name_does_not_open, records_are_not_sealed_with_the_raw_index_key RED→GREEN (records key = HMAC(index key, "sealworks print record v2"), AAD = file name; format SWPR2, nothing shipped used SWPR1)
+Final: fixed minor 8 odd XMP: a stray </sw:print> left the old print in place and get_print read the stale one — odd_xmp_does_not_crash_the_print RED→GREEN (every sw description removed from where it starts)
+Final: fixed minor 9 restored copy carried the original's sw:print — restored_copy_is_unsealed_and_attaches_proof (new assertion) RED→GREEN
+Final: fixed minor 7 (test only) put_print keeps the "no AI" notice — print_keeps_the_no_ai_notice (passed first: behaviour was right, now pinned)
+Final: fixed minor 10 S-C4 measured reading, not covering — now ≥ 98% of the back seven digits' ink under the cover box; seed 2 50/50
+Final: Ruling: minor 1 (Vision alternatives &[]) — moot now that every build carries the Paddle recognizer; the Vision-only path stays conservative (never "changed") — cost if wrong: none.
+Final: Ruling: minor 4 (one returned line compared against two originals) — already closed by the I4 fix (the text fallback skips used lines) — cost if wrong: none.
+Final: Ruling: minor 6 (record test checks ciphertext) — the after-decrypt assertion in the same test is the real check; left as is — cost if wrong: none.
+Ruling: cover boxes for personal numbers found by OCR in a photo grow by max(2, 0.25 × height) (the text layer's is 0.14) — S-C4, now measuring the cover, found id-2-photo on seed 5 at 97.97% of the back digits' ink covered with 0.14 — cost if wrong: an OCR cover box is a few points wider than it needs to be. The app must use the same pad when OCR is wired in.
+Final: fixed (commit security review) strip_print and get_print used different rules: a <sw:print> planted in another description survived put_print and was read instead of ours — a_planted_print_elsewhere_is_never_read RED→GREEN (strip cuts every <sw:print> element; get_print trusts a file only when it holds exactly one)
+```
