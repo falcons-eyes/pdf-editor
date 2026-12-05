@@ -130,6 +130,7 @@ pub struct FieldRead {
 }
 
 impl FieldRead {
+    #[cfg(any(feature = "paddle", all(target_vendor = "apple", feature = "vision")))]
     pub(crate) fn from_text(spec: &FieldSpec, text: String, margin: f32, chars: Vec<CharBox>) -> FieldRead {
         if !spec.check_ok(&text) && matches!(spec.check, Check::Digits(..)) {
             return FieldRead { margin, ..FieldRead::default() };
