@@ -2127,6 +2127,7 @@ const STR = {
   "mode.label": ["편집 모드", "Editing mode"],
   "mode.sign": ["서명·도장", "Sign & stamp"], "mode.cover": ["가리기", "Cover"], "mode.pages": ["쪽", "Pages"], "mode.check": ["점검", "Check"],
   "mp.fields": ["칸 넣기·서명 받기", "Boxes and signing"],
+  "mp.cover.box": ["상자 놓기", "Place a box"],
   "mp.cover.draw": ["쪽 위에서 끌어 가릴 곳에 상자를 그립니다. 한 번만 누르면 기본 크기로 놓입니다.", "Drag over the page to draw a box over what to hide. A single click places a box of the usual size."],
   "open.short": ["PDF 열기", "Open PDF"],
   "sheet.expand": ["패널 크게 보기", "Expand panel"], "sheet.shrink": ["패널 작게 보기", "Shrink panel"], "sheet.close": ["패널 닫기", "Close panel"],
@@ -11666,7 +11667,7 @@ EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
 
   // 가리기
   $("#mp-cover").append(mpHead("mode.cover"),
-    el("div", { class: "mp-btns" }, peek(mpBtn("mp-cover-box", PICONS.cover, "cover.btn", () => (isTouch() ? placeCover() : COVER.drawing ? stopCoverDraw() : startCoverDraw()))),
+    el("div", { class: "mp-btns" }, peek(mpBtn("mp-cover-box", PICONS.cover, "mp.cover.box", () => (isTouch() ? placeCover() : COVER.drawing ? stopCoverDraw() : startCoverDraw()))),
       mpBtn("mp-find", PICONS.find, "find.menu", () => openFind()), mpBtn("mp-kit", PICONS.cover, "kit.menu", () => openKit())),
     el("p", { class: "hint", id: "mp-cover-hint", "data-i18n": "mp.cover.draw" }));
 

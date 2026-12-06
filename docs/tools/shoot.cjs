@@ -45,7 +45,7 @@ const sharp = require("sharp");
   await P(() => window.__pdfe.setZoom(1.2)); await sleep(500);
   await scrollTo(1, SC.seal ? 0.5 : 0.62); await sleep(600);
   await selectAsset(stamp); await sleep(500);
-  await rect("lib", "#lib"); await rect("verifyBtn", "#btn-verify"); await rect("exportBtn", "#btn-export");
+  await rect("lib", "#lib"); await rect("verifyBtn", "#btn-verify"); await rect("exportBtn", "#btn-done");
   // where the selected item and the signing spot (signature + stamp or date) are, for crops and the drawn cursor
   Object.assign(rects, await P((names) => {
     const S = window.__pdfe.S, box = (o) => document.querySelector(`.ov[data-id="${o.id}"]`).getBoundingClientRect();

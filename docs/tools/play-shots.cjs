@@ -97,8 +97,8 @@ async function shoot(browser) {
     const S = window.__pdfe.S, st = document.querySelector("#stage"), p = S.pages[i];
     st.scrollTop = p.el.offsetTop + p.el.offsetHeight * f - st.clientHeight / 2;
   }, [i, f]);
-  const fitWidth = async () => { // the bottom bar's fit button toggles between page and width
-    await P(() => { if (window.__pdfe.S.fit !== "width") document.querySelector("#bb-fit").click(); window.__pdfe.select(null); }); await sleep(800);
+  const fitWidth = async () => { // the phone has no fit button any more: ⌘9 is the fit-to-width command
+    await P(() => { if (window.__pdfe.S.fit !== "width") document.dispatchEvent(new KeyboardEvent("keydown", { key: "9", metaKey: true, bubbles: true })); window.__pdfe.select(null); }); await sleep(800);
   };
   const closeDialogs = () => P(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
   // the Library with the example gallery open; scrolled so the last document card starts at the top (phone),
