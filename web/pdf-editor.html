@@ -454,6 +454,11 @@ div.tile-main { cursor: default; }
 .lic-pick select { font: inherit; font-size: 13px; color: var(--text); padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); width: 100%; min-width: 0; }
 .lic-text { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: 12px/1.5 "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: min(55vh, 520px); overflow: auto; }
 #dlg-licenses .dlg-body { grid-template-columns: minmax(0, 1fr); }
+#dlg-default-app .dlg-body { grid-template-columns: minmax(0, 1fr); }
+.dflt-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 13px; line-height: 1.5; }
+.dflt-steps .btn { margin-top: 6px; }
+.dflt-note { margin: 0; font-size: 12px; color: var(--muted); }
+.dflt-done { margin: 0; font-size: 15px; font-weight: 600; }
 @media (min-width: 700px) { #dlg-licenses { width: min(720px, calc(100vw - 32px)); } }
 .side-links { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
 .side-links a { color: var(--accent); text-decoration: none; }
@@ -1522,6 +1527,12 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
   <div class="dlg-foot"><span class="grow"></span><button class="btn" data-close data-i18n="dlg.close"></button></div>
 </dialog>
 
+<dialog id="dlg-default-app" aria-labelledby="dlg-default-app-title">
+  <div class="dlg-head"><h2 id="dlg-default-app-title" data-i18n="dflt.title"></h2><button class="btn icon" data-close data-i18n-label="dlg.close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
+  <div class="dlg-body" id="dflt-body"></div>
+  <div class="dlg-foot"><span class="grow"></span><button class="btn" data-close data-i18n="dlg.close"></button></div>
+</dialog>
+
 <dialog id="dlg-licenses" aria-labelledby="dlg-licenses-title">
   <div class="dlg-head"><h2 id="dlg-licenses-title" data-i18n="lic.title"></h2><button class="btn icon" data-close data-i18n-label="dlg.close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
   <div class="dlg-body">
@@ -1796,6 +1807,25 @@ const STR = {
   "save.doneSealed": ["봉인해서 저장했습니다: {file}", "Sealed and saved: {file}"],
   "save.canceled": ["저장을 취소했습니다.", "Save canceled."],
   "dflt.ask": ["다음부터 PDF를 열면 Sealworks로 바로 열리게 할까요?", "Open PDFs in Sealworks from now on?"],
+  "dflt.title": ["PDF 기본 앱으로 설정", "Make default PDF app"],
+  "dflt.done": ["이제 PDF가 Sealworks로 열립니다 ✓", "PDFs now open in Sealworks ✓"],
+  "dflt.menu": ["PDF 기본 앱으로 설정…", "Make default PDF app…"], "dflt.menuYes": ["✓ 기본 앱", "✓ Default app"],
+  "dflt.mac.btn": ["Sealworks를 기본 PDF 앱으로", "Make Sealworks the default PDF app"],
+  "dflt.mac.why": ["버튼으로 설정하지 못했습니다. Finder에서 직접 바꿔 주세요.", "That didn't work. Change it in Finder instead."],
+  "dflt.mac.s1": ["Finder에서 PDF 파일을 하나 고릅니다.", "In Finder, pick any PDF."],
+  "dflt.mac.s2": ["**파일 ▸ 정보 가져오기**(⌘I)를 누릅니다.", "Choose **File ▸ Get Info** (⌘I)."],
+  "dflt.mac.s3": ["**다음으로 열기**에서 Sealworks를 고릅니다.", "Under **Open with**, choose Sealworks."],
+  "dflt.mac.s4": ["**모두 변경…**을 누릅니다.", "Click **Change All…**."],
+  "dflt.win.btn": ["설정 열기", "Open Settings"],
+  "dflt.win.s1": ["아래 버튼으로 Windows 설정의 기본 앱을 엽니다.", "The button below opens Default apps in Windows Settings."],
+  "dflt.win.s11": ["Windows 11: 위쪽의 **기본값 설정**을 누르거나, **.pdf** 항목에서 Sealworks를 고릅니다.", "Windows 11: click **Set default** at the top, or pick Sealworks under **.pdf**."],
+  "dflt.win.s10": ["Windows 10: **파일 형식별 기본 앱 선택**에서 .pdf를 찾아 Sealworks를 고릅니다.", "Windows 10: under **Choose default apps by file type**, find .pdf and pick Sealworks."],
+  "dflt.and.other": ["지금은 {name}이(가) 기본 PDF 앱입니다. 앱 정보에서 **기본으로 열기**(또는 **기본값으로 설정**)를 누르고 **기본값 지우기**를 누릅니다.", "{name} is the default PDF app now. In its app info, open **Open by default** (or **Set as default**) and tap **Clear defaults**."],
+  "dflt.and.otherBtn": ["{name} 앱 정보 열기", "Open {name}'s app info"],
+  "dflt.and.try": ["샘플 PDF를 열어 봅니다. 앱을 고르라는 창이 나오면 Sealworks를 고르고 **항상**을 누릅니다.", "This opens a sample PDF. When Android asks which app to use, choose Sealworks and tap **Always**."],
+  "dflt.and.btn": ["샘플 PDF로 지금 해보기", "Try it now with a sample PDF"],
+  "dflt.and.always": ["아직 기본 앱이 아닙니다. 앱을 고르는 창에서 Sealworks를 고른 뒤 **항상**을 눌러야 합니다.", "Not the default yet. When Android asks, choose Sealworks and tap **Always**."],
+  "dflt.and.fail": ["샘플을 열지 못했습니다.", "Couldn't open the sample."],
   "dflt.later": ["나중에", "Later"], "dflt.never": ["다시 묻지 않기", "Don't ask again"], "dflt.show": ["알려주세요 →", "Show me how →"],
   "save.busy": ["저장 창이 이미 열려 있습니다. 잠시 뒤 다시 시도해 주세요.", "A save window is already open. Try again in a moment."],
   "save.noPerm": ["이 폴더에는 저장할 수 없습니다. 다른 폴더를 골라 주세요.", "Can't save in this folder. Please choose another."],
@@ -3655,12 +3685,14 @@ function closeMenu(restore = true) {
   if (restore && had && opener?.isConnected) opener.focus({ preventScroll: true });
 }
 // ⋮ on the Library (compact title bar): what the hidden toolbar buttons, the status bar and the menu bar offer on a desktop
+const defaultAppItem = () => ({ label: t(DFLT.state === "yes" ? "dflt.menuYes" : "dflt.menu"), icon: "file", fn: openDefaultAppGuide });
 function moreItems() {
   const items = [{ label: t("lib.items"), icon: "pen", fn: () => openSheet("home") },
     { label: t("form.list"), iconNode: svgIcon(FICONS.form), fn: () => { openSheet("home"); requestAnimationFrame(() => $("#forms-side")?.scrollIntoView({ block: "start" })); } }, // 1.3 forms
     { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }]; // 1.4 copy for one use
   if (S.seal) items.push({ sep: true }, { label: t("seal.verifyDots"), icon: "shield", fn: openVerify }, { label: t("sealer.open"), icon: "key", fn: openSealer });
   items.push({ sep: true }, { group: t("lang.label"), items: LANGS.map((l) => ({ label: LANG_NAMES[l], lang: l, checked: l === LANG, fn: () => setLang(l) })) },
+    ...(S.desktop?.defaultApp ? [{ sep: true }, defaultAppItem()] : []),
     { sep: true }, { label: t("about.btn"), icon: "info", fn: openAbout });
   return items;
 }
@@ -5126,7 +5158,82 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
    The card counts as 나중에 the moment it shows, so a card that is dismissed or times out needs no extra bookkeeping. */
 let offeringDefault = false;
 const DEFAULT_APP_CHECK_MS = 3000;
-function openDefaultAppGuide() { window.__defaultAppGuideOpened = (window.__defaultAppGuideOpened || 0) + 1; } // stub: the guide itself comes later
+/* ---------- the guide: one dialog, numbered steps, the system's labels in bold, a button where the app can take you there ---------- */
+const DEFAULT_APP_SAMPLE = "_default-app-check.pdf";
+const DFLT = { state: null, other: null, macFailed: false, proofNo: false, busy: false };
+// "**bold**" in a string → <b>; built as nodes, never as HTML
+const richNodes = (str) => String(str).split("**").map((x, i) => (i % 2 ? el("b", { text: x }) : x));
+function guideSteps() {
+  const da = S.desktop?.defaultApp, kind = da?.kind;
+  const stepBtn = (label, fn, primary = true) => el("button", { class: "btn" + (primary ? " primary" : " outline"), type: "button", onclick: fn }, label);
+  const li = (...kids) => el("li", {}, ...kids);
+  if (kind === "mac") {
+    if (!DFLT.macFailed) return [li(stepBtn(t("dflt.mac.btn"), guideMacSet))];
+    return [li(...richNodes(t("dflt.mac.s1"))), li(...richNodes(t("dflt.mac.s2"))), li(...richNodes(t("dflt.mac.s3"))), li(...richNodes(t("dflt.mac.s4")))];
+  }
+  if (kind === "win" || kind === "win-store")
+    return [li(t("dflt.win.s1"), el("br"), stepBtn(t("dflt.win.btn"), () => da.openSettings().catch(() => toast(t("dflt.and.fail"), true)))), li(...richNodes(t("dflt.win.s11"))), li(...richNodes(t("dflt.win.s10")))];
+  if (kind === "android") {
+    const steps = [], o = DFLT.other;
+    if (o?.pkg) steps.push(li(...richNodes(t("dflt.and.other", { name: o.name || o.pkg })), el("br"), stepBtn(t("dflt.and.otherBtn", { name: o.name || o.pkg }), () => da.openSettings(o.pkg).catch(() => toast(t("dflt.and.fail"), true)), false)));
+    steps.push(li(...richNodes(t("dflt.and.try")), el("br"), stepBtn(t("dflt.and.btn"), guideTrySample)));
+    return steps;
+  }
+  return [];
+}
+function renderDefaultApp() {
+  const box = $("#dflt-body"); box.textContent = "";
+  if (DFLT.state === "yes") { box.append(el("p", { class: "dflt-done", role: "status", text: t("dflt.done") })); return; }
+  if (DFLT.macFailed) box.append(el("p", { class: "dflt-note", text: t("dflt.mac.why") }));
+  if (DFLT.proofNo) box.append(el("p", { class: "dflt-note", role: "status" }, ...richNodes(t("dflt.and.always"))));
+  box.append(el("ol", { class: "dflt-steps" }, ...guideSteps()));
+}
+// ask again (the app regained focus, or the sample came back); the card and menu follow the answer
+async function refreshDefaultApp() {
+  const da = S.desktop?.defaultApp; if (!da) return null;
+  const r = await Promise.race([
+    Promise.resolve().then(() => da.check()).then((x) => x || { state: "unknown" }, () => ({ state: "unknown" })),
+    new Promise((res) => setTimeout(() => res({ state: "unknown" }), DEFAULT_APP_CHECK_MS)),
+  ]);
+  const changed = r.state !== DFLT.state;
+  DFLT.state = r.state; DFLT.other = r.other || null;
+  if ($("#dlg-default-app").open) renderDefaultApp();
+  if (changed) sendMenu();
+  return r.state;
+}
+async function guideMacSet() {
+  const da = S.desktop?.defaultApp;
+  try { await da.set(); } catch (e) { console.warn("default app set", e); DFLT.macFailed = true; renderDefaultApp(); return; }
+  if ((await refreshDefaultApp()) !== "yes") { DFLT.macFailed = true; renderDefaultApp(); }
+}
+async function guideTrySample() {
+  const da = S.desktop?.defaultApp, path = `${Store.DIR}/${DEFAULT_APP_SAMPLE}`;
+  try {
+    const { bytes } = await makeSamplePdf(LANG);
+    await S.fs.mkdir(Store.DIR, { recursive: true });
+    await S.fs.writeFile(path, bytes);
+    await da.trySample(path);
+  } catch (e) { console.warn("default app sample", e); await S.fs.rm(path, { force: true }).catch(() => {}); toast(t("dflt.and.fail"), true); }
+}
+// the sample came back to Sealworks (Android): drop the file, ask again, and say so only if the system now agrees
+async function onDefaultAppProof() {
+  if (S.fs) await S.fs.rm(`${Store.DIR}/${DEFAULT_APP_SAMPLE}`, { force: true }).catch(() => {});
+  DFLT.proofNo = false;
+  const st = await refreshDefaultApp();
+  DFLT.proofNo = st !== "yes";
+  if (!$("#dlg-default-app").open && !document.querySelector("dialog[open]")) $("#dlg-default-app").showModal();
+  renderDefaultApp();
+}
+function openDefaultAppGuide() {
+  if (!S.desktop?.defaultApp) return;
+  DFLT.macFailed = false; DFLT.proofNo = false;
+  renderDefaultApp();
+  if (!$("#dlg-default-app").open) $("#dlg-default-app").showModal();
+  refreshDefaultApp();
+}
+const recheckDefaultApp = () => { if (S.desktop?.defaultApp && !document.hidden) refreshDefaultApp(); };
+window.addEventListener("focus", recheckDefaultApp);
+document.addEventListener("visibilitychange", recheckDefaultApp);
 async function maybeOfferDefaultApp(afterP = null) {
   const da = S.desktop?.defaultApp;
   if (!da || offeringDefault) return;
@@ -5135,13 +5242,14 @@ async function maybeOfferDefaultApp(afterP = null) {
   if (ask.shown >= 1) { ask.savesSinceLater = (ask.savesSinceLater || 0) + 1; persistPrefs(); if (ask.savesSinceLater < 5) return; }
   offeringDefault = true;
   try {
-    await Promise.resolve(afterP).catch(() => {});
+    await Promise.race([Promise.resolve(afterP).catch(() => {}), new Promise((r) => setTimeout(r, 15000))]); // a save that never settles must not wedge the guard
     while (document.querySelector("dialog[open]")) await new Promise((r) => setTimeout(r, 250));
     const state = await Promise.race([
       Promise.resolve().then(() => da.check()).then((r) => r?.state || "unknown", () => "unknown"),
       new Promise((r) => setTimeout(() => r("unknown"), DEFAULT_APP_CHECK_MS)),
     ]);
-    if (state === "yes") return;
+    DFLT.state = state; // the menu's "✓ 기본 앱"
+    if (state === "yes") { sendMenu(); return; }
     ask.shown++; ask.savesSinceLater = 0; persistPrefs();
     toast(t("dflt.ask"), { ms: 12000, actions: [
       { label: t("dflt.later"), fn: () => {} },
@@ -8903,6 +9011,7 @@ function sendMenu() {
       { label: t("menu.side"), accelerator: "CmdOrCtrl+Alt+\\", click: () => runCommand("toggleSide") },
       { type: "separator" },
       { label: t("menu.lang"), submenu: LANGS.map((l) => ({ label: LANG_NAMES[l], type: "radio", checked: l === LANG, click: () => setLang(l) })) },
+      ...(S.desktop.defaultApp ? [{ label: t(DFLT.state === "yes" ? "dflt.menuYes" : "dflt.menu"), click: () => openDefaultAppGuide() }] : []),
     ] },
   ]).catch(() => {});
 }
@@ -9005,6 +9114,7 @@ function rerenderAll() {
   for (const [id, n] of overlayEls) n.setAttribute("aria-label", ovLabel(getOv(id)));
   syncZoomLabel(); syncInspector();
   if ($("#dlg-about").open) renderAbout();
+  if ($("#dlg-default-app").open) renderDefaultApp();
   if ($("#dlg-licenses").open && LIC) openLicenses($("#lic-select").value);
   if ($("#dlg-save").open) { renderSaveSeal(); checkSaveTarget(); }
   if ($("#dlg-text").open) textPresets();
@@ -11803,7 +11913,7 @@ async function boot() {
   applySide();
   renderHome(); syncStatus();
   if (!window.PDFLib || !pdfjsLib) toast(t("engine.fail"), true);
-  setupDesktop().then(syncStatus);
+  setupDesktop().then(syncStatus).then(() => { const da = S.desktop?.defaultApp; if (da) { da.onProof?.(() => onDefaultAppProof()); refreshDefaultApp(); } });
   // example items show in the library until the first real signature is added
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }

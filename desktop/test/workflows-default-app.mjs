@@ -124,8 +124,9 @@ async function run(mode, browser, home) {
   });
 
   await scenario(browser, mode, home, "defaultApp=yes", async (page) => {
+    await sleep(400); const c0 = await logs(page, "defaultApp.check"); // the page's own check at start-up (for the menu)
     await save(page);
-    check(tag('check "yes" → no card, shown stays 0'), (await cardUp(page, 900)) === null && (await ask(page)).shown === 0 && (await logs(page, "defaultApp.check")) === 1 && (await saved(page)));
+    check(tag('check "yes" → no card, shown stays 0'), (await cardUp(page, 900)) === null && (await ask(page)).shown === 0 && (await logs(page, "defaultApp.check")) === c0 + 1 && (await saved(page)));
   });
   await scenario(browser, mode, home, "defaultApp=unknown", async (page) => {
     await save(page);
@@ -195,16 +196,18 @@ async function run(mode, browser, home) {
   await scenario(browser, mode, home, "defaultApp=no", async (page) => {
     await save(page);
     await cardUp(page); await press(page, "Show me how →");
-    const opened = await page.evaluate(() => window.__defaultAppGuideOpened || 0);
+    const opened = await page.evaluate(() => document.getElementById("dlg-default-app")?.open ? 1 : 0);
     const a = await ask(page);
     check(tag("알려주세요 opens the guide and counts as 나중에"), opened === 1 && a.shown === 1 && a.savesSinceLater === 0 && !a.never, { opened, a });
   });
 
   await scenario(browser, mode, home, "defaultApp=no", async (page) => {
+    await sleep(400);
+    const c0 = await logs(page, "defaultApp.check");
     await page.evaluate(() => { const d = document.createElement("dialog"); d.id = "t-dlg"; d.textContent = "open"; document.body.append(d); d.showModal(); });
     await save(page);
     await sleep(1200);
-    const during = (await card(page)).length, checked = await logs(page, "defaultApp.check");
+    const during = (await card(page)).length, checked = (await logs(page, "defaultApp.check")) - c0;
     await page.evaluate(() => document.getElementById("t-dlg").close());
     const c = await cardUp(page, 2000);
     check(tag("due while a dialog is open → appears only after it closes"), during === 0 && checked === 0 && c !== null, { during, checked, c });
@@ -228,12 +231,130 @@ async function run(mode, browser, home) {
   });
 }
 
+// ---- the guide and the menu entries ----
+const GUIDE = "#dlg-default-app";
+const gOpen = (page) => page.evaluate(() => { window.__pdfe.openDefaultAppGuide(); });
+const gText = (page) => page.evaluate((g) => document.querySelector(g)?.open ? document.querySelector(g).innerText : null, GUIDE);
+const gBtns = (page) => page.evaluate((g) => [...document.querySelectorAll(g + " .dlg-body button")].map((b) => b.textContent.trim()), GUIDE);
+const gClick = (page, label) => page.evaluate(([g, l]) => { [...document.querySelectorAll(g + " .dlg-body button")].find((b) => b.textContent.trim() === l).click(); }, [GUIDE, label]);
+const shimLog = (page, op) => page.evaluate((o) => (window.__shimLog || []).filter((a) => a[0] === o), op);
+const waitText = async (page, re, ms = 3000) => { const end = Date.now() + ms; let t = null; for (;;) { t = await gText(page); if (t && re.test(t) || Date.now() > end) return t; await sleep(100); } };
+const DONE = /PDFs now open in Sealworks ✓/;
+
+async function runGuide(mode, browser, home) {
+  console.log(`\n== ${mode} (guide) ==`);
+  const android = mode === "android", tag = (s) => `${mode}: ${s}`;
+
+  if (!android) {
+    await scenario(browser, mode, home, "defaultApp=no&dkind=mac", async (page, errors) => {
+      await gOpen(page);
+      const b = await gBtns(page);
+      check(tag("guide mac: one button with the macOS copy"), JSON.stringify(b.filter((x) => x !== "Close")) === JSON.stringify(["Make Sealworks the default PDF app"]), b);
+      await gClick(page, "Make Sealworks the default PDF app");
+      const txt = await waitText(page, DONE);
+      check(tag('guide mac: set() called → check "yes" → done line'), (await shimLog(page, "defaultApp.set")).length === 1 && DONE.test(txt || ""), txt);
+      check(tag("guide mac: no page errors"), errors.length === 0, errors);
+    });
+    await scenario(browser, mode, home, "defaultApp=no&dkind=mac", async (page) => {
+      await page.evaluate(() => { window.__shimDefaultAppSet = "fail"; });
+      await gOpen(page); await gClick(page, "Make Sealworks the default PDF app");
+      const txt = await waitText(page, /Get Info/i);
+      check(tag("guide mac: set() rejects → Finder steps shown"), /Get Info/.test(txt || "") && /Open with/.test(txt || "") && /Change All/.test(txt || ""), txt);
+      const k = await page.evaluate(() => { window.__pdfe.setLang("ko"); return document.querySelector("#dlg-default-app").innerText; });
+      check(tag("guide mac: switch to ko while open → Finder steps in Korean"), /정보 가져오기/.test(k) && /다음으로 열기/.test(k) && /모두 변경/.test(k), k);
+    });
+    for (const kind of ["win", "win-store"]) {
+      await scenario(browser, mode, home, `defaultApp=no&dkind=${kind}`, async (page) => {
+        await gOpen(page);
+        const txt = await gText(page);
+        check(tag(`guide ${kind}: Windows 11 and 10 steps shown`), /Windows 11/.test(txt) && /Windows 10/.test(txt), txt);
+        await gClick(page, "Open Settings");
+        check(tag(`guide ${kind}: 설정 열기 → openSettings() called`), (await shimLog(page, "defaultApp.openSettings")).length === 1);
+      });
+    }
+  }
+
+  if (android) {
+    await scenario(browser, mode, home, "defaultApp=no&dother=com.x:X%20Viewer", async (page) => {
+      await gOpen(page);
+      await waitText(page, /X Viewer/);
+      const b = await gBtns(page);
+      check(tag("guide android, other app default → button names X Viewer"), b.some((x) => x.includes("X Viewer")), b);
+      await gClick(page, b.find((x) => x.includes("X Viewer")));
+      const l = await shimLog(page, "defaultApp.openSettings");
+      check(tag('…→ openSettings("com.x")'), l.length === 1 && l[0][1] === "com.x", l);
+      check(tag("…then the sample step"), (await gBtns(page)).includes("Try it now with a sample PDF"));
+    });
+    await scenario(browser, mode, home, "defaultApp=no", async (page) => {
+      await gOpen(page);
+      const b0 = await gBtns(page);
+      check(tag("guide android, no other app: sample step, no app-info button"), b0.includes("Try it now with a sample PDF") && !b0.some((x) => /info/i.test(x)), b0);
+      await gClick(page, "Try it now with a sample PDF");
+      await sleep(600);
+      const info = await page.evaluate(async () => { const p = `${window.__pdfe.Store.DIR}/_default-app-check.pdf`; return { p, shim: window.__shimTrySample, ex: await window.__pdfe.S.fs.exists(p) }; });
+      check(tag("guide android: 샘플 → trySample(<Store.DIR>/_default-app-check.pdf) and that file exists"), info.shim === info.p && info.ex === true, info);
+
+      const snap = () => page.evaluate(async () => ({ lib: window.__pdfe.Store.docs?.length ?? window.__pdfe.S.docs?.length ?? null, name: window.__pdfe.S.doc.name, view: window.__pdfe.S.view, ex: await window.__pdfe.S.fs.exists(`${window.__pdfe.Store.DIR}/_default-app-check.pdf`) }));
+      const before = await snap();
+      const checks0 = await logs(page, "defaultApp.check");
+      await page.evaluate(() => { window.__shimDefaultApp = "no"; window.__shimDefaultAppProof(); });
+      const t1 = await waitText(page, /Always/);
+      const after = await snap();
+      check(tag('guide android: proof, check "no" → says to choose Always, not done'), /Always/.test(t1 || "") && !DONE.test(t1 || ""), t1);
+      check(tag("…editor keeps the document, library count unchanged, sample file deleted, check() called again"),
+        after.name === before.name && after.view === "editor" && after.lib === before.lib && after.ex === false && (await logs(page, "defaultApp.check")) > checks0, { before, after });
+      await page.evaluate(() => { window.__shimDefaultApp = "yes"; window.__shimDefaultAppProof(); });
+      const t2 = await waitText(page, DONE);
+      check(tag('…proof with check "yes" → done line'), DONE.test(t2 || ""), t2);
+    });
+  }
+
+  await scenario(browser, mode, home, "defaultApp=no", async (page) => {
+    await gOpen(page);
+    await page.evaluate(() => { window.__shimDefaultApp = "yes"; window.dispatchEvent(new Event("focus")); });
+    const t = await waitText(page, DONE);
+    check(tag("guide: re-check on focus turns the dialog to the done line"), DONE.test(t || ""), t);
+  });
+  await scenario(browser, mode, home, "defaultApp=no", async (page) => {
+    await gOpen(page);
+    await page.evaluate(() => { window.__shimDefaultApp = "yes"; document.dispatchEvent(new Event("visibilitychange")); });
+    const t = await waitText(page, DONE);
+    check(tag("guide: re-check on visibilitychange turns the dialog to the done line"), DONE.test(t || ""), t);
+  });
+  await scenario(browser, mode, home, "defaultApp=no", async (page) => {
+    await gOpen(page);
+    const k = await page.evaluate(() => { window.__pdfe.setLang("ko"); return document.querySelector("#dlg-default-app").innerText; });
+    check(tag("guide: switch to ko while open → Korean copy"), /PDF 기본 앱/.test(k) && !/Try it now|Make Sealworks the default/.test(k), k);
+  });
+
+  const menuLabels = (page) => android
+    ? page.evaluate(async () => { document.querySelector("#btn-more").click(); await new Promise((r) => setTimeout(r, 200)); return [...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')].map((x) => x.textContent.trim()); })
+    : page.evaluate(() => { const v = (window.__shimMenu || []).find((m) => m.label === "View"); return (v?.submenu || []).map((x) => x.label).filter(Boolean); });
+  for (const [qs, name, ok] of [
+    ["defaultApp=no", "menu: entry present", (l) => l.includes("Make default PDF app…")],
+    ["defaultApp=yes", 'menu: check "yes" → "✓ Default app"', (l) => l.includes("✓ Default app") && !l.includes("Make default PDF app…")],
+    ["defaultApp=off", "menu: defaultApp=off → no entry", (l) => !l.some((x) => /default (PDF )?app/i.test(x))],
+  ]) await scenario(browser, mode, home, qs, async (page) => {
+    if (android) await page.evaluate(() => window.__pdfe.showHome());
+    await sleep(900);
+    const l = await menuLabels(page);
+    check(tag(name), ok(l), l);
+  });
+  if (!android) {
+    await scenario(browser, mode, home, "defaultApp=no", async (page) => {
+      await sleep(500);
+      const pos = await page.evaluate(() => window.__shimMenu.find((m) => m.label === "View").submenu.map((x) => x.label || x.type));
+      check(tag("menu: entry sits after Language in View"), pos.indexOf("Make default PDF app…") > pos.indexOf("Language"), pos);
+    });
+  }
+}
+
 const home = await makeHome();
 const srv = await startServer(home);
 const browser = await chromium.launch({ executablePath: chromiumPath(), headless: !argv.includes("--headed") });
 try {
   for (const m of MODES) {
-    try { await run(m, browser, home); } catch (e) { check(`${m}: run finished`, false, String(e?.stack || e).split("\n").slice(0, 14).join(" | ")); }
+    try { await run(m, browser, home); await runGuide(m, browser, home); } catch (e) { check(`${m}: run finished`, false, String(e?.stack || e).split("\n").slice(0, 14).join(" | ")); }
   }
   console.log(`\n${pass} passed, ${fail} failed`);
 } finally { await browser.close(); srv.kill(); fs.rmSync(home, { recursive: true, force: true }); }

@@ -192,19 +192,31 @@ DESKTOP_SHIM = r"""<script>
   } else if (q.get("mobile")) desktop.mobile = true;
   // desktop.defaultApp (the offer to make Sealworks the default PDF app): &defaultApp=yes|no|unknown|reject|hang|off
   // (default no; off = the object is absent), &dkind=mac|win|win-store|android (default from os). Calls are logged as
-  // defaultApp.<op>; window.__shimDefaultApp = "yes"|"no"|"unknown"|"reject"|"hang" changes later check() answers.
+  // defaultApp.<op>; window.__shimDefaultApp = "yes"|"no"|"unknown"|"reject"|"hang" changes later check() answers;
+  // &dother=pkg:Name makes the Android check name another default app; window.__shimDefaultAppSet = "fail" makes set() reject
+  // (otherwise set() succeeds and later checks say "yes"); trySample() records window.__shimTrySample; __shimDefaultAppProof() = the sample came back.
   if (q.get("standalone") && (q.get("defaultApp") || "no") !== "off") {
     const first = q.get("defaultApp") || "no", kind = q.get("dkind") || (android ? "android" : q.get("os") === "win32" ? "win" : "mac");
+    let proofCb = null;
+    const dother = q.get("dother"), oi = dother ? dother.indexOf(":") : -1;
+    const other = kind === "android" && oi > 0 ? { pkg: dother.slice(0, oi), name: dother.slice(oi + 1) } : null; // &dother=com.x:X%20Viewer
+    window.__shimDefaultAppProof = () => { log("defaultApp.proof"); if (proofCb) proofCb(); }; // the sample came back to Sealworks
     desktop.defaultApp = {
       kind,
       check: () => {
         const m = window.__shimDefaultApp || first; log("defaultApp.check", m);
         if (m === "reject") return Promise.reject(fail("EIO: default app check failed"));
         if (m === "hang") return new Promise(() => {});
-        return Promise.resolve({ state: m });
+        return Promise.resolve(other && m !== "yes" ? { state: m, other } : { state: m });
       },
-      set: async () => { log("defaultApp.set"); },
+      set: async () => {
+        log("defaultApp.set");
+        if (window.__shimDefaultAppSet === "fail") throw fail("EIO: could not set the default app");
+        window.__shimDefaultApp = "yes"; // a later check() now says so
+      },
       openSettings: async (pkg) => { log("defaultApp.openSettings", pkg); },
+      trySample: async (pagePath) => { log("defaultApp.trySample", pagePath); window.__shimTrySample = pagePath; },
+      onProof: (cb) => { proofCb = cb; },
     };
   }
   // MOCK of desktop.seal (docs/design/seal-and-language.md) for exercising the page UI in a browser.
