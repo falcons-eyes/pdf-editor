@@ -32,10 +32,11 @@ struct DialogMirror: Codable, Identifiable {
 }
 
 extension Shell {
-    /// Dialogs mirrored natively. Three stay web: drawing a signature (a canvas you draw on), the page sorter
-    /// (thumbnails you drag) and the page's own file browser (the desktop frame uses the system's open panel instead).
+    /// Dialogs mirrored natively. Drawing a signature and the page sorter have native views of their own
+    /// (`SignaturePad`, `PageGrid`); the page's own file browser stays web (the desktop frame uses the system's open
+    /// panel instead).
     static let mirroredDialogs = ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-sealer",
-                                  "dlg-hidden", "dlg-about", "dlg-licenses"]
+                                  "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-draw", "dlg-pages"]
 
     static var overlayCSS: String {
         """
@@ -97,7 +98,7 @@ extension Shell {
           shimLog.push = (...a) => { for (const x of a) post("log", "shim: " + JSON.stringify(x)); return Array.prototype.push.apply(shimLog, a); };
           // dialogs: the top-most open one, in the order they opened (document order says nothing, and the page gives
           // every dialog its own bound showModal, so the order is read from the `open` attribute as it appears). A web
-          // dialog opened over a mirrored one (drawing a signature from the stamp dialog) hides the sheet until it closes.
+          // dialog opened over a mirrored one (the page's own file browser) hides the sheet until it closes.
           const stack = [];
           let last = "", timer = 0;
           function snap() {
@@ -118,6 +119,29 @@ extension Shell {
             if (ms.some((m) => m.attributeName !== "data-nref")) schedule();
           }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
           setInterval(() => { if (last !== "null") snap(); }, 300); // typed values change no attribute
+          // drawing a signature: the native pad hands each point to the page's canvas as a pointer event, so the
+          // page smooths, keeps and saves the strokes as it always does; at the end it answers with its own picture
+          window.__shellPad = (ref, phase, x, y) => {
+            const cv = document.querySelector(`[data-nref="${ref}"]`); if (!cv) return null;
+            const r = cv.getBoundingClientRect(), type = { down: "pointerdown", move: "pointermove", up: "pointerup" }[phase];
+            cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 41, pointerType: "mouse", isPrimary: true,
+              clientX: r.left + x, clientY: r.top + y, buttons: phase === "up" ? 0 : 1 }));
+            if (phase === "up") { schedule(); return cv.toDataURL("image/png"); }
+            return null;
+          };
+          // 쪽 정리: a native drop becomes the page's own drag and drop (dragstart on the card, dragover on the
+          // target's left or right half, drop), so it moves the page through movePageTo like a mouse drag
+          window.__shellPageDrop = (fromRef, toRef, before) => {
+            const a = document.querySelector(`[data-nref="${fromRef}"]`)?.closest(".pg-card"), b = document.querySelector(`[data-nref="${toRef}"]`)?.closest(".pg-card");
+            if (!a || !b || a === b) return false;
+            const dt = new DataTransfer(), r = b.getBoundingClientRect(), o = { bubbles: true, cancelable: true, dataTransfer: dt };
+            a.dispatchEvent(new DragEvent("dragstart", o));
+            b.dispatchEvent(new DragEvent("dragover", { ...o, clientX: before ? r.left + 2 : r.right - 2, clientY: r.top + r.height / 2 }));
+            const ok = !!b.closest(".pg-list").querySelector(".drop-before, .drop-after");
+            b.dispatchEvent(new DragEvent("drop", o));
+            a.dispatchEvent(new DragEvent("dragend", o));
+            return ok;
+          };
           // the page's folder and file pickers (desktop.dialog.open) become the system's open panel
           (async () => {
             const d = await window.claude?.use?.("desktop").catch(() => null);
@@ -345,7 +369,7 @@ struct DialogSheet: View {
             .controlSize(.large)
             .padding(.horizontal, 20).padding(.bottom, 16).padding(.top, 4)
         }
-        .frame(width: d.id == "dlg-many" ? 640 : 520)
+        .frame(width: d.id == "dlg-pages" ? 760 : d.id == "dlg-many" ? 640 : 520)
         // a Form reports no height of its own, so size the sheet by how much there is in it
         .frame(minHeight: 220, idealHeight: Self.height(d), maxHeight: 760)
     }
@@ -355,6 +379,9 @@ struct DialogSheet: View {
             ns.reduce(0) { sum, n in
                 switch n.t {
                 case "pre": sum + 320
+                case "pad": sum + 24 + 440 / max(0.5, (n.num ?? 440) / max(1, n.max ?? 180))
+                case "pages": sum + 16 + CGFloat(((n.items?.count ?? 0) + 4) / 5) * 232
+                case "buttons" where n.key == "inline": sum + 40
                 case "table": sum + 16 + CGFloat(n.items?.count ?? 0) * 30
                 case "links": sum + 30
                 case "list": sum + CGFloat(n.items?.count ?? 0) * 50
@@ -364,6 +391,7 @@ struct DialogSheet: View {
                 case "group": sum + 34 + (n.on == true ? rows(n.items ?? []) : 0)
                 case "text": sum + 28 + CGFloat((n.text ?? "").count / 36) * 17 + CGFloat(n.items?.count ?? 0) * 20
                 case "toggle", "radio": sum + (n.hint?.isEmpty == false ? 40 + CGFloat((n.hint ?? "").count / 40) * 16 : 40)
+                case "row" where (n.items ?? []).allSatisfy({ ["button", "seg", "swatches", "chips"].contains($0.t) }): sum + 42
                 case "row": sum + 6 + max(30, rows(n.items ?? []))
                 default: sum + 42
                 }

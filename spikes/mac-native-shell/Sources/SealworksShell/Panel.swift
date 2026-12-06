@@ -55,13 +55,38 @@ extension Shell {
         src.forEach((e, i) => { const k = getComputedStyle(e); for (const a of ["fill", "stroke"]) if (dst[i].hasAttribute(a) && /var\(|currentColor/.test(dst[i].getAttribute(a))) dst[i].setAttribute(a, k[a]); });
         const x = new XMLSerializer().serializeToString(c).replaceAll("currentColor", getComputedStyle(svg).color);
         return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(x))); } catch { return null; } };
-      const kidsOf = (el, skip) => { const out = []; for (const k of el.children) if (k !== skip && vis(k)) { const n = node(k); if (n === undefined) walk(k, out); else if (n) out.push(n); } return out; };
+      const kidsOf = (el, skip) => { const out = []; for (const k of el.children) if (k !== skip && vis(k)) { const n = node(k); if (n === undefined) walk(k, out); else if (Array.isArray(n)) out.push(...n); else if (n) out.push(n); } return out; };
       function node(el) {
         const c = el.classList, tag = el.tagName;
         // dialogs (Overlays.swift): a labelled row, segmented buttons, chips, a live preview, long text, links
         if (c.contains("grow") && !el.children.length) return { t: "spacer" };
+        if (c.contains("sr-only")) return null; // for screen readers only; the native controls carry their own labels
+        // 쪽 정리's top: add buttons, then "sheets per page" as a labelled row
+        if (c.contains("pg-add")) { const per = el.querySelector(".pg-per");
+          return [{ t: "buttons", key: "inline", items: [...el.querySelectorAll(":scope > button")].filter(vis).map(btn) },
+            ...(per ? [{ t: "row", label: T(per.querySelector(".lbl")), items: kidsOf(per, per.querySelector(".lbl")) }] : []),
+            ...[...el.querySelectorAll(":scope > .hint")].filter(vis).map((h) => ({ t: "text", text: T(h), hint: "1" })).filter((n) => n.text)]; }
+        // drawing a signature: the pad's picture, size, hint and the ink it will draw with (native draws on top)
+        if (c.contains("pad-wrap")) { const cv = el.querySelector("canvas"), hint = el.querySelector(".pad-hint");
+          const ink = document.querySelector("#pad-colors [aria-pressed=true] i"), w = document.querySelector("#pad-width [aria-pressed=true]");
+          let src = null; try { src = cv.width ? cv.toDataURL("image/png") : null; } catch {}
+          return { t: "pad", ref: R(cv), src, num: cv.clientWidth, max: cv.clientHeight, hint: hint && !hint.hidden ? T(hint) : null,
+            color: ink ? getComputedStyle(ink).backgroundColor : null, step: w ? +w.dataset.w : 2.6 }; }
+        // 쪽 정리: one card per page (thumbnail, number, a dot for pages with items) and its move/rotate/delete buttons
+        if (c.contains("pg-list")) return { t: "pages", items: [...el.querySelectorAll(":scope > .pg-card")].map((li) => {
+          const th = li.querySelector(".pg-thumb"), cv = th.querySelector("canvas"), box = th.querySelector(".pg-box");
+          let src = null; try { src = cv && cv.width ? cv.toDataURL("image/jpeg", 0.8) : null; } catch {}
+          const ar = (box?.style.aspectRatio || "").split("/").map(Number);
+          return { t: "page", ref: R(th), src, label: T(th.querySelector(".pg-num")), alt: th.getAttribute("aria-label"),
+            on: !!th.querySelector(".dot") || null, num: ar.length === 2 && ar[1] ? ar[0] / ar[1] : 0.707,
+            items: [...li.querySelectorAll(".pg-acts button")].map((b) => ({ ...btn(b), key: b.dataset.act })) };
+        }) };
         if (c.contains("opt-row") || c.contains("alt-row")) {
           const first = el.firstElementChild;
+          const lbls = [...el.children].filter((k) => k.classList.contains("lbl") && k.tagName !== "LABEL");
+          if (lbls.length > 1 && lbls[0] === first) return lbls.map((l) => { const items = [];
+            for (let k = l.nextElementSibling; k && !lbls.includes(k); k = k.nextElementSibling) if (vis(k)) { const n = node(k); if (n === undefined) walk(k, items); else if (n) items.push(n); }
+            return { t: "row", label: T(l), items }; });
           if (first && first.tagName !== "LABEL" && (first.classList.contains("lbl") || c.contains("alt-row"))) return { t: "row", label: T(first), items: kidsOf(el, first) };
         }
         if (c.contains("seg")) { const items = [...el.querySelectorAll("button")].filter(vis).map(btn); return items.length ? { t: "seg", items } : null; }
@@ -132,7 +157,7 @@ extension Shell {
         for (const el of root.children) {
           if (!vis(el)) continue;
           const n = node(el);
-          if (n === undefined) walk(el, out); else if (n) out.push(n);
+          if (n === undefined) walk(el, out); else if (Array.isArray(n)) out.push(...n); else if (n) out.push(n);
         }
       }
       function snap() {
@@ -296,7 +321,17 @@ struct NodeView: View {
             ActionButton(shell: shell, b: node)
         case "buttons":
             let items = node.items ?? []
-            if items.count == 2, items.allSatisfy({ ($0.label ?? "").count <= 6 }) {
+            if node.key == "inline" {
+                HStack(spacing: 8) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, b in
+                        Button { shell.act(b.ref, "click") } label: {
+                            if let sym = ActionButton.symbol(b) { Label(b.label ?? "", systemImage: sym) } else { Text(b.label ?? "") }
+                        }
+                        .disabled(b.disabled == true)
+                    }
+                    Spacer(minLength: 0)
+                }
+            } else if items.count == 2, items.allSatisfy({ ($0.label ?? "").count <= 6 }) {
                 HStack { ForEach(Array(items.enumerated()), id: \.offset) { _, b in ActionButton(shell: shell, b: b) } }
             } else {
                 VStack(spacing: 6) { ForEach(Array(items.enumerated()), id: \.offset) { _, b in ActionButton(shell: shell, b: b) } }
@@ -329,10 +364,18 @@ struct NodeView: View {
         case "row":
             let items = node.items ?? []
             LabeledContent {
-                VStack(alignment: .trailing, spacing: 6) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { _, n in NodeView(shell: shell, node: n) }
+                if items.count > 1, items.allSatisfy({ $0.t == "button" }) {
+                    HStack(spacing: 6) { ForEach(Array(items.enumerated()), id: \.offset) { _, n in NodeView(shell: shell, node: n) } }
+                } else {
+                    VStack(alignment: .trailing, spacing: 6) {
+                        ForEach(Array(items.enumerated()), id: \.offset) { _, n in NodeView(shell: shell, node: n) }
+                    }
                 }
             } label: { Text(node.label ?? "") }
+        case "pad":
+            SignaturePad(shell: shell, node: node)
+        case "pages":
+            PageGrid(shell: shell, items: node.items ?? [])
         case "seg":
             let items = node.items ?? []
             Picker("", selection: Binding(get: { items.firstIndex(where: { $0.on == true }) ?? -1 },
@@ -537,6 +580,7 @@ private struct ActionButton: View {
     static func symbol(_ b: PanelNode) -> String? {
         let key = (b.key ?? "") + " " + (b.label ?? "")
         let map: [(String, String)] = [
+            ("pg-add-pdf", "doc.badge.plus"), ("pg-add-img", "photo.badge.plus"),
             ("mp-cover-box", "rectangle.fill"), ("mp-find", "text.magnifyingglass"), ("mp-kit", "person.text.rectangle"),
             ("mp-pages-open", "square.grid.2x2"), ("mp-pages-add-pdf", "doc.badge.plus"), ("mp-pages-add-img", "photo.badge.plus"),
             ("mp-presend", "checkmark.shield"), ("mp-hidden", "eye"), ("mp-verify", "seal"),
@@ -584,7 +628,7 @@ private struct AssetTile: View {
     }
 }
 
-private struct Thumb: View {
+struct Thumb: View {
     let src: String?
     var body: some View {
         if let src, let comma = src.firstIndex(of: ","), let data = Data(base64Encoded: String(src[src.index(after: comma)...])),
