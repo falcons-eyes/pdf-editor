@@ -6,15 +6,17 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { geo in
             // The document engine: runs edge to edge, under the toolbar, so scrolled pages pass beneath the glass.
+            // (not under the inspector, though: the macOS 26 inspector is glass too, and the document must stay clear of it)
             PageView(shell: shell)
-                .ignoresSafeArea()
+                .ignoresSafeArea(.container, edges: [.top, .leading, .bottom])
                 // AppKit's scroll-edge effect only follows NSScrollView, not a web view, so the title would sit on raw
-                // page text. A soft fade under the toolbar stands in for it.
+                // page text. A material that fades out under the toolbar stands in for it: it blurs what passes
+                // beneath instead of painting the window colour over it (which looked heavy on white paper in dark mode).
                 .overlay(alignment: .top) {
-                    let bg = Color(nsColor: .windowBackgroundColor)
-                    LinearGradient(stops: [.init(color: bg.opacity(0.97), location: 0), .init(color: bg.opacity(0.85), location: 0.6),
-                                           .init(color: bg.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: geo.safeAreaInsets.top + 22)
+                    Rectangle().fill(.regularMaterial)
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55),
+                                                     .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                        .frame(height: geo.safeAreaInsets.top + 20)
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                 }
@@ -32,6 +34,13 @@ struct ContentView: View {
                 }
                 .animation(.smooth, value: shell.inEditor)
             .onChange(of: geo.safeAreaInsets.top, initial: true) { _, top in shell.setTopInset(top) }
+        }
+        // the page leaves its rail clear; the window's sidebar material shows through it
+        .background(VisualEffect().ignoresSafeArea())
+        // the editor's side panel, drawn natively from the page's own panel (Panel.swift)
+        .inspector(isPresented: Binding(get: { shell.inEditor && shell.inspectorShown }, set: { if shell.inEditor { shell.inspectorShown = $0 } })) {
+            InspectorView(shell: shell)
+                .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
         }
         .navigationTitle(shell.state.title)
         .navigationSubtitle(shell.state.subtitle)
@@ -63,6 +72,10 @@ struct ContentView: View {
                 .fixedSize()
             }
 
+            ToolbarItem(placement: .primaryAction) {
+                Button("속성", systemImage: "sidebar.trailing") { shell.inspectorShown.toggle() }
+                    .help("속성 패널 보기/가리기")
+            }
             ToolbarItem(placement: .primaryAction) {
                 // SwiftUI's Menu in a toolbar ignores .glassProminent, so 완료 is a prominent glass Button that pops a
                 // real NSMenu built from the page's items.
@@ -134,4 +147,16 @@ struct FloatingControls: View {
         .help(label)
         .accessibilityLabel(label)
     }
+}
+
+/// The window's sidebar material (behind-window blur), under the transparent web view.
+struct VisualEffect: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = .sidebar
+        v.blendingMode = .behindWindow
+        v.state = .followsWindowActiveState
+        return v
+    }
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }

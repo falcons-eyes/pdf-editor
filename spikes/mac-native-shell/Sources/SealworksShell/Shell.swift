@@ -32,6 +32,8 @@ final class Shell {
     static let shared = Shell()
 
     var state = PageState()
+    var panel: [PanelNode] = []
+    var inspectorShown = true
     var error: String?
     @ObservationIgnored let server = DevServer()
     @ObservationIgnored weak var webView: WKWebView?
@@ -172,6 +174,34 @@ final class Shell {
     html.native-shell .rail { padding-top: calc(10px + var(--native-top)) !important; }
     html.native-shell .side { padding-top: var(--native-top) !important; }
     html.native-shell .home-main { padding-top: calc(24px + var(--native-top)) !important; }
+
+    /* the editor's side panel is drawn natively (Panel.swift): the web one keeps working, laid out off screen */
+    html.native-shell .main, html.native-shell .main.no-side { grid-template-columns: var(--rail-w) minmax(0, 1fr) 0 !important; }
+    html.native-shell .main.no-rail, html.native-shell .main.no-rail.no-side { grid-template-columns: 0 minmax(0, 1fr) 0 !important; }
+    html.native-shell #ed-side { display: block !important; position: fixed !important; left: -12000px !important; top: 0 !important;
+      width: 300px !important; height: 100vh !important; padding-top: 0 !important; }
+
+    /* system look: macOS fonts and colors (WebKit's -apple-system-* keywords follow light/dark, accent and contrast settings) */
+    html.native-shell {
+      --font-ui: -apple-system, "Apple SD Gothic Neo", system-ui, sans-serif !important;
+      --font-num: ui-monospace, "SF Mono", Menlo, monospace !important;
+      --fg: -apple-system-label !important; --muted: -apple-system-secondary-label !important; --faint: -apple-system-tertiary-label !important;
+      --line: -apple-system-separator !important; --line-strong: -apple-system-grid !important;
+      --accent: -apple-system-control-accent !important; --focus: -apple-system-control-accent !important; --accent-fg: #fff !important;
+      --accent-soft: color-mix(in srgb, -apple-system-control-accent 14%, transparent) !important;
+      --surface: -apple-system-control-background !important; --panel: color-mix(in srgb, -apple-system-label 4%, transparent) !important;
+      --native-under: light-dark(#e6e6e8, #1f1f21); --native-window: light-dark(#f5f5f5, #2b2b2d);
+      --bg: var(--native-under) !important;
+      --radius: 6px !important;
+    }
+    html.native-shell, html.native-shell body, html.native-shell #app { background: transparent !important; }
+    /* the window's sidebar material shows through the page rail and the home side panel (WKWebView drawsBackground = NO) */
+    html.native-shell .rail, html.native-shell #home-side { background: transparent !important; border-color: -apple-system-separator !important; }
+    html.native-shell .stage, html.native-shell .home-main { background: var(--native-under) !important; }
+    html.native-shell [data-view="home"] .home-main { background: var(--native-window) !important; }
+    html.native-shell .status { background: var(--native-window) !important; border-top-color: -apple-system-separator !important; font-size: 11px; }
+    html.native-shell .btn { border-radius: 6px !important; }
+    html.native-shell .btn.primary { background: -apple-system-control-accent !important; color: #fff !important; }
     """
 
     private func jsString(_ s: String) -> String {
@@ -200,7 +230,12 @@ struct PageView: NSViewRepresentable {
         let lang = UserDefaults.standard.string(forKey: "lang") ?? "ko"
         ucc.addUserScript(WKUserScript(source: "Object.defineProperty(navigator, 'language', { get: () => '\(lang)' })", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         ucc.addUserScript(WKUserScript(source: shell.injectedScript(), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        ucc.addUserScript(WKUserScript(source: Shell.panelScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        // spike log: does this WebKit know the system color keywords the CSS above relies on?
+        ucc.addUserScript(WKUserScript(source: "setTimeout(() => window.webkit.messageHandlers.log.postMessage('css: ' + ['-apple-system-label','-apple-system-secondary-label','-apple-system-separator','-apple-system-grid','-apple-system-control-accent','-apple-system-control-background','-apple-system-under-page-background','-apple-system-window-background'].map((k) => k + '=' + CSS.supports('color', k)).join(' ')), 1500)", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         ucc.add(context.coordinator, name: "shell")
+        ucc.add(context.coordinator, name: "panel")
+        ucc.add(context.coordinator, name: "log")
         cfg.userContentController = ucc
         cfg.websiteDataStore = .nonPersistent() // throwaway: nothing kept between runs
         let wv = WKWebView(frame: .zero, configuration: cfg)
@@ -211,7 +246,13 @@ struct PageView: NSViewRepresentable {
             typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
             unsafeBitCast(method_getImplementation(m), to: Setter.self)(wv, sel, false)
         }
-        wv.underPageBackgroundColor = .windowBackgroundColor
+        wv.underPageBackgroundColor = .clear
+        // transparent web view: the window's material shows wherever the page leaves its background clear (the rail)
+        let dbSel = NSSelectorFromString("_setDrawsBackground:")
+        if let m = class_getInstanceMethod(WKWebView.self, dbSel) {
+            typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
+            unsafeBitCast(method_getImplementation(m), to: Setter.self)(wv, dbSel, false)
+        }
         wv.uiDelegate = context.coordinator
         shell.webView = wv
         return wv
@@ -225,7 +266,13 @@ struct PageView: NSViewRepresentable {
 
         func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let json = message.body as? String else { return }
-            MainActor.assumeIsolated { shell.receive(json) }
+            MainActor.assumeIsolated {
+                switch message.name {
+                case "panel": shell.receivePanel(json)
+                case "log": print(json); fflush(stdout)
+                default: shell.receive(json)
+                }
+            }
         }
 
         // the page's confirm()/alert() become native alerts
