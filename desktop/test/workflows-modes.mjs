@@ -140,11 +140,22 @@ async function run(mode, browser) {
   for (const m of ["sign", "cover", "pages", "check"]) {
     await goMode(m);
     own[m] = JSON.stringify(await shown(page)) === JSON.stringify([`#mp-${m}`]);
-    // in the phone's sheet a lower row may sit below the fold: it counts when it is laid out and not hidden
-    homes[m] = await page.evaluate((ids) => ids.filter((id) => { const e = document.getElementById(id); return e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== "none" && !e.closest("[hidden]"); }), idsPerMode[m]);
+    // each button is scrolled into view inside the panel, then must lie inside the panel's visible area and the window, and be what a tap at its centre hits
+    homes[m] = await page.evaluate(async (ids) => {
+      const ok = [];
+      for (const id of ids) {
+        const e = document.getElementById(id); if (!e || getComputedStyle(e).display === "none" || e.closest("[hidden]")) continue;
+        e.scrollIntoView({ block: "nearest" }); await new Promise((r) => setTimeout(r, 30));
+        const r = e.getBoundingClientRect(), b = document.querySelector("#ed-side .side-body").getBoundingClientRect();
+        const inside = r.width > 0 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (inside && hit && e.contains(hit)) ok.push(id); else ok.push(`!${id}:${Math.round(r.top)}-${Math.round(r.bottom)} body ${Math.round(b.top)}-${Math.round(b.bottom)}`);
+      }
+      return ok;
+    }, idsPerMode[m]);
   }
   check(tag("each mode shows its own panel"), Object.values(own).every(Boolean), own);
-  check(tag("every former ⋮ command has a home"), Object.entries(idsPerMode).every(([m, ids]) => homes[m].length === ids.length), homes);
+  check(tag("every former ⋮ command has a home"), Object.entries(idsPerMode).every(([m, ids]) => ids.every((id) => homes[m].includes(id))), homes);
   if (hasSeal) check(tag("#mp-verify is a seal-only button"), await page.evaluate(() => document.getElementById("mp-verify").classList.contains("seal-only")));
 
   await goMode("cover");
