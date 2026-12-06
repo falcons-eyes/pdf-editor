@@ -224,8 +224,6 @@ button, input, select { font: inherit; color: inherit; }
 .thumb.current .thumb-num { background: var(--accent); color: var(--accent-fg); }
 .thumb .dot { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--seal); box-shadow: 0 0 0 2px var(--paper); }
 
-/* 가리기: the box button while the pen is on */
-#mp-cover-box[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in oklab, var(--accent) 35%, transparent); }
 /* the page rail: drag a page to a new place (a line shows where it lands) */
 .thumb[draggable="true"] { cursor: grab; }
 .thumb.drop-before .thumb-box { box-shadow: 0 -4px 0 var(--accent), 0 0 0 1px var(--line-strong); }
@@ -345,7 +343,12 @@ dialog.pg-dlg { width: min(860px, calc(100vw - 32px)); }
 .sec:last-child { border-bottom: none; }
 /* one panel per editing mode; an empty inspector is not shown beside a mode's own controls */
 #ed-side:not([data-panel="sign"]) #mp-sign, #ed-side:not([data-panel="cover"]) #mp-cover, #ed-side:not([data-panel="pages"]) #mp-pages, #ed-side:not([data-panel="check"]) #mp-check { display: none; }
-#inspector.empty { display: none; }
+/* nothing selected: the inspector keeps only the shortcuts, at the foot of the panel below the mode's controls */
+#ed-side .side-body { display: flex; flex-direction: column; }
+#ed-side .side-body > * { flex: none; }
+#inspector.empty { order: 99; border-bottom: none; border-top: 1px solid var(--line); }
+#inspector.empty > .sec-head, #inspector.empty .insp-empty > .hint { display: none; }
+#inspector.empty:not(:has(.shortcuts)) { display: none; } /* touch: no keyboard shortcuts to list */
 .mp-btns { display: grid; gap: 6px; }
 .mp-btns .btn { width: 100%; justify-content: flex-start; height: auto; min-height: 36px; padding: 6px 10px; white-space: normal; text-align: left; }
 .mp .hint { margin: 8px 0 0; }
@@ -1020,7 +1023,7 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
     position: fixed; z-index: 40; left: 0; right: 0; bottom: var(--sheet-bottom, 0px); display: flex; flex-direction: column;
     height: var(--sheet-h, 52dvh); max-height: calc(100dvh - var(--sat) - 24px - var(--sheet-bottom, 0px)); overflow: hidden;
     border: 1px solid var(--line); border-bottom: none; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(10, 14, 30, .22);
-    padding: 0 var(--sar) var(--sab) var(--sal);
+    padding: 0 var(--sar) var(--sheet-pad-b, var(--sab)) var(--sal); /* a sheet resting on the mode bar leaves the bottom inset to the bar */
     transform: translateY(calc(100% + 40px)); visibility: hidden;
     transition: transform .24s cubic-bezier(.2, .8, .2, 1), height .24s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .24s;
   }
@@ -1036,6 +1039,9 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   .side:not(#ed-side) .sec-lib .sec-head { justify-content: flex-end; margin-bottom: 8px; }
   .side[data-mode="lib"] #inspector, .side[data-mode="insp"] .mp { display: none; }
   .side[data-mode="insp"] #inspector.empty { display: block; }
+  .side[data-mode="insp"] #inspector.empty .insp-empty > .hint { display: block; }
+  #ed-side .side-body { display: block; }
+  #inspector.empty { border-top: none; }
   .side .mp > .sec-head .sec-title { display: none; }
   .side .mp > .sec-head { margin-bottom: 8px; }
   .lib { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
@@ -1212,7 +1218,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     </div>
     <button class="btn icon outline" id="btn-side" data-i18n-tip="ed.side" data-k="⌥⌘\" data-i18n-label="ed.side"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5"/><path d="M10.25 2.25v11.5"/></svg></button>
     <button class="btn outline" id="btn-install" data-i18n="install.btn" hidden></button>
-    <button class="btn primary" id="btn-done" type="button" data-i18n-tip="export.tip" data-k="⌘S" aria-haspopup="menu" aria-expanded="false" hidden disabled data-i18n="done.btn"></button>
+    <button class="btn primary" id="btn-done" type="button" data-i18n-tip="done.label" data-k="⌘S" aria-haspopup="menu" aria-expanded="false" hidden disabled data-i18n="done.btn"></button>
     <button class="btn icon" id="btn-more" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-label="more.label"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="3.25" r="1.35"/><circle cx="8" cy="8" r="1.35"/><circle cx="8" cy="12.75" r="1.35"/></svg></button>
   </header>
 
@@ -2129,7 +2135,7 @@ const STR = {
   "mode.sign": ["서명·도장", "Sign & stamp"], "mode.cover": ["가리기", "Cover"], "mode.pages": ["쪽", "Pages"], "mode.check": ["점검", "Check"],
   "mp.fields": ["칸 넣기·서명 받기", "Boxes and signing"],
   "mp.cover.box": ["상자 놓기", "Place a box"],
-  "mp.cover.draw": ["쪽 위에서 끌어 가릴 곳에 상자를 그립니다. 한 번만 누르면 기본 크기로 놓입니다.", "Drag over the page to draw a box over what to hide. A single click places a box of the usual size."],
+  "mp.cover.draw": ["쪽 위를 끌어서 가릴 곳을 그리세요.", "Drag on the page to draw what to cover."],
   "open.short": ["PDF 열기", "Open PDF"],
   "sheet.expand": ["패널 크게 보기", "Expand panel"], "sheet.shrink": ["패널 작게 보기", "Shrink panel"], "sheet.close": ["패널 닫기", "Close panel"],
   "sel.bar": ["고른 항목", "Selected item"], "sel.adjust": ["조정", "Adjust"], "sel.gan": ["간인", "Across pages"], "sel.remove": ["지우기", "Remove"], "sel.move": ["쪽 이동", "To page"],
@@ -2319,8 +2325,8 @@ const STR = {
   "ks.insp.kind": ["종류", "Kind"],
   "ks.kind.sign": ["서명", "Signature"], "ks.kind.check": ["체크", "Check"], "ks.kind.photo": ["사진", "Photo"],
   "ks.insp.required": ["채워야 다음으로 넘어감", "Must be filled in to go on"],
-  "ks.save.note": ["서명 칸, 체크 칸, 사진 칸은 이 파일에 들어가지 않습니다. 서명을 받으려면 서식 메뉴의 서명 받기를 쓰세요.", "Signature, check and photo boxes aren't saved in this file. To have people sign, use Sign here mode in the Forms menu."],
-  "ks.save.note@a": ["서명 칸, 체크 칸, 사진 칸은 이 파일에 들어가지 않습니다. 서명을 받으려면 메뉴의 서명 받기를 쓰세요.", "Signature, check and photo boxes aren't saved in this file. To have people sign, use Sign here mode in the menu."],
+  "ks.save.note": ["서명 칸, 체크 칸, 사진 칸은 이 파일에 들어가지 않습니다. 서명을 받으려면 ‘서명·도장’의 ‘서명 받기 시작…’을 쓰세요.", "Signature, check and photo boxes aren't saved in this file. To have people sign, use “Start sign here mode…” under Sign & stamp."],
+  "ks.save.note@a": ["서명 칸, 체크 칸, 사진 칸은 이 파일에 들어가지 않습니다. 서명을 받으려면 ‘서명·도장’의 ‘서명 받기 시작…’을 쓰세요.", "Signature, check and photo boxes aren't saved in this file. To have people sign, use “Start sign here mode…” under Sign & stamp."],
   // 시작 화면
   "ks.start": ["서명 받기 시작…", "Start sign here mode…"],
   "ks.start.short": ["서명 받기", "Sign here mode"],
@@ -2916,6 +2922,7 @@ document.addEventListener("contextmenu", (e) => { if (document.documentElement.c
 const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true, sealTimestamp: false };
 const S = {
   view: "home",
+  mode: "sign",       // the editing mode (MODES); a document opens in its own
   doc: null,        // { name, bytes, size, pdf, isSample, path }
   rec: null,        // history record of the open document
   docs: [],         // document history records
@@ -3686,11 +3693,24 @@ function setMode(mode) {
   $("#ed-side").dataset.panel = mode;
   for (const hook of modeHooks) hook(prev, mode);
 }
+// keyboard users: the first control of the active panel, so they need not tab through every thumbnail and item
+function focusModePanel() {
+  const sec = $(`#mp-${S.mode}`);
+  const first = $$("button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])", sec).find((x) => !x.disabled && !x.closest("[hidden]") && x.getClientRects().length);
+  first?.focus({ preventScroll: true });
+}
 // the phone's bar: a mode opens its panel at the peek height, the active mode again puts it away
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-mode-btn]"); if (!b) return;
   const mode = b.dataset.modeBtn, side = $("#ed-side");
-  if (!b.closest("#mode-bar") || !isCompact()) { setMode(mode); return; }
+  if (!b.closest("#mode-bar") || !isCompact()) {
+    setMode(mode);
+    if (S.view === "editor" && !isCompact()) { // a desktop click shows the panel when it is hidden; from the keyboard, focus follows into it
+      if (S.prefs.editorSide === false) toggleSide();
+      if (e.detail === 0) focusModePanel();
+    }
+    return;
+  }
   if (mode === S.mode && SHEET.side === side && side.dataset.mode === "lib") { closeSheet(); return; }
   const was = SHEET.side === side && side.dataset.mode === "lib";
   setMode(mode);
@@ -3705,7 +3725,9 @@ const sheetHalf = (side) => Math.min(sheetMax(side), Math.round(innerHeight * 0.
 // the lowest stop: the head and the first row of the mode's panel, never below 168 px
 function sheetPeek(side) {
   const head = $(".sheet-head", side), body = $(".side-body", side);
-  const row = $("[data-peek]", $(`#mp-${side.dataset.panel}`, side));
+  const panel = $(`#mp-${side.dataset.panel}`, side);
+  // 서명·도장 shows its first row of saved items (the add row above them comes along); with none saved, the add row alone
+  const row = (side.dataset.panel === "sign" && $("#lib .tile")) || $("[data-peek]", panel);
   let h = 168;
   if (row) h = Math.max(h, head.offsetHeight + row.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop + 14);
   // a short (landscape) phone: the page keeps 40% of the window; the 168 px floor holds only while it leaves that
@@ -3724,7 +3746,9 @@ function sheetStops(side) {
 // the editor's sheet rests on the mode bar, so the bar stays reachable
 function syncSheetBottom() {
   const bar = $("#mode-bar"), r = bar.getBoundingClientRect(), on = S.view === "editor" && isCompact() && r.width > 0;
-  document.documentElement.style.setProperty("--sheet-bottom", on ? `${Math.max(0, Math.round(innerHeight - r.top))}px` : "0px");
+  const root = document.documentElement.style;
+  root.setProperty("--sheet-bottom", on ? `${Math.max(0, Math.round(innerHeight - r.top))}px` : "0px");
+  if (on) root.setProperty("--sheet-pad-b", "0px"); else root.removeProperty("--sheet-pad-b");
 }
 window.addEventListener("resize", () => { if (SHEET.side) { syncSheetBottom(); } });
 function setSheetH(side, px) {
@@ -6500,13 +6524,12 @@ const coverFill = () => (S.prefs.coverFill === "white" ? "white" : "black");
 // a mouse draws the box by dragging on a page; a finger places one in the middle of the page in view (placeCover)
 function startCoverDraw() {
   if (COVER.drawing || !S.doc || S.view !== "editor") return;
-  COVER.drawing = true; COVER.paused = false; stage.classList.add("cover-draw"); $("#mp-cover-box")?.setAttribute("aria-pressed", "true");
-  select(null);
+  COVER.drawing = true; COVER.paused = false; stage.classList.add("cover-draw");
 }
 function stopCoverDraw() {
   COVER.paused = false;
   if (!COVER.drawing) return;
-  COVER.drawing = false; stage.classList.remove("cover-draw"); $("#mp-cover-box")?.setAttribute("aria-pressed", "false");
+  COVER.drawing = false; stage.classList.remove("cover-draw");
 }
 // a modal dialog (any of them, built early or late) takes the pointer: drawing waits, and comes back when the last one closes
 const showModalPlain = HTMLDialogElement.prototype.showModal;
@@ -6554,10 +6577,8 @@ pagesEl.addEventListener("pointerdown", (e) => {
     pageEl.removeEventListener("pointermove", move); pageEl.removeEventListener("pointerup", up); pageEl.removeEventListener("pointercancel", up);
     ghost.remove();
     if (ev.type === "pointercancel") return;
-    if (b.w < 2 * PT_PER_MM && b.h < 2 * PT_PER_MM) { // a click: the usual size, centred there
-      const w = Math.min(60 * PT_PER_MM, p.w * 0.6), h = 10 * PT_PER_MM;
-      placeCover(p.i, { x: a.x - w / 2, y: a.y - h / 2, w, h });
-    } else placeCover(p.i, { x: b.x, y: b.y, w: Math.max(MIN_PT, b.w), h: Math.max(MIN_PT, b.h) });
+    if (b.w < 2 * PT_PER_MM && b.h < 2 * PT_PER_MM) { select(null); return; } // a click without a drag only deselects, as in the other modes
+    placeCover(p.i, { x: b.x, y: b.y, w: Math.max(MIN_PT, b.w), h: Math.max(MIN_PT, b.h) });
   };
   pageEl.addEventListener("pointermove", move); pageEl.addEventListener("pointerup", up); pageEl.addEventListener("pointercancel", up);
 }, true);
@@ -11102,6 +11123,7 @@ findDlg.addEventListener("click", (e) => { if (e.target.closest("[data-close]") 
 findDlg.addEventListener("close", () => { if (FIND.peek) { FIND.peek = false; return; } FIND.abort?.abort(); endReview(); });
 function openFind() {
   if (!S.doc || S.view !== "editor") return;
+  if (S.mode !== "cover") setMode("cover"); // finding lives in 가리기 (the menu, the kit and "draw by hand" come here from any mode)
   findForDoc(); ocrWarm();
   if (FIND.step === "busy") FIND.step = "setup";
   FIND.msg = ""; renderFind();
@@ -11230,7 +11252,8 @@ function backToList(id = null) {
 function drawByHand(page) {
   FIND.peek = true; findDlg.close();
   goToPage(page);
-  setTimeout(() => (isTouch() ? placeCover() : startCoverDraw()), 250);
+  setMode("cover"); // the pen is on because we are in 가리기 with a mouse
+  setTimeout(() => { if (isTouch()) placeCover(); }, 250);
   if (FIND.res?.matches.length) toast(t("find.peek"), { ms: 30000, doc: true, actions: [{ label: t("find.backToList"), fn: () => backToList() }] });
 }
 function applyFind() {
@@ -11668,7 +11691,7 @@ EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
 
   // 가리기
   $("#mp-cover").append(mpHead("mode.cover"),
-    el("div", { class: "mp-btns" }, peek(mpBtn("mp-cover-box", PICONS.cover, "mp.cover.box", (e) => (isTouch() || e?.detail === 0 ? placeCover() : COVER.drawing ? stopCoverDraw() : startCoverDraw()) /* Enter/Space (detail 0) places a box; a mouse click toggles drawing */)),
+    el("div", { class: "mp-btns" }, peek(mpBtn("mp-cover-box", PICONS.cover, "mp.cover.box", () => placeCover() /* a box in view, however it is activated; with a mouse the pen is simply on while in 가리기 */)),
       mpBtn("mp-find", PICONS.find, "find.menu", () => openFind()), mpBtn("mp-kit", PICONS.cover, "kit.menu", () => openKit())),
     el("p", { class: "hint", id: "mp-cover-hint", "data-i18n": "mp.cover.draw" }));
 
@@ -11711,7 +11734,7 @@ function syncSendText() {
   if (kitDlg.open) renderKit();
   if ($("#dlg-save").open) renderPreCheck();
 }
-window.__pdfeSend = { FIND, KIT, PRE, AFTER, OCR, openFindWith, findInText, findSplit, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
+window.__pdfeSend = { FIND, KIT, PRE, AFTER, OCR, openFindWith, findInText, findSplit, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, drawByHand, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
   afterSaveCheck, preItems: () => (PRE.raw ? preItems() : null), preRaw, syncSaveCheck, renderPreCheck, isCoveredIn, docKey };
 
 /* ================================================================

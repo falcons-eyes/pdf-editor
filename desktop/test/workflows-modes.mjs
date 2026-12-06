@@ -94,6 +94,7 @@ async function run(mode, browser) {
     await page.waitForFunction((f) => window.__pdfe.S.view === "editor" && window.__pdfe.S.rec && window.__pdfe.S.pages.length > 0 && window.__pdfe.S.doc.name === f, file, { timeout: 8000 }).catch(async (e) => { throw new Error(JSON.stringify(await page.evaluate(() => ({ v: window.__pdfe.S.view, n: window.__pdfe.S.doc?.name, p: window.__pdfe.S.pages.length, r: !!window.__pdfe.S.rec })))); });
   };
   const live = android ? "#mode-bar" : "#mode-switch", other = android ? "#mode-switch" : "#mode-bar";
+  check(tag("S.mode starts as sign, before any document"), (await page.evaluate(() => window.__pdfe.S.mode)) === "sign");
   await open("six.pdf");
   check(tag("four modes in order"), JSON.stringify(await modeAttr(page, live)) === JSON.stringify(["sign", "cover", "pages", "check"]), await modeAttr(page, live));
   check(tag(`${other} is not shown`), !(await visible(page, other)));
@@ -183,6 +184,16 @@ async function run(mode, browser) {
     check(tag("phone: the sheet title is the mode"), (await page.textContent("#ed-sheet-title")) === "Cover");
     await page.tap("#mode-bar [data-mode-btn=cover]"); await sleep(400);
     check(tag("phone: tap the active mode closes the sheet"), (await peekOf()) === null);
+    // 서명·도장 at its peek shows the saved items (the first row of the library), not the add row alone
+    await page.tap("#mode-bar [data-mode-btn=sign]"); await sleep(450);
+    const sp = await page.evaluate(() => { const side = document.getElementById("ed-side"), body = side.querySelector(".side-body").getBoundingClientRect(), tile = document.querySelector("#lib .tile"), t = tile?.getBoundingClientRect(); return { tiles: document.querySelectorAll("#lib .tile").length, tileBottom: t?.bottom, bodyBottom: body.bottom, tileTop: t?.top, bodyTop: body.top, panel: side.dataset.panel }; });
+    check(tag("phone: the 서명·도장 peek shows the first row of saved tiles"), sp.tiles > 0 && sp.panel === "sign" && sp.tileTop >= sp.bodyTop && sp.tileBottom <= sp.bodyBottom + 1, sp);
+    // the sheet rests on the mode bar: only the bar pads the bottom inset
+    await page.evaluate(() => document.documentElement.style.setProperty("--sab", "34px")); await sleep(100);
+    const pad = await page.evaluate(() => ({ side: getComputedStyle(document.getElementById("ed-side")).paddingBottom, bar: getComputedStyle(document.getElementById("mode-bar")).paddingBottom }));
+    await page.evaluate(() => document.documentElement.style.removeProperty("--sab"));
+    check(tag("phone: no double safe-area inset (the sheet on the mode bar pads none)"), pad.side === "0px" && parseFloat(pad.bar) >= 34, pad);
+    await page.tap("#mode-bar [data-mode-btn=sign]"); await sleep(400); // closes
     await page.tap("#mode-bar [data-mode-btn=pages]"); await sleep(400);
     await page.tap("#mode-bar [data-mode-btn=check]"); await sleep(400);
     const c = await peekOf();
@@ -206,6 +217,12 @@ async function run(mode, browser) {
   await sleep(200);
   await goMode("pages"); await goMode("sign");
   check(tag("selection survives a mode switch"), (await page.evaluate(() => window.__pdfe.S.sel)) === selId && !!selId);
+  await goMode("cover");
+  check(tag("selection survives switching into 가리기"), (await page.evaluate(() => window.__pdfe.S.sel)) === selId, await page.evaluate(() => window.__pdfe.S.sel));
+  await page.evaluate(() => window.__pdfeSend.openFind()); await sleep(250); await closeDlg();
+  check(tag("selection survives opening and closing a dialog in 가리기"), (await page.evaluate(() => window.__pdfe.S.sel)) === selId, await page.evaluate(() => window.__pdfe.S.sel));
+  await goMode("sign");
+  check(tag("selection survives going back to 서명·도장"), (await page.evaluate(() => window.__pdfe.S.sel)) === selId);
   if (android) {
     await page.evaluate(() => window.__pdfe.closeSheet(false)); await sleep(200);
     check(tag("phone: #sel-bar is there with the sheet closed"), await visible(page, "#sel-bar"));
@@ -214,6 +231,27 @@ async function run(mode, browser) {
     check(tag("the inspector shows above the mode panel"), order.vis && order.above, order);
     await goMode("check");
     check(tag("the inspector stays with another mode's panel"), await visible(page, "#inspector") && JSON.stringify(await shown(page)) === '["#mp-check"]');
+    // nothing selected: the shortcuts stay, at the foot of the panel under the mode's controls
+    await page.evaluate(() => window.__pdfe.select(null)); await sleep(150);
+    const sc = {};
+    for (const m of ["sign", "cover", "pages", "check"]) {
+      await goMode(m);
+      sc[m] = await page.evaluate((m) => { const s = document.querySelector("#inspector .shortcuts"), p = document.getElementById("mp-" + m); if (!s) return null; const a = s.getBoundingClientRect(), b = p.getBoundingClientRect(); return { vis: a.width > 0 && a.height > 0, below: a.top >= b.bottom - 1 }; }, m);
+    }
+    check(tag("nothing selected: the shortcuts list shows below each mode's panel"), Object.values(sc).every((x) => x && x.vis && x.below), sc);
+    check(tag("nothing selected: the inspector shows no heading of its own"), await page.evaluate(() => { const h = document.querySelector("#inspector > .sec-head"); return !h || h.getBoundingClientRect().height === 0; }));
+    // a mode click shows the panel when it is hidden
+    await page.click("#btn-side"); await sleep(200);
+    const hid = await page.evaluate(() => ({ off: document.getElementById("main").classList.contains("no-side"), pref: window.__pdfe.S.prefs.editorSide }));
+    await page.click(`${live} [data-mode-btn=pages]`); await sleep(200);
+    const back = await page.evaluate(() => ({ off: document.getElementById("main").classList.contains("no-side"), pref: window.__pdfe.S.prefs.editorSide, pressed: document.getElementById("btn-side").getAttribute("aria-pressed"), panel: document.getElementById("mp-pages").getBoundingClientRect().width }));
+    check(tag("a mode click with the side panel hidden shows the panel"), hid.off && hid.pref === false && !back.off && back.pref === true && back.pressed === "true" && back.panel > 0, { hid, back });
+    // from the keyboard, focus follows into the panel
+    await page.focus(`${live} [data-mode-btn=check]`); await page.keyboard.press("Enter"); await sleep(200);
+    check(tag("choosing a mode with the keyboard moves focus into its panel"), await page.evaluate(() => document.activeElement?.closest("#mp-check")?.id === "mp-check"), await page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName));
+    await page.click(`${live} [data-mode-btn=sign]`); await sleep(150);
+    check(tag("a mouse click leaves focus on the mode button"), await page.evaluate(() => !!document.activeElement?.closest("#mode-switch")));
+    check(tag("#btn-done's tooltip names its menu"), await page.evaluate(() => (document.getElementById("btn-done").getAttribute("data-tip") || "") === window.__pdfe.t("done.label")), await page.evaluate(() => document.getElementById("btn-done").getAttribute("data-tip")));
   }
 
   if (android) {
@@ -242,7 +280,7 @@ async function run(mode, browser) {
     await goMode("cover");
     const d0 = await drawing();
     check(tag("entering 가리기 with a mouse starts drawing"), d0.d && d0.c, d0);
-    check(tag("the box button shows it is pressed"), (await page.getAttribute("#mp-cover-box", "aria-pressed")) === "true");
+    check(tag("the box button is not a toggle (no aria-pressed)"), (await page.getAttribute("#mp-cover-box", "aria-pressed")) === null);
     check(tag("no long toast on entering"), await page.evaluate(() => !document.querySelector(".toast")));
     const before = await covers();
     const r = await page.evaluate(() => { const q = window.__pdfe.S.pages[0].el.getBoundingClientRect(); return { l: q.left, t: q.top }; });
@@ -259,11 +297,18 @@ async function run(mode, browser) {
     await page.mouse.move(it.cx, it.cy); await page.mouse.down(); await page.mouse.move(it.cx + 20, it.cy + 30, { steps: 5 }); await page.mouse.up(); await sleep(250);
     const mv = await page.evaluate((id) => { const o = window.__pdfe.S.overlays.find((x) => x.id === id); return { x: o.x, y: o.y }; }, it.id);
     check(tag("a drag on a box moves it and adds none"), (await covers()) === before + 2 && (mv.x !== it.x || mv.y !== it.y), { it, mv, n: await covers() });
+    // a click without a drag on empty page deselects and adds nothing
+    await page.mouse.move(r.l + 60, r.t + 600); await page.mouse.down(); await page.mouse.up(); await sleep(250);
+    check(tag("가리기: an empty-page click adds no box and clears the selection"), (await covers()) === before + 2 && (await page.evaluate(() => window.__pdfe.S.sel)) === null && (await drawing()).d, { n: await covers(), sel: await page.evaluate(() => window.__pdfe.S.sel) });
     await goMode("sign");
     check(tag("leaving 가리기 puts the pen away"), await notDrawing(), await drawing());
     await goMode("cover"); check(tag("re-entering draws again"), (await drawing()).d);
-    await page.click("#mp-cover-box"); check(tag("the box button toggles drawing off"), (await notDrawing()) && (await page.getAttribute("#mp-cover-box", "aria-pressed")) === "false");
-    await page.click("#mp-cover-box"); check(tag("and on again"), (await drawing()).d);
+    const n1 = await covers();
+    await page.click("#mp-cover-box"); await sleep(250);
+    check(tag("a mouse click on 상자 놓기 adds exactly one box and the pen stays on"), (await covers()) === n1 + 1 && (await drawing()).d, { n: await covers(), n1 });
+    await page.evaluate(() => window.__pdfe.select(null));
+    await page.focus("#mp-cover-box"); await page.keyboard.press("Enter"); await sleep(250);
+    check(tag("Enter on 상자 놓기 adds one more"), (await covers()) === n1 + 2, await covers());
     await page.evaluate(() => window.__pdfe.showHome());
     check(tag("showHome stops drawing"), await notDrawing(), await drawing());
     await page.evaluate(() => { const { S, openRecord } = window.__pdfe; return openRecord(S.docs.find((d) => d.name === "six.pdf")); });
@@ -283,6 +328,18 @@ async function run(mode, browser) {
     check(tag("Escape stops drawing"), await notDrawing());
     await page.click("#mp-find"); await sleep(250); await closeDlg();
     check(tag("a dialog opened after Escape does not bring drawing back"), await notDrawing());
+    // finding lives in 가리기: from another mode it switches there first
+    await goMode("pages");
+    await page.evaluate(() => window.__pdfeSend.openFind()); await sleep(250);
+    check(tag("find from another mode switches to 가리기"), (await page.evaluate(() => window.__pdfe.S.mode)) === "cover" && (await page.evaluate(() => document.getElementById("dlg-find").open)));
+    await closeDlg();
+    check(tag("closing find leaves the pen on, in 가리기"), (await drawing()).d, await drawing());
+    await goMode("check");
+    await page.evaluate(() => { window.__pdfeSend.drawByHand(0); }); await sleep(450);
+    check(tag("draw by hand from another mode switches to 가리기, pen on"), (await page.evaluate(() => window.__pdfe.S.mode)) === "cover" && (await drawing()).d, { m: await page.evaluate(() => window.__pdfe.S.mode), d: await drawing() });
+    await page.evaluate(() => { window.__pdfeSend.FIND.peek = false; document.querySelectorAll(".toast button").forEach((b) => b.closest(".toast")?.remove()); });
+    await goMode("sign");
+    check(tag("and leaving it puts the pen away"), await notDrawing());
   } else {
     await goMode("cover");
     check(tag("phone: entering 가리기 does not start drawing"), await notDrawing());
