@@ -1,0 +1,244 @@
+import AppKit
+import Observation
+import SwiftUI
+import UniformTypeIdentifiers
+import WebKit
+
+/// What the native frame needs to know about the page. The page posts it (as JSON) whenever it changes.
+struct PageState: Codable, Equatable {
+    struct Mode: Codable, Equatable, Identifiable { var id: String; var label: String }
+    struct DoneItem: Codable, Equatable { var label: String; var disabled: Bool }
+    var view = "loading"
+    var title = "Sealworks"
+    var subtitle = ""
+    var mode = "sign"
+    var modes: [Mode] = []
+    var doneLabel = "완료"
+    var doneDisabled = true
+    var doneItems: [DoneItem] = []
+    var openLabel = "열기"
+    var homeLabel = "보관함"
+    var undoLabel = "실행 취소"
+    var redoLabel = "다시 실행"
+    var canUndo = false
+    var canRedo = false
+    var zoom = ""
+}
+
+/// The seam: native controls call into the page with evaluateJavaScript; the page reports its state back
+/// through one message handler. Everything about documents stays in the web engine.
+@MainActor @Observable
+final class Shell {
+    static let shared = Shell()
+
+    var state = PageState()
+    var error: String?
+    @ObservationIgnored let server = DevServer()
+    @ObservationIgnored weak var webView: WKWebView?
+    @ObservationIgnored private var topInset: CGFloat = 52
+
+    var inEditor: Bool { state.view == "editor" }
+
+    // MARK: page → native
+    func receive(_ json: String) {
+        guard let data = json.data(using: .utf8), let s = try? JSONDecoder().decode(PageState.self, from: data) else { return }
+        if s != state {
+            if s.view != state.view || s.mode != state.mode || s.title != state.title {
+                print("page: view=\(s.view) mode=\(s.mode) title=\(s.title) done=\(s.doneItems.map(\.label))") // spike log
+                fflush(stdout)
+            }
+            state = s
+        }
+    }
+
+    // MARK: native → page
+    func run(_ js: String) {
+        webView?.evaluateJavaScript(js) { _, err in if let err { NSLog("js error: \(err) in \(js)") } }
+    }
+
+    /// The hidden web buttons keep their full click behavior (side panel, focus, menus), so the frame just presses them.
+    func press(_ selector: String) {
+        run("document.querySelector(\(jsString(selector)))?.click()")
+    }
+
+    func setMode(_ mode: String) {
+        guard mode != state.mode else { return }
+        state.mode = mode // optimistic, so the segmented control doesn't bounce while the page catches up
+        press("#mode-switch [data-mode-btn='\(mode)']")
+    }
+
+    func goHome() { run("window.__pdfe.showHome(); void 0") }
+    func undo() { press("#btn-undo") }
+    func redo() { press("#btn-redo") }
+    func zoomIn() { press("#btn-zoom-in") }
+    func zoomOut() { press("#btn-zoom-out") }
+    func fitWidth() { press("#btn-fit-w") }
+    /// The page keeps doneItems() private (its script is one IIFE; only window.__pdfe is public). So the frame opens the
+    /// page's own 완료 menu and presses item n in the same JS turn — the menu never paints. A real build would export it.
+    func done(_ index: Int) {
+        run("document.querySelector('#btn-done').click(); document.querySelectorAll('.menu [role^=menuitem]')[\(index)]?.click(); void 0")
+    }
+    /// 완료's menu: native items, page actions. Pops at the click, under the button.
+    func showDoneMenu() {
+        guard let win = webView?.window, let content = win.contentView else { return }
+        let menu = NSMenu()
+        for (i, item) in state.doneItems.enumerated() {
+            let mi = NSMenuItem(title: item.label, action: item.disabled ? nil : #selector(DoneTarget.pick(_:)), keyEquivalent: "")
+            mi.tag = i
+            mi.target = DoneTarget.shared
+            mi.isEnabled = !item.disabled
+            menu.addItem(mi)
+        }
+        menu.autoenablesItems = false
+        let p = NSApp.currentEvent.map { content.convert($0.locationInWindow, from: nil) } ?? NSPoint(x: content.bounds.maxX - 120, y: content.bounds.maxY - 40)
+        menu.popUp(positioning: nil, at: NSPoint(x: p.x - 30, y: p.y - 18), in: content)
+    }
+
+    func openExample() { run("void window.__pdfe.loadExample('freelance')") }
+
+    func setTopInset(_ top: CGFloat) {
+        topInset = top
+        run("document.documentElement.style.setProperty('--native-top', '\(Int(top.rounded()))px')")
+    }
+
+    /// 열기: a real NSOpenPanel. The chosen file is copied into the spike's temp home and handed to the page the same
+    /// way the Electron app hands over a Finder "Open With" (desktop.onOpenFile → the dev server's __shimOpenFile).
+    func openPanel() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.allowsMultipleSelection = false
+        panel.prompt = state.openLabel
+        guard panel.runModal() == .OK, let src = panel.url else { return }
+        let dst = server.documents.appendingPathComponent(src.lastPathComponent)
+        try? FileManager.default.removeItem(at: dst)
+        do { try FileManager.default.copyItem(at: src, to: dst) } catch { NSSound.beep(); return }
+        webView?.callAsyncJavaScript("window.__shimOpenFile?.(p)", arguments: ["p": "~/Documents/\(src.lastPathComponent)"], in: nil, in: .page) { _ in }
+    }
+
+    // MARK: lifecycle
+    func boot() async {
+        do {
+            let url = try await server.start()
+            webView?.load(URLRequest(url: url))
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func injectedScript() -> String {
+        """
+        (() => {
+          const css = document.createElement("style");
+          css.id = "native-shell-css";
+          css.textContent = `\(Self.css)`;
+          document.head.append(css);
+          document.documentElement.classList.add("native-shell");
+          document.documentElement.style.setProperty("--native-top", "\(Int(topInset))px");
+          let last = "";
+          const q = (s) => document.querySelector(s);
+          const snap = () => {
+            const P = window.__pdfe; if (!P || !P.S) return;
+            const S = P.S, t = P.t;
+            let done = [];
+            // mirrors the page's private doneItems(): 내보내기 / 서식으로 저장 / 여러 개 만들기
+            done = [["export.btn", false], ["form.saveAs", !(S.overlays || []).length], ["form.many", false]].map(([k, d]) => ({ label: t(k), disabled: d }));
+            const st = {
+              view: S.view || "home",
+              title: q("#doc-title")?.textContent || "Sealworks",
+              subtitle: q("#doc-sub")?.textContent || "",
+              mode: S.mode || "sign",
+              modes: ["sign", "cover", "pages", "check"].map((id) => ({ id, label: t("mode." + id) })),
+              doneLabel: t("done.btn"), doneDisabled: !!q("#btn-done")?.disabled, doneItems: done,
+              openLabel: t("open.new"), homeLabel: t("lib.name"), undoLabel: t("ed.undo"), redoLabel: t("ed.redo"),
+              canUndo: !q("#btn-undo")?.disabled, canRedo: !q("#btn-redo")?.disabled,
+              zoom: q("#zoom-val")?.textContent || "",
+            };
+            const j = JSON.stringify(st);
+            if (j !== last) { last = j; window.webkit.messageHandlers.shell.postMessage(j); }
+          };
+          setInterval(snap, 120);
+        })();
+        """
+    }
+
+    /// Hide the page's own chrome (title bar, phone mode bar) and let the document start below the native toolbar
+    /// while still scrolling up underneath it.
+    static let css = """
+    html.native-shell .titlebar { visibility: hidden !important; height: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden !important; }
+    html.native-shell #mode-bar { display: none !important; }
+    html.native-shell #app { grid-template-rows: 0 minmax(0, 1fr) calc(var(--status-h) + var(--sab)) !important; }
+    html.native-shell .pages { padding-top: calc(20px + var(--native-top)) !important; padding-bottom: 120px !important; }
+    html.native-shell .stage .sample-bar { top: calc(12px + var(--native-top)) !important; }
+    html.native-shell .rail { padding-top: calc(10px + var(--native-top)) !important; }
+    html.native-shell .side { padding-top: var(--native-top) !important; }
+    html.native-shell .home-main { padding-top: calc(24px + var(--native-top)) !important; }
+    """
+
+    private func jsString(_ s: String) -> String {
+        let data = try! JSONSerialization.data(withJSONObject: [s])
+        return String(String(data: data, encoding: .utf8)!.dropFirst().dropLast())
+    }
+}
+
+@MainActor final class DoneTarget: NSObject {
+    static let shared = DoneTarget()
+    @objc func pick(_ sender: NSMenuItem) { Shell.shared.done(sender.tag) }
+}
+
+/// WKWebView in SwiftUI. (macOS 26 also has SwiftUI's own `WebView`/`WebPage`; this spike uses WKWebView because it
+/// needs a user script and a message handler, which is the shape the real app would use too.)
+struct PageView: NSViewRepresentable {
+    let shell: Shell
+
+    func makeCoordinator() -> Coordinator { Coordinator(shell) }
+
+    func makeNSView(context: Context) -> WKWebView {
+        let cfg = WKWebViewConfiguration()
+        let ucc = WKUserContentController()
+        // the page follows navigator.language until a language is chosen in it; start the spike in Korean (`-lang en` to switch).
+        // (A real native frame would hand the OS language to the page through its bridge instead.)
+        let lang = UserDefaults.standard.string(forKey: "lang") ?? "ko"
+        ucc.addUserScript(WKUserScript(source: "Object.defineProperty(navigator, 'language', { get: () => '\(lang)' })", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        ucc.addUserScript(WKUserScript(source: shell.injectedScript(), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        ucc.add(context.coordinator, name: "shell")
+        cfg.userContentController = ucc
+        cfg.websiteDataStore = .nonPersistent() // throwaway: nothing kept between runs
+        let wv = WKWebView(frame: .zero, configuration: cfg)
+        wv.isInspectable = true
+        // spike-only (private key): keep painting while the window is on another Space, so it can be captured for screenshots
+        let sel = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
+        if let m = class_getInstanceMethod(WKWebView.self, sel) {
+            typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
+            unsafeBitCast(method_getImplementation(m), to: Setter.self)(wv, sel, false)
+        }
+        wv.underPageBackgroundColor = .windowBackgroundColor
+        wv.uiDelegate = context.coordinator
+        shell.webView = wv
+        return wv
+    }
+
+    func updateNSView(_ nsView: WKWebView, context: Context) {}
+
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKUIDelegate {
+        let shell: Shell
+        init(_ shell: Shell) { self.shell = shell }
+
+        func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let json = message.body as? String else { return }
+            MainActor.assumeIsolated { shell.receive(json) }
+        }
+
+        // the page's confirm()/alert() become native alerts
+        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
+            let a = NSAlert(); a.messageText = message; a.runModal()
+        }
+        func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
+            let a = NSAlert(); a.messageText = message; a.addButton(withTitle: "확인"); a.addButton(withTitle: "취소")
+            return a.runModal() == .alertFirstButtonReturn
+        }
+        func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
+            let p = NSOpenPanel(); p.allowsMultipleSelection = parameters.allowsMultipleSelection
+            return p.runModal() == .OK ? p.urls : nil
+        }
+    }
+}
