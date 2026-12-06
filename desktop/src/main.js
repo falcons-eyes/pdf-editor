@@ -9,6 +9,7 @@ const { createSeal } = require("./seal");
 const { createBookmarks } = require("./bookmarks");
 const { packageOfExe, packageDataDir } = require("./msstore");
 const { createWriteGuard, makeCanon } = require("./writeguard");
+const { createDefaultApp } = require("./defaultapp");
 
 const IS_MAC = process.platform === "darwin";
 function realpath(p) { try { return fs.realpathSync.native(p); } catch { return p; } }
@@ -727,11 +728,44 @@ function setMenu(pageTemplate) {
   Menu.setApplicationMenu(Menu.buildFromTemplate(t));
 }
 
+// The default PDF app guide (src/defaultapp.js, page: desktop.defaultApp). The native addon is the OCR addon's file,
+// loaded on first use (macOS pdfHandler/setPdfHandler); without it, or an older one, the check says "unknown".
+// A test home (PDFE_HOME_OVERRIDE) never changes the real default and never opens Settings: it logs instead.
+const nativeAddon = () => {
+  const dir = path.join(__dirname, "..", "native"), own = path.join(dir, process.arch, "sw_ocr.node");
+  return require(fs.existsSync(own) ? own : path.join(dir, "sw_ocr.node"));
+};
+const regQuery = (key, value) => new Promise((resolve, reject) => {
+  require("node:child_process").execFile("reg", ["query", key, "/v", value], { windowsHide: true, timeout: 5000 }, (err, out) => {
+    if (err) return reject(err);
+    const m = new RegExp(`^\\s*${value}\\s+REG_\\w+\\s*(.*?)\\s*$`, "im").exec(String(out));
+    resolve(m && m[1] ? m[1] : null);
+  });
+});
+const defaultApp = createDefaultApp({
+  platform: process.platform, isPackaged: app.isPackaged, execPath: process.execPath, home: HOME,
+  isStore: IS_MSSTORE, isPortable: IS_WIN && !!process.env.PORTABLE_EXECUTABLE_DIR,
+  aumid: MSSTORE_PKG ? `${MSSTORE_PKG.familyName}!Sealworks` : null,
+  realpath: (p) => fs.realpathSync(p),
+  native: {
+    pdfHandler: () => nativeAddon().pdfHandler(),
+    setPdfHandler: async (appPath) => {
+      if (HOME_OVERRIDE) { console.log(`[default-app] test home: not setting the default PDF app (${appPath})`); return; }
+      await nativeAddon().setPdfHandler(appPath);
+    },
+  },
+  regQuery,
+  openUrl: async (url) => {
+    if (HOME_OVERRIDE) { console.log(`[default-app] test home: not opening ${url}`); return; }
+    await shell.openExternal(url);
+  },
+});
+
 function registerIpc() {
   ipcMain.on("pdfe:sync", (e, op, arg) => {
     if (!trusted(e)) { e.returnValue = null; return; }
     if (op === "info" && thawOnBoot) thawStore();
-    if (op === "info") e.returnValue = { version: app.getVersion(), platform: process.platform, arch: process.arch, mas: SANDBOXED, links: { ...LINKS } };
+    if (op === "info") e.returnValue = { version: app.getVersion(), platform: process.platform, arch: process.arch, mas: SANDBOXED, links: { ...LINKS }, defaultApp: defaultApp.kind };
     else if (op === "toPage") { try { e.returnValue = paths.toPage(String(arg)); } catch { e.returnValue = null; } }
     else e.returnValue = null;
   });
@@ -777,6 +811,13 @@ function registerIpc() {
   handle("pdfe:access", async (p, o) => requestAccess(p, o && typeof o === "object" ? o : {}));
   handle("pdfe:open-external", async (url) => { await openExternal(url); return true; });
   handle("pdfe:open-file-ready", async () => { openListening = true; return pendingOpen.splice(0); });
+  handle("pdfe:default-app", async (op) => {
+    if (!defaultApp.kind) throw fsError("EPERM", "no default app guide here");
+    if (op === "check") return defaultApp.check();
+    if (op === "set") return void (await defaultApp.set());
+    if (op === "openSettings") return void (await defaultApp.openSettings());
+    throw fsError("EINVAL", `unknown operation ${op}`);
+  });
   handle("pdfe:lang", async (l) => { setLanguage(l); return null; });
 
   // desktop.ocrPage: the text of a scanned page for find and cover (native/sw_ocr.node, rust/crates/sw-ocr-node;

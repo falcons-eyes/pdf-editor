@@ -15,6 +15,7 @@ const { createPathMapper, WIN_ROOT } = require(path.join(DESKTOP, "src", "paths.
 const { createBookmarks } = require(path.join(DESKTOP, "src", "bookmarks.js"));
 const { packageOfExe, packageDataDir } = require(path.join(DESKTOP, "src", "msstore.js"));
 const { createWriteGuard, makeCanon } = require(path.join(DESKTOP, "src", "writeguard.js"));
+const { createDefaultApp } = require(path.join(DESKTOP, "src", "defaultapp.js"));
 
 const results = [];
 const check = (name, ok, detail = "") => {
@@ -226,6 +227,60 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const g3 = createWriteGuard({ roots: [J("store")], canon });
   check("guard: grants don't outlive the launch", (() => { try { g3.check(J("picked", "a.pdf"), "write"); return false; } catch (e) { return e.code === "EPERM"; } })());
   fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+// ---- defaultapp: availability by location, check, set, Windows settings link (src/defaultapp.js; fakes only)
+{
+  const HOME_ = "/Users/tester";
+  const mac = (o = {}) => createDefaultApp({
+    platform: "darwin", isPackaged: true, execPath: "/Applications/Sealworks.app/Contents/MacOS/Sealworks", home: HOME_,
+    native: { pdfHandler: () => "/Applications/Sealworks.app", setPdfHandler: async () => {} }, ...o,
+  });
+  check("defaultapp mac: /Applications/Sealworks.app packaged -> kind mac", mac().kind === "mac");
+  check("defaultapp mac: ~/Applications -> mac", mac({ execPath: `${HOME_}/Applications/Sealworks.app/Contents/MacOS/Sealworks` }).kind === "mac");
+  check("defaultapp mac: translocated -> null", mac({ execPath: "/private/var/folders/x/AppTranslocation/ABC/d/Sealworks.app/Contents/MacOS/Sealworks" }).kind === null);
+  check("defaultapp mac: a mounted disk image -> null", mac({ execPath: "/Volumes/Sealworks/Sealworks.app/Contents/MacOS/Sealworks" }).kind === null);
+  check("defaultapp mac: not packaged (desktop/dist) -> null", mac({ isPackaged: false, execPath: "/w/desktop/dist/mac/Sealworks.app/Contents/MacOS/Sealworks" }).kind === null);
+  check("defaultapp mac: a subfolder of /Applications -> null", mac({ execPath: "/Applications/Tools/Sealworks.app/Contents/MacOS/Sealworks" }).kind === null);
+  check("defaultapp mac: a dev copy at another path -> null", mac({ execPath: "/Users/tester/work/Sealworks Dev.app/Contents/MacOS/Sealworks" }).kind === null);
+  check("defaultapp mac: pdfHandler this app -> yes", (await mac().check()).state === "yes");
+  check("defaultapp mac: pdfHandler another app -> no", (await mac({ native: { pdfHandler: () => "/Applications/Preview.app" } }).check()).state === "no");
+  check("defaultapp mac: pdfHandler null -> unknown", (await mac({ native: { pdfHandler: () => null } }).check()).state === "unknown");
+  check("defaultapp mac: pdfHandler throws -> unknown", (await mac({ native: { pdfHandler: () => { throw new Error("x"); } } }).check()).state === "unknown");
+  check("defaultapp mac: no pdfHandler export (addon older) -> unknown", (await mac({ native: {} }).check()).state === "unknown");
+  check("defaultapp mac: no addon at all -> unknown", (await mac({ native: null }).check()).state === "unknown");
+  check("defaultapp mac: the same bundle through a symlink -> yes", (await mac({ native: { pdfHandler: () => "/Volumes/Mac/Applications/Sealworks.app/" }, realpath: (p) => p.replace("/Volumes/Mac", "").replace(/\/$/, "") }).check()).state === "yes");
+  let setTo = null;
+  await mac({ native: { pdfHandler: () => null, setPdfHandler: async (p) => { setTo = p; } } }).set();
+  check("defaultapp mac: set() passes the bundle path (no /Contents/MacOS/...)", setTo === "/Applications/Sealworks.app", String(setTo));
+  const noSet = await mac({ execPath: "/Volumes/S/Sealworks.app/Contents/MacOS/Sealworks", native: { setPdfHandler: async () => { setTo = "bad"; } } }).set().then(() => "resolved", () => "rejected");
+  check("defaultapp mac: set() outside /Applications rejects and sets nothing", noSet === "rejected" && setTo === "/Applications/Sealworks.app");
+
+  const reg = (map) => async (key, value) => { const v = map[`${key}|${value}`]; if (v === "THROW") throw new Error("reg failed"); return v ?? null; };
+  const UC = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.pdf\\UserChoice|ProgId";
+  const win = (o = {}) => createDefaultApp({ platform: "win32", isPackaged: true, execPath: "C:\\Program Files\\Sealworks\\Sealworks.exe", home: "C:\\Users\\t", isStore: false, isPortable: false, regQuery: reg({}), openUrl: async () => {}, ...o });
+  check("defaultapp win: portable -> null", win({ isPortable: true }).kind === null);
+  check("defaultapp win: installed -> win", win().kind === "win");
+  check("defaultapp win: store -> win-store", win({ isStore: true }).kind === "win-store");
+  check("defaultapp win: ProgId PDFEditor.pdf -> yes", (await win({ regQuery: reg({ [UC]: "PDFEditor.pdf" }) }).check()).state === "yes");
+  check("defaultapp win: ProgId AcroExch.Document.DC -> no", (await win({ regQuery: reg({ [UC]: "AcroExch.Document.DC" }) }).check()).state === "no");
+  check("defaultapp win: reg fails -> unknown", (await win({ regQuery: reg({ [UC]: "THROW" }) }).check()).state === "unknown");
+  check("defaultapp win: no UserChoice yet -> unknown", (await win().check()).state === "unknown");
+  const AUMID = "Falconoon.Sealworks_abc123!Sealworks";
+  const store = (m) => win({ isStore: true, aumid: AUMID, regQuery: reg(m) });
+  const APP = (id) => `HKCU\\Software\\Classes\\${id}\\Application|AppUserModelId`;
+  check("defaultapp win-store: the package's own AUMID -> yes", (await store({ [UC]: "AppX123", [APP("AppX123")]: AUMID }).check()).state === "yes");
+  check("defaultapp win-store: another app's AUMID -> no", (await store({ [UC]: "AppX999", [APP("AppX999")]: "Other!App" }).check()).state === "no");
+  check("defaultapp win-store: AUMID not readable -> unknown", (await store({ [UC]: "AcroExch.Document.DC" }).check()).state === "unknown");
+  check("defaultapp win-store: own AUMID unknown -> unknown", (await win({ isStore: true, aumid: null, regQuery: reg({ [UC]: "AppX123", [APP("AppX123")]: AUMID }) }).check()).state === "unknown");
+  const opened = [];
+  const RA = (h) => `${h}\\Software\\RegisteredApplications|Sealworks`;
+  const opener = async (map) => { opened.length = 0; await win({ regQuery: reg(map), openUrl: async (u) => { opened.push(u); } }).openSettings(); return opened[0]; };
+  check("defaultapp win: openSettings, HKCU registered -> registeredAppUser=Sealworks", await opener({ [RA("HKCU")]: "Software\\Sealworks\\Capabilities" }) === "ms-settings:defaultapps?registeredAppUser=Sealworks");
+  check("defaultapp win: openSettings, only HKLM -> registeredAppMachine=Sealworks", await opener({ [RA("HKLM")]: "Software\\Sealworks\\Capabilities" }) === "ms-settings:defaultapps?registeredAppMachine=Sealworks");
+  check("defaultapp win: openSettings, neither -> plain defaultapps", await opener({}) === "ms-settings:defaultapps");
+  check("defaultapp win: openSettings, reg throws -> plain defaultapps", await opener({ [RA("HKCU")]: "THROW" }) === "ms-settings:defaultapps");
+  check("defaultapp: other platforms -> null", createDefaultApp({ platform: "linux", isPackaged: true, execPath: "/x", home: "/h" }).kind === null);
 }
 
 const failed = results.filter((r) => !r.ok);
