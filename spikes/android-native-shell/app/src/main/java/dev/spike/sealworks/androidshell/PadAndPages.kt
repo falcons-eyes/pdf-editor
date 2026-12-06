@@ -107,9 +107,12 @@ fun PageGrid(shell: Shell, items: List<PanelNode>) {
     val target: Pair<Int, Boolean>? = dragFrom?.let { from ->
         bounds.entries.firstOrNull { (i, r) -> i != from && r.contains(dragAt) }?.let { (i, r) -> i to (dragAt.x < r.center.x) }
     }
+    // the page re-renders its cards (new refs) after every move: the gesture, keyed on the count, reads the latest
+    val cur by rememberUpdatedState(items)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cols = maxOf(2, (maxWidth / 150.dp).toInt())
-        val cardW = (maxWidth - 10.dp * (cols - 1)) / cols
+        // a hair under the exact share: rounded to pixels, two exact halves can overflow the row and wrap
+        val cardW = (maxWidth - 10.dp * (cols - 1) - 1.dp) / cols
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.pointerInput(items.size) {
                 awaitEachGesture {
@@ -130,7 +133,7 @@ fun PageGrid(shell: Shell, items: List<PanelNode>) {
                     val t = bounds.entries.firstOrNull { (i, r) -> i != start && r.contains(dragAt) }
                     if (t != null) {
                         val before = dragAt.x < t.value.center.x
-                        shell.run("window.__shellPageDrop?.(${Shell.q(items[start].ref ?: "")}, ${Shell.q(items[t.key].ref ?: "")}, $before)")
+                        shell.run("window.__shellPageDrop?.(${Shell.q(cur[start].ref ?: "")}, ${Shell.q(cur[t.key].ref ?: "")}, $before)")
                     }
                     dragFrom = null
                 }
