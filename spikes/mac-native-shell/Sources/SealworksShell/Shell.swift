@@ -23,6 +23,16 @@ struct PageState: Codable, Equatable {
     var canUndo = false
     var canRedo = false
     var zoom = ""
+    // the page's status line (`<footer class="status">`), drawn natively by StatusBar
+    struct Lang: Codable, Equatable, Identifiable { var id: String; var label: String; var on: Bool }
+    var stPage = ""
+    var stItems = ""
+    var stInstall = ""
+    var langs: [Lang] = []
+    var langLabel = "언어"
+    var aboutLabel = ""
+    var privateLabel = ""
+    var privateTip = ""
 }
 
 /// The seam: native controls call into the page with evaluateJavaScript; the page reports its state back
@@ -88,6 +98,10 @@ final class Shell {
         press("#btn-done")
     }
 
+    /// The status line's language links and 정보 button: the page's own (hidden) ones are pressed.
+    func setLanguage(_ id: String) { press("#lang-sw button[lang='\(id)']") }
+    func showAbout() { press("#btn-about") }
+
     func openExample() { run("void window.__pdfe.loadExample('freelance')") }
 
     func setTopInset(_ top: CGFloat) {
@@ -149,6 +163,12 @@ final class Shell {
               openLabel: t("open.new"), homeLabel: t("lib.name"), undoLabel: t("ed.undo"), redoLabel: t("ed.redo"),
               canUndo: !q("#btn-undo")?.disabled, canRedo: !q("#btn-redo")?.disabled,
               zoom: q("#zoom-val")?.textContent || "",
+              stPage: q("#st-page")?.textContent || "", stItems: q("#st-items")?.textContent || "",
+              stInstall: q("#st-install")?.hidden ? "" : (q("#st-install")?.textContent || ""),
+              langs: [...document.querySelectorAll("#lang-sw button")].map((b) => ({ id: b.lang, label: b.textContent, on: b.getAttribute("aria-pressed") === "true" })),
+              langLabel: q("#lang-sw")?.getAttribute("aria-label") || t("lang.label"),
+              aboutLabel: q("#btn-about")?.textContent || "", privateLabel: q(".status .private span")?.textContent || "",
+              privateTip: q(".status .private")?.title || "",
             };
             const j = JSON.stringify(st);
             if (j !== last) { last = j; window.webkit.messageHandlers.shell.postMessage(j); }
@@ -163,7 +183,10 @@ final class Shell {
     static let css = """
     html.native-shell .titlebar { visibility: hidden !important; height: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden !important; }
     html.native-shell #mode-bar { display: none !important; }
-    html.native-shell #app { grid-template-rows: 0 minmax(0, 1fr) calc(var(--status-h) + var(--sab)) !important; }
+    /* the status line is drawn natively (StatusBar): the page's footer stays in the DOM, so its buttons still work, but takes no room */
+    html.native-shell { --status-h: 0px !important; }
+    html.native-shell #app { grid-template-rows: 0 minmax(0, 1fr) 0 !important; }
+    html.native-shell .status { display: none !important; }
     html.native-shell .pages { padding-top: calc(20px + var(--native-top)) !important; padding-bottom: 120px !important; }
     html.native-shell .stage .sample-bar { top: calc(12px + var(--native-top)) !important; }
     html.native-shell .rail { padding-top: calc(10px + var(--native-top)) !important; }
@@ -194,7 +217,6 @@ final class Shell {
     html.native-shell .rail, html.native-shell #home-side { background: transparent !important; border-color: -apple-system-separator !important; }
     html.native-shell .stage, html.native-shell .home-main { background: var(--native-under) !important; }
     html.native-shell [data-view="home"] .home-main { background: var(--native-window) !important; }
-    html.native-shell .status { background: var(--native-window) !important; border-top-color: -apple-system-separator !important; font-size: 11px; }
     html.native-shell .btn { border-radius: 6px !important; }
     html.native-shell .btn.primary { background: -apple-system-control-accent !important; color: #fff !important; }
     """
