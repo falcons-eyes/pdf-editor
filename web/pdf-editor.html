@@ -1031,8 +1031,9 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   .sheet-grip span { width: 40px; height: 5px; border-radius: 3px; background: var(--line-strong); }
   .sheet-title { min-width: 0; margin: 0; font-size: 16px; font-weight: 600; outline: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .side-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .side .sec-lib .sec-head .sec-title, .side[data-mode="insp"] #inspector .sec-title { display: none; }
-  .side .sec-lib .sec-head { justify-content: flex-end; margin-bottom: 8px; }
+  /* the Library sheet's title names the library; the editor sheet's title is the mode (서명·도장), so the section keeps its heading */
+  .side:not(#ed-side) .sec-lib .sec-head .sec-title, .side[data-mode="insp"] #inspector .sec-title { display: none; }
+  .side:not(#ed-side) .sec-lib .sec-head { justify-content: flex-end; margin-bottom: 8px; }
   .side[data-mode="lib"] #inspector, .side[data-mode="insp"] .mp { display: none; }
   .side[data-mode="insp"] #inspector.empty { display: block; }
   .side .mp > .sec-head .sec-title { display: none; }
@@ -11667,7 +11668,7 @@ EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
 
   // 가리기
   $("#mp-cover").append(mpHead("mode.cover"),
-    el("div", { class: "mp-btns" }, peek(mpBtn("mp-cover-box", PICONS.cover, "mp.cover.box", () => (isTouch() ? placeCover() : COVER.drawing ? stopCoverDraw() : startCoverDraw()))),
+    el("div", { class: "mp-btns" }, peek(mpBtn("mp-cover-box", PICONS.cover, "mp.cover.box", (e) => (isTouch() || e?.detail === 0 ? placeCover() : COVER.drawing ? stopCoverDraw() : startCoverDraw()) /* Enter/Space (detail 0) places a box; a mouse click toggles drawing */)),
       mpBtn("mp-find", PICONS.find, "find.menu", () => openFind()), mpBtn("mp-kit", PICONS.cover, "kit.menu", () => openKit())),
     el("p", { class: "hint", id: "mp-cover-hint", "data-i18n": "mp.cover.draw" }));
 

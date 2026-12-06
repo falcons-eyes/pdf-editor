@@ -480,10 +480,16 @@ async function checks(page, mode, home) {
   await closeDlg(page, "dlg-save");
   // the menu opens the save dialog on the check, even with nothing placed
   await page.evaluate(() => window.__pdfe.undo());
+  if (android) { await panelBtn(page, "check", "#mp-presend"); await page.evaluate(() => window.__pdfe.closeSheet?.(false)); }
+  else await page.evaluate(() => window.__pdfe.S.desktop.Menu && window.__shimMenu[0].submenu.find((x) => x.label === window.__pdfe.t("pre.menu")).click());
+  await page.waitForSelector("#dlg-save[open]");
+  check("check: Before you send… opens the save window with the list open", await page.evaluate(() => document.getElementById("save-check").open));
+  await closeDlg(page, "dlg-save");
+  // the same from the 점검 panel (both layouts)
   await panelBtn(page, "check", "#mp-presend");
   if (android) await page.evaluate(() => window.__pdfe.closeSheet?.(false));
   await page.waitForSelector("#dlg-save[open]");
-  check("check: Before you send… opens the save window with the list open", await page.evaluate(() => document.getElementById("save-check").open));
+  check("check: the 점검 panel's button opens the same window with the list open", await page.evaluate(() => document.getElementById("save-check").open));
   await closeDlg(page, "dlg-save");
 
   // the AI trap example: hidden text is a thing to look at

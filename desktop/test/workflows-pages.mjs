@@ -338,8 +338,9 @@ async function run(mode, browser, home) {
     await page.click(undoBtn(mode));
     await page.waitForFunction(() => !window.__pdfe.S.history.at(-1)?.pagesState || window.__pdfe.S.future.length, null, { timeout: 10000 });
     await page.waitForFunction(() => !document.querySelector("#pg-list[aria-busy]") && window.__pdfe.S.future.length === 1);
-    // (the keyboard route through the 가리기 button is gone: it toggles drawing now, so the box is placed through placeCover)
-    await page.evaluate(() => window.__pdfe.placeCover());
+    await inMode(page, "cover");
+    await page.focus("#mp-cover-box");
+    await page.keyboard.press("Enter");
     const kc = (await st(page)).items.filter((o) => o.cover);
     check(tag("cover by keyboard: a box placed in the page in view, focused"), kc.length === 1 && await page.evaluate(() => document.activeElement?.classList.contains("cover")), kc);
     await page.click(undoBtn(mode));

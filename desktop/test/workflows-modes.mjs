@@ -389,6 +389,11 @@ async function run(mode, browser) {
     await page.evaluate(() => window.__pdfe.setLang("en"));
     await page.setViewportSize({ width: 1440, height: 900 });
   }
+  if (android) { // the library's heading is shown in the 서명·도장 sheet, and doesn't repeat the sheet title
+    await goMode("sign"); await sleep(250);
+    const h = await page.evaluate(() => { const e = document.querySelector("#mp-sign .sec-lib .sec-title"), r = e?.getBoundingClientRect(), tt = document.getElementById("ed-sheet-title")?.textContent.trim(); return { text: e?.textContent.trim() || "", shown: !!r && r.width > 0 && r.height > 0, title: tt }; });
+    check(tag("sign sheet: the library heading is shown and isn't the sheet title"), h.shown && h.text.length > 0 && h.text !== h.title, h);
+  }
   // screenshots of each mode, to look at
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.evaluate(() => window.__pdfe.closeSheet(false));
