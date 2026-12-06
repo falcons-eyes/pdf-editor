@@ -85,11 +85,17 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
                 sheetContent = {
                     Column(Modifier.fillMaxWidth().heightIn(max = areaH * 0.88f).padding(horizontal = 20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(panel.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                Text(panel.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                // the first section's head repeats the title; its hint (예시, n개) moves up beside it
+                                panel.nodes.firstOrNull()?.takeIf { it.t == "head" && sameTitle(it.title, panel.title) }?.hint?.let {
+                                    Text(it, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp))
+                                }
+                            }
                             IconButton(onClick = { shell.closeSheet() }) { Icon(Icons.Outlined.Close, "닫기") }
                         }
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                            PanelNodes(shell, panel.nodes)
+                            PanelNodes(shell, panel.nodes, sheetTitle = panel.title)
                         }
                     }
                 },

@@ -43,7 +43,7 @@ val LocalDialogSubmit = compositionLocalOf<(() -> Unit)?> { null }
 
 /** The page's side panel as Material sections: a `head` node starts a section (Panel.swift's InspectorView). */
 @Composable
-fun PanelNodes(shell: Shell, nodes: List<PanelNode>, modifier: Modifier = Modifier) {
+fun PanelNodes(shell: Shell, nodes: List<PanelNode>, modifier: Modifier = Modifier, sheetTitle: String? = null) {
     val groups = remember(nodes) {
         val out = mutableListOf<Pair<PanelNode?, MutableList<PanelNode>>>()
         for (n in nodes) {
@@ -54,7 +54,8 @@ fun PanelNodes(shell: Shell, nodes: List<PanelNode>, modifier: Modifier = Modifi
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((head, items) in groups) {
-            if (head != null) {
+            // the sheet already shows the panel's first heading as its own title
+            if (head != null && !(head === groups.first().first && sameTitle(head.title, sheetTitle))) {
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(head.title ?: "", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                     head.hint?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -64,6 +65,9 @@ fun PanelNodes(shell: Shell, nodes: List<PanelNode>, modifier: Modifier = Modifi
         }
     }
 }
+
+/** "서명 · 도장" and "서명·도장": the page spaces its section heads differently from its sheet titles */
+fun sameTitle(a: String?, b: String?) = a != null && b != null && a.filterNot { it.isWhitespace() } == b.filterNot { it.isWhitespace() }
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -127,7 +131,7 @@ fun NodeView(shell: Shell, node: PanelNode) {
             val items = node.items ?: emptyList()
             if (node.key == "inline" || (items.size in 2..3 && items.all { (it.label ?: "").length <= 8 })) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (b in items) ActionButton(shell, b, Modifier.weight(1f, fill = true))
+                    for (b in items) ActionButton(shell, b, Modifier.weight(1f, fill = true), compact = items.size >= 3)
                 }
             } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { for (b in items) ActionButton(shell, b, Modifier.fillMaxWidth()) }
         }
@@ -238,6 +242,7 @@ fun CommitField(
     textStyle: androidx.compose.ui.text.TextStyle = LocalTextStyle.current,
 ) {
     val submit = LocalDialogSubmit.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     var text by remember(ref) { mutableStateOf(value) }
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(value) { if (!focused) text = value }
@@ -255,7 +260,8 @@ fun CommitField(
         singleLine = !multi, minLines = if (multi) 2 else 1, maxLines = if (multi) 5 else 1,
         keyboardOptions = KeyboardOptions(keyboardType = if (numeric) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Text,
             imeAction = if (multi) ImeAction.Default else ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { if (submit != null) submit() else shell.act(ref, "commit", text) }),
+        // Done puts the keyboard away; losing focus is what commits the value (once)
+        keyboardActions = KeyboardActions(onDone = { if (submit != null) submit(); focus.clearFocus() }),
         shape = RoundedCornerShape(if (dense) 8.dp else 12.dp),
     )
 }
@@ -284,20 +290,22 @@ private fun SliderRow(shell: Shell, node: PanelNode) {
 }
 
 @Composable
-fun ActionButton(shell: Shell, b: PanelNode, modifier: Modifier = Modifier) {
+fun ActionButton(shell: Shell, b: PanelNode, modifier: Modifier = Modifier, compact: Boolean = false) {
     val icon = actionIcon(b)
     val content: @Composable RowScope.() -> Unit = {
-        if (icon != null) { Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(b.label ?: "", maxLines = 2, textAlign = TextAlign.Center)
+        if (icon != null) { Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(if (compact) 6.dp else 8.dp)) }
+        Text(b.label ?: "", maxLines = if (compact) 1 else 2, softWrap = !compact, textAlign = TextAlign.Center)
     }
+    // three to a row on a phone: the default 24dp padding would wrap "직접 서명" onto two lines
+    val pad = if (compact) PaddingValues(horizontal = 8.dp, vertical = 8.dp) else ButtonDefaults.ContentPadding
     val enabled = b.disabled != true
     when {
-        b.primary == true -> Button(onClick = { shell.act(b.ref, "click") }, enabled = enabled, modifier = modifier, content = content)
-        b.on == true -> FilledTonalButton(onClick = { shell.act(b.ref, "click") }, enabled = enabled, modifier = modifier, content = content)
-        b.danger == true -> OutlinedButton(onClick = { shell.act(b.ref, "click") }, enabled = enabled, modifier = modifier,
+        b.primary == true -> Button(onClick = { shell.act(b.ref, "click") }, enabled = enabled, modifier = modifier, contentPadding = pad, content = content)
+        b.on == true -> FilledTonalButton(onClick = { shell.act(b.ref, "click") }, enabled = enabled, modifier = modifier, contentPadding = pad, content = content)
+        b.danger == true -> OutlinedButton(onClick = { shell.act(b.ref, "click") }, enabled = enabled, modifier = modifier, contentPadding = pad,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)), content = content)
-        else -> OutlinedButton(onClick = { shell.act(b.ref, "click") }, enabled = enabled, modifier = modifier, content = content)
+        else -> OutlinedButton(onClick = { shell.act(b.ref, "click") }, enabled = enabled, modifier = modifier, contentPadding = pad, content = content)
     }
 }
 

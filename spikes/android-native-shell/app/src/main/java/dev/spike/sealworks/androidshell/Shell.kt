@@ -85,14 +85,14 @@ class Shell(private val ctx: Context) {
             }
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
                 val p = req.url.path ?: return null
-                if (req.url.host != "localhost" || !p.startsWith("/__native/blob/")) return null
+                if (!isPage(req.url) || !p.startsWith("/__native/blob/")) return null
                 val uri = synchronized(blobs) { blobs[p.removePrefix("/__native/blob/")] } ?: return null
                 return try {
                     WebResourceResponse("application/octet-stream", null, ctx.contentResolver.openInputStream(uri))
                 } catch (e: Exception) { Log.w(TAG, "blob: $e"); null }
             }
-            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean =
-                !req.url.toString().startsWith(origin) // nothing else is ever loaded in the frame
+            // nothing but the dev server's page is ever loaded in the frame (compared by parts, not as a string prefix)
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean = !isPage(req.url)
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: android.webkit.WebResourceError) {
                 if (req.isForMainFrame) loadError = "${err.description} (${req.url}) — run.sh가 dev server와 adb reverse를 켰는지 확인하세요"
             }
@@ -117,6 +117,8 @@ class Shell(private val ctx: Context) {
         wv.loadUrl(pageUrl)
         return wv
     }
+
+    private fun isPage(u: Uri) = u.scheme == "http" && u.host == "localhost" && u.port == BuildPort.PORT && u.userInfo == null
 
     // MARK: native → page
     fun run(js: String, done: ((String?) -> Unit)? = null) {

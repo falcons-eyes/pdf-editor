@@ -1,6 +1,5 @@
 package dev.spike.sealworks.androidshell
 
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -50,7 +49,6 @@ class MainActivity : ComponentActivity() {
         shell.onExit = { finish() }
         shell.onPick = { id, o -> pick(id, o) }
         shell.onFileChooser = { cb, mimes, multi -> chooserCb?.onReceiveValue(null); chooserCb = cb; if (multi) chooseMany.launch(mimes) else chooseOne.launch(mimes) }
-        handleDebug(intent)
         setContent {
             SpikeTheme {
                 BackHandler { shell.back() }
@@ -76,17 +74,6 @@ class MainActivity : ComponentActivity() {
         pickDocs.launch(types)
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleDebug(intent)
-    }
-
-    /** spike-only test hook (macOS: SPIKE_EVAL): `adb shell am start -n …/.MainActivity --es eval "js"` runs JS in the page */
-    private fun handleDebug(i: Intent?) {
-        val js = i?.getStringExtra("eval") ?: return
-        Log.i("SealworksShell", "eval: ${js.take(120)}")
-        if (::shell.isInitialized) shell.run(js) { r -> Log.i("SealworksShell", "eval → ${r?.take(400)}") }
-    }
 }
 
 @Composable
