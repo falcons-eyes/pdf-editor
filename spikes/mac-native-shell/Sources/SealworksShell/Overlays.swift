@@ -33,8 +33,8 @@ struct DialogMirror: Codable, Identifiable {
 
 extension Shell {
     /// Dialogs mirrored natively. Drawing a signature and the page sorter have native views of their own
-    /// (`SignaturePad`, `PageGrid`); the page's own file browser stays web (the desktop frame uses the system's open
-    /// panel instead).
+    /// (`SignaturePad`, `PageGrid`). The page's own file browser (`#dlg-files`) never opens here: the frame runs the
+    /// page as the desktop app, so `browse()` asks `desktop.dialog.open`, which is the system's open panel (`pick`).
     static let mirroredDialogs = ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-sealer",
                                   "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-draw", "dlg-pages"]
 
@@ -145,8 +145,14 @@ extension Shell {
           // the page's folder and file pickers (desktop.dialog.open) become the system's open panel
           (async () => {
             const d = await window.claude?.use?.("desktop").catch(() => null);
-            if (d?.dialog) d.dialog.open = async (o) => (await window.webkit.messageHandlers.pick.postMessage(JSON.parse(JSON.stringify(o || {})))) ?? null;
+            // with the page's own words for the panel's button (열기, 가져오기, 이 폴더 선택)
+            if (d?.dialog) d.dialog.open = async (o) => { const x = JSON.parse(JSON.stringify(o || {}));
+              x.ok = window.__pdfe?.t?.("fb." + (x.kind || "pdf") + ".ok") || null;
+              return (await window.webkit.messageHandlers.pick.postMessage(x)) ?? null; };
           })();
+          // a hidden <input type=file> is about to open WebKit's panel: tell the frame what it accepts first
+          document.addEventListener("click", (e) => { const i = e.target;
+            if (i instanceof HTMLInputElement && i.type === "file") post("fileinput", i.accept || ""); }, true);
         })();
         """#.replacingOccurrences(of: "__MIRROR__", with: "[" + mirroredDialogs.map { "\"\($0)\"" }.joined(separator: ",") + "]")
     }
@@ -271,9 +277,31 @@ extension Shell {
 
     // MARK: the page's pickers
 
-    /// `desktop.dialog.open` from the page: a system open panel. The dev server serves files from the spike's temp
-    /// home ("~"), so a folder must be inside it; a picked file from elsewhere is copied into ~/Documents first.
-    func pick(_ o: [String: Any]) -> [String]? {
+    /// The window to hang a panel on: the window itself, or the sheet showing on it (the save sheet's 바꾸기…), so the
+    /// panel slides down from what the user is looking at instead of floating free.
+    func present(_ panel: NSOpenPanel, _ done: @escaping @MainActor (Bool) -> Void) {
+        var host = webView?.window
+        while let s = host?.attachedSheet { host = s }
+        guard let host else { return done(panel.runModal() == .OK) }
+        panel.beginSheetModal(for: host) { r in MainActor.assumeIsolated { done(r == .OK) } }
+    }
+
+    /// An `accept` list (".csv,text/csv,image/*") as content types for the panel.
+    static func contentTypes(accept: String) -> [UTType] {
+        var out: [UTType] = []
+        for raw in accept.split(separator: ",") {
+            let a = raw.trimmingCharacters(in: .whitespaces).lowercased()
+            let t: UTType? = a.hasPrefix(".") ? UTType(filenameExtension: String(a.dropFirst()))
+                : a.hasSuffix("/*") ? (a.hasPrefix("image") ? .image : a.hasPrefix("text") ? .text : a.hasPrefix("audio") ? .audio : a.hasPrefix("video") ? .movie : nil)
+                : UTType(mimeType: a)
+            if let t, !out.contains(t) { out.append(t) }
+        }
+        return out
+    }
+
+    /// `desktop.dialog.open` from the page: a system open panel, as a sheet. The dev server serves files from the
+    /// spike's temp home ("~"), so a folder must be inside it; a picked file from elsewhere is copied into ~/Documents.
+    func pick(_ o: [String: Any], done: @escaping @MainActor ([String]?) -> Void) {
         let kind = o["kind"] as? String ?? "pdf"
         let panel = NSOpenPanel()
         panel.canChooseDirectories = kind == "folder"
@@ -282,11 +310,16 @@ extension Shell {
         panel.allowsMultipleSelection = (o["multiple"] as? Bool) ?? false
         if kind == "pdf" { panel.allowedContentTypes = [.pdf] } else if kind == "image" { panel.allowedContentTypes = [.image] }
         if let t = o["title"] as? String { panel.message = t }
+        if let ok = o["ok"] as? String { panel.prompt = ok }
         let home = server.home.standardizedFileURL.path
         if let start = o["start"] as? String { panel.directoryURL = URL(fileURLWithPath: start.replacingOccurrences(of: "~", with: home, options: .anchored)) }
-        guard panel.runModal() == .OK else { return nil }
+        print("pick: \(kind) \(o["title"] as? String ?? "") [\(panel.prompt ?? "")]"); fflush(stdout) // spike log
+        present(panel) { ok in done(ok ? self.picked(panel.urls, kind: kind, home: home) : nil) }
+    }
+
+    private func picked(_ urls: [URL], kind: String, home: String) -> [String]? {
         var out: [String] = []
-        for url in panel.urls {
+        for url in urls {
             let p = url.standardizedFileURL.path
             if p == home || p.hasPrefix(home + "/") { out.append("~" + p.dropFirst(home.count)); continue }
             if kind == "folder" {
@@ -320,7 +353,7 @@ final class PickHandler: NSObject, WKScriptMessageHandlerWithReply {
         let o = message.body as? [String: Any] ?? [:]
         MainActor.assumeIsolated {
             // after this message returns, so the modal panel doesn't run inside WebKit's callback
-            DispatchQueue.main.async { replyHandler(Shell.shared.pick(o) ?? NSNull(), nil) }
+            DispatchQueue.main.async { Shell.shared.pick(o) { replyHandler($0 ?? NSNull(), nil) } }
         }
     }
 }

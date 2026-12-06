@@ -42,6 +42,8 @@ final class Shell {
     @ObservationIgnored var topInset: CGFloat = 52
     @ObservationIgnored var menuFromToolbar = false
     @ObservationIgnored var autoPicked = false
+    /// The `accept` of the page's `<input type=file>` that was just clicked: WebKit's open panel request doesn't carry it.
+    @ObservationIgnored var fileAccept: (accept: String, at: Date)?
 
     var inEditor: Bool { state.view == "editor" }
 
@@ -100,7 +102,10 @@ final class Shell {
         panel.allowedContentTypes = [.pdf]
         panel.allowsMultipleSelection = false
         panel.prompt = state.openLabel
-        guard panel.runModal() == .OK, let src = panel.url else { return }
+        present(panel) { ok in if ok, let src = panel.url { self.openPicked(src) } }
+    }
+
+    private func openPicked(_ src: URL) {
         let dst = server.documents.appendingPathComponent(src.lastPathComponent)
         try? FileManager.default.removeItem(at: dst)
         do { try FileManager.default.copyItem(at: src, to: dst) } catch { NSSound.beep(); return }
@@ -226,6 +231,7 @@ struct PageView: NSViewRepresentable {
         ucc.add(context.coordinator, name: "menu")
         ucc.add(context.coordinator, name: "dialog")
         ucc.add(context.coordinator, name: "toast")
+        ucc.add(context.coordinator, name: "fileinput")
         ucc.addScriptMessageHandler(PickHandler(), contentWorld: .page, name: "pick")
         cfg.userContentController = ucc
         cfg.websiteDataStore = .nonPersistent() // throwaway: nothing kept between runs
@@ -263,6 +269,7 @@ struct PageView: NSViewRepresentable {
                 case "log": print(json); fflush(stdout)
                 case "menu": shell.receiveMenu(json)
                 case "dialog": shell.receiveDialog(json)
+                case "fileinput": shell.fileAccept = (json, Date())
                 case "toast": shell.receiveToasts(json)
                 default: shell.receive(json)
                 }
@@ -277,9 +284,20 @@ struct PageView: NSViewRepresentable {
             let a = NSAlert(); a.messageText = message; a.addButton(withTitle: "확인"); a.addButton(withTitle: "취소")
             return a.runModal() == .alertFirstButtonReturn
         }
+        // the page's <input type=file> (a certificate, a CSV, …): the same window-attached panel, limited to the input's
+        // accept list, which the page script handed over when the input was clicked
         func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
-            let p = NSOpenPanel(); p.allowsMultipleSelection = parameters.allowsMultipleSelection
-            return p.runModal() == .OK ? p.urls : nil
+            let p = NSOpenPanel()
+            p.allowsMultipleSelection = parameters.allowsMultipleSelection
+            p.canChooseDirectories = parameters.allowsDirectories
+            if let a = shell.fileAccept, Date().timeIntervalSince(a.at) < 3 {
+                let types = Shell.contentTypes(accept: a.accept)
+                if !types.isEmpty { p.allowedContentTypes = types }
+                print("pick: input accept=\(a.accept) → \(types.map(\.identifier))"); fflush(stdout) // spike log
+            }
+            shell.fileAccept = nil
+            p.prompt = "열기"
+            return await withCheckedContinuation { c in shell.present(p) { ok in c.resume(returning: ok ? p.urls : nil) } }
         }
     }
 }
