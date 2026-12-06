@@ -227,7 +227,7 @@ button, input, select { font: inherit; color: inherit; }
 /* 1.3 pages, cover, text-free copy */
 .tb-pages .btn { gap: 6px; padding: 0 10px; }
 .tb-pages .btn svg { width: 16px; height: 16px; flex: none; }
-#btn-cover[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in oklab, var(--accent) 35%, transparent); }
+#mp-cover-box[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in oklab, var(--accent) 35%, transparent); }
 @media (max-width: 1360px) { /* 1.4: one more button (find and cover), so the labels fold a little earlier */  .tb-pages .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tb-pages .btn { padding: 0; width: 32px; justify-content: center; } }
 /* the page rail: drag a page to a new place (a line shows where it lands) */
 .thumb[draggable="true"] { cursor: grab; }
@@ -1207,7 +1207,6 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
       <!-- 1.3 pages, cover, text-free copy -->
       <div class="tb-group tb-pages">
         <button class="btn" id="btn-pages" type="button" data-i18n-tip="pages.tip" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3.5" width="7" height="10" rx="1"/><rect x="7" y="2.5" width="7" height="10" rx="1"/></svg><span data-i18n="pages.btn"></span></button>
-        <button class="btn" id="btn-cover" type="button" data-i18n-tip="cover.tip" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 11.5h7"/><rect x="4.5" y="6.25" width="9" height="3.5" rx=".5" fill="currentColor"/></svg><span data-i18n="cover.btn"></span></button>
         <button class="btn" id="btn-find" type="button" data-i18n-tip="find.tip" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="6.75" cy="6.75" r="4.25"/><path d="m10 10 3.75 3.75"/><rect x="4.25" y="5.75" width="5" height="2" rx=".4" fill="currentColor"/></svg><span data-i18n="find.btn"></span></button><!-- 1.4 before sending -->
       </div>
       <!-- 1.3 stamps, forms, make many -->
@@ -2173,9 +2172,6 @@ const STR = {
   "pages.pickPdf": ["쪽을 가져올 PDF 고르기", "Choose a PDF to add pages from"],
   "pages.pickImg": ["쪽으로 만들 사진 고르기", "Choose images for new pages"],
   "cover.btn": ["가리기", "Cover"],
-  "cover.tip": ["가릴 곳에 상자를 그립니다. 저장하면 상자 아래 내용이 파일에서 지워집니다", "Draw a box over what to hide. Saving removes what's under it from the file"],
-  "cover.draw": ["가릴 곳을 끌어서 상자를 그리세요. 한 번만 누르면 기본 크기로 놓입니다.", "Drag over what you want to hide. A single click places a box of the usual size."],
-  "cover.cancel": ["그만두기", "Cancel"],
   "cover.title": ["가리기 상자", "Cover box"],
   "cover.aria": ["{fill} 가리기 상자, {page}쪽", "{fill} cover box, page {page}"],
   "cover.hint": ["저장할 때 이 쪽은 그림으로 바뀌고, 상자 아래 있던 글자와 그림은 파일에서 지워집니다. 가리기 상자가 없는 쪽은 글자를 그대로 둡니다.", "When you save, this page becomes a picture and the text and images under the box are removed from the file. Pages without a cover box keep their text."],
@@ -3664,7 +3660,7 @@ function moreItems() {
     { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }); // 1.4 copy for one use
   else {
     items.push({ label: t("open.new"), icon: "folder", fn: choosePdf }, { sep: true },
-      { label: t("pages.m.open"), icon: "pages", fn: openPagesDlg }, { label: t("cover.btn"), iconNode: svgIcon(PICONS.cover), fn: () => startCover() }, { sep: true },
+      { label: t("pages.m.open"), icon: "pages", fn: openPagesDlg }, { label: t("cover.btn"), iconNode: svgIcon(PICONS.cover), fn: () => placeCover() }, { sep: true },
       ...sendMenuItems(), { sep: true }, // 1.4 before sending
       ...formMenuItems(), { sep: true }, // 1.3 stamps, forms, make many
       { label: t("ed.zoomIn"), icon: "zoomIn", fn: COMMANDS.zoomIn, keepFocus: true }, { label: t("ed.zoomOut"), icon: "zoomOut", fn: COMMANDS.zoomOut, keepFocus: true },
@@ -4997,7 +4993,6 @@ async function openSaveDialog(opts = {}) {
   // check, name (1.4 before you send): open with the check list unfolded (the menu's "Before you send…"), a file name to start from
   const { range = null, textFree = false, check = false, name = null } = opts instanceof Event ? {} : opts || {};
   if (!S.overlays.length && !pagesEdited() && range == null && !textFree && !check) { toast(t("save.nothing"), { doc: true, actions: [{ label: t("save.nothing.tf"), fn: () => openSaveDialog({ textFree: true }) }] }); return; }
-  stopCoverDraw();
   const some = range != null ? parseRange(range, S.pages.length) : null;
   // a copy of some pages, or a text-free copy, is named apart from the document's own saved file
   saveState.names = { plain: some ? stem(S.doc.name) + t("save.rangeSuffix", { r: rangeLabel(some) }) : S.rec?.export?.name ? stem(S.rec.export.name) : stem(S.doc.name) + t("save.suffix"), tf: stem(S.doc.name) + t("save.tfSuffix") };
@@ -6459,7 +6454,7 @@ function renderPagesDlg() {
 }
 function openPagesDlg() {
   if (!S.doc || S.view !== "editor") return;
-  stopCoverDraw(); closeMenu(false); closeSheet(false);
+  closeMenu(false); closeSheet(false);
   PAGES.refocus = { i: S.cur, act: "go" };
   const d = $("#dlg-pages"); if (!d.open) d.showModal();
   renderPagesDlg();
@@ -6522,22 +6517,27 @@ $("#pg-save-range").addEventListener("click", () => {
 });
 
 /* ---------- cover boxes (가리기) ---------- */
-const COVER = { drawing: false, closeHint: null };
+const COVER = { drawing: false, paused: false }; // paused: a dialog took the drawing; closing it gives it back
 const coverFill = () => (S.prefs.coverFill === "white" ? "white" : "black");
-// the toolbar button with a mouse: draw the box; the keyboard, the ⋮ menu and touch: a box in the middle of the page in view
-function startCover(e) {
-  if (!S.doc || S.view !== "editor") return;
-  if (COVER.drawing) { stopCoverDraw(); return; }
-  if (!e || !e.detail || isTouch()) { placeCover(); return; }
-  COVER.drawing = true; stage.classList.add("cover-draw"); $("#btn-cover").setAttribute("aria-pressed", "true");
+// a mouse draws the box by dragging on a page; a finger places one in the middle of the page in view (placeCover)
+function startCoverDraw() {
+  if (COVER.drawing || !S.doc || S.view !== "editor") return;
+  COVER.drawing = true; COVER.paused = false; stage.classList.add("cover-draw"); $("#mp-cover-box")?.setAttribute("aria-pressed", "true");
   select(null);
-  COVER.closeHint = toast(t("cover.draw"), { ms: 600000, actions: [{ label: t("cover.cancel"), fn: stopCoverDraw }] });
 }
 function stopCoverDraw() {
+  COVER.paused = false;
   if (!COVER.drawing) return;
-  COVER.drawing = false; stage.classList.remove("cover-draw"); $("#btn-cover").setAttribute("aria-pressed", "false");
-  COVER.closeHint?.(); COVER.closeHint = null;
+  COVER.drawing = false; stage.classList.remove("cover-draw"); $("#mp-cover-box")?.setAttribute("aria-pressed", "false");
 }
+// a modal dialog (any of them, built early or late) takes the pointer: drawing waits, and comes back when the last one closes
+const showModalPlain = HTMLDialogElement.prototype.showModal;
+HTMLDialogElement.prototype.showModal = function () { if (COVER.drawing) { stopCoverDraw(); COVER.paused = true; } return showModalPlain.call(this); };
+document.addEventListener("close", () => {
+  if (!COVER.paused || $("dialog[open]")) return;
+  COVER.paused = false;
+  if (S.view === "editor" && S.mode === "cover" && !isTouch()) startCoverDraw();
+}, true);
 function placeCover(page = S.cur, box = null) {
   const p = S.pages[page]; if (!p) return;
   let { x, y, w, h } = box || {};
@@ -6555,7 +6555,6 @@ function placeCover(page = S.cur, box = null) {
   announce(t("ov.placed", { label: ovLabel(o) }));
   return o;
 }
-$("#btn-cover").addEventListener("click", startCover);
 // drawing: press on a page and drag; the capture phase keeps the item gestures below out of it
 pagesEl.addEventListener("pointerdown", (e) => {
   if (!COVER.drawing || e.button !== 0) return;
@@ -6699,9 +6698,8 @@ $("#save-textfree").addEventListener("change", () => {
 function syncPagesText() {
   if ($("#dlg-pages").open) renderPagesDlg();
   if ($("#dlg-save").open) syncSaveExtras();
-  if (COVER.drawing) { COVER.closeHint?.(); COVER.closeHint = toast(t("cover.draw"), { ms: 600000, actions: [{ label: t("cover.cancel"), fn: stopCoverDraw }] }); }
 }
-queueMicrotask(() => Object.assign(window.__pdfe || {}, { applyPagePlan, movePageTo, rotatePage, deletePage, imagesToPages, addPagesFromPdfBytes, openPagesDlg, placeCover, startCover, parseRange, picturePages }));
+queueMicrotask(() => Object.assign(window.__pdfe || {}, { applyPagePlan, movePageTo, rotatePage, deletePage, imagesToPages, addPagesFromPdfBytes, openPagesDlg, placeCover, parseRange, picturePages }));
 
 /* ================================================================
    Keyboard
@@ -11135,7 +11133,7 @@ findDlg.addEventListener("click", (e) => { if (e.target.closest("[data-close]") 
 findDlg.addEventListener("close", () => { if (FIND.peek) { FIND.peek = false; return; } FIND.abort?.abort(); endReview(); });
 function openFind() {
   if (!S.doc || S.view !== "editor") return;
-  stopCoverDraw(); findForDoc(); ocrWarm();
+  findForDoc(); ocrWarm();
   if (FIND.step === "busy") FIND.step = "setup";
   FIND.msg = ""; renderFind();
   if (!findDlg.open) findDlg.showModal();
@@ -11263,7 +11261,7 @@ function backToList(id = null) {
 function drawByHand(page) {
   FIND.peek = true; findDlg.close();
   goToPage(page);
-  setTimeout(() => startCover(isTouch() ? null : { detail: 1 }), 250);
+  setTimeout(() => (isTouch() ? placeCover() : startCoverDraw()), 250);
   if (FIND.res?.matches.length) toast(t("find.peek"), { ms: 30000, doc: true, actions: [{ label: t("find.backToList"), fn: () => backToList() }] });
 }
 function applyFind() {
@@ -11707,7 +11705,7 @@ $("#btn-find").addEventListener("click", openFind);
 
   // 가리기
   $("#mp-cover").append(mpHead("mode.cover"),
-    el("div", { class: "mp-btns" }, peek(mpBtn("mp-cover-box", PICONS.cover, "cover.btn", startCover)),
+    el("div", { class: "mp-btns" }, peek(mpBtn("mp-cover-box", PICONS.cover, "cover.btn", () => (isTouch() ? placeCover() : COVER.drawing ? stopCoverDraw() : startCoverDraw()))),
       mpBtn("mp-find", PICONS.find, "find.menu", () => openFind()), mpBtn("mp-kit", PICONS.cover, "kit.menu", () => openKit())),
     el("p", { class: "hint", id: "mp-cover-hint", "data-i18n": "mp.cover.draw" }));
 
@@ -11741,6 +11739,8 @@ function renderModeForms() {
   for (const f of list) add(box, el("button", { class: "btn outline", type: "button", title: f.name, onclick: () => applyForm(f) }, svgIcon(FICONS.use), el("span", { text: t("form.useOne", { name: f.name }) })));
 }
 modeHooks.push(() => { syncSheetTitle(); syncModePanel(); });
+// 가리기 with a mouse draws at once; leaving it puts the pen away (no DOM beyond classes, so it may run before the editor shows)
+modeHooks.push((prev, next) => { if (next !== "cover") stopCoverDraw(); else if (!isTouch()) startCoverDraw(); });
 coarseMQ.addEventListener("change", syncModePanel);
 function syncSendText() {
   renderKitEntry(); syncKitBar();
@@ -11787,7 +11787,7 @@ async function boot() {
   // example items show in the library until the first real signature is added
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }
-window.__pdfe = { MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
+window.__pdfe = { COVER, MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
 boot();
 })();
 </script>

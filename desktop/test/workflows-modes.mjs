@@ -229,6 +229,67 @@ async function run(mode, browser) {
     await page.evaluate(() => window.__pdfe.closeSheet(false));
     await page.setViewportSize({ width: 412, height: 880 });
   }
+  // ---- 가리기 (Task 3) ----
+  await page.evaluate(() => window.__pdfe.closeSheet(false));
+  await page.evaluate(() => { window.__pdfe.select(null); window.__pdfe.S.overlays.length = 0; });
+  const covers = () => page.evaluate(() => window.__pdfe.S.overlays.filter((o) => o.cover).length);
+  const drawing = () => page.evaluate(() => ({ d: window.__pdfe.COVER.drawing, c: document.getElementById("stage").classList.contains("cover-draw") }));
+  const notDrawing = async () => { const d = await drawing(); return !d.d && !d.c; };
+  if (!android) {
+    await goMode("sign");
+    await page.evaluate(() => window.__pdfe.S.pages[0].el.scrollIntoView({ block: "start" })); await sleep(200);
+    await goMode("cover");
+    const d0 = await drawing();
+    check(tag("entering 가리기 with a mouse starts drawing"), d0.d && d0.c, d0);
+    check(tag("the box button shows it is pressed"), (await page.getAttribute("#mp-cover-box", "aria-pressed")) === "true");
+    check(tag("no long toast on entering"), await page.evaluate(() => !document.querySelector(".toast")));
+    const before = await covers();
+    const r = await page.evaluate(() => { const q = window.__pdfe.S.pages[0].el.getBoundingClientRect(); return { l: q.left, t: q.top }; });
+    await page.mouse.move(r.l + 100, r.t + 200); await page.mouse.down(); await page.mouse.move(r.l + 200, r.t + 220, { steps: 4 }); await page.mouse.move(r.l + 300, r.t + 240, { steps: 4 }); await page.mouse.up(); await sleep(250);
+    const made = await page.evaluate(() => window.__pdfe.S.overlays.filter((o) => o.cover).map((o) => ({ w: o.w * window.__pdfe.S.zoom, page: o.page }))); // the 200 px drag, in screen px (the page is zoomed to fit)
+    check(tag("가리기 draws by dragging"), (await covers()) === before + 1 && Math.abs(made.at(-1).w - 200) < 8 && made.at(-1).page === 0, made);
+    await goMode("sign");
+    check(tag("leaving 가리기 puts the pen away"), await notDrawing(), await drawing());
+    await goMode("cover"); check(tag("re-entering draws again"), (await drawing()).d);
+    await page.click("#mp-cover-box"); check(tag("the box button toggles drawing off"), (await notDrawing()) && (await page.getAttribute("#mp-cover-box", "aria-pressed")) === "false");
+    await page.click("#mp-cover-box"); check(tag("and on again"), (await drawing()).d);
+    await page.evaluate(() => window.__pdfe.showHome());
+    check(tag("showHome stops drawing"), await notDrawing(), await drawing());
+    await page.evaluate(() => { const { S, openRecord } = window.__pdfe; return openRecord(S.docs.find((d) => d.name === "six.pdf")); });
+    await page.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length === 6);
+    await sleep(200);
+    check(tag("opening a document remembered in 가리기 draws"), (await page.evaluate(() => window.__pdfe.S.mode)) === "cover" && (await drawing()).d, await drawing());
+    await page.click("#mp-find"); await sleep(250);
+    check(tag("a dialog opened in 가리기 pauses drawing"), (await page.evaluate(() => document.getElementById("dlg-find").open)) && (await notDrawing()), await drawing());
+    await closeDlg();
+    check(tag("closing it resumes drawing"), (await drawing()).d && (await drawing()).c, await drawing());
+    await goMode("pages"); await page.click("#mp-pages-open"); await sleep(250);
+    check(tag("pages dialog: not drawing"), await notDrawing()); await closeDlg();
+    check(tag("closing a dialog outside 가리기 does not start drawing"), await notDrawing(), await drawing());
+    await goMode("cover"); await page.click(`${live} [data-mode-btn=check]`); await sleep(120);
+    check(tag("switching to 점검 stops drawing"), await notDrawing());
+    await goMode("cover"); await page.keyboard.press("Escape"); await sleep(100);
+    check(tag("Escape stops drawing"), await notDrawing());
+    await page.click("#mp-find"); await sleep(250); await closeDlg();
+    check(tag("a dialog opened after Escape does not bring drawing back"), await notDrawing());
+  } else {
+    await goMode("cover");
+    check(tag("phone: entering 가리기 does not start drawing"), await notDrawing());
+    const before = await covers();
+    await page.tap("#mp-cover-box"); await sleep(300);
+    const st = await page.evaluate(() => { const { S, SHEET } = window.__pdfe; const o = S.overlays.filter((x) => x.cover); return { n: o.length, page: o.at(-1)?.page, cur: S.cur, sel: S.sel === o.at(-1)?.id, sheet: !!SHEET.side }; });
+    check(tag("상자 놓기 places a box in view"), st.n === before + 1 && st.page === st.cur && st.sel && !st.sheet, st);
+    check(tag("and does not draw"), await notDrawing());
+    await page.evaluate(() => window.__pdfe.select(null));
+    const sc0 = await page.evaluate(() => document.getElementById("stage").scrollTop), n0 = await covers();
+    const box = await page.evaluate(() => { const q = document.getElementById("stage").getBoundingClientRect(); return { x: q.left + 20, y: q.top + q.height * 0.8, y2: q.top + q.height * 0.3 }; });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x, y: box.y }] });
+    for (let k = 1; k <= 8; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box.x, y: box.y + (box.y2 - box.y) * k / 8 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(400);
+    const sc1 = await page.evaluate(() => document.getElementById("stage").scrollTop);
+    check(tag("a one-finger swipe scrolls the stage and adds no box"), sc1 !== sc0 && (await covers()) === n0, { sc0, sc1, n0, n: await covers() });
+  }
   check(tag("no page errors"), errors.length === 0, errors);
 }
 
@@ -238,7 +299,7 @@ const browser = await chromium.launch({ executablePath: chromiumPath(), headless
 try {
   for (const m of MODES) {
     fs.rmSync(path.join(home, "Library"), { recursive: true, force: true });
-    try { await run(m, browser); } catch (e) { check(`${m}: run finished`, false, String(e?.stack || e).split("\n").slice(0, 4).join(" | ")); }
+    try { await run(m, browser); } catch (e) { check(`${m}: run finished`, false, String(e?.stack || e).split("\n").slice(0, 14).join(" | ")); }
   }
   console.log(`\n${pass} passed, ${fail} failed`);
 } finally { await browser.close(); srv.kill(); fs.rmSync(home, { recursive: true, force: true }); }
