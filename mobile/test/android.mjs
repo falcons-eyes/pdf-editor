@@ -344,8 +344,9 @@ async function main() {
   shot("02b-done-menu");
   await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; });
   check("완료 menu: inside the safe area (below the status bar, above the navigation bar)", menu && menu.top >= menu.sat - 0.5 && menu.firstTop >= menu.sat && menu.bottom <= menu.H - menu.sab + 0.5, JSON.stringify(menu));
-  const modes = await c.eval(() => { const b = document.getElementById("mode-bar"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", ids: [...b.querySelectorAll("[data-mode-btn]")].map((x) => x.dataset.modeBtn), h: Math.round(r.height), bottom: Math.round(r.bottom), H: innerHeight, more: !!document.querySelector("#btn-more")?.offsetParent }; });
-  check("editor: the mode bar replaces the ⋮ menu (four modes, reachable, no ⋮)", modes.shown && modes.ids.join() === "sign,cover,pages,check" && modes.h >= 44 && modes.bottom <= modes.H && !modes.more, JSON.stringify(modes));
+  // a phone at a fractional device pixel ratio has a fractional viewport (Flip4: 1005.71 px), which innerHeight truncates
+  const modes = await c.eval(() => { const b = document.getElementById("mode-bar"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", ids: [...b.querySelectorAll("[data-mode-btn]")].map((x) => x.dataset.modeBtn), h: Math.round(r.height), bottom: r.bottom, H: visualViewport ? visualViewport.height : innerHeight, more: !!document.querySelector("#btn-more")?.offsetParent }; });
+  check("editor: the mode bar replaces the ⋮ menu (four modes, reachable, no ⋮)", modes.shown && modes.ids.join() === "sign,cover,pages,check" && modes.h >= 44 && modes.bottom <= modes.H + 0.5 && !modes.more, JSON.stringify(modes));
   const saved = await c.eval(async () => {
     window.__pdfeLastExport = null;
     await window.__pdfe.performSave("android_signed.pdf", "~/Downloads", false);
