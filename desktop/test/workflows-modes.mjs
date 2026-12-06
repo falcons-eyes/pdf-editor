@@ -1,7 +1,7 @@
 // The four editor modes (서명·도장 / 가리기 / 쪽 / 점검): the switch on desktop, the bar on the phone, the mode a document
 // remembers. Runs through the dev server's desktop and Android stand-ins in a throwaway home folder.
 //
-//   node test/workflows-modes.mjs [--mode desktop|android] [--port 4509] [--headed]
+//   node test/workflows-modes.mjs [--mode desktop|android] [--port 4519] [--headed]
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,7 +15,7 @@ const ROOT = path.resolve(DESKTOP, "..");
 const argv = process.argv.slice(2);
 const flag = (name, d) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : d; };
 const MODES = flag("--mode", "both") === "both" ? ["desktop", "android"] : [flag("--mode")];
-const PORT = +flag("--port", 4509);
+const PORT = +flag("--port", 4519);
 const SHOTS = path.join(DESKTOP, "test", "out", "workflows");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -123,6 +123,100 @@ async function run(mode, browser) {
     check(tag("mode bar fits at 360 px"), r.length === 4 && r.every((x) => x.fit && x.lines <= 1 && x.h >= 56), r);
     const bb = await page.evaluate(() => { const m = document.getElementById("mode-bar").getBoundingClientRect(), b = document.getElementById("bottombar").getBoundingClientRect(); return { mBottom: m.bottom, bTop: b.top }; });
     check(tag("mode bar does not cover the bottom bar"), bb.mBottom <= bb.bTop + 0.5, bb);
+  }
+  // ---- panels (Task 2) ----
+  await page.evaluate(() => window.__pdfe.showHome());
+  await page.evaluate(() => { const { S, openRecord } = window.__pdfe; return openRecord(S.docs.find((d) => d.name === "six.pdf")); });
+  await page.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length === 6);
+  const SECTIONS = ["#mp-sign", "#mp-cover", "#mp-pages", "#mp-check"];
+  const shown = (page) => page.evaluate((ids) => ids.filter((s) => { const e = document.querySelector(s); return getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0; }), SECTIONS);
+  const goMode = async (m) => { await page.click(`${live} [data-mode-btn=${m}]`); await sleep(120); }; // android: this opens the sheet at its peek
+  const closeDlg = async () => { await page.keyboard.press("Escape"); await sleep(120); };
+  const sheetOpen = () => page.evaluate(() => !!window.__pdfe.SHEET.side);
+  const idsPerMode = { sign: ["mp-slot-sign", "mp-slot-check", "mp-slot-photo", "mp-kiosk"], cover: ["mp-cover-box", "mp-find", "mp-kit"], pages: ["mp-pages-add-pdf", "mp-pages-add-img", "mp-pages-open"], check: ["mp-presend", "mp-hidden"] };
+  const hasSeal = await page.evaluate(() => !!window.__pdfe.S.seal);
+  if (hasSeal) idsPerMode.check.push("mp-verify");
+  const own = {}, homes = {};
+  for (const m of ["sign", "cover", "pages", "check"]) {
+    await goMode(m);
+    own[m] = JSON.stringify(await shown(page)) === JSON.stringify([`#mp-${m}`]);
+    // in the phone's sheet a lower row may sit below the fold: it counts when it is laid out and not hidden
+    homes[m] = await page.evaluate((ids) => ids.filter((id) => { const e = document.getElementById(id); return e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== "none" && !e.closest("[hidden]"); }), idsPerMode[m]);
+  }
+  check(tag("each mode shows its own panel"), Object.values(own).every(Boolean), own);
+  check(tag("every former ⋮ command has a home"), Object.entries(idsPerMode).every(([m, ids]) => homes[m].length === ids.length), homes);
+  if (hasSeal) check(tag("#mp-verify is a seal-only button"), await page.evaluate(() => document.getElementById("mp-verify").classList.contains("seal-only")));
+
+  await goMode("cover");
+  await page.click("#mp-find"); await sleep(250);
+  check(tag("#mp-find opens find"), await page.evaluate(() => document.getElementById("dlg-find").open)); await closeDlg();
+  await page.click("#mp-kit"); await sleep(250);
+  check(tag("#mp-kit opens the kit"), await page.evaluate(() => [...document.querySelectorAll("dialog[open]")].some((d) => /kit/i.test(d.id)))); await closeDlg();
+  await goMode("pages");
+  await page.click("#mp-pages-open"); await sleep(250);
+  check(tag("#mp-pages-open opens the pages dialog"), await page.evaluate(() => document.getElementById("dlg-pages").open)); await closeDlg();
+  await goMode("check");
+  await page.click("#mp-presend"); await sleep(250);
+  check(tag("#mp-presend opens the save dialog with the check"), await page.evaluate(() => document.getElementById("dlg-save").open && document.getElementById("save-check").open)); await closeDlg();
+  await page.click("#mp-hidden"); await sleep(250);
+  check(tag("#mp-hidden opens the hidden-text dialog"), await page.evaluate(() => document.getElementById("dlg-hidden").open)); await closeDlg();
+  check(tag("no dialog is left open"), await page.evaluate(() => !document.querySelector("dialog[open]")));
+
+  if (android) {
+    await page.evaluate(() => window.__pdfe.closeSheet(false));
+    const peekOf = () => page.evaluate(() => { const { SHEET } = window.__pdfe; return SHEET.side ? { id: SHEET.side.id, h: SHEET.side.getBoundingClientRect().height, panel: SHEET.side.dataset.panel } : null; });
+    await page.tap("#mode-bar [data-mode-btn=cover]"); await sleep(400);
+    const a = await peekOf();
+    const want = await page.evaluate(() => { const side = document.getElementById("ed-side"); const head = side.querySelector(".sheet-head").offsetHeight, b = side.querySelector(".side-body").getBoundingClientRect(), r = document.getElementById("mp-cover-box").getBoundingClientRect(); return Math.max(168, head + r.bottom - b.top + 14); });
+    check(tag("phone: a mode opens the sheet at its peek"), a?.id === "ed-side" && a.panel === "cover" && Math.abs(a.h - want) <= 4, { a, want });
+    check(tag("phone: the sheet title is the mode"), (await page.textContent("#ed-sheet-title")) === "Cover");
+    await page.tap("#mode-bar [data-mode-btn=cover]"); await sleep(400);
+    check(tag("phone: tap the active mode closes the sheet"), (await peekOf()) === null);
+    await page.tap("#mode-bar [data-mode-btn=pages]"); await sleep(400);
+    await page.tap("#mode-bar [data-mode-btn=check]"); await sleep(400);
+    const c = await peekOf();
+    check(tag("phone: another mode swaps the panel and keeps the sheet"), c?.panel === "check" && (await page.textContent("#ed-sheet-title")) === "Check", c);
+    // the grip: peek, half, full, peek
+    const hs = [];
+    const grip = async () => { await page.evaluate(() => document.querySelector("#ed-side .sheet-grip").click()); await sleep(350); hs.push(Math.round((await peekOf()).h)); };
+    await page.tap("#mode-bar [data-mode-btn=check]"); await sleep(300); // closes
+    await page.tap("#mode-bar [data-mode-btn=check]"); await sleep(400);
+    hs.push(Math.round((await peekOf()).h)); await grip(); await grip(); await grip();
+    check(tag("phone: the grip goes peek, half, full, peek"), hs[0] < hs[1] && hs[1] < hs[2] && Math.abs(hs[3] - hs[0]) <= 2, hs);
+    const bar = await page.evaluate(() => { const side = document.getElementById("ed-side").getBoundingClientRect(), m = document.getElementById("mode-bar").getBoundingClientRect(); return { sideBottom: side.bottom, barTop: m.top }; });
+    check(tag("phone: the sheet rests on the mode bar"), bar.sideBottom <= bar.barTop + 1, bar);
+    await page.evaluate(() => window.__pdfe.closeSheet(false));
+  }
+
+  // a selection survives switching modes
+  await goMode("sign");
+  if (android) await page.evaluate(() => window.__pdfe.closeSheet(false));
+  const selId = await page.evaluate(() => { document.getElementById("stage").scrollTop = 0; const { S, placeAsset } = window.__pdfe; placeAsset(S.samples[0], 0); return S.sel; });
+  await sleep(200);
+  await goMode("pages"); await goMode("sign");
+  check(tag("selection survives a mode switch"), (await page.evaluate(() => window.__pdfe.S.sel)) === selId && !!selId);
+  if (android) {
+    await page.evaluate(() => window.__pdfe.closeSheet(false)); await sleep(200);
+    check(tag("phone: #sel-bar is there with the sheet closed"), await visible(page, "#sel-bar"));
+  } else {
+    const order = await page.evaluate(() => { const i = document.getElementById("inspector"), m = document.getElementById("mp-sign"); return { vis: getComputedStyle(i).display !== "none" && i.getBoundingClientRect().height > 0, above: !!(i.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING) && i.getBoundingClientRect().bottom <= m.getBoundingClientRect().top + 1 }; });
+    check(tag("the inspector shows above the mode panel"), order.vis && order.above, order);
+    await goMode("check");
+    check(tag("the inspector stays with another mode's panel"), await visible(page, "#inspector") && JSON.stringify(await shown(page)) === '["#mp-check"]');
+  }
+
+  if (android) {
+    // landscape phone: the stage keeps 40% of the height with the cover panel at its peek
+    await page.evaluate(() => window.__pdfe.S.sel && window.__pdfe.select(null));
+    await page.setViewportSize({ width: 880, height: 412 }); await sleep(400);
+    await page.evaluate(() => window.__pdfe.closeSheet(false));
+    await page.tap("#mode-bar [data-mode-btn=cover]"); await sleep(500);
+    const m = await page.evaluate(() => { const st = document.getElementById("stage").getBoundingClientRect(), sd = document.getElementById("ed-side").getBoundingClientRect(); return { stageH: st.height, covered: Math.max(0, st.bottom - sd.top), vh: innerHeight, peek: sd.height }; });
+    // the bottom bar and the status bar stay until the bars are folded away, so the stage is itself only 55% of the window here:
+    // 40% of the window is out of reach until then, 40% of the stage is what this checks
+    check(tag("landscape: the stage keeps 40%"), m.stageH - m.covered >= 0.4 * m.stageH - 1 || m.stageH - m.covered >= 0.4 * m.vh - 1, m);
+    await page.evaluate(() => window.__pdfe.closeSheet(false));
+    await page.setViewportSize({ width: 412, height: 880 });
   }
   check(tag("no page errors"), errors.length === 0, errors);
 }

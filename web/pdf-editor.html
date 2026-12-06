@@ -347,6 +347,15 @@ dialog.pg-dlg { width: min(860px, calc(100vw - 32px)); }
 .side { background: var(--surface); border-left: 1px solid var(--line); min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .sec { padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .sec:last-child { border-bottom: none; }
+/* one panel per editing mode; an empty inspector is not shown beside a mode's own controls */
+#ed-side:not([data-panel="sign"]) #mp-sign, #ed-side:not([data-panel="cover"]) #mp-cover, #ed-side:not([data-panel="pages"]) #mp-pages, #ed-side:not([data-panel="check"]) #mp-check { display: none; }
+#inspector.empty { display: none; }
+.mp-btns { display: grid; gap: 6px; }
+.mp-btns .btn { width: 100%; justify-content: flex-start; height: auto; min-height: 36px; padding: 6px 10px; white-space: normal; text-align: left; }
+.mp .hint { margin: 8px 0 0; }
+#mp-sign > .sec { border-bottom: 1px solid var(--line); }
+.mp-forms-list { display: grid; gap: 6px; }
+.mp-forms-list .btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
 .sec-title { font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--muted); }
 .add-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
@@ -1009,8 +1018,8 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   /* the side panel becomes a bottom sheet: dragged by its head, snaps to half and full height, closed by
      the head's ✕, Escape, dragging it down, or the back button */
   .side, .home.no-side > .side, .main.no-side > .side {
-    position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column;
-    height: var(--sheet-h, 52dvh); max-height: calc(100dvh - var(--sat) - 24px); overflow: hidden;
+    position: fixed; z-index: 40; left: 0; right: 0; bottom: var(--sheet-bottom, 0px); display: flex; flex-direction: column;
+    height: var(--sheet-h, 52dvh); max-height: calc(100dvh - var(--sat) - 24px - var(--sheet-bottom, 0px)); overflow: hidden;
     border: 1px solid var(--line); border-bottom: none; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(10, 14, 30, .22);
     padding: 0 var(--sar) var(--sab) var(--sal);
     transform: translateY(calc(100% + 40px)); visibility: hidden;
@@ -1025,7 +1034,10 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   .side-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .side .sec-lib .sec-head .sec-title, .side[data-mode="insp"] #inspector .sec-title { display: none; }
   .side .sec-lib .sec-head { justify-content: flex-end; margin-bottom: 8px; }
-  .side[data-mode="lib"] #inspector, .side[data-mode="insp"] .sec-lib { display: none; }
+  .side[data-mode="lib"] #inspector, .side[data-mode="insp"] .mp { display: none; }
+  .side[data-mode="insp"] #inspector.empty { display: block; }
+  .side .mp > .sec-head .sec-title { display: none; }
+  .side .mp > .sec-head { margin-bottom: 8px; }
   .lib { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
   .shortcuts { display: none; }
   :lang(ko) .hint, :lang(ko) .home-empty p { word-break: keep-all; }
@@ -1286,13 +1298,15 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
       <button class="btn danger" id="sb-del" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.75 9.5h6.5L12 4"/></svg><span data-i18n="sel.remove"></span></button>
     </div>
     <div class="page-pill" id="page-pill" aria-hidden="true"></div>
-    <aside class="side" id="ed-side" data-i18n-label="lib.items" data-mode="lib">
+    <aside class="side" id="ed-side" data-i18n-label="lib.items" data-mode="lib" data-panel="sign">
       <div class="sheet-head">
         <button class="sheet-grip" type="button" data-i18n-label="sheet.expand"><span></span></button>
         <h2 class="sheet-title" tabindex="-1" id="ed-sheet-title"></h2>
         <button class="btn icon sheet-close" type="button" data-i18n-label="sheet.close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
       </div>
       <div class="side-body">
+      <section class="sec" id="inspector" data-i18n-label="insp.title"></section>
+      <div class="mp" id="mp-sign">
       <section class="sec sec-lib" data-i18n-label="lib.items">
         <div class="sec-head"><span class="sec-title" data-i18n="lib.items"></span><span class="hint lib-count"></span></div>
         <div class="add-row">
@@ -1303,7 +1317,10 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
         <div class="lib" id="lib"></div>
         <p class="hint lib-hint" style="margin:10px 0 0" data-i18n="lib.hint.editor"></p>
       </section>
-      <section class="sec" id="inspector" data-i18n-label="insp.title"></section>
+      </div>
+      <section class="sec mp" id="mp-cover"></section>
+      <section class="sec mp" id="mp-pages"></section>
+      <section class="sec mp" id="mp-check"></section>
       </div>
     </aside>
   </div>
@@ -2115,6 +2132,8 @@ const STR = {
   "bb.label": ["작업", "Actions"],
   "mode.label": ["편집 모드", "Editing mode"],
   "mode.sign": ["서명·도장", "Sign & stamp"], "mode.cover": ["가리기", "Cover"], "mode.pages": ["쪽", "Pages"], "mode.check": ["점검", "Check"],
+  "mp.fields": ["칸 넣기·서명 받기", "Boxes and signing"],
+  "mp.cover.draw": ["쪽 위에서 끌어 가릴 곳에 상자를 그립니다. 한 번만 누르면 기본 크기로 놓입니다.", "Drag over the page to draw a box over what to hide. A single click places a box of the usual size."],
   "open.short": ["PDF 열기", "Open PDF"],
   "sheet.expand": ["패널 크게 보기", "Expand panel"], "sheet.shrink": ["패널 작게 보기", "Shrink panel"], "sheet.close": ["패널 닫기", "Close panel"],
   "sel.bar": ["고른 항목", "Selected item"], "sel.adjust": ["조정", "Adjust"], "sel.gan": ["간인", "Across pages"], "sel.remove": ["지우기", "Remove"], "sel.move": ["쪽 이동", "To page"],
@@ -3688,13 +3707,49 @@ function setMode(mode) {
   $("#ed-side").dataset.panel = mode;
   for (const hook of modeHooks) hook(prev, mode);
 }
-document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-mode-btn]"); if (b) setMode(b.dataset.modeBtn); });
+// the phone's bar: a mode opens its panel at the peek height, the active mode again puts it away
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-mode-btn]"); if (!b) return;
+  const mode = b.dataset.modeBtn, side = $("#ed-side");
+  if (!b.closest("#mode-bar") || !isCompact()) { setMode(mode); return; }
+  if (mode === S.mode && SHEET.side === side && side.dataset.mode === "lib") { closeSheet(); return; }
+  const was = SHEET.side === side && side.dataset.mode === "lib";
+  setMode(mode);
+  openSheet("editor", "lib", was ? "keep" : "peek");
+});
 
 /* ---------- bottom sheet: the side panel on phones and tablets ---------- */
 const SHEET = { side: null, opener: null, dragged: false };
 const sideOf = (view) => (view === "home" ? $("#home-side") : $("#ed-side"));
 const sheetMax = (side) => parseFloat(getComputedStyle(side).maxHeight) || innerHeight * 0.9;
 const sheetHalf = (side) => Math.min(sheetMax(side), Math.round(innerHeight * 0.52));
+// the lowest stop: the head and the first row of the mode's panel, never below 168 px
+function sheetPeek(side) {
+  const head = $(".sheet-head", side), body = $(".side-body", side);
+  const row = $("[data-peek]", $(`#mp-${side.dataset.panel}`, side));
+  let h = 168;
+  if (row) h = Math.max(h, head.offsetHeight + row.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop + 14);
+  // a short (landscape) phone: the page keeps 40% of the window, or failing that of its own height
+  if (side.id === "ed-side" && isCompact()) {
+    const st = stage.getBoundingClientRect().height;
+    let cap = st - 0.4 * innerHeight;
+    if (cap < head.offsetHeight + 56) cap = st * 0.58;
+    h = Math.min(h, Math.max(cap, head.offsetHeight));
+  }
+  return Math.min(h, sheetMax(side));
+}
+// peek, half and full, as far apart as to be told apart (the inspector has no peek)
+function sheetStops(side) {
+  const stops = side.id === "ed-side" && side.dataset.mode === "lib" ? [sheetPeek(side)] : [];
+  for (const h of [sheetHalf(side), sheetMax(side)]) if (!stops.length || h - stops[stops.length - 1] >= 8) stops.push(h);
+  return stops;
+}
+// the editor's sheet rests on the mode bar, so the bar stays reachable
+function syncSheetBottom() {
+  const bar = $("#mode-bar"), r = bar.getBoundingClientRect(), on = S.view === "editor" && isCompact() && r.width > 0;
+  document.documentElement.style.setProperty("--sheet-bottom", on ? `${Math.max(0, Math.round(innerHeight - r.top))}px` : "0px");
+}
+window.addEventListener("resize", () => { if (SHEET.side) { syncSheetBottom(); } });
 function setSheetH(side, px) {
   side.style.setProperty("--sheet-h", `${Math.round(px)}px`);
   const full = px >= sheetMax(side) - 2, grip = $(".sheet-grip", side);
@@ -3702,11 +3757,13 @@ function setSheetH(side, px) {
 }
 function syncSheetTitle() {
   const side = $("#ed-side"), insp = side.dataset.mode === "insp";
-  $("#ed-sheet-title").textContent = t(insp ? "insp.title" : "lib.items");
-  side.setAttribute("aria-label", t(insp ? "insp.title" : "lib.items"));
+  const title = t(insp ? "insp.title" : "mode." + S.mode);
+  $("#ed-sheet-title").textContent = title;
+  side.setAttribute("aria-label", title);
 }
-// mode: "lib" (signatures & stamps) or "insp" (the selected item); a desktop window shows its side panel instead
-function openSheet(view = S.view, mode = "lib") {
+// mode: "lib" (the editing mode's panel) or "insp" (the selected item); a desktop window shows its side panel instead.
+// at: "half", "peek" (the lowest stop), or "keep" (the height it has when it is open already)
+function openSheet(view = S.view, mode = "lib", at = "half") {
   if (!isCompact()) {
     if (view === "home" ? !S.prefs.homeSide : S.prefs.editorSide === false) toggleSide();
     if (mode === "insp") $("#inspector").scrollIntoView({ block: "nearest" });
@@ -3715,10 +3772,12 @@ function openSheet(view = S.view, mode = "lib") {
   closeMenu(false); hideTip();
   const side = sideOf(view);
   if (SHEET.side && SHEET.side !== side) closeSheet(false);
+  const was = SHEET.side === side;
   if (!SHEET.side) SHEET.opener = document.activeElement;
   SHEET.side = side;
   if (view === "editor") { side.dataset.mode = mode; syncSheetTitle(); }
-  setSheetH(side, sheetHalf(side));
+  syncSheetBottom();
+  if (!(at === "keep" && was)) setSheetH(side, at !== "half" && view === "editor" && mode === "lib" ? sheetPeek(side) : sheetHalf(side));
   side.classList.add("open");
   $("#bb-lib").setAttribute("aria-expanded", String(mode === "lib"));
   $(".side-body", side).scrollTop = 0;
@@ -3743,8 +3802,10 @@ for (const side of $$(".side")) {
   $(".sheet-close", side).addEventListener("click", () => closeSheet());
   grip.addEventListener("click", () => {
     if (SHEET.dragged) { SHEET.dragged = false; return; }
-    const full = side.getBoundingClientRect().height >= sheetMax(side) - 2;
-    setSheetH(side, full ? sheetHalf(side) : sheetMax(side));
+    // peek, half, full, and round again
+    const stops = sheetStops(side), h = side.getBoundingClientRect().height;
+    const at = stops.reduce((best, s, i) => (Math.abs(s - h) < Math.abs(stops[best] - h) ? i : best), 0);
+    setSheetH(side, stops[(at + 1) % stops.length]);
   });
   side.addEventListener("keydown", (e) => { if (e.key === "Escape" && SHEET.side === side) { e.stopPropagation(); closeSheet(); } });
   // drag the head: follows the finger, then snaps to half or full height, or closes when pulled down
@@ -3768,10 +3829,11 @@ for (const side of $$(".side")) {
       side.classList.remove("dragging");
       if (!moved) return;
       SHEET.dragged = true; setTimeout(() => { SHEET.dragged = false; }, 0);
-      const h = side.getBoundingClientRect().height, half = sheetHalf(side), full = sheetMax(side);
-      if (v > 0.6 || h < half * 0.6) closeSheet();
-      else if (v < -0.6 || h > (half + full) / 2) setSheetH(side, full);
-      else setSheetH(side, half);
+      // a quick flick goes a stop up or down (closing from the lowest); a slow drag lands on the nearest
+      const h = side.getBoundingClientRect().height, stops = sheetStops(side);
+      const near = stops.reduce((best, s, i) => (Math.abs(s - h) < Math.abs(stops[best] - h) ? i : best), 0);
+      if (h < stops[0] * 0.6 || (v > 0.6 && near === 0)) closeSheet();
+      else setSheetH(side, stops[clamp(near + (v > 0.6 ? -1 : v < -0.6 ? 1 : 0), 0, stops.length - 1)]);
     };
     head.addEventListener("pointermove", move); head.addEventListener("pointerup", up); head.addEventListener("pointercancel", up);
   });
@@ -4636,6 +4698,8 @@ function syncInspector() {
   const box = $("#inspector"); box.textContent = "";
   const o = getOv(S.sel);
   syncSelBar();
+  box.classList.toggle("empty", !o);
+  syncModeKiosk();
   if (!o) {
     box.append(
       el("div", { class: "sec-head" }, el("span", { class: "sec-title", text: t("insp.title") })),
@@ -6108,7 +6172,7 @@ const pageState = () => ({ pagesState: true, bytes: S.doc.bytes, overlays: snap(
 function syncPagesBusy(on) {
   PAGES.busy = on;
   const list = $("#pg-list"); if (on) list.setAttribute("aria-busy", "true"); else list.removeAttribute("aria-busy");
-  for (const b of $$("#pg-add-pdf, #pg-add-img, #pg-save-range")) b.disabled = on;
+  for (const b of $$("#pg-add-pdf, #pg-add-img, #pg-save-range, #mp-pages-add-pdf, #mp-pages-add-img")) b.disabled = on;
   $("#pg-status").textContent = on ? t("pages.busy") : "";
 }
 
@@ -9494,6 +9558,7 @@ $("#form-body").addEventListener("submit", async (e) => {
 
 /* ---------- the forms list (Library home side panel; the sheet on a phone) ---------- */
 function renderFormsSide() {
+  renderModeForms();
   const box = $("#forms-side"); if (!box) return;
   if (!FORMS.list) { loadForms().then(renderFormsSide); return; }
   box.textContent = "";
@@ -11621,6 +11686,62 @@ function sendMenuItems() {
   return [{ label: t("find.menu"), iconNode: svgIcon(PICONS.find), fn: openFind }, { label: t("pre.menu"), icon: "shieldOk", fn: () => openSaveDialog({ check: true }) }, { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }];
 }
 $("#btn-find").addEventListener("click", openFind);
+
+/* ---------- the panel of each editing mode (right panel on a desktop, the bottom sheet on a phone) ---------- */
+{
+  const mpBtn = (id, inner, key, fn, extra = {}) => el("button", { class: "btn outline", type: "button", id, onclick: fn, ...extra }, svgIcon(inner), el("span", { "data-i18n": key }));
+  const mpHead = (key) => el("div", { class: "sec-head" }, el("span", { class: "sec-title", "data-i18n": key }));
+  const PG_ICON = '<rect x="2" y="3.5" width="7" height="10" rx="1"/><rect x="7" y="2.5" width="7" height="10" rx="1"/>';
+  const PG_PDF = '<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3M8.25 7.5v4.5M6 9.75h4.5"/>';
+  const PG_IMG = '<rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="m2.5 11.5 3.5-3 2.5 2 2-1.5 3 2.5"/>';
+  const EYE = '<path d="M1.75 8S4 3.75 8 3.75 14.25 8 14.25 8 12 12.25 8 12.25 1.75 8 1.75 8z"/><circle cx="8" cy="8" r="1.75"/>';
+  const peek = (b) => { b.dataset.peek = ""; return b; };
+
+  // 서명·도장: the library above (already in the page), then the boxes to fill in and the saved forms
+  const fields = el("section", { class: "sec", id: "mp-fields" }, mpHead("mp.fields"),
+    el("div", { class: "mp-btns" },
+      mpBtn("mp-slot-sign", KICONS.sign, "ks.add.sign", () => placeSlot("sign")), mpBtn("mp-slot-check", KICONS.check, "ks.add.check", () => placeSlot("check")),
+      mpBtn("mp-slot-photo", KICONS.photo, "ks.add.photo", () => placeSlot("photo")), mpBtn("mp-kiosk", KICONS.kiosk, "ks.start", () => openKiosk())));
+  const forms = el("section", { class: "sec", id: "mp-forms" }, mpHead("form.list"), el("div", { class: "mp-forms-list", id: "mp-forms-list" }));
+  $("#mp-sign").append(fields, forms);
+
+  // 가리기
+  $("#mp-cover").append(mpHead("mode.cover"),
+    el("div", { class: "mp-btns" }, peek(mpBtn("mp-cover-box", PICONS.cover, "cover.btn", startCover)),
+      mpBtn("mp-find", PICONS.find, "find.menu", () => openFind()), mpBtn("mp-kit", PICONS.cover, "kit.menu", () => openKit())),
+    el("p", { class: "hint", id: "mp-cover-hint", "data-i18n": "mp.cover.draw" }));
+
+  // 쪽
+  $("#mp-pages").append(mpHead("mode.pages"),
+    el("div", { class: "mp-btns" }, peek(mpBtn("mp-pages-open", PG_ICON, "pages.m.open", () => openPagesDlg())),
+      mpBtn("mp-pages-add-pdf", PG_PDF, "pages.addPdf", () => addPagesFromPdf()), mpBtn("mp-pages-add-img", PG_IMG, "pages.addImg", () => addPagesFromImages())));
+
+  // 점검
+  $("#mp-check").append(mpHead("mode.check"),
+    el("div", { class: "mp-btns" }, peek(mpBtn("mp-presend", ICONS.shieldOk, "pre.menu", () => openSaveDialog({ check: true }))),
+      mpBtn("mp-hidden", EYE, "hid.title", () => openHiddenDialog()),
+      mpBtn("mp-verify", ICONS.shield, "seal.verifyDots", () => openVerify(), { class: "btn outline seal-only" })));
+  $("#mp-sign .add-row").dataset.peek = ""; // the first row of each panel shows at the sheet's lowest stop
+  applyStatic($("#ed-side"));
+}
+// the saved forms (as many as the ⋮ menu lists), the slot-dependent button, the touch-only hint; run whenever one of them may have changed
+function syncModeKiosk() { const b = $("#mp-kiosk"); if (b) b.disabled = !hasSlots(S.overlays); }
+function syncModePanel() {
+  if (!$("#mp-kiosk")) return;
+  syncModeKiosk();
+  $("#mp-cover-hint").hidden = isTouch();
+  renderModeForms();
+}
+function renderModeForms() {
+  const box = $("#mp-forms-list"); if (!box) return;
+  if (!FORMS.list) { loadForms().then(renderModeForms); return; }
+  box.textContent = "";
+  const list = FORMS.list.slice().sort((a, b) => b.updated - a.updated).slice(0, 6);
+  if (!list.length) { add(box, el("p", { class: "hint", style: "margin:0", text: t("form.empty") })); return; }
+  for (const f of list) add(box, el("button", { class: "btn outline", type: "button", title: f.name, onclick: () => applyForm(f) }, svgIcon(FICONS.use), el("span", { text: t("form.useOne", { name: f.name }) })));
+}
+modeHooks.push(() => { syncSheetTitle(); syncModePanel(); });
+coarseMQ.addEventListener("change", syncModePanel);
 function syncSendText() {
   renderKitEntry(); syncKitBar();
   if (findDlg.open) renderFind();
