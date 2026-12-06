@@ -181,7 +181,10 @@ class Shell(private val ctx: Context) {
         if (top == insetTop && bottom == insetBottom) return
         insetTop = top; insetBottom = bottom; applyInsets()
     }
-    private fun applyInsets() = run("document.documentElement && document.documentElement.style.setProperty('--native-top', '${insetTop}px'); document.documentElement.style.setProperty('--native-bottom', '${insetBottom}px'); void 0")
+    private var underCss = ""
+    fun setUnder(css: String) { if (css != underCss) { underCss = css; applyInsets() } }
+    private fun applyInsets() = run("(() => { const s = document.documentElement?.style; if (!s) return; s.setProperty('--native-top', '${insetTop}px'); s.setProperty('--native-bottom', '${insetBottom}px');" +
+        (if (underCss.isNotEmpty()) " s.setProperty('--native-under', '$underCss');" else "") + " })(); void 0")
 
     inner class Bridge {
         @JavascriptInterface fun post(name: String, json: String) {

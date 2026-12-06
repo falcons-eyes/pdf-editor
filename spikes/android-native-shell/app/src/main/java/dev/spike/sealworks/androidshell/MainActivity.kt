@@ -45,7 +45,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        shell = Shell(applicationContext)
+        // the activity, not the application: the WebView takes prefers-color-scheme from its context's theme
+        // (isLightTheme), and only the activity carries the DayNight one
+        shell = Shell(this)
         shell.onExit = { finish() }
         shell.onPick = { id, o -> pick(id, o) }
         shell.onFileChooser = { cb, mimes, multi -> chooserCb?.onReceiveValue(null); chooserCb = cb; if (multi) chooseMany.launch(mimes) else chooseOne.launch(mimes) }

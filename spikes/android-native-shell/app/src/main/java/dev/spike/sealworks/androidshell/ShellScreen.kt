@@ -20,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -72,6 +73,10 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
             else -> sheetState.expand()
         }
     }
+
+    // the page's own background under the document and the Library: the frame's Material surface, light or dark
+    val under = cs.surfaceContainer
+    LaunchedEffect(under) { shell.setUnder(String.format("#%06X", under.toArgb() and 0xFFFFFF)) }
 
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
