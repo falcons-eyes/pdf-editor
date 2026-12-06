@@ -1795,6 +1795,8 @@ const STR = {
   "save.done": ["저장했습니다: {file}", "Saved: {file}"],
   "save.doneSealed": ["봉인해서 저장했습니다: {file}", "Sealed and saved: {file}"],
   "save.canceled": ["저장을 취소했습니다.", "Save canceled."],
+  "dflt.ask": ["다음부터 PDF를 열면 Sealworks로 바로 열리게 할까요?", "Open PDFs in Sealworks from now on?"],
+  "dflt.later": ["나중에", "Later"], "dflt.never": ["다시 묻지 않기", "Don't ask again"], "dflt.show": ["알려주세요 →", "Show me how →"],
   "save.busy": ["저장 창이 이미 열려 있습니다. 잠시 뒤 다시 시도해 주세요.", "A save window is already open. Try again in a moment."],
   "save.noPerm": ["이 폴더에는 저장할 수 없습니다. 다른 폴더를 골라 주세요.", "Can't save in this folder. Please choose another."],
   "save.fail": ["저장하지 못했습니다. 다시 시도해 주세요.", "Couldn't save. Please try again."],
@@ -2919,7 +2921,8 @@ document.addEventListener("contextmenu", (e) => { if (document.documentElement.c
 /* ================================================================
    State
    ================================================================ */
-const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true, sealTimestamp: false };
+const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true, sealTimestamp: false,
+  defaultAppAsk: { shown: 0, savesSinceLater: null, never: false } }; // the offer to make Sealworks the default PDF app (maybeOfferDefaultApp)
 const S = {
   view: "home",
   mode: "sign",       // the editing mode (MODES); a document opens in its own
@@ -5093,7 +5096,8 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
     }
     // 1.3 seal: log hook (사용 기록): sealed saves, and saves using an item marked "log every use"; never blocks the save
     logSave({ fileName, path: savedPath, bytes, sealed });
-    afterSaveCheck(bytes, fileName, { keep: pages }); // 1.4 find and cover, copy for one use: the file read back (a toast; never blocks)
+    const afterP = afterSaveCheck(bytes, fileName, { keep: pages }); // 1.4 find and cover, copy for one use: the file read back (a toast; never blocks)
+    maybeOfferDefaultApp(afterP); // after the first 완료 (and once more after 나중에): offer to make this the default PDF app; never blocks
     if (S.rec && (pages || textFree)) { // some pages, or a text-free copy (1.3): listed among the saved files, not "the" saved file of this work
       S.rec.exportLog = [...(S.rec.exportLog || []), { name: fileName, path: savedPath, at: Date.now(), ...(pages ? { part: true } : {}), ...(textFree ? { textFree: true } : {}), ...(sealed ? { sealed: true } : {}) }].slice(-20);
       persistDocs();
@@ -5116,6 +5120,36 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
     else if (/^EACCES|^EPERM/.test(String(e?.message))) toast(t("save.noPerm"), true);
     else toast(e?.message && !code ? e.message : t("save.fail"), true);
   } finally { saving = false; btn.replaceChildren(...label); btn.disabled = !S.doc; }
+}
+/* ---------- offer to make Sealworks the default PDF app (desktop.defaultApp; absent in the browser and where unsupported) ----------
+   prefs.defaultAppAsk: shown 0|1|2 (the card is shown at most twice), savesSinceLater (null until the first card), never.
+   The card counts as 나중에 the moment it shows, so a card that is dismissed or times out needs no extra bookkeeping. */
+let offeringDefault = false;
+const DEFAULT_APP_CHECK_MS = 3000;
+function openDefaultAppGuide() { window.__defaultAppGuideOpened = (window.__defaultAppGuideOpened || 0) + 1; } // stub: the guide itself comes later
+async function maybeOfferDefaultApp(afterP = null) {
+  const da = S.desktop?.defaultApp;
+  if (!da || offeringDefault) return;
+  const ask = S.prefs.defaultAppAsk = { ...DEFAULT_PREFS.defaultAppAsk, ...(S.prefs.defaultAppAsk || {}) };
+  if (ask.never || ask.shown >= 2) return;
+  if (ask.shown >= 1) { ask.savesSinceLater = (ask.savesSinceLater || 0) + 1; persistPrefs(); if (ask.savesSinceLater < 5) return; }
+  offeringDefault = true;
+  try {
+    await Promise.resolve(afterP).catch(() => {});
+    while (document.querySelector("dialog[open]")) await new Promise((r) => setTimeout(r, 250));
+    const state = await Promise.race([
+      Promise.resolve().then(() => da.check()).then((r) => r?.state || "unknown", () => "unknown"),
+      new Promise((r) => setTimeout(() => r("unknown"), DEFAULT_APP_CHECK_MS)),
+    ]);
+    if (state === "yes") return;
+    ask.shown++; ask.savesSinceLater = 0; persistPrefs();
+    toast(t("dflt.ask"), { ms: 12000, actions: [
+      { label: t("dflt.later"), fn: () => {} },
+      { label: t("dflt.never"), fn: () => { ask.never = true; persistPrefs(); } },
+      { label: t("dflt.show"), fn: () => openDefaultAppGuide() },
+    ] });
+  } catch (e) { console.warn("default app offer", e); }
+  finally { offeringDefault = false; }
 }
 const openPath = (p) => S.shell?.openPath(p).catch(() => toast(t("openPath.fail"), true));
 const revealPath = (p) => S.shell?.showItemInFolder(p).catch(() => toast(t("reveal.fail"), true));
@@ -11773,7 +11807,7 @@ async function boot() {
   // example items show in the library until the first real signature is added
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }
-window.__pdfe = { COVER, MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
+window.__pdfe = { maybeOfferDefaultApp, openDefaultAppGuide, COVER, MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
 boot();
 })();
 </script>

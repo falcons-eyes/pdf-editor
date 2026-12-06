@@ -190,6 +190,23 @@ DESKTOP_SHIM = r"""<script>
     });
     window.__shimBack = () => { const r = backCb ? !!backCb() : false; log("back", r); if (!r) { log("exit"); window.__shimExited = (window.__shimExited || 0) + 1; } return r; };
   } else if (q.get("mobile")) desktop.mobile = true;
+  // desktop.defaultApp (the offer to make Sealworks the default PDF app): &defaultApp=yes|no|unknown|reject|hang|off
+  // (default no; off = the object is absent), &dkind=mac|win|win-store|android (default from os). Calls are logged as
+  // defaultApp.<op>; window.__shimDefaultApp = "yes"|"no"|"unknown"|"reject"|"hang" changes later check() answers.
+  if (q.get("standalone") && (q.get("defaultApp") || "no") !== "off") {
+    const first = q.get("defaultApp") || "no", kind = q.get("dkind") || (android ? "android" : q.get("os") === "win32" ? "win" : "mac");
+    desktop.defaultApp = {
+      kind,
+      check: () => {
+        const m = window.__shimDefaultApp || first; log("defaultApp.check", m);
+        if (m === "reject") return Promise.reject(fail("EIO: default app check failed"));
+        if (m === "hang") return new Promise(() => {});
+        return Promise.resolve({ state: m });
+      },
+      set: async () => { log("defaultApp.set"); },
+      openSettings: async (pkg) => { log("defaultApp.openSettings", pkg); },
+    };
+  }
   // MOCK of desktop.seal (docs/design/seal-and-language.md) for exercising the page UI in a browser.
   // NOT a signature: "sign" appends a marker line with a SHA-256 of the bytes before it; "verify" reports
   // intact if that marker is present and the bytes before it are unchanged, modified otherwise, none without it.
