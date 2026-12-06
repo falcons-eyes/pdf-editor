@@ -407,7 +407,7 @@ async function run(mode, browser, home) {
     await page.evaluate(() => window.__pdfe.S.pages[2].el.scrollIntoView({ block: "start" }));
     await sleep(300);
     await inMode(page, "cover"); // drawing is on whenever 가리기 is open with a mouse
-    check(tag("cover: drawing mode is on"), await page.evaluate(() => document.getElementById("mp-cover-box").getAttribute("aria-pressed") === "true"));
+    check(tag("cover: drawing mode is on"), await page.evaluate(() => window.__pdfe.COVER.drawing && document.getElementById("stage").classList.contains("cover-draw")));
     const r = await page.evaluate((b) => { const S = window.__pdfe.S, p = S.pages[2], rr = p.el.getBoundingClientRect(); return { x0: rr.left + b.x * S.zoom, y0: rr.top + b.y * S.zoom, x1: rr.left + (b.x + b.w) * S.zoom, y1: rr.top + (b.y + b.h) * S.zoom }; }, box);
     await page.mouse.move(r.x0, r.y0); await page.mouse.down();
     await page.mouse.move((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, { steps: 4 }); await page.mouse.move(r.x1, r.y1, { steps: 4 });
