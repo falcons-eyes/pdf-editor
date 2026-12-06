@@ -298,9 +298,10 @@ async function runGuide(mode, browser, home) {
       const before = await snap();
       const checks0 = await logs(page, "defaultApp.check");
       await page.evaluate(() => { window.__shimDefaultApp = "no"; window.__shimDefaultAppProof(); });
-      const t1 = await waitText(page, /Always/);
+      const t1 = await waitText(page, /Not the default yet/);
+      for (let i = 0; i < 30 && (await snap()).ex; i++) await sleep(100); // the sample is deleted before the check runs
       const after = await snap();
-      check(tag('guide android: proof, check "no" → says to choose Always, not done'), /Always/.test(t1 || "") && !DONE.test(t1 || ""), t1);
+      check(tag('guide android: proof, check "no" → says to choose Always, not done'), /Not the default yet/.test(t1 || "") && /Always/.test(t1 || "") && !DONE.test(t1 || ""), t1);
       check(tag("…editor keeps the document, library count unchanged, sample file deleted, check() called again"),
         after.name === before.name && after.view === "editor" && after.lib === before.lib && after.ex === false && (await logs(page, "defaultApp.check")) > checks0, { before, after });
       await page.evaluate(() => { window.__shimDefaultApp = "yes"; window.__shimDefaultAppProof(); });
