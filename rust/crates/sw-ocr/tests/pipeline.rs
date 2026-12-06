@@ -475,3 +475,38 @@ fn lines_read_running_down_or_up_come_out_in_order() {
         assert!((c[0] - want[0]).abs() < 20.0 && (c[1] - want[1]).abs() < 20.0, "down {down}: first char at {c:?} {first:?}");
     }
 }
+
+/// Reads like Paddle on a page turned a quarter: the sideways image gives a few confident one-letter lines ("e"),
+/// and only the image turned upright (taller than wide) reads the page's lines.
+struct LettersSideways;
+const UPRIGHT_LINES: [&str; 3] = ["주민등록번호 600507-2849266", "전화 010-4923-6993", "성명 조주원"];
+impl OcrEngine for LettersSideways {
+    fn read(&self, req: &OcrRequest) -> sw_ocr::Result<OcrPage> {
+        let (w, h) = req.image.dimensions();
+        let texts: Vec<&str> = if w > h { vec!["e", "e", "e"] } else { UPRIGHT_LINES.to_vec() };
+        let lines = texts
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                let (y0, y1) = (50.0 + 40.0 * i as f32, 80.0 + 40.0 * i as f32);
+                let x1 = 60.0 + 20.0 * t.chars().count() as f32;
+                sw_ocr::OcrLine { text: t.to_string(), quad: [[60.0, y0], [x1, y0], [x1, y1], [60.0, y1]], conf: 0.9, chars: vec![], alternatives: vec![] }
+            })
+            .collect();
+        Ok(OcrPage { width: w, height: h, lines, engine: "stub" })
+    }
+    fn read_field(&self, _: &FieldRequest) -> sw_ocr::Result<FieldRead> {
+        Ok(FieldRead::default())
+    }
+    fn name(&self) -> &'static str {
+        "stub"
+    }
+}
+
+#[test]
+fn a_few_confident_letters_dont_stop_the_other_turns() {
+    let e = LettersSideways;
+    let p = Pipeline::new(&e, PipelineOptions::default());
+    let PageResult::Read { text, .. } = p.run_photo(&white(800, 600), &|_, _| vec![]).unwrap() else { panic!() };
+    assert_eq!(text.text, UPRIGHT_LINES.join("\n"));
+}

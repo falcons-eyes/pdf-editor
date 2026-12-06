@@ -436,7 +436,7 @@ impl<'e> Pipeline<'e> {
         Ok(PageResult::Read { text, fields, rough })
     }
 
-    /// Read `img`, turned upright when it looks sideways (few confident lines: the other three turns are tried
+    /// Read `img`, turned upright when it looks sideways (few confident lines of two letters or more: the other three turns are tried
     /// and the one with the most confident lines kept). A page that is not blank and still reads no confident line
     /// is read once more cleaned up ([`clean_scan`]); that read is kept when it has confident lines,
     /// and the cleaned image comes back with it (re-reads should look at what was read). Lines read running down or
@@ -444,7 +444,8 @@ impl<'e> Pipeline<'e> {
     /// right) and returned there, with the turn that maps it back.
     fn upright_text(&self, img: &RgbaImage) -> Result<(PageText, Turn, Option<RgbaImage>)> {
         let read = |im: &RgbaImage| self.engine.read(&OcrRequest { image: im, roi: None, words: &self.opts.words });
-        let good = |p: &OcrPage| p.lines.iter().filter(|l| l.conf >= 0.5).count();
+        // a line of one letter isn't a read: a sideways page gives Paddle a few confident ones ("e", "e", "e")
+        let good = |p: &OcrPage| p.lines.iter().filter(|l| l.conf >= 0.5 && l.text.chars().filter(|c| !c.is_whitespace()).count() >= 2).count();
         let (w, h) = (img.width() as f32, img.height() as f32);
         let first = read(img)?;
         let mut best = (first, Turn { n: 0, w, h });
