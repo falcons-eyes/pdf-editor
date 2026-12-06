@@ -476,6 +476,10 @@ dialog::backdrop { background: rgba(14, 18, 30, .38); }
 .preview-box canvas { max-width: 100%; max-height: 110px; }
 .seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--panel); border: 1px solid var(--line); }
 .seg button { border: none; background: none; height: 28px; padding: 0 12px; border-radius: 7px; cursor: pointer; }
+#mode-switch button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+#mode-switch svg { width: 16px; height: 16px; flex: none; }
+#mode-switch button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.mode-bar { display: none; }
 .seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.12); font-weight: 600; }
 .opt-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .opt-row .lbl { color: var(--muted); font-size: 12px; width: 44px; }
@@ -935,8 +939,15 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   #doc-sub { display: none; }
 
   /* bottom toolbar */
+  /* mode bar: the four modes, above the bottom toolbar (which leaves the editor later) */
+  #app { grid-template-rows: calc(var(--bar-h) + var(--sat)) minmax(0, 1fr) auto auto; }
+  [data-view="editor"] .mode-bar { grid-row: 3; display: flex; align-items: stretch; gap: 2px; min-width: 0; padding: 4px calc(4px + var(--sar)) 4px calc(4px + var(--sal)); background: var(--surface); border-top: 1px solid var(--line); }
+  .mode-bar button { flex: 1 1 0; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px; border: none; border-radius: 12px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+  .mode-bar svg { width: 22px; height: 22px; flex: none; }
+  .mode-bar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mode-bar button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .bottombar:not([hidden]) {
-    grid-row: 3; display: flex; align-items: center; gap: 4px; min-width: 0;
+    grid-row: 4; display: flex; align-items: center; gap: 4px; min-width: 0;
     padding: 8px calc(8px + var(--sar)) calc(8px + var(--sab)) calc(8px + var(--sal));
     background: var(--surface); border-top: 1px solid var(--line);
   }
@@ -1169,6 +1180,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     <button class="btn outline seal-only" id="btn-verify" data-i18n-tip="verify.tip" data-i18n-label="seal.verify"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.75 2.75 3.75v4c0 3.1 2.2 5.4 5.25 6.5 3.05-1.1 5.25-3.4 5.25-6.5v-4z"/><path d="m5.5 8 1.75 1.75L10.75 6.5"/></svg><span class="hide-narrow" id="btn-verify-text" data-i18n="seal.verify"></span></button>
     <button class="btn outline" id="btn-open" data-i18n-tip="open.tip" data-k="⌘O" data-i18n-label="open.new"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M1.75 4.25v8.5h11.5l1-6h-10l-1 6M1.75 4.25V3.25h4l1.25 1.5h5.25v2"/></svg><span class="hide-narrow" data-i18n="open.new"></span></button>
     <div class="tb-editor" id="tb-editor" hidden>
+      <nav class="seg" id="mode-switch" data-i18n-label="mode.label"><button type="button" data-mode-btn="sign" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11.5c1.6-2.4 2.4-5 3.6-5S6.2 10 8 10s1.9-3.2 3.2-3.2 1.2 2.4 2.8 2.4"/><path d="M2 14h12" opacity=".5"/></svg><span data-i18n="mode.sign"></span></button><button type="button" data-mode-btn="cover" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="1.75" width="11" height="12.5" rx="1.25"/><rect x="4.75" y="6.25" width="6.5" height="3.5" rx=".5" fill="currentColor" stroke="none"/></svg><span data-i18n="mode.cover"></span></button><button type="button" data-mode-btn="pages" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4.5" width="8" height="9.75" rx="1.25"/><path d="M5.5 4.5V3.25A1.25 1.25 0 0 1 6.75 2h6A1.25 1.25 0 0 1 14 3.25v6.5A1.25 1.25 0 0 1 12.75 11H10"/></svg><span data-i18n="mode.pages"></span></button><button type="button" data-mode-btn="check" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75 2.75 3.75v4c0 3.1 2.2 5.4 5.25 6.5 3.05-1.1 5.25-3.4 5.25-6.5v-4z"/><path d="m5.5 8 1.75 1.75L10.75 6.5"/></svg><span data-i18n="mode.check"></span></button></nav>
       <div class="tb-group">
         <button class="btn icon" id="btn-undo" data-i18n-tip="ed.undo" data-k="⌘Z" data-i18n-label="ed.undo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8h-2"/></svg></button>
         <button class="btn icon" id="btn-redo" data-i18n-tip="ed.redo" data-k="⇧⌘Z" data-i18n-label="ed.redo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 3.5 3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8h2"/></svg></button>
@@ -1305,6 +1317,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     <button class="about-btn" id="btn-about" type="button" data-i18n="about.btn" aria-haspopup="dialog"></button>
     <span class="private" data-i18n-title="status.private.tip"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="6" width="9" height="6.5" rx="1.5"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6"/></svg><span class="hide-narrow" data-i18n="status.private"></span></span>
   </footer>
+  <nav class="mode-bar" id="mode-bar" data-i18n-label="mode.label"><button type="button" data-mode-btn="sign" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11.5c1.6-2.4 2.4-5 3.6-5S6.2 10 8 10s1.9-3.2 3.2-3.2 1.2 2.4 2.8 2.4"/><path d="M2 14h12" opacity=".5"/></svg><span data-i18n="mode.sign"></span></button><button type="button" data-mode-btn="cover" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="1.75" width="11" height="12.5" rx="1.25"/><rect x="4.75" y="6.25" width="6.5" height="3.5" rx=".5" fill="currentColor" stroke="none"/></svg><span data-i18n="mode.cover"></span></button><button type="button" data-mode-btn="pages" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4.5" width="8" height="9.75" rx="1.25"/><path d="M5.5 4.5V3.25A1.25 1.25 0 0 1 6.75 2h6A1.25 1.25 0 0 1 14 3.25v6.5A1.25 1.25 0 0 1 12.75 11H10"/></svg><span data-i18n="mode.pages"></span></button><button type="button" data-mode-btn="check" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75 2.75 3.75v4c0 3.1 2.2 5.4 5.25 6.5 3.05-1.1 5.25-3.4 5.25-6.5v-4z"/><path d="m5.5 8 1.75 1.75L10.75 6.5"/></svg><span data-i18n="mode.check"></span></button></nav>
   <div class="bottombar" id="bottombar" role="region" data-i18n-label="bb.label">
     <button class="btn" id="bb-lib" type="button" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 14.5c2-3 3-6.5 4.5-6.5S7 12 9 12s2.2-4 3.6-4 1.4 3 3.4 3"/><path d="M2 16.5h14" opacity=".5"/></svg><span data-i18n="lib.items"></span></button>
     <span class="grow"></span>
@@ -2100,6 +2113,8 @@ const STR = {
   // phones and tablets (compact layout, touch)
   "more.label": ["메뉴 더 보기", "More options"],
   "bb.label": ["작업", "Actions"],
+  "mode.label": ["편집 모드", "Editing mode"],
+  "mode.sign": ["서명·도장", "Sign & stamp"], "mode.cover": ["가리기", "Cover"], "mode.pages": ["쪽", "Pages"], "mode.check": ["점검", "Check"],
   "open.short": ["PDF 열기", "Open PDF"],
   "sheet.expand": ["패널 크게 보기", "Expand panel"], "sheet.shrink": ["패널 작게 보기", "Shrink panel"], "sheet.close": ["패널 닫기", "Close panel"],
   "sel.bar": ["고른 항목", "Selected item"], "sel.adjust": ["조정", "Adjust"], "sel.gan": ["간인", "Across pages"], "sel.remove": ["지우기", "Remove"], "sel.move": ["쪽 이동", "To page"],
@@ -3351,6 +3366,7 @@ function showHome() {
 }
 function showEditor() {
   S.view = "editor"; document.documentElement.dataset.view = "editor"; closeMenu(false); closeSheet(false);
+  setMode(MODES.includes(S.rec?.mode) ? S.rec.mode : "sign");
   $("#home").hidden = true; $("#main").hidden = false; $("#tb-editor").hidden = false; $("#btn-back").hidden = false; $("#btn-export").hidden = false; $("#btn-verify-text").hidden = true;
   syncWindowTitle();
   applySide(); syncDocTitle(); syncStatus(); syncDocBar();
@@ -3659,6 +3675,20 @@ function openItemMenu(o, at) {
     { label: t("insp.delete"), icon: "trash", danger: true, fn: deleteSel },
   ], { at, label: ovLabel(o) });
 }
+
+/* ---------- modes: 서명·도장 / 가리기 / 쪽 / 점검 ---------- */
+const MODES = ["sign", "cover", "pages", "check"];
+const modeHooks = []; // called as hook(prev, next) after a mode change
+function setMode(mode) {
+  if (!MODES.includes(mode)) return;
+  const prev = S.mode;
+  S.mode = mode;
+  if (S.rec && S.rec.mode !== mode) { S.rec.mode = mode; persistDocs(); }
+  $$("[data-mode-btn]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.modeBtn === mode)));
+  $("#ed-side").dataset.panel = mode;
+  for (const hook of modeHooks) hook(prev, mode);
+}
+document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-mode-btn]"); if (b) setMode(b.dataset.modeBtn); });
 
 /* ---------- bottom sheet: the side panel on phones and tablets ---------- */
 const SHEET = { side: null, opener: null, dragged: false };
@@ -11636,7 +11666,7 @@ async function boot() {
   // example items show in the library until the first real signature is added
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }
-window.__pdfe = { openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
+window.__pdfe = { MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
 boot();
 })();
 </script>
