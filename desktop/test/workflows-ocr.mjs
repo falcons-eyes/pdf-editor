@@ -46,6 +46,34 @@ const check = (name, ok, detail = "") => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// the editor's four modes (서명·도장 / 가리기 / 쪽 / 점검): the switch is #mode-switch on a wide window, #mode-bar on a phone.
+// On the phone a mode tap opens the bottom sheet, and a tap on the mode that is already open closes it.
+async function inMode(page, mode) {
+  const bar = await page.evaluate(() => (getComputedStyle(document.getElementById("mode-bar")).display !== "none" ? "#mode-bar" : "#mode-switch"));
+  const keep = await page.evaluate((m) => window.__pdfe.S.mode === m && !!window.__pdfe.SHEET?.side, mode);
+  if (!keep) await page.click(`${bar} [data-mode-btn=${mode}]`);
+  await page.waitForFunction((m) => window.__pdfe.S.mode === m, mode);
+  await sleep(150);
+}
+// press a button of a mode's panel (on the phone it may sit below the sheet's peek)
+async function panelBtn(page, mode, sel) {
+  await inMode(page, mode);
+  await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: "nearest" }), sel);
+  await page.click(sel);
+}
+// an item of 완료 (the titlebar button), by its words key
+async function doneItem(page, key) {
+  const label = await page.evaluate((k) => window.__pdfe.t(k), key);
+  await page.click("#btn-done");
+  await page.getByRole("menuitem", { name: label, exact: true }).click();
+}
+// open a document from the picker while one is already open: go home first
+async function homeOpen(page, android) {
+  await page.evaluate(() => window.__pdfe.showHome());
+  await sleep(250);
+  await page.click(android ? "#bb-open" : "#btn-open");
+}
+
 /* ---------- fixtures ---------- */
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -182,13 +210,9 @@ async function openDoc(page, mode, name, pages) {
   // the editor shown (openPdfBytes ends with showEditor, which closes any menu opened before it)
   await page.waitForFunction(([n, k]) => window.__pdfe.S.doc?.name === n && window.__pdfe.S.pages.length === k && window.__pdfe.S.rec && window.__pdfe.S.view === "editor", [name, pages], { timeout: 20000 });
 }
-async function menuItem(page, key) {
-  const label = await page.evaluate((k) => window.__pdfe.t(k), key);
-  await page.click("#btn-more");
-  await page.getByRole("menuitem", { name: label, exact: true }).click();
-}
 async function openFindDlg(page, mode) {
-  if (mode === "android") await menuItem(page, "find.menu"); else await page.click("#btn-find");
+  await panelBtn(page, "cover", "#mp-find");
+  if (mode === "android") await page.evaluate(() => window.__pdfe.closeSheet?.(false));
   await page.waitForSelector("#dlg-find[open]");
 }
 async function runFind(page, mode) {
@@ -309,7 +333,7 @@ async function stopAndClose(page, mode) {
 async function presend(page, mode) {
   await openDoc(page, mode, "scan.pdf", 3);
   await stub(page);
-  await page.click(mode === "android" ? "#bb-save" : "#btn-export");
+  await doneItem(page, "export.btn");
   await page.waitForSelector("#dlg-save[open]");
   await page.waitForFunction(() => window.__pdfeSend.PRE.raw && window.__pdfeSend.preItems() && !document.querySelector("#save-check .pre-sum .spinner"), null, { timeout: 30000 });
   let keys = await page.evaluate(() => window.__pdfeSend.preItems().map((x) => x.key));
@@ -317,7 +341,7 @@ async function presend(page, mode) {
   await closeSave(page);
   await runFind(page, mode);
   await closeFind(page);
-  await page.click(mode === "android" ? "#bb-save" : "#btn-export");
+  await doneItem(page, "export.btn");
   await page.waitForSelector("#dlg-save[open]");
   await page.waitForFunction(() => window.__pdfeSend.PRE.raw && window.__pdfeSend.preItems() && !window.__pdfeSend.preItems().some((x) => x.key === "pending"), null, { timeout: 30000 }).catch(() => {});
   keys = await page.evaluate(() => window.__pdfeSend.preItems().map((x) => x.key));
@@ -405,7 +429,7 @@ async function followups(page, mode) {
     const P = window.__pdfe, i = P.S.overlays.findIndex((o) => o.cover && o.page === 2);
     P.act(() => { P.S.overlays.splice(i, 1); });
   });
-  await page.click(mode === "android" ? "#bb-save" : "#btn-export");
+  await doneItem(page, "export.btn");
   await page.waitForSelector("#dlg-save[open]");
   await page.waitForFunction(() => window.__pdfeSend.PRE.raw && window.__pdfeSend.preItems() && !document.querySelector("#save-check .pre-sum .spinner"), null, { timeout: 30000 });
   let keys = await page.evaluate(() => window.__pdfeSend.preItems().map((x) => x.key));

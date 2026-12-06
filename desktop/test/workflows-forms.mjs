@@ -48,6 +48,34 @@ const check = (name, ok, detail = "") => {
   return !!ok;
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// the editor's four modes (서명·도장 / 가리기 / 쪽 / 점검): the switch is #mode-switch on a wide window, #mode-bar on a phone.
+// On the phone a mode tap opens the bottom sheet, and a tap on the mode that is already open closes it.
+async function inMode(page, mode) {
+  const bar = await page.evaluate(() => (getComputedStyle(document.getElementById("mode-bar")).display !== "none" ? "#mode-bar" : "#mode-switch"));
+  const keep = await page.evaluate((m) => window.__pdfe.S.mode === m && !!window.__pdfe.SHEET?.side, mode);
+  if (!keep) await page.click(`${bar} [data-mode-btn=${mode}]`);
+  await page.waitForFunction((m) => window.__pdfe.S.mode === m, mode);
+  await sleep(150);
+}
+// press a button of a mode's panel (on the phone it may sit below the sheet's peek)
+async function panelBtn(page, mode, sel) {
+  await inMode(page, mode);
+  await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: "nearest" }), sel);
+  await page.click(sel);
+}
+// an item of 완료 (the titlebar button), by its words key
+async function doneItem(page, key) {
+  const label = await page.evaluate((k) => window.__pdfe.t(k), key);
+  await page.click("#btn-done");
+  await page.getByRole("menuitem", { name: label, exact: true }).click();
+}
+// open a document from the picker while one is already open: go home first
+async function homeOpen(page, android) {
+  await page.evaluate(() => window.__pdfe.showHome());
+  await sleep(250);
+  await page.click(android ? "#bb-open" : "#btn-open");
+}
 const b64 = (u8) => Buffer.from(u8).toString("base64");
 const sha256 = (u8) => crypto.createHash("sha256").update(u8).digest("hex");
 
@@ -170,7 +198,7 @@ async function runMode(browser, mode) {
 
     // ---- the text stamp dialog: page numbers ----
     const openTextDlg = async () => {
-      if (android) { await page.click("#bb-lib"); await sleep(350); await page.locator('#ed-side [data-add="text"]').click(); }
+      if (android) { await panelBtn(page, "sign", '#ed-side [data-add="text"]'); await page.evaluate(() => window.__pdfe.closeSheet?.(false)); }
       else await page.locator('#ed-side [data-add="text"]').click();
       await page.waitForSelector("#dlg-text[open]");
     };
@@ -217,7 +245,7 @@ async function runMode(browser, mode) {
     if (android) await page.evaluate(() => window.__pdfe.closeSheet());
     await page.evaluate(() => window.__pdfe.select(null));
     // save: the dialog asks for the field; an empty one is saved blank
-    await page.click(android ? "#bb-save" : "#btn-export");
+    await doneItem(page, "export.btn");
     await page.waitForSelector("#dlg-save[open]");
     check("save dialog: asks for the field, and says an empty one is saved blank", await page.locator("#save-fields").isVisible() && (await page.locator("#save-fields").innerText()).includes(await T("st.save.fields.hint")));
     check("save dialog: the No AI notice is under “More options”, the seal stays in view", await page.evaluate(() => !!document.querySelector("#save-more #save-ai") && !document.querySelector("#save-more #save-seal")) && (await page.locator("#save-seal").isVisible()) && !(await page.locator("#save-ai").isVisible()));
@@ -229,7 +257,7 @@ async function runMode(browser, mode) {
     d = await drawn(page);
     const blank = d.find((x) => x.text.startsWith(`${F.name}:`));
     check("file: an unfilled field is left blank, never braces", blank?.text === `${F.name}: , ${ymd}` && noBraces(d.map((x) => x.text)), JSON.stringify(blank));
-    await page.click(android ? "#bb-save" : "#btn-export");
+    await doneItem(page, "export.btn");
     await page.waitForSelector("#dlg-save[open]");
     await page.fill("#save-fld-0", lang === "ko" ? "김하늘" : "Jordan Lee");
     await page.fill("#save-name", "certificate_named");
@@ -307,8 +335,7 @@ async function runMode(browser, mode) {
     check("원본대조필: in the file with the date and the name", cert?.text === certWant, JSON.stringify(cert));
 
     // ---- forms: save as form, the list, matching, applying ----
-    if (android) { await page.click("#btn-more"); await page.getByRole("menuitem", { name: await T("form.saveAs") }).click(); }
-    else { await page.click("#btn-forms"); await page.getByRole("menuitem", { name: await T("form.saveAs") }).click(); }
+    await doneItem(page, "form.saveAs");
     await page.waitForSelector("#dlg-form[open]");
     await page.fill("#form-name", lang === "ko" ? "수료증" : "Certificate");
     await shot(page, `${mode}-save-as-form`);
@@ -324,8 +351,7 @@ async function runMode(browser, mode) {
     fs.writeFileSync(path.join(docs, "certificate-2.pdf"), await makePdf({ producer: "another export" }));
     await clearToasts(page);
     await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/certificate-2.pdf"]; });
-    if (android) { await page.click("#btn-more"); await page.getByRole("menuitem", { name: await T("open.new") }).click(); }
-    else await page.click("#btn-open");
+    await homeOpen(page, android); // opening another file starts from the Library now: the editor has no open button
     await page.waitForFunction(() => window.__pdfe.S.doc?.name === "certificate-2.pdf");
     const offer = await T("form.match", { name: f0.name });
     await page.waitForFunction((s) => [...document.querySelectorAll(".toast span")].some((x) => x.textContent === s), offer, { timeout: 15000 }).catch(() => {});
@@ -512,8 +538,7 @@ async function runMode(browser, mode) {
       check("pattern on a turned page: covers the page as shown, real text, no hidden text", box.every(Boolean) && tt[0].includes("CONFIDENTIAL") && !th.findings.length, JSON.stringify({ box, f: th.findings.slice(0, 1) }));
       await clearToasts(page);
       // make many from the open document (the editor's menu), two rows
-      if (android) { await page.click("#btn-more"); await page.getByRole("menuitem", { name: await T("form.many") }).click(); }
-      else { await page.click("#btn-forms"); await page.getByRole("menuitem", { name: await T("form.many") }).click(); }
+      await doneItem(page, "form.many");
       await page.waitForSelector("#dlg-many[open]");
       await page.fill('#many-body .many-cell[data-r="0"][data-c="0"]', "A");
       await page.fill('#many-body .many-cell[data-r="1"][data-c="0"]', "B");
@@ -535,7 +560,7 @@ async function runMode(browser, mode) {
     }
 
     // accessible names on the new controls
-    const unnamed = await page.evaluate(() => [...document.querySelectorAll("#btn-forms, #forms-side button, #forms-side input, #txt-look button, #txt-vars button, #txt-wm-presets button, #save-fields input, #dlg-many button, #dlg-many input, #dlg-form input, #dlg-form button")]
+    const unnamed = await page.evaluate(() => [...document.querySelectorAll("#btn-done, #mp-forms button, #forms-side button, #forms-side input, #txt-look button, #txt-vars button, #txt-wm-presets button, #save-fields input, #dlg-many button, #dlg-many input, #dlg-form input, #dlg-form button")]
       .filter((b) => !(b.getAttribute("aria-label") || b.textContent.trim() || b.labels?.[0]?.textContent.trim() || b.closest("label")?.textContent.trim())).length);
     check("accessible names on the new controls", unnamed === 0, `${unnamed} without a name`);
     check("no page errors", !errors.length, errors.slice(0, 3).join(" | "));

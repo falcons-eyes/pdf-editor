@@ -56,6 +56,34 @@ const check = (name, ok, detail = "") => {
   return !!ok;
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// the editor's four modes (서명·도장 / 가리기 / 쪽 / 점검): the switch is #mode-switch on a wide window, #mode-bar on a phone.
+// On the phone a mode tap opens the bottom sheet, and a tap on the mode that is already open closes it.
+async function inMode(page, mode) {
+  const bar = await page.evaluate(() => (getComputedStyle(document.getElementById("mode-bar")).display !== "none" ? "#mode-bar" : "#mode-switch"));
+  const keep = await page.evaluate((m) => window.__pdfe.S.mode === m && !!window.__pdfe.SHEET?.side, mode);
+  if (!keep) await page.click(`${bar} [data-mode-btn=${mode}]`);
+  await page.waitForFunction((m) => window.__pdfe.S.mode === m, mode);
+  await sleep(150);
+}
+// press a button of a mode's panel (on the phone it may sit below the sheet's peek)
+async function panelBtn(page, mode, sel) {
+  await inMode(page, mode);
+  await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: "nearest" }), sel);
+  await page.click(sel);
+}
+// an item of 완료 (the titlebar button), by its words key
+async function doneItem(page, key) {
+  const label = await page.evaluate((k) => window.__pdfe.t(k), key);
+  await page.click("#btn-done");
+  await page.getByRole("menuitem", { name: label, exact: true }).click();
+}
+// open a document from the picker while one is already open: go home first
+async function homeOpen(page, android) {
+  await page.evaluate(() => window.__pdfe.showHome());
+  await sleep(250);
+  await page.click(android ? "#bb-open" : "#btn-open");
+}
 const b64 = (u8) => Buffer.from(u8).toString("base64");
 
 /* ---------- fixtures: made-up people and numbers ---------- */
@@ -199,23 +227,19 @@ async function shot(page, name) {
 const shots = [];
 const clearToasts = (page) => page.evaluate(() => { for (const t of document.querySelectorAll(".toast")) t.remove(); });
 const toastText = (page) => page.evaluate(() => [...document.querySelectorAll(".toast span")].map((s) => s.textContent).join(" | "));
-async function menuItem(page, key, p) {
-  const label = await page.evaluate(([k, p]) => window.__pdfe.t(k, p || {}), [key, p]);
-  await page.click("#btn-more");
-  await page.getByRole("menuitem", { name: label, exact: true }).click();
-}
 const findState = (page) => page.evaluate(() => {
   const F = window.__pdfeSend.FIND;
   return { step: F.step, kinds: F.res?.matches.map((m) => m.kind) || [], masks: F.res?.matches.map((m) => m.mask) || [], noText: F.res?.noText || [], sel: F.sel.size, marks: document.querySelectorAll(".find-mark").length };
 });
 const covers = (page) => page.evaluate(() => window.__pdfe.S.overlays.filter((o) => o.cover).map((o) => ({ page: o.page, found: o.found || null, x: o.x, y: o.y, w: o.w, h: o.h, id: o.id })));
 async function openFindDlg(page, android) {
-  if (android) await menuItem(page, "find.menu"); else await page.click("#btn-find");
+  await panelBtn(page, "cover", "#mp-find");
+  if (android) await page.evaluate(() => window.__pdfe.closeSheet?.(false));
   await page.waitForSelector("#dlg-find[open]");
 }
 async function openSave(page, android) {
   await clearToasts(page);
-  await page.click(android ? "#bb-save" : "#btn-export");
+  await doneItem(page, "export.btn");
   await page.waitForSelector("#dlg-save[open]");
 }
 async function closeDlg(page, id) {
@@ -228,7 +252,7 @@ async function submitSave(page, name) {
   if (name != null) await page.fill("#save-name", name);
   await page.evaluate(() => { window.__pdfeLastExport = null; window.__pdfeSend.AFTER.last = null; });
   await page.click("#save-ok");
-  await page.waitForFunction(() => window.__pdfeLastExport && !document.querySelector("#btn-export .spinner") && !document.querySelector("#bb-save .spinner"), null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__pdfeLastExport && !document.querySelector("#btn-done .spinner"), null, { timeout: 60000 });
 }
 const waitAfter = (page) => page.waitForFunction(() => window.__pdfeSend.AFTER.last, null, { timeout: 30000 }).then(() => page.evaluate(() => window.__pdfeSend.AFTER.last));
 const findFile = (dir, re) => { const hit = []; const walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (f.name !== "Library") walk(p); } else if (re.test(f.name)) hit.push(p); } }; walk(dir); return hit; };
@@ -332,7 +356,7 @@ async function splitNumbers(page) {
 async function findAndCover(page, mode, home) {
   const android = mode === "android";
   await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/personal.pdf"]; });
-  await page.click(android ? "#bb-open" : "#btn-open");
+  await homeOpen(page, android);
   await page.waitForFunction(() => window.__pdfe.S.pages.length === 3 && window.__pdfe.S.rec);
   await page.evaluate((z) => window.__pdfe.setZoom(z), android ? 0.6 : 1);
   await openFindDlg(page, android);
@@ -456,7 +480,8 @@ async function checks(page, mode, home) {
   await closeDlg(page, "dlg-save");
   // the menu opens the save dialog on the check, even with nothing placed
   await page.evaluate(() => window.__pdfe.undo());
-  if (android) await menuItem(page, "pre.menu"); else await page.evaluate(() => window.__pdfe.S.desktop.Menu && window.__shimMenu[0].submenu.find((x) => x.label === window.__pdfe.t("pre.menu")).click());
+  await panelBtn(page, "check", "#mp-presend");
+  if (android) await page.evaluate(() => window.__pdfe.closeSheet?.(false));
   await page.waitForSelector("#dlg-save[open]");
   check("check: Before you send… opens the save window with the list open", await page.evaluate(() => document.getElementById("save-check").open));
   await closeDlg(page, "dlg-save");
@@ -685,7 +710,7 @@ async function runMode(browser, mode) {
         await page.evaluate(() => window.__pdfe.setLang("en")).catch(() => {}); await page.keyboard.press("Escape").catch(() => {}); await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); }).catch(() => {}); }
     }
     // accessible names on the new controls
-    const unnamed = await page.evaluate(() => [...document.querySelectorAll("#btn-find, #kit-entry-btn, #kit-bar button")].filter((b) => !(b.getAttribute("aria-label") || b.textContent.trim())).map((b) => b.id || b.className));
+    const unnamed = await page.evaluate(() => [...document.querySelectorAll("#mp-find, #mp-presend, #kit-entry-btn, #kit-bar button")].filter((b) => !(b.getAttribute("aria-label") || b.textContent.trim())).map((b) => b.id || b.className));
     check("new buttons have names", !unnamed.length, unnamed);
     check("no page errors", !errors.length, errors.slice(0, 3).join(" | "));
   } finally {

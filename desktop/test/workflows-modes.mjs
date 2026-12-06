@@ -397,6 +397,12 @@ async function run(mode, browser) {
     await page.screenshot({ path: path.join(SHOTS, `${mode}-${m}.png`) });
     if (android) { await page.evaluate(() => window.__pdfe.closeSheet(false)); await sleep(450); await page.screenshot({ path: path.join(SHOTS, `${mode}-${m}-closed.png`) }); }
   }
+  if (android) { // the narrowest phone, in English (the longest labels): one shot with the sheet at its peek
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.evaluate(() => { window.__pdfe.closeSheet(false); window.__pdfe.setLang("en"); }); await sleep(300);
+    await goMode("cover"); await sleep(450);
+    await page.screenshot({ path: path.join(SHOTS, "android-360x780-en.png") });
+  }
   check(tag("no page errors"), errors.length === 0, errors);
 }
 

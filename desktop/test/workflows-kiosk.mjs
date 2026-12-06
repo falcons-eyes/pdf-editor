@@ -48,6 +48,34 @@ const check = (name, ok, detail = "") => {
   return !!ok;
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// the editor's four modes (서명·도장 / 가리기 / 쪽 / 점검): the switch is #mode-switch on a wide window, #mode-bar on a phone.
+// On the phone a mode tap opens the bottom sheet, and a tap on the mode that is already open closes it.
+async function inMode(page, mode) {
+  const bar = await page.evaluate(() => (getComputedStyle(document.getElementById("mode-bar")).display !== "none" ? "#mode-bar" : "#mode-switch"));
+  const keep = await page.evaluate((m) => window.__pdfe.S.mode === m && !!window.__pdfe.SHEET?.side, mode);
+  if (!keep) await page.click(`${bar} [data-mode-btn=${mode}]`);
+  await page.waitForFunction((m) => window.__pdfe.S.mode === m, mode);
+  await sleep(150);
+}
+// press a button of a mode's panel (on the phone it may sit below the sheet's peek)
+async function panelBtn(page, mode, sel) {
+  await inMode(page, mode);
+  await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: "nearest" }), sel);
+  await page.click(sel);
+}
+// an item of 완료 (the titlebar button), by its words key
+async function doneItem(page, key) {
+  const label = await page.evaluate((k) => window.__pdfe.t(k), key);
+  await page.click("#btn-done");
+  await page.getByRole("menuitem", { name: label, exact: true }).click();
+}
+// open a document from the picker while one is already open: go home first
+async function homeOpen(page, android) {
+  await page.evaluate(() => window.__pdfe.showHome());
+  await sleep(250);
+  await page.click(android ? "#bb-open" : "#btn-open");
+}
 const b64 = (u8) => Buffer.from(u8).toString("base64");
 const sha256 = (u8) => crypto.createHash("sha256").update(u8).digest("hex");
 
@@ -218,20 +246,22 @@ async function runMode(browser, mode) {
     await clearToasts(page);
 
     // ---- slots from the menu ----
-    const menu = async (label) => {
-      if (android) await page.click("#btn-more"); else await page.click("#btn-forms");
-      await page.getByRole("menuitem", { name: label }).click();
+    // (the ⋮ / 서식 menu is gone: the slots and the start button are in 서명·도장, save-as-form is in 완료)
+    const MP = { "ks.add.sign": "#mp-slot-sign", "ks.add.check": "#mp-slot-check", "ks.add.photo": "#mp-slot-photo", "ks.start": "#mp-kiosk" };
+    const menu = async (key) => {
+      if (MP[key]) { await panelBtn(page, "sign", MP[key]); if (android && key !== "ks.start") await page.evaluate(() => window.__pdfe.closeSheet?.(false)); }
+      else await doneItem(page, key);
       await sleep(250);
     };
     check("menu: sign here mode can't start before there's a box", await (async () => {
-      if (android) await page.click("#btn-more"); else await page.click("#btn-forms");
-      const dis = await page.getByRole("menuitem", { name: await T("ks.start") }).getAttribute("aria-disabled");
-      await page.keyboard.press("Escape"); await sleep(200);
-      return dis === "true";
+      await inMode(page, "sign");
+      const dis = await page.evaluate(() => document.getElementById("mp-kiosk").disabled);
+      if (android) await page.evaluate(() => window.__pdfe.closeSheet?.(false));
+      return dis === true;
     })());
-    await menu(await T("ks.add.sign"));
-    await menu(await T("ks.add.check"));
-    await menu(await T("ks.add.photo"));
+    await menu("ks.add.sign");
+    await menu("ks.add.check");
+    await menu("ks.add.photo");
     const slots0 = await page.evaluate(() => window.__pdfe.S.overlays.filter((o) => o.slot).map((o) => ({ kind: o.slot.kind, label: o.slot.label, required: o.slot.required, asset: o.assetId ?? null })));
     check("slots: a signature, a check and a photo box, no Library item behind them", slots0.length === 3 && slots0.map((s) => s.kind).join() === "sign,check,photo" && slots0.every((s) => s.asset === null)
       && slots0[0].required && !slots0[1].required && slots0[2].required, JSON.stringify(slots0));
@@ -262,7 +292,7 @@ async function runMode(browser, mode) {
     const plain = await fromPage(page, "async () => window.__pdfe.buildPdf()");
     const imgs = await imagesPerPage(plain);
     check("normal save: no box in the file (only the stamp's picture)", imgs.join() === "1,0", imgs.join());
-    await page.click(android ? "#bb-save" : "#btn-export");
+    await doneItem(page, "export.btn");
     await page.waitForSelector("#dlg-save[open]");
     const note = await page.locator("#save-slot-note");
     check("save dialog: says the boxes aren't saved in the file", await note.isVisible() && (await note.innerText()) === (await T("ks.save.note")));
@@ -271,7 +301,7 @@ async function runMode(browser, mode) {
 
     // ---- save as form ----
     const formName = lang === "ko" ? "회원 약관" : "Membership terms";
-    await menu(await T("form.saveAs"));
+    await menu("form.saveAs");
     await page.waitForSelector("#dlg-form[open]");
     await page.fill("#form-name", formName);
     await page.click("#form-save");
@@ -287,7 +317,7 @@ async function runMode(browser, mode) {
     // ---- the start screen: from the form in the Library (desktop, phone) or from the open document (tablet) ----
     await page.evaluate(async () => { const P = window.__pdfe; P.SEAL.id = await P.S.seal.createIdentity({ name: "홍길동", org: "한빛 피트니스" }); });
     const fromDoc = mode === "tablet";
-    if (fromDoc) await menu(await T("ks.start"));
+    if (fromDoc) await menu("ks.start");
     else {
       await page.evaluate(() => window.__pdfe.showHome());
       await sleep(300);

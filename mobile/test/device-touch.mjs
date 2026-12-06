@@ -109,7 +109,7 @@ async function main() {
   let o = await ov();
   check("stamp placed on page 1", o.page === 0, o);
 
-  // what a finger has to hit: the selected item's handles and the bottom bar
+  // what a finger has to hit: the selected item's handles and the mode bar
   touch.tap(px({ x: o.cx, y: o.cy }).x, px({ x: o.cx, y: o.cy }).y); await sleep(500);
   o = await ov();
   check("a tap selects it", o.sel);
@@ -117,13 +117,13 @@ async function main() {
   const targets = await c.eval(() => {
     const hit = (e) => { const r = e.getBoundingClientRect(), b = getComputedStyle(e, "::before"); const inset = b.content !== "none" ? -parseFloat(b.left || "0") : 0; return { w: Math.round(r.width + 2 * Math.max(0, inset)), h: Math.round(r.height + 2 * Math.max(0, inset)) }; };
     const handles = [...document.querySelectorAll(".ov.sel .h")].filter((e) => e.offsetParent).map((e) => ({ k: e.dataset.h, ...hit(e) }));
-    const bar = [...document.querySelectorAll(".bottombar button, #bb-undo, #bb-redo, #bb-save, #bb-open")].filter((e) => e.offsetParent).map((e) => ({ id: e.id || e.className, w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) }));
+    const bar = [...document.querySelectorAll("#mode-bar button, #fab-undo, #fab-redo, #btn-done")].filter((e) => e.offsetParent).map((e) => ({ id: e.id || e.className, w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) }));
     return { handles, bar };
   });
   const body = await c.eval(() => { const n = document.querySelector(".ov.sel"), r = n.getBoundingClientRect(); const at = (fx) => { const e = document.elementFromPoint(r.left + r.width * fx, r.top + r.height / 2); return e?.dataset?.h || (e?.closest(".ov") ? "body" : "other"); }; return [at(0.15), at(0.5), at(0.85)]; });
   check("a small stamp is body all along its middle (handles sit past the corners)", body.every((b) => b === "body"), body);
   check("handles are at least 44 CSS px to a finger", targets.handles.length >= 4 && targets.handles.every((h) => h.w >= 44 && h.h >= 44), targets.handles);
-  check("bottom bar buttons are at least 44 CSS px tall", targets.bar.length > 0 && targets.bar.every((b) => b.h >= 44), targets.bar);
+  check("mode bar, undo/redo and 완료 buttons are at least 44 CSS px tall", targets.bar.length > 0 && targets.bar.every((b) => b.h >= 44), targets.bar);
 
   // drag into page 2 with a real finger
   const p2 = await c.eval(() => { const r = window.__pdfe.S.pages[1].el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 100 }; });

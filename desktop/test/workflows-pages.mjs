@@ -32,6 +32,34 @@ const PORT = +flag("--port", process.env.PDFE_TEST_PORT || 4502);
 const SHOTS = path.resolve(flag("--shots", path.join(DESKTOP, "test", "out", "workflows")));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// the editor's four modes (서명·도장 / 가리기 / 쪽 / 점검): the switch is #mode-switch on a wide window, #mode-bar on a phone.
+// On the phone a mode tap opens the bottom sheet, and a tap on the mode that is already open closes it.
+async function inMode(page, mode) {
+  const bar = await page.evaluate(() => (getComputedStyle(document.getElementById("mode-bar")).display !== "none" ? "#mode-bar" : "#mode-switch"));
+  const keep = await page.evaluate((m) => window.__pdfe.S.mode === m && !!window.__pdfe.SHEET?.side, mode);
+  if (!keep) await page.click(`${bar} [data-mode-btn=${mode}]`);
+  await page.waitForFunction((m) => window.__pdfe.S.mode === m, mode);
+  await sleep(150);
+}
+// press a button of a mode's panel (on the phone it may sit below the sheet's peek)
+async function panelBtn(page, mode, sel) {
+  await inMode(page, mode);
+  await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: "nearest" }), sel);
+  await page.click(sel);
+}
+// an item of 완료 (the titlebar button), by its words key
+async function doneItem(page, key) {
+  const label = await page.evaluate((k) => window.__pdfe.t(k), key);
+  await page.click("#btn-done");
+  await page.getByRole("menuitem", { name: label, exact: true }).click();
+}
+// open a document from the picker while one is already open: go home first
+async function homeOpen(page, android) {
+  await page.evaluate(() => window.__pdfe.showHome());
+  await sleep(250);
+  await page.click(android ? "#bb-open" : "#btn-open");
+}
+
 let pass = 0, fail = 0;
 const results = [];
 function check(name, ok, detail = "") {
@@ -173,25 +201,20 @@ async function shot(page, name) {
   return f;
 }
 const shots = [];
-// an item of the ⋮ menu, by its words key (whatever the language)
-async function menuItem(page, key) {
-  const label = await page.evaluate((k) => window.__pdfe.t(k), key);
-  await page.click("#btn-more");
-  await page.getByRole("menuitem", { name: label, exact: true }).click();
-}
 async function openPagesDlg(page, mode) {
-  if (mode === "android") await menuItem(page, "pages.m.open"); else await page.click("#btn-pages");
+  await panelBtn(page, "pages", "#mp-pages-open");
+  if (mode === "android") await page.evaluate(() => window.__pdfe.closeSheet?.(false));
   await page.waitForSelector("#dlg-pages[open] .pg-card");
 }
 async function closeDlg(page, id) {
   await page.click(`#${id} .dlg-head [data-close]`);
   await page.waitForFunction((id) => !document.getElementById(id).open, id);
 }
-const undoBtn = (mode) => (mode === "android" ? "#bb-undo" : "#btn-undo");
-const redoBtn = (mode) => (mode === "android" ? "#bb-redo" : "#btn-redo");
+const undoBtn = (mode) => (mode === "android" ? "#fab-undo" : "#btn-undo");
+const redoBtn = (mode) => (mode === "android" ? "#fab-redo" : "#btn-redo");
 async function saveVia(page, mode, { name, range = null, textFree = false, fromPages = false } = {}) {
   const before = await page.evaluate(() => window.__pdfeLastExport || null).then((b) => (b ? b.length : 0));
-  if (!fromPages) await page.click(mode === "android" ? "#bb-save" : "#btn-export");
+  if (!fromPages) await doneItem(page, "export.btn");
   await page.waitForSelector("#dlg-save[open]");
   if (range != null || textFree) await page.evaluate(() => { document.getElementById("save-more").open = true; });
   if (range != null) await page.fill("#save-range", range);
@@ -199,7 +222,7 @@ async function saveVia(page, mode, { name, range = null, textFree = false, fromP
   if (name) await page.fill("#save-name", name);
   await page.evaluate(() => { window.__pdfeLastExport = null; });
   await page.click("#save-ok");
-  await page.waitForFunction(() => window.__pdfeLastExport && !document.querySelector("#btn-export .spinner") && !document.querySelector("#bb-save .spinner"), null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__pdfeLastExport && !document.querySelector("#btn-done .spinner"), null, { timeout: 30000 });
   return before;
 }
 
@@ -315,8 +338,8 @@ async function run(mode, browser, home) {
     await page.click(undoBtn(mode));
     await page.waitForFunction(() => !window.__pdfe.S.history.at(-1)?.pagesState || window.__pdfe.S.future.length, null, { timeout: 10000 });
     await page.waitForFunction(() => !document.querySelector("#pg-list[aria-busy]") && window.__pdfe.S.future.length === 1);
-    await page.focus("#btn-cover");
-    await page.keyboard.press("Enter");
+    // (the keyboard route through the 가리기 button is gone: it toggles drawing now, so the box is placed through placeCover)
+    await page.evaluate(() => window.__pdfe.placeCover());
     const kc = (await st(page)).items.filter((o) => o.cover);
     check(tag("cover by keyboard: a box placed in the page in view, focused"), kc.length === 1 && await page.evaluate(() => document.activeElement?.classList.contains("cover")), kc);
     await page.click(undoBtn(mode));
@@ -375,14 +398,15 @@ async function run(mode, browser, home) {
   // the text runs top to bottom on the turned page: a box around the whole line
   const box = { x: where.x - 30, y: where.y - 20, w: 60, h: 380 };
   if (android) {
-    await menuItem(page, "cover.btn");
+    await panelBtn(page, "cover", "#mp-cover-box");
+    await page.evaluate(() => window.__pdfe.closeSheet?.(false));
     await page.waitForFunction(() => window.__pdfe.S.overlays.some((o) => o.cover));
     await page.evaluate((b) => { const { S, act, getOv } = window.__pdfe; const o = S.overlays.find((x) => x.cover); act(() => Object.assign(getOv(o.id), { page: 2, ...b })); }, box);
   } else {
     await page.evaluate(() => window.__pdfe.S.pages[2].el.scrollIntoView({ block: "start" }));
     await sleep(300);
-    await page.click("#btn-cover");
-    check(tag("cover: drawing mode is on"), await page.evaluate(() => document.getElementById("btn-cover").getAttribute("aria-pressed") === "true"));
+    await inMode(page, "cover"); // drawing is on whenever 가리기 is open with a mouse
+    check(tag("cover: drawing mode is on"), await page.evaluate(() => document.getElementById("mp-cover-box").getAttribute("aria-pressed") === "true"));
     const r = await page.evaluate((b) => { const S = window.__pdfe.S, p = S.pages[2], rr = p.el.getBoundingClientRect(); return { x0: rr.left + b.x * S.zoom, y0: rr.top + b.y * S.zoom, x1: rr.left + (b.x + b.w) * S.zoom, y1: rr.top + (b.y + b.h) * S.zoom }; }, box);
     await page.mouse.move(r.x0, r.y0); await page.mouse.down();
     await page.mouse.move((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, { steps: 4 }); await page.mouse.move(r.x1, r.y1, { steps: 4 });
@@ -394,7 +418,7 @@ async function run(mode, browser, home) {
   check(tag("cover: a black box on page 3 where it was drawn"), cv && cv.page === 2 && cv.cover === "black" && Math.abs(cv.x - box.x) < 3 && Math.abs(cv.h - box.h) < 3, cv);
   await sleep(300);
   shots.push(await shot(page, `${mode}-cover-box`));
-  await page.click(android ? "#bb-save" : "#btn-export");
+  await doneItem(page, "export.btn");
   await page.waitForSelector("#dlg-save[open]");
   const note = await page.locator("#save-img-note").textContent();
   check(tag("save dialog says which page becomes a picture and why"), await page.locator("#save-img-note").isVisible() && /Page 3 has a cover box/.test(note), note);
@@ -418,7 +442,7 @@ async function run(mode, browser, home) {
   check(tag("cover: the page is a picture of the same size, with the stamp drawn on top"), pic.n >= 2 && pic.w === 842 && pic.h === 595 && pic.rot === 0, pic);
 
   // --- the text-free copy: every page a picture, no text anywhere
-  await page.click(android ? "#bb-save" : "#btn-export");
+  await doneItem(page, "export.btn");
   await page.waitForSelector("#dlg-save[open]");
   await page.evaluate(() => { document.getElementById("save-more").open = true; });
   await page.check("#save-textfree");
@@ -444,7 +468,7 @@ async function run(mode, browser, home) {
   await openPagesDlg(page, mode);
   shots.push(await shot(page, `${mode}-pages-dialog-ko`));
   await closeDlg(page, "dlg-pages");
-  await page.click(android ? "#bb-save" : "#btn-export");
+  await doneItem(page, "export.btn");
   await page.waitForSelector("#dlg-save[open]");
   await page.evaluate(() => { document.getElementById("save-more").open = true; });
   await page.check("#save-textfree");

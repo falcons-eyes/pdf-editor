@@ -157,10 +157,10 @@ async function run(mode, browser) {
   const far = o.page;
 
   // 3. one undo puts it back where the drag started (one step for the whole drag, scrolling included)
-  await page.click(android ? "#bb-undo" : "#btn-undo"); await sleep(250);
+  await page.click(android ? "#fab-undo" : "#btn-undo"); await sleep(250);
   o = await item(page);
   check(tag("undo: the long drag is one step"), o.page === 1, o);
-  await page.click(android ? "#bb-redo" : "#btn-redo"); await sleep(250);
+  await page.click(android ? "#fab-redo" : "#btn-redo"); await sleep(250);
   o = await item(page);
   check(tag("redo: back on the far page"), o.page === far, o);
 
@@ -222,7 +222,7 @@ async function run(mode, browser) {
   check(tag("Move to page: on page 6 at the same spot"), o.page === 5 && Math.abs(o.x - rel.x) < 0.5 && Math.abs(o.y - rel.y) < 0.5, o);
   const visible = await page.evaluate((id) => { const r = document.querySelector(`.ov[data-id="${id}"]`).getBoundingClientRect(), s = document.getElementById("stage").getBoundingClientRect(); return r.bottom > s.top && r.top < s.bottom; }, o.id);
   check(tag("Move to page: the view follows the item"), visible);
-  await page.click(android ? "#bb-undo" : "#btn-undo"); await sleep(250);
+  await page.click(android ? "#fab-undo" : "#btn-undo"); await sleep(250);
   check(tag("Move to page: one undo step"), (await item(page)).page === 0);
   // a page number out of range keeps the dialog open and says why
   await page.evaluate(() => window.__pdfe.openItemMenu(window.__pdfe.S.overlays[0], { x: 200, y: 300 }));
