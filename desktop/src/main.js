@@ -751,7 +751,9 @@ const defaultApp = createDefaultApp({
     pdfHandler: () => nativeAddon().pdfHandler(),
     setPdfHandler: async (appPath) => {
       if (HOME_OVERRIDE) { console.log(`[default-app] test home: not setting the default PDF app (${appPath})`); return; }
-      await nativeAddon().setPdfHandler(appPath);
+      const addon = nativeAddon();
+      if (typeof addon.setPdfHandler !== "function") throw Object.assign(new Error("EUNAVAILABLE: the native addon has no setPdfHandler"), { code: "EUNAVAILABLE" });
+      await addon.setPdfHandler(appPath);
     },
   },
   regQuery,
