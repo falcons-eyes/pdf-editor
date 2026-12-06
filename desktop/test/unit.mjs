@@ -283,6 +283,24 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check("defaultapp: other platforms -> null", createDefaultApp({ platform: "linux", isPackaged: true, execPath: "/x", home: "/h" }).kind === null);
 }
 
+// ---- installer (build/installer.nsh): Default apps registration, text checks only ----
+{
+  const nsh = fs.readFileSync(path.join(DESKTOP, "build", "installer.nsh"), "utf8");
+  const block = (name) => { const m = nsh.match(new RegExp(`!macro ${name}\\b([\\s\\S]*?)!macroend`)); return m ? m[1] : ""; };
+  const inst = block("customInstall"), uninst = block("customUnInstall");
+  const CAP = "Software\\Sealworks\\Capabilities";
+  check("installer: customInstall writes Capabilities ApplicationName + ApplicationDescription",
+    inst.includes(`WriteRegStr SHCTX "${CAP}" "ApplicationName" "Sealworks"`) && inst.includes(`WriteRegStr SHCTX "${CAP}" "ApplicationDescription" "`));
+  check("installer: customInstall maps .pdf -> PDFEditor.pdf under Capabilities\\FileAssociations",
+    inst.includes(`WriteRegStr SHCTX "${CAP}\\FileAssociations" ".pdf" "PDFEditor.pdf"`));
+  check("installer: customInstall adds RegisteredApplications Sealworks = Software\\Sealworks\\Capabilities",
+    inst.includes(`WriteRegStr SHCTX "Software\\RegisteredApplications" "Sealworks" "${CAP}"`));
+  check("installer: customUnInstall deletes the RegisteredApplications value and the Capabilities key",
+    uninst.includes(`DeleteRegValue SHCTX "Software\\RegisteredApplications" "Sealworks"`) && uninst.includes(`DeleteRegKey SHCTX "${CAP}"`));
+  check("installer: .pdf's default value is never written", !/Software\\Classes\\\.pdf"\s+""/.test(nsh));
+  check("installer: still registers PDFEditor.pdf under .pdf OpenWithProgids", inst.includes(`"Software\\Classes\\.pdf\\OpenWithProgids" "PDFEditor.pdf"`));
+}
+
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} unit checks passed`);
 process.exit(failed.length ? 1 : 0);
