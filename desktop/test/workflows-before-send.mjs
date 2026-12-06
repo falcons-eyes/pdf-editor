@@ -278,6 +278,12 @@ async function splitPdf() {
   at("Total 2026.", 60, 500); at("1234567", 60, 484);              // a date over a number: nothing
   return doc.save();
 }
+// a mobile number wrapped into a cell whose next line is itself a longer number: "010-1234-" over "5678-1234-99999"
+async function overlapPdf() {
+  const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica), p = doc.addPage([595.28, 841.89]);
+  p.drawText("Mobile 010-1234-", { x: 60, y: 700, size: 12, font }); p.drawText("5678-1234-99999", { x: 60, y: 684, size: 12, font });
+  return doc.save();
+}
 // an OCR page's text and char quads from rows of cells: every char 8 by 14, cells joined by tabs; turn: 90° clockwise
 function ocrPage(rows, turn) {
   let text = ""; const quads = [];
@@ -294,16 +300,19 @@ function ocrPage(rows, turn) {
 async function splitNumbers(page) {
   const all = ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno"];
   const b64 = Buffer.from(await splitPdf()).toString("base64");
-  const inBytes = (opts) => page.evaluate(async ([b, o]) => {
+  const inBytes = (opts, b64In = b64) => page.evaluate(async ([b, o]) => {
     const bin = atob(b), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return (await window.__pdfeSend.findInBytes(bytes, o)).matches.map((m) => ({ kind: m.kind, norm: m.norm, boxes: m.boxes.length }));
-  }, [b64, opts]);
+  }, [b64In, opts]);
   let got = await inBytes({ kinds: all });
   const has = (k, n, boxes) => got.some((m) => m.kind === k && m.norm === n && m.boxes === boxes);
   check("split: a text page's number wrapped in its cell is found, a box on each line", has("rrn", "9001011234567", 2) && has("phone", "021234567", 2), got);
   check("split: no join to a number right of the head, none to a date above a number", got.length === 2, got);
   got = await inBytes({ kinds: ["rrn"], back: true });
   check("split: back half only covers the wrapped part", got.length === 1 && got[0].norm === "1234567" && got[0].boxes === 1, got);
+  // a number found the usual way that runs past a joined number's piece stays: the cover never shrinks
+  got = await inBytes({ kinds: all }, Buffer.from(await overlapPdf()).toString("base64"));
+  check("split: a longer number that only starts in a wrapped piece is still covered", has("mobile", "01012345678", 2) && has("account", "5678123499999", 1), got);
   const lease = [[100, [[60, "주민등록번호 600507- 전화 010-"], [400, "성명 조주원"]]], [120, [[60, "2849266"], [180, "4923-6993"], [400, "(인)"]]],
     [200, [[60, "합계 2026."]]], [220, [[60, "1234567"]]], [300, [[60, "휴대폰 010-"]]], [320, [[300, "1234-5678"]]]];
   for (const turn of [false, true]) {

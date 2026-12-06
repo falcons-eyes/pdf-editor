@@ -10974,9 +10974,10 @@ async function findInPages(pages, opts) {
   const take = (F, p, ocr) => {
     const boxesOf = (a, b) => (ocr ? ocrBoxes(F, a, b, p.w, p.h) : textBoxes(F, a, b, p.w, p.h));
     let found = findInText(F.text, opts).map((f) => ({ kind: f.kind, text: F.text.slice(f.s, f.e), part: F.text.slice(f.cs, f.ce), pieces: [[f.cs, f.ce]] }));
-    // numbers a table cell wrapped: a number found inside one of their pieces alone gives way
+    // numbers a table cell wrapped: a number found wholly inside one of their pieces gives way; one that runs past
+    // a piece stays, so nothing covered before is left uncovered
     const split = findSplit(F, ocr, opts);
-    const inside = (f) => NUMERIC.has(f.kind) && split.some((x) => x.pieces.some(([a, b]) => f.pieces[0][0] < b && a < f.pieces[0][1]));
+    const inside = (f) => NUMERIC.has(f.kind) && split.some((x) => x.pieces.some(([a, b]) => a <= f.pieces[0][0] && f.pieces[0][1] <= b));
     if (split.length) found = [...found.filter((f) => !inside(f)), ...split];
     for (const f of found) {
       const boxes = f.pieces.flatMap(([a, b]) => boxesOf(a, b)); if (!boxes.length) continue;
