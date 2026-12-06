@@ -12,6 +12,16 @@ struct MenuMirror: Codable {
     var x: Double, y: Double
 }
 
+/// A page toast (`toast()`), drawn as a native glass banner. The page still owns it: its timer closes it, its
+/// buttons run its actions, so the mirror only follows the hidden `#toasts` box.
+struct ToastMirror: Codable, Identifiable, Equatable {
+    struct Action: Codable, Equatable { var ref: String; var label: String }
+    var id: String
+    var text: String
+    var err: Bool
+    var actions: [Action]
+}
+
 /// A page dialog drawn as a native sheet (only the ones in `Shell.mirroredDialogs`). Same idea as the inspector.
 /// Not Equatable on purpose: @Observable skips change notifications for values that compare equal.
 struct DialogMirror: Codable, Identifiable {
@@ -28,7 +38,7 @@ extension Shell {
 
     static var overlayCSS: String {
         """
-        html.native-shell .menu, html.native-shell .menu-veil { visibility: hidden !important; }
+        html.native-shell .menu, html.native-shell .menu-veil, html.native-shell .toasts { visibility: hidden !important; }
         \(mirroredDialogs.map { "html.native-shell #\($0)" }.joined(separator: ", ")) { opacity: 0 !important; pointer-events: none !important; }
         \(mirroredDialogs.map { "html.native-shell #\($0)::backdrop" }.joined(separator: ", ")) { background: transparent !important; backdrop-filter: none !important; }
         """
@@ -68,6 +78,22 @@ extension Shell {
             if (it) it.dispatchEvent(new MouseEvent("click", { bubbles: true }));
             else box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
           };
+          // toasts: the box moves into the top-most open dialog and back, so watch the box itself
+          const box = document.getElementById("toasts");
+          let lastT = "";
+          function readToasts() {
+            const j = JSON.stringify([...box.querySelectorAll(".toast")].map((t) => ({ id: kit().R(t),
+              text: kit().T(t.querySelector("span")), err: t.classList.contains("err"),
+              actions: [...t.querySelectorAll("button")].map((b) => ({ ref: kit().R(b), label: kit().T(b) })) })));
+            if (j !== lastT) { lastT = j; post("toast", j); }
+          }
+          if (box) new MutationObserver(() => kit() && readToasts()).observe(box, { childList: true, subtree: true, characterData: true });
+          // the native banner is hovered: hold the page's timer, as its own toast does under the pointer
+          window.__shellToast = (ref, hold) => document.querySelector(`[data-nref="${ref}"]`)
+            ?.dispatchEvent(new PointerEvent(hold ? "pointerenter" : "pointerleave"));
+          // spike log: what the dev shim's desktop/shell stand-ins were asked to do (openPath, showItemInFolder, …)
+          const shimLog = (window.__shimLog ||= []);
+          shimLog.push = (...a) => { for (const x of a) post("log", "shim: " + JSON.stringify(x)); return Array.prototype.push.apply(shimLog, a); };
           // dialogs
           let last = "", timer = 0;
           function snap() {
@@ -161,6 +187,22 @@ extension Shell {
             ("Finder", "folder"), ("정보", "info.circle"), ("About", "info.circle"), ("봉인 확인", "checkmark.seal"), ("봉인", "seal"),
         ]
         return map.first(where: { label.contains($0.0) })?.1
+    }
+
+    // MARK: toasts
+
+    func receiveToasts(_ json: String) {
+        guard let list = try? JSONDecoder().decode([ToastMirror].self, from: Data(json.utf8)) else { return }
+        // VoiceOver reads a new banner, as it read the page's aria-live box
+        for t in list where !toasts.contains(where: { $0.id == t.id }) {
+            print("toast: \(t.text) \(t.actions.map(\.label))"); fflush(stdout) // spike log
+            AccessibilityNotification.Announcement(t.text).post()
+        }
+        toasts = list
+    }
+
+    func holdToast(_ id: String, _ hold: Bool) {
+        webView?.callAsyncJavaScript("window.__shellToast?.(r, h)", arguments: ["r": id, "h": hold], in: nil, in: .page) { _ in }
     }
 
     // MARK: dialogs
@@ -277,5 +319,78 @@ struct DialogSheet: View {
 
     private var submit: () -> Void {
         { if let b = d.foot.first(where: { $0.primary == true }), b.disabled != true { shell.act(b.ref, "click") } }
+    }
+}
+
+// MARK: - Toasts
+
+/// The page's toasts as Liquid Glass banners, stacked over the document's bottom edge.
+struct ToastStack: View {
+    let shell: Shell
+    @Namespace private var ns
+
+    var body: some View {
+        GlassEffectContainer(spacing: 8) {
+            VStack(spacing: 8) {
+                ForEach(shell.toasts) { t in
+                    ToastBanner(shell: shell, toast: t)
+                        .glassEffectID(t.id, in: ns)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            // each banner hugs its text; a long one wraps at this width
+            .frame(maxWidth: 600)
+        }
+        .animation(.smooth(duration: 0.25), value: shell.toasts)
+    }
+}
+
+private struct ToastBanner: View {
+    let shell: Shell
+    let toast: ToastMirror
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(toast.err ? AnyShapeStyle(.white) : AnyShapeStyle(tint))
+                .symbolRenderingMode(.hierarchical)
+            Text(toast.text)
+                .font(.callout)
+                .foregroundStyle(toast.err ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+            if !toast.actions.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(toast.actions, id: \.ref) { a in
+                        Button { shell.act(a.ref, "click") } label: {
+                            Label(a.label, systemImage: Self.actionSymbol(a.label)).labelStyle(.titleAndIcon)
+                        }
+                        .buttonStyle(.glass)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(.leading, 4)
+            }
+        }
+        .padding(.leading, 14).padding(.trailing, toast.actions.isEmpty ? 16 : 8).padding(.vertical, 8)
+        .frame(minHeight: 40)
+        .glassEffect(toast.err ? .regular.tint(.red.opacity(0.75)).interactive() : .regular.interactive(), in: .capsule)
+        .onHover { shell.holdToast(toast.id, $0) }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var symbol: String {
+        if toast.err { return "exclamationmark.triangle.fill" }
+        let done = ["저장했습니다", "Saved", "Sealed and saved", "만들었습니다", "추가했습니다", "added", "done"]
+        return done.contains(where: toast.text.localizedCaseInsensitiveContains) ? "checkmark.circle.fill" : "info.circle.fill"
+    }
+    private var tint: Color { symbol == "checkmark.circle.fill" ? .green : .accentColor }
+
+    static func actionSymbol(_ label: String) -> String {
+        if label.contains("Finder") || label.contains("Show in") { return "folder" }
+        if label == "열기" || label == "Open" { return "doc" }
+        if label.contains("되돌리기") || label == "Undo" { return "arrow.uturn.backward" }
+        return "arrow.right"
     }
 }

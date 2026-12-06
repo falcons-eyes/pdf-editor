@@ -27,6 +27,12 @@ struct ContentView: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
+                // the page's toasts, natively: above the floating controls in the editor, never on top of them
+                .overlay(alignment: .bottom) {
+                    ToastStack(shell: shell)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, shell.inEditor ? 98 : 44)
+                }
                 .overlay {
                     if let err = shell.error {
                         Text(err).padding().glassEffect(.regular.tint(.red.opacity(0.3)), in: .rect(cornerRadius: 14)).padding()

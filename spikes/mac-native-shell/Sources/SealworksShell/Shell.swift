@@ -35,6 +35,7 @@ final class Shell {
     var panel: [PanelNode] = []
     var inspectorShown = true
     var dialog: DialogMirror?
+    var toasts: [ToastMirror] = []
     var error: String?
     @ObservationIgnored let server = DevServer()
     @ObservationIgnored weak var webView: WKWebView?
@@ -224,6 +225,7 @@ struct PageView: NSViewRepresentable {
         ucc.add(context.coordinator, name: "log")
         ucc.add(context.coordinator, name: "menu")
         ucc.add(context.coordinator, name: "dialog")
+        ucc.add(context.coordinator, name: "toast")
         ucc.addScriptMessageHandler(PickHandler(), contentWorld: .page, name: "pick")
         cfg.userContentController = ucc
         cfg.websiteDataStore = .nonPersistent() // throwaway: nothing kept between runs
@@ -261,6 +263,7 @@ struct PageView: NSViewRepresentable {
                 case "log": print(json); fflush(stdout)
                 case "menu": shell.receiveMenu(json)
                 case "dialog": shell.receiveDialog(json)
+                case "toast": shell.receiveToasts(json)
                 default: shell.receive(json)
                 }
             }
