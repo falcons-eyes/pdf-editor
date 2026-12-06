@@ -22,6 +22,7 @@
 !macro customUnInstall
   DeleteRegValue SHCTX "Software\RegisteredApplications" "Sealworks"
   DeleteRegKey SHCTX "Software\Sealworks\Capabilities"
+  DeleteRegKey /ifempty SHCTX "Software\Sealworks"
   DeleteRegValue SHCTX "Software\Classes\.pdf\OpenWithProgids" "PDFEditor.pdf"
   DeleteRegKey SHCTX "Software\Classes\PDFEditor.pdf"
   DeleteRegKey SHCTX "Software\Classes\Applications\${APP_EXECUTABLE_FILENAME}"

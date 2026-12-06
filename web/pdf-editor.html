@@ -1826,6 +1826,7 @@ const STR = {
   "dflt.and.btn": ["샘플 PDF로 지금 해보기", "Try it now with a sample PDF"],
   "dflt.and.always": ["아직 기본 앱이 아닙니다. 앱을 고르는 창에서 Sealworks를 고른 뒤 **항상**을 눌러야 합니다.", "Not the default yet. When Android asks, choose Sealworks and tap **Always**."],
   "dflt.and.fail": ["샘플을 열지 못했습니다.", "Couldn't open the sample."],
+  "dflt.openFail": ["설정을 열지 못했습니다", "Couldn't open Settings"],
   "dflt.later": ["나중에", "Later"], "dflt.never": ["다시 묻지 않기", "Don't ask again"], "dflt.show": ["알려주세요 →", "Show me how →"],
   "save.busy": ["저장 창이 이미 열려 있습니다. 잠시 뒤 다시 시도해 주세요.", "A save window is already open. Try again in a moment."],
   "save.noPerm": ["이 폴더에는 저장할 수 없습니다. 다른 폴더를 골라 주세요.", "Can't save in this folder. Please choose another."],
@@ -5165,17 +5166,17 @@ const DFLT = { state: null, other: null, macFailed: false, proofNo: false, busy:
 const richNodes = (str) => String(str).split("**").map((x, i) => (i % 2 ? el("b", { text: x }) : x));
 function guideSteps() {
   const da = S.desktop?.defaultApp, kind = da?.kind;
-  const stepBtn = (label, fn, primary = true) => el("button", { class: "btn" + (primary ? " primary" : " outline"), type: "button", onclick: fn }, label);
+  const stepBtn = (label, fn, primary = true) => el("button", { class: "btn" + (primary ? " primary" : " outline"), type: "button", disabled: DFLT.busy, onclick: fn }, label);
   const li = (...kids) => el("li", {}, ...kids);
   if (kind === "mac") {
     if (!DFLT.macFailed) return [li(stepBtn(t("dflt.mac.btn"), guideMacSet))];
     return [li(...richNodes(t("dflt.mac.s1"))), li(...richNodes(t("dflt.mac.s2"))), li(...richNodes(t("dflt.mac.s3"))), li(...richNodes(t("dflt.mac.s4")))];
   }
   if (kind === "win" || kind === "win-store")
-    return [li(t("dflt.win.s1"), el("br"), stepBtn(t("dflt.win.btn"), () => da.openSettings().catch(() => toast(t("dflt.and.fail"), true)))), li(...richNodes(t("dflt.win.s11"))), li(...richNodes(t("dflt.win.s10")))];
+    return [li(t("dflt.win.s1"), el("br"), stepBtn(t("dflt.win.btn"), () => da.openSettings().catch(() => toast(t("dflt.openFail"), true)))), li(...richNodes(t("dflt.win.s11"))), li(...richNodes(t("dflt.win.s10")))];
   if (kind === "android") {
     const steps = [], o = DFLT.other;
-    if (o?.pkg) steps.push(li(...richNodes(t("dflt.and.other", { name: o.name || o.pkg })), el("br"), stepBtn(t("dflt.and.otherBtn", { name: o.name || o.pkg }), () => da.openSettings(o.pkg).catch(() => toast(t("dflt.and.fail"), true)), false)));
+    if (o?.pkg) steps.push(li(...richNodes(t("dflt.and.other", { name: o.name || o.pkg })), el("br"), stepBtn(t("dflt.and.otherBtn", { name: o.name || o.pkg }), () => da.openSettings(o.pkg).catch(() => toast(t("dflt.openFail"), true)), false)));
     steps.push(li(...richNodes(t("dflt.and.try")), el("br"), stepBtn(t("dflt.and.btn"), guideTrySample)));
     return steps;
   }
@@ -5189,24 +5190,36 @@ function renderDefaultApp() {
   box.append(el("ol", { class: "dflt-steps" }, ...guideSteps()));
 }
 // ask again (the app regained focus, or the sample came back); the card and menu follow the answer
+let dfltSeq = 0, dfltApplied = 0; // answers can arrive out of order: one older than the newest applied is dropped
 async function refreshDefaultApp() {
   const da = S.desktop?.defaultApp; if (!da) return null;
+  const seq = ++dfltSeq;
   const r = await Promise.race([
     Promise.resolve().then(() => da.check()).then((x) => x || { state: "unknown" }, () => ({ state: "unknown" })),
     new Promise((res) => setTimeout(() => res({ state: "unknown" }), DEFAULT_APP_CHECK_MS)),
   ]);
+  if (seq < dfltApplied) return DFLT.state;
+  dfltApplied = seq;
   const changed = r.state !== DFLT.state;
   DFLT.state = r.state; DFLT.other = r.other || null;
   if ($("#dlg-default-app").open) renderDefaultApp();
   if (changed) sendMenu();
   return r.state;
 }
-async function guideMacSet() {
-  const da = S.desktop?.defaultApp;
-  try { await da.set(); } catch (e) { console.warn("default app set", e); DFLT.macFailed = true; renderDefaultApp(); return; }
-  if ((await refreshDefaultApp()) !== "yes") { DFLT.macFailed = true; renderDefaultApp(); }
+// one action at a time: a second tap while one runs does nothing (the buttons are disabled meanwhile); released when it settles or after 30 s
+async function guardedStep(fn) {
+  if (DFLT.busy) return;
+  DFLT.busy = true; if ($("#dlg-default-app").open) renderDefaultApp();
+  const timer = setTimeout(() => { DFLT.busy = false; if ($("#dlg-default-app").open) renderDefaultApp(); }, 30000);
+  try { await fn(); }
+  finally { clearTimeout(timer); DFLT.busy = false; if ($("#dlg-default-app").open) renderDefaultApp(); }
 }
-async function guideTrySample() {
+const guideMacSet = () => guardedStep(async () => {
+  const da = S.desktop?.defaultApp;
+  try { await da.set(); } catch (e) { console.warn("default app set", e); DFLT.macFailed = true; return; }
+  if ((await refreshDefaultApp()) !== "yes") DFLT.macFailed = true;
+});
+const guideTrySample = () => guardedStep(async () => {
   const da = S.desktop?.defaultApp, path = `${Store.DIR}/${DEFAULT_APP_SAMPLE}`;
   try {
     const { bytes } = await makeSamplePdf(LANG);
@@ -5214,7 +5227,7 @@ async function guideTrySample() {
     await S.fs.writeFile(path, bytes);
     await da.trySample(path);
   } catch (e) { console.warn("default app sample", e); await S.fs.rm(path, { force: true }).catch(() => {}); toast(t("dflt.and.fail"), true); }
-}
+});
 // the sample came back to Sealworks (Android): drop the file, ask again, and say so only if the system now agrees
 async function onDefaultAppProof() {
   if (S.fs) await S.fs.rm(`${Store.DIR}/${DEFAULT_APP_SAMPLE}`, { force: true }).catch(() => {});
@@ -5224,6 +5237,7 @@ async function onDefaultAppProof() {
   if (!$("#dlg-default-app").open && !document.querySelector("dialog[open]")) $("#dlg-default-app").showModal();
   renderDefaultApp();
 }
+$("#dlg-default-app").addEventListener("click", () => { if (DFLT.state === "yes") $("#dlg-default-app").close(); }); // once it says done, the next tap closes it
 function openDefaultAppGuide() {
   if (!S.desktop?.defaultApp) return;
   DFLT.macFailed = false; DFLT.proofNo = false;
@@ -5234,26 +5248,40 @@ function openDefaultAppGuide() {
 const recheckDefaultApp = () => { if (S.desktop?.defaultApp && !document.hidden) refreshDefaultApp(); };
 window.addEventListener("focus", recheckDefaultApp);
 document.addEventListener("visibilitychange", recheckDefaultApp);
+// the prefs object is filled in place once and never replaced, so a handler holding it can't write to a stale copy
+function defaultAskPrefs() {
+  const cur = S.prefs.defaultAppAsk && typeof S.prefs.defaultAppAsk === "object" ? S.prefs.defaultAppAsk : (S.prefs.defaultAppAsk = {});
+  for (const [k, v] of Object.entries(DEFAULT_PREFS.defaultAppAsk)) if (!(k in cur)) cur[k] = v;
+  return cur;
+}
+// resolves true once the window is visible and focused; false if it hasn't come to the front within waitMs (default 60 s)
+async function windowInFront(waitMs = 60000) {
+  const front = () => !document.hidden && document.hasFocus();
+  for (const end = Date.now() + waitMs; !front(); await new Promise((r) => setTimeout(r, 250))) if (Date.now() >= end) return false;
+  return true;
+}
 async function maybeOfferDefaultApp(afterP = null) {
   const da = S.desktop?.defaultApp;
   if (!da || offeringDefault) return;
-  const ask = S.prefs.defaultAppAsk = { ...DEFAULT_PREFS.defaultAppAsk, ...(S.prefs.defaultAppAsk || {}) };
+  const ask = defaultAskPrefs();
   if (ask.never || ask.shown >= 2) return;
   if (ask.shown >= 1) { ask.savesSinceLater = (ask.savesSinceLater || 0) + 1; persistPrefs(); if (ask.savesSinceLater < 5) return; }
   offeringDefault = true;
   try {
     await Promise.race([Promise.resolve(afterP).catch(() => {}), new Promise((r) => setTimeout(r, 15000))]); // a save that never settles must not wedge the guard
     while (document.querySelector("dialog[open]")) await new Promise((r) => setTimeout(r, 250));
+    if (!(await windowInFront())) return; // the person is elsewhere: skip, and count nothing
     const state = await Promise.race([
       Promise.resolve().then(() => da.check()).then((r) => r?.state || "unknown", () => "unknown"),
       new Promise((r) => setTimeout(() => r("unknown"), DEFAULT_APP_CHECK_MS)),
     ]);
     DFLT.state = state; // the menu's "✓ 기본 앱"
     if (state === "yes") { sendMenu(); return; }
+    if (!(await windowInFront(0))) return; // lost the foreground during the check
     ask.shown++; ask.savesSinceLater = 0; persistPrefs();
     toast(t("dflt.ask"), { ms: 12000, actions: [
       { label: t("dflt.later"), fn: () => {} },
-      { label: t("dflt.never"), fn: () => { ask.never = true; persistPrefs(); } },
+      { label: t("dflt.never"), fn: () => { defaultAskPrefs().never = true; persistPrefs(); } },
       { label: t("dflt.show"), fn: () => openDefaultAppGuide() },
     ] });
   } catch (e) { console.warn("default app offer", e); }

@@ -195,6 +195,32 @@ async function run(mode, browser, home) {
 
   await scenario(browser, mode, home, "defaultApp=no", async (page) => {
     await save(page);
+    await cardUp(page);
+    await save(page); // another save finishes while the card is up (it re-reads the prefs)
+    await sleep(300);
+    await press(page, "Don't ask again");
+    await sleep(900); // prefs.json is written a moment later
+    const file = findFile(home, "prefs.json");
+    const onDisk = file ? JSON.parse(fs.readFileSync(file, "utf8")).defaultAppAsk : null;
+    check(tag("다시 묻지 않기 after another save → never is true in memory and in prefs.json"), (await ask(page)).never === true && onDisk?.never === true, { mem: await ask(page), onDisk });
+    let more = 0;
+    for (let k = 0; k < 6; k++) { await save(page); if (await cardUp(page, 300)) more++; }
+    check(tag("…and the card never returns"), more === 0, more);
+  });
+
+  await scenario(browser, mode, home, "defaultApp=no", async (page) => {
+    // the window is not in front (another viewer opened, or the person switched apps): no card, nothing counted
+    await page.evaluate(() => { window.__fg = false; document.hasFocus = () => window.__fg; Object.defineProperty(document, "hidden", { configurable: true, get: () => !window.__fg }); });
+    await save(page);
+    await sleep(1500);
+    check(tag("saved while the window is not in front → no card, shown stays 0"), (await card(page)).length === 0 && (await ask(page)).shown === 0 && (await saved(page)), await ask(page));
+    await page.evaluate(() => { window.__fg = true; window.dispatchEvent(new Event("focus")); });
+    const c = await cardUp(page, 2500);
+    check(tag("…back in front → the card shows and counts"), JSON.stringify(c) === JSON.stringify(BUTTONS) && (await ask(page)).shown === 1, { c, a: await ask(page) });
+  });
+
+  await scenario(browser, mode, home, "defaultApp=no", async (page) => {
+    await save(page);
     await cardUp(page); await press(page, "Show me how →");
     const opened = await page.evaluate(() => document.getElementById("dlg-default-app")?.open ? 1 : 0);
     const a = await ask(page);
@@ -309,6 +335,49 @@ async function runGuide(mode, browser, home) {
       check(tag('…proof with check "yes" → done line'), DONE.test(t2 || ""), t2);
     });
   }
+
+  await scenario(browser, mode, home, "defaultApp=no", async (page) => {
+    await gOpen(page);
+    await page.evaluate(() => { window.__shimDefaultApp = "yes"; window.dispatchEvent(new Event("focus")); });
+    await waitText(page, DONE);
+    await page.evaluate(() => document.querySelector("#dlg-default-app .dflt-done").click());
+    await sleep(100);
+    check(tag("guide: once default, the next tap in the dialog closes it"), await page.evaluate(() => !document.getElementById("dlg-default-app").open));
+  });
+  await scenario(browser, mode, home, "defaultApp=no", async (page) => {
+    await gOpen(page);
+    await sleep(300);
+    await page.evaluate(() => {
+      const da = window.__pdfe.S.desktop.defaultApp, calls = [];
+      window.__slowFirst = calls;
+      da.check = () => { const n = calls.push(1); return n === 1 ? new Promise((r) => setTimeout(() => r({ state: "no" }), 700)) : Promise.resolve({ state: "yes" }); };
+      window.dispatchEvent(new Event("focus")); window.dispatchEvent(new Event("focus")); // the first (slow, "no") answer arrives last
+    });
+    await sleep(1200);
+    check(tag("guide: an older check answer arriving late is ignored"), DONE.test((await gText(page)) || ""), await gText(page));
+  });
+  await scenario(browser, mode, home, android ? "defaultApp=no&dother=com.x:X%20Viewer" : "defaultApp=no&dkind=win", async (page) => {
+    await gOpen(page);
+    await page.evaluate(() => { window.__pdfe.S.desktop.defaultApp.openSettings = async () => { throw new Error("nope"); }; });
+    const b = await gBtns(page);
+    await gClick(page, android ? b.find((x) => x.includes("X Viewer")) : "Open Settings");
+    await sleep(300);
+    const toasts = await page.evaluate(() => [...document.querySelectorAll(".toast")].map((x) => x.textContent));
+    check(tag("guide: settings failing to open → \"Couldn't open Settings\" (not the sample message)"), toasts.some((x) => x.includes("Couldn't open Settings")) && !toasts.some((x) => x.includes("sample")), toasts);
+    check(tag("…and in Korean"), await page.evaluate(() => { window.__pdfe.setLang("ko"); return window.__pdfe.t("dflt.openFail"); }) === "설정을 열지 못했습니다");
+  });
+  if (!android) await scenario(browser, mode, home, "defaultApp=no&dkind=mac", async (page) => {
+    await gOpen(page);
+    await page.evaluate(() => { const b = document.querySelector("#dlg-default-app .dlg-body button"); b.click(); b.click(); });
+    await sleep(500);
+    check(tag("guide mac: a double tap runs set() once"), (await shimLog(page, "defaultApp.set")).length === 1, await shimLog(page, "defaultApp.set"));
+  });
+  if (android) await scenario(browser, mode, home, "defaultApp=no", async (page) => {
+    await gOpen(page);
+    await page.evaluate(() => { const b = [...document.querySelectorAll("#dlg-default-app .dlg-body button")].find((x) => /sample/i.test(x.textContent)); b.click(); b.click(); });
+    await sleep(700);
+    check(tag("guide android: a double tap runs trySample() once"), (await shimLog(page, "defaultApp.trySample")).length === 1, await shimLog(page, "defaultApp.trySample"));
+  });
 
   await scenario(browser, mode, home, "defaultApp=no", async (page) => {
     await gOpen(page);

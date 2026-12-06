@@ -266,6 +266,11 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check("defaultapp win: ProgId AcroExch.Document.DC -> no", (await win({ regQuery: reg({ [UC]: "AcroExch.Document.DC" }) }).check()).state === "no");
   check("defaultapp win: reg fails -> unknown", (await win({ regQuery: reg({ [UC]: "THROW" }) }).check()).state === "unknown");
   check("defaultapp win: no UserChoice yet -> unknown", (await win().check()).state === "unknown");
+  const UCL = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.pdf\\UserChoiceLatest|ProgId";
+  check("defaultapp win: UserChoiceLatest wins over UserChoice (newer Windows 11)", (await win({ regQuery: reg({ [UCL]: "PDFEditor.pdf", [UC]: "AcroExch.Document.DC" }) }).check()).state === "yes");
+  check("defaultapp win: UserChoiceLatest says another app, UserChoice says ours -> no", (await win({ regQuery: reg({ [UCL]: "AcroExch.Document.DC", [UC]: "PDFEditor.pdf" }) }).check()).state === "no");
+  check("defaultapp win: only UserChoiceLatest present -> read", (await win({ regQuery: reg({ [UCL]: "PDFEditor.pdf" }) }).check()).state === "yes");
+  check("defaultapp win: UserChoiceLatest throws, UserChoice present -> falls back", (await win({ regQuery: reg({ [UCL]: "THROW", [UC]: "PDFEditor.pdf" }) }).check()).state === "yes");
   const AUMID = "Falconoon.Sealworks_abc123!Sealworks";
   const store = (m) => win({ isStore: true, aumid: AUMID, regQuery: reg(m) });
   const APP = (id) => `HKCU\\Software\\Classes\\${id}\\Application|AppUserModelId`;
@@ -297,6 +302,8 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     inst.includes(`WriteRegStr SHCTX "Software\\RegisteredApplications" "Sealworks" "${CAP}"`));
   check("installer: customUnInstall deletes the RegisteredApplications value and the Capabilities key",
     uninst.includes(`DeleteRegValue SHCTX "Software\\RegisteredApplications" "Sealworks"`) && uninst.includes(`DeleteRegKey SHCTX "${CAP}"`));
+  check("installer: customUnInstall removes the empty Software\\Sealworks parent after Capabilities",
+    uninst.indexOf(`DeleteRegKey /ifempty SHCTX "Software\\Sealworks"`) > uninst.indexOf(`DeleteRegKey SHCTX "${CAP}"`) && uninst.includes(`DeleteRegKey /ifempty SHCTX "Software\\Sealworks"`));
   check("installer: .pdf's default value is never written", !/Software\\Classes\\\.pdf"\s+""/.test(nsh));
   check("installer: still registers PDFEditor.pdf under .pdf OpenWithProgids", inst.includes(`"Software\\Classes\\.pdf\\OpenWithProgids" "PDFEditor.pdf"`));
 }

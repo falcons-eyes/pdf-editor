@@ -12,7 +12,9 @@
 const path = require("node:path");
 
 const PROG_ID = "PDFEditor.pdf";
-const USER_CHOICE = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.pdf\\UserChoice";
+const FILE_EXT = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.pdf";
+const USER_CHOICE_LATEST = FILE_EXT + "\\UserChoiceLatest"; // newer Windows 11 builds keep the choice here
+const USER_CHOICE = FILE_EXT + "\\UserChoice";
 
 /** the .app folder of a running executable (".../X.app/Contents/MacOS/exe"), or null */
 function bundleOf(execPath) {
@@ -41,7 +43,7 @@ function createDefaultApp({ platform, isPackaged, execPath, home, isStore, isPor
     return real(handler) === real(bundle) ? "yes" : "no";
   }
   async function checkWin() {
-    const progId = await reg(USER_CHOICE, "ProgId");
+    const progId = (await reg(USER_CHOICE_LATEST, "ProgId")) || (await reg(USER_CHOICE, "ProgId"));
     if (!progId) return "unknown";
     if (kind === "win") return progId === PROG_ID ? "yes" : "no";
     // Store build: the UserChoice is a package ProgId (AppX...), told apart by the app it points at
