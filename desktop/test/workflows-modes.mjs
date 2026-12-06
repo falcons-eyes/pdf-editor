@@ -248,6 +248,16 @@ async function run(mode, browser) {
     await page.mouse.move(r.l + 100, r.t + 200); await page.mouse.down(); await page.mouse.move(r.l + 200, r.t + 220, { steps: 4 }); await page.mouse.move(r.l + 300, r.t + 240, { steps: 4 }); await page.mouse.up(); await sleep(250);
     const made = await page.evaluate(() => window.__pdfe.S.overlays.filter((o) => o.cover).map((o) => ({ w: o.w * window.__pdfe.S.zoom, page: o.page }))); // the 200 px drag, in screen px (the page is zoomed to fit)
     check(tag("가리기 draws by dragging"), (await covers()) === before + 1 && Math.abs(made.at(-1).w - 200) < 8 && made.at(-1).page === 0, made);
+    // the pen stays on: a second drag adds a second box
+    await page.mouse.move(r.l + 100, r.t + 400); await page.mouse.down(); await page.mouse.move(r.l + 200, r.t + 420, { steps: 4 }); await page.mouse.move(r.l + 300, r.t + 440, { steps: 4 }); await page.mouse.up(); await sleep(250);
+    check(tag("a second drag adds a second box and drawing stays on"), (await covers()) === before + 2 && (await drawing()).d && (await drawing()).c, { n: await covers(), d: await drawing() });
+    // items stay movable and selectable: press on the first box
+    const it = await page.evaluate(() => { const { S } = window.__pdfe; const o = S.overlays.find((x) => x.cover); const q = document.querySelector(`.ov[data-id="${o.id}"]`).getBoundingClientRect(); return { id: o.id, x: o.x, y: o.y, cx: q.left + q.width / 2, cy: q.top + q.height / 2 }; });
+    await page.mouse.click(it.cx, it.cy); await sleep(200);
+    check(tag("a click on a box selects it and adds none"), (await page.evaluate(() => window.__pdfe.S.sel)) === it.id && (await covers()) === before + 2, { sel: await page.evaluate(() => window.__pdfe.S.sel), n: await covers() });
+    await page.mouse.move(it.cx, it.cy); await page.mouse.down(); await page.mouse.move(it.cx + 20, it.cy + 30, { steps: 5 }); await page.mouse.up(); await sleep(250);
+    const mv = await page.evaluate((id) => { const o = window.__pdfe.S.overlays.find((x) => x.id === id); return { x: o.x, y: o.y }; }, it.id);
+    check(tag("a drag on a box moves it and adds none"), (await covers()) === before + 2 && (mv.x !== it.x || mv.y !== it.y), { it, mv, n: await covers() });
     await goMode("sign");
     check(tag("leaving 가리기 puts the pen away"), await notDrawing(), await drawing());
     await goMode("cover"); check(tag("re-entering draws again"), (await drawing()).d);

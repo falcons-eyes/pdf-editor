@@ -241,7 +241,6 @@ button, input, select { font: inherit; color: inherit; }
 .ov.cover .h.rot { display: none; }
 .ov.cover.ghost { pointer-events: none; opacity: .7; outline: 1.5px dashed var(--accent); }
 .stage.cover-draw .page { cursor: crosshair; }
-.stage.cover-draw .ov { pointer-events: none; }
 /* 쪽 정리 */
 dialog.pg-dlg { width: min(860px, calc(100vw - 32px)); }
 .pg-dlg .dlg-body { max-height: min(70vh, 720px); overflow-y: auto; align-content: start; }
@@ -6558,7 +6557,7 @@ function placeCover(page = S.cur, box = null) {
 // drawing: press on a page and drag; the capture phase keeps the item gestures below out of it
 pagesEl.addEventListener("pointerdown", (e) => {
   if (!COVER.drawing || e.button !== 0) return;
-  const pageEl = e.target.closest(".page"); if (!pageEl) return;
+  const pageEl = e.target.closest(".page"); if (!pageEl || e.target.closest(".ov")) return; // a press on a placed item belongs to the item
   e.preventDefault(); e.stopPropagation();
   const p = S.pages[+pageEl.dataset.i]; if (!p) return;
   const a = pagePoint(p, e.clientX, e.clientY), ghost = el("div", { class: "ov cover ghost", "data-fill": coverFill() });
@@ -6574,7 +6573,7 @@ pagesEl.addEventListener("pointerdown", (e) => {
   const up = (ev) => {
     if (ev.pointerId !== e.pointerId) return;
     pageEl.removeEventListener("pointermove", move); pageEl.removeEventListener("pointerup", up); pageEl.removeEventListener("pointercancel", up);
-    ghost.remove(); stopCoverDraw();
+    ghost.remove();
     if (ev.type === "pointercancel") return;
     if (b.w < 2 * PT_PER_MM && b.h < 2 * PT_PER_MM) { // a click: the usual size, centred there
       const w = Math.min(60 * PT_PER_MM, p.w * 0.6), h = 10 * PT_PER_MM;
