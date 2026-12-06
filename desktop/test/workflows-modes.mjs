@@ -16,7 +16,7 @@ const argv = process.argv.slice(2);
 const flag = (name, d) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : d; };
 const MODES = flag("--mode", "both") === "both" ? ["desktop", "android"] : [flag("--mode")];
 const PORT = +flag("--port", 4519);
-const SHOTS = path.join(DESKTOP, "test", "out", "workflows");
+const SHOTS = path.join(DESKTOP, "test", "out", "workflows-modes");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let pass = 0, fail = 0;
@@ -121,8 +121,8 @@ async function run(mode, browser) {
     await page.evaluate(() => window.__pdfe.setLang("en")); await sleep(200);
     const r = await page.$$eval("#mode-bar [data-mode-btn]", (bs) => bs.map((b) => { const l = b.querySelector("span"), q = b.getBoundingClientRect(); return { fit: b.scrollWidth <= b.clientWidth, lines: l.getClientRects().length, h: q.height, w: q.width }; }));
     check(tag("mode bar fits at 360 px"), r.length === 4 && r.every((x) => x.fit && x.lines <= 1 && x.h >= 56), r);
-    const bb = await page.evaluate(() => { const m = document.getElementById("mode-bar").getBoundingClientRect(), b = document.getElementById("bottombar").getBoundingClientRect(); return { mBottom: m.bottom, bTop: b.top }; });
-    check(tag("mode bar does not cover the bottom bar"), bb.mBottom <= bb.bTop + 0.5, bb);
+    const mb = await page.evaluate(() => { const m = document.getElementById("mode-bar").getBoundingClientRect(); return { bottom: m.bottom, vh: innerHeight }; });
+    check(tag("mode bar ends at the bottom of the window"), Math.abs(mb.bottom - mb.vh) <= 0.5, mb);
   }
   // ---- panels (Task 2) ----
   await page.evaluate(() => window.__pdfe.showHome());
@@ -222,10 +222,11 @@ async function run(mode, browser) {
     await page.setViewportSize({ width: 880, height: 412 }); await sleep(400);
     await page.evaluate(() => window.__pdfe.closeSheet(false));
     await page.tap("#mode-bar [data-mode-btn=cover]"); await sleep(500);
-    const m = await page.evaluate(() => { const st = document.getElementById("stage").getBoundingClientRect(), sd = document.getElementById("ed-side").getBoundingClientRect(); return { stageH: st.height, covered: Math.max(0, st.bottom - sd.top), vh: innerHeight, peek: sd.height }; });
-    // the bottom bar and the status bar stay until the bars are folded away, so the stage is itself only 55% of the window here:
-    // 40% of the window is out of reach until then, 40% of the stage is what this checks
-    check(tag("landscape: the stage keeps 40%"), m.stageH - m.covered >= 0.4 * m.stageH - 1 || m.stageH - m.covered >= 0.4 * m.vh - 1, m);
+    const m = await page.evaluate(() => { const st = document.getElementById("stage").getBoundingClientRect(), sd = document.getElementById("ed-side").getBoundingClientRect(); return { stageH: st.height, visible: st.height - Math.max(0, st.bottom - sd.top), vh: innerHeight, peek: sd.height, head: document.querySelector("#ed-side .sheet-head").offsetHeight }; });
+    // the sheet's own floor (168 px) and 40% of the window cannot both hold at 880 x 412 (the stage is 291 px, so 40% leaves a 126 px sheet): 40% of the window wins
+    check(tag("landscape: the visible stage is at least 40% of the window"), m.visible >= 0.4 * m.vh - 1, m);
+    check(tag("landscape: the peek still shows the sheet's head"), m.peek >= m.head, m);
+    console.log("     landscape 880x412:", JSON.stringify(m));
     await page.evaluate(() => window.__pdfe.closeSheet(false));
     await page.setViewportSize({ width: 412, height: 880 });
   }
@@ -299,6 +300,102 @@ async function run(mode, browser) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(400);
     const sc1 = await page.evaluate(() => document.getElementById("stage").scrollTop);
     check(tag("a one-finger swipe scrolls the stage and adds no box"), sc1 !== sc0 && (await covers()) === n0, { sc0, sc1, n0, n: await covers() });
+  }
+  // ---- 완료, and the editor sheds ⋮, the tool strip and the bottom bar (Task 4) ----
+  await page.evaluate(() => { window.__pdfe.closeSheet(false); window.__pdfe.showHome(); });
+  check(tag("home: the open button is there"), await visible(page, android ? "#bb-open" : "#btn-open"));
+  if (android) check(tag("home keeps the bottom bar"), await visible(page, "#bottombar"));
+  await open("two.pdf");
+  const strip = ["#btn-more", "#btn-export", "#btn-open", "#btn-pages", "#btn-find", "#btn-forms", "#bottombar", "#bb-save", "#bb-undo", "#bb-fit"];
+  const shownStrip = [];
+  for (const sel of strip) if (await visible(page, sel)) shownStrip.push(sel);
+  check(tag("no ⋮ or tool strip in the editor"), shownStrip.length === 0, shownStrip);
+  check(tag("#btn-done is shown, primary"), (await visible(page, "#btn-done")) && (await page.evaluate(() => document.getElementById("btn-done").classList.contains("primary"))));
+  const doneText = await page.evaluate(() => [document.getElementById("btn-done").textContent.trim(), window.__pdfe.t("done.btn")]);
+  check(tag("#btn-done reads done.btn"), doneText[0] === doneText[1] && !!doneText[0], doneText);
+  await page.click("#btn-done"); await sleep(250);
+  const items = await page.$$eval(".menu [role^=menuitem]", (xs) => xs.map((x) => x.textContent.trim()));
+  const want = await page.evaluate(() => ["export.btn", "form.saveAs", "form.many"].map((k) => window.__pdfe.t(k)));
+  check(tag("완료 offers save, save as form, make many"), JSON.stringify(items) === JSON.stringify(want), { items, want });
+  check(tag("save as form is disabled with nothing placed"), await page.$eval(".menu [role^=menuitem]:nth-child(2)", (x) => x.getAttribute("aria-disabled") === "true"));
+  await page.keyboard.press("Escape"); await sleep(150);
+  const placed = () => page.evaluate(() => { document.getElementById("stage").scrollTop = 0; const { S, placeAsset } = window.__pdfe; placeAsset(S.samples[0], 0); return S.overlays.length; });
+  const rect = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, w: r.width, h: r.height }; }, sel);
+  if (android) {
+    await page.evaluate(() => window.__pdfe.closeSheet(false)); await sleep(150);
+    check(tag("phone: no undo button while there is nothing to undo"), !(await visible(page, "#fab-undo")));
+    const fixedAtBottom = () => page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => {
+      const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+      return (cs.position === "fixed" || e.matches("#mode-bar, #bottombar, #sel-bar, #page-pill, #fab-undo, #fab-redo")) && cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0 && r.bottom > innerHeight - 140 && !e.closest("dialog, .toasts") && e.id !== "tip";
+    }).map((e) => e.id || e.className));
+    const before = await fixedAtBottom();
+    check(tag("phone: one bar of chrome"), before.includes("mode-bar") && before.every((x) => ["mode-bar", "page-pill"].includes(x)), before);
+    const mb = await rect("#mode-bar");
+    check(tag("phone: the mode bar is flush with the bottom of the window"), Math.abs(mb.bottom - (await page.evaluate(() => innerHeight))) <= 0.5, mb);
+    const n = await placed(); await sleep(250);
+    await page.evaluate(() => window.__pdfe.select(null)); await sleep(150);
+    const fab = await rect("#fab-undo"), bar = await rect("#mode-bar");
+    check(tag("phone: undo floats above the mode bar"), (await visible(page, "#fab-undo")) && fab && fab.bottom < bar.top && fab.h >= 40, { fab, bar });
+    const atBottom = await fixedAtBottom();
+    check(tag("phone: with nothing selected the bottom holds the mode bar, the page pill and undo"), atBottom.every((x) => ["mode-bar", "page-pill", "fab-undo", "fab-redo"].includes(x)), atBottom);
+    // a selected item: the quick actions sit above the mode bar and clear of undo
+    await page.evaluate(() => { const { S, select } = window.__pdfe; select(S.overlays.at(-1).id); }); await sleep(250);
+    const sb = await rect("#sel-bar"), fab2 = await rect("#fab-undo"), bar2 = await rect("#mode-bar");
+    const apart = (a, b) => a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5 || a.right <= b.left + 0.5 || b.right <= a.left + 0.5;
+    check(tag("phone: #sel-bar sits above the mode bar"), (await visible(page, "#sel-bar")) && sb.bottom <= bar2.top + 0.5, { sb, bar2 });
+    check(tag("phone: undo and #sel-bar do not overlap"), apart(sb, fab2) && fab2.bottom <= bar2.top, { sb, fab2 });
+    // toasts clear the mode bar
+    const tb = await page.evaluate(() => { const c = document.getElementById("toasts"), d = document.createElement("div"); d.style.cssText = "width:120px;height:40px"; c.append(d); const r = c.getBoundingClientRect(), m = document.getElementById("mode-bar").getBoundingClientRect(); d.remove(); return { bottom: r.bottom, barTop: m.top }; });
+    check(tag("phone: toasts sit above the mode bar"), tb.bottom <= tb.barTop - 4, tb);
+    await page.evaluate(() => window.__pdfe.select(null));
+    await page.tap("#fab-undo"); await sleep(250);
+    check(tag("phone: tapping undo takes the item back"), (await page.evaluate(() => window.__pdfe.S.overlays.length)) === n - 1, { n, now: await page.evaluate(() => window.__pdfe.S.overlays.length) });
+    check(tag("phone: redo shows after undo"), await visible(page, "#fab-redo"));
+    await page.tap("#fab-redo"); await sleep(250);
+    check(tag("phone: tapping redo puts it back"), (await page.evaluate(() => window.__pdfe.S.overlays.length)) === n);
+  } else {
+    await placed(); await sleep(200);
+    check(tag("desktop: no floating undo"), !(await visible(page, "#fab-undo")) && !(await visible(page, "#fab-redo")));
+  }
+  // with something placed (nothing to save otherwise), 완료's first item and ⌘S open the save dialog
+  await page.evaluate(() => window.__pdfe.select(null));
+  await page.click("#btn-done"); await sleep(250);
+  await page.click(".menu [role^=menuitem]:nth-child(1)"); await sleep(300);
+  check(tag("the first item opens the save dialog"), await page.evaluate(() => document.getElementById("dlg-save").open));
+  await closeDlg();
+  if (!android) {
+    await page.evaluate(() => document.getElementById("stage").focus());
+    await page.keyboard.press("Meta+s"); await sleep(300);
+    check(tag("⌘S still saves"), await page.evaluate(() => document.getElementById("dlg-save").open));
+    await closeDlg();
+  }
+  // 880 and 1100 px wide windows, both languages: nothing in the title bar is clipped, 완료 is whole
+  if (!android) {
+    for (const [w, lang] of [[880, "en"], [880, "ko"], [1100, "en"], [1100, "ko"]]) {
+      await page.setViewportSize({ width: w, height: 800 });
+      await page.evaluate((l) => window.__pdfe.setLang(l), lang); await sleep(300);
+      const r = await page.evaluate(() => {
+        const tbar = document.querySelector(".titlebar"), vw = innerWidth, bad = [];
+        const kids = [...tbar.querySelectorAll(":scope > *, #tb-editor > *, #tb-editor .tb-group > *, #mode-switch > *")].filter((e) => getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0);
+        for (const e of kids) { const q = e.getBoundingClientRect(); if (q.left < -0.5 || q.right > vw + 0.5 || (e.scrollWidth > e.clientWidth + 1 && !e.matches(".doc-name, .doc-name *, .brand"))) bad.push((e.id || e.className || e.tagName) + ":" + Math.round(q.left) + "-" + Math.round(q.right) + (e.scrollWidth > e.clientWidth + 1 ? " clipped" : "")); }
+        const btns = kids.filter((e) => e.matches(".btn, button")), over = [];
+        for (let a = 0; a < btns.length; a++) for (let b = a + 1; b < btns.length; b++) { const p = btns[a].getBoundingClientRect(), q = btns[b].getBoundingClientRect(); if (p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5 && !btns[a].contains(btns[b]) && !btns[b].contains(btns[a])) over.push((btns[a].id || btns[a].textContent.trim()) + "/" + (btns[b].id || btns[b].textContent.trim())); }
+        const d = document.getElementById("btn-done").getBoundingClientRect();
+        return { sw: tbar.scrollWidth, cw: tbar.clientWidth, bad, over, done: { l: d.left, r: d.right, t: d.top, b: d.bottom, w: d.width }, vw };
+      });
+      check(tag(`${w} px ${lang}: the title bar does not overflow`), r.sw <= r.cw && !r.bad.length && !r.over.length, r);
+      check(tag(`${w} px ${lang}: 완료 is fully visible`), r.done.w > 30 && r.done.l >= 0 && r.done.r <= r.vw && r.done.t >= 0 && r.done.b <= 56 + 1, r.done);
+    }
+    await page.evaluate(() => window.__pdfe.setLang("en"));
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  // screenshots of each mode, to look at
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await page.evaluate(() => window.__pdfe.closeSheet(false));
+  for (const m of ["sign", "cover", "pages", "check"]) {
+    await goMode(m); await sleep(250);
+    await page.screenshot({ path: path.join(SHOTS, `${mode}-${m}.png`) });
+    if (android) { await page.evaluate(() => window.__pdfe.closeSheet(false)); await sleep(450); await page.screenshot({ path: path.join(SHOTS, `${mode}-${m}-closed.png`) }); }
   }
   check(tag("no page errors"), errors.length === 0, errors);
 }

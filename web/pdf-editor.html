@@ -41,7 +41,7 @@
      so the skeleton's padding on :root is taken back below and backgrounds reach the screen edges */
   --sat: env(safe-area-inset-top, var(--safe-area-inset-top, 0px)); --sab: env(safe-area-inset-bottom, var(--safe-area-inset-bottom, 0px));
   --sal: env(safe-area-inset-left, var(--safe-area-inset-left, 0px)); --sar: env(safe-area-inset-right, var(--safe-area-inset-right, 0px));
-  --bb-h: 0px;            /* bottom toolbar (compact layout) */
+  --bb-h: 0px;            /* the bar at the bottom (compact layout): the mode bar in the editor, the bottom bar at home */
 }
 :root { padding-top: 0; padding-bottom: 0; }
 @media (prefers-color-scheme: dark) {
@@ -224,11 +224,8 @@ button, input, select { font: inherit; color: inherit; }
 .thumb.current .thumb-num { background: var(--accent); color: var(--accent-fg); }
 .thumb .dot { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--seal); box-shadow: 0 0 0 2px var(--paper); }
 
-/* 1.3 pages, cover, text-free copy */
-.tb-pages .btn { gap: 6px; padding: 0 10px; }
-.tb-pages .btn svg { width: 16px; height: 16px; flex: none; }
+/* 가리기: the box button while the pen is on */
 #mp-cover-box[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in oklab, var(--accent) 35%, transparent); }
-@media (max-width: 1360px) { /* 1.4: one more button (find and cover), so the labels fold a little earlier */  .tb-pages .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tb-pages .btn { padding: 0; width: 32px; justify-content: center; } }
 /* the page rail: drag a page to a new place (a line shows where it lands) */
 .thumb[draggable="true"] { cursor: grab; }
 .thumb.drop-before .thumb-box { box-shadow: 0 -4px 0 var(--accent), 0 0 0 1px var(--line-strong); }
@@ -487,6 +484,11 @@ dialog::backdrop { background: rgba(14, 18, 30, .38); }
 #mode-switch button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 #mode-switch svg { width: 16px; height: 16px; flex: none; }
 #mode-switch button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+/* a narrower window: only the mode in use keeps its label (the others keep it as their name) */
+@media (max-width: 1180px) {
+  #mode-switch button { padding: 0 9px; }
+  #mode-switch button:not([aria-current="true"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .mode-bar { display: none; }
 .seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.12); font-weight: 600; }
 .opt-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -709,7 +711,6 @@ html:not(.has-seal) .seal-only { display: none !important; }
 .form-list li .btn-row { margin-top: 4px; }
 .touch .form-list .btn.sm { height: 40px; padding: 0 14px; font-size: 13px; }
 .touch .form-list .btn.icon.sm { width: 40px; }
-.tb-forms .btn { gap: 6px; padding: 0 10px; }
 /* make many */
 dialog.many-dlg { width: min(820px, calc(100vw - 32px)); }
 /* a column of parts that never shrink: the table scrolls inside itself, the dialog's body scrolls around it */
@@ -864,7 +865,9 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
    Compact layout (< 880 px wide, or a landscape phone): one column; a compact title bar (back, title, ⋮ menu)
    and a bottom toolbar; "Signatures & stamps" and the inspector are a bottom sheet; dialogs are full-height
    sheets on phones (< 700 px). At 880 px and wider with a mouse nothing here applies. */
-.bottombar, .sheet-head, #btn-more, .sel-bar, .page-pill, .doc-acts .more { display: none; }
+.bottombar, .sheet-head, #btn-more, .sel-bar, .page-pill, .fab-hist, .doc-acts .more { display: none; }
+/* the editor has no ⋮, no open button and no bottom bar: its commands are in the modes and in 완료 (home keeps them) */
+[data-view="editor"] #btn-open, [data-view="editor"] #btn-more, [data-view="editor"] #bottombar { display: none !important; }
 .menu-veil { position: fixed; inset: 0; z-index: 90; }
 .menu {
   position: fixed; z-index: 91; box-sizing: border-box; overflow-y: auto; /* inside the safe areas (placed by openMenu) */
@@ -933,10 +936,10 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   .status { display: none; }
   .toasts { bottom: calc(var(--bb-h) + 12px + var(--sab)); }
 
-  /* title bar: back · title · ⋮ (the actions move to the bottom toolbar and the ⋮ menu) */
+  /* title bar: back · title · 완료 (at home: ⋮) */
   .titlebar { gap: 4px; padding-left: calc(8px + var(--sal)); padding-right: calc(4px + var(--sar)); }
   [data-view="home"] .titlebar { padding-left: calc(16px + var(--sal)); }
-  #btn-open, #btn-verify, #btn-side, #tb-editor, #btn-export, #btn-install, #btn-rail { display: none !important; }
+  #btn-open, #btn-verify, #btn-side, #tb-editor, #btn-install, #btn-rail { display: none !important; }
   #btn-more { display: inline-flex; }
   .btn.back { width: 44px; height: 44px; padding: 0; justify-content: center; border-color: transparent; background: transparent; }
   .btn.back svg { width: 20px; height: 20px; }
@@ -946,16 +949,14 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   .doc-name strong { font-size: 15px; max-width: none; }
   #doc-sub { display: none; }
 
-  /* bottom toolbar */
-  /* mode bar: the four modes, above the bottom toolbar (which leaves the editor later) */
-  #app { grid-template-rows: calc(var(--bar-h) + var(--sat)) minmax(0, 1fr) auto auto; }
-  [data-view="editor"] .mode-bar { grid-row: 3; display: flex; align-items: stretch; gap: 2px; min-width: 0; padding: 4px calc(4px + var(--sar)) 4px calc(4px + var(--sal)); background: var(--surface); border-top: 1px solid var(--line); }
+  /* the bar at the bottom: the four modes in the editor, the bottom toolbar at home */
+  [data-view="editor"] .mode-bar { grid-row: 3; display: flex; align-items: stretch; gap: 2px; min-width: 0; padding: 4px calc(4px + var(--sar)) calc(4px + var(--sab)) calc(4px + var(--sal)); background: var(--surface); border-top: 1px solid var(--line); }
   .mode-bar button { flex: 1 1 0; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px; border: none; border-radius: 12px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
   .mode-bar svg { width: 22px; height: 22px; flex: none; }
   .mode-bar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mode-bar button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .bottombar:not([hidden]) {
-    grid-row: 4; display: flex; align-items: center; gap: 4px; min-width: 0;
+    grid-row: 3; display: flex; align-items: center; gap: 4px; min-width: 0;
     padding: 8px calc(8px + var(--sar)) calc(8px + var(--sab)) calc(8px + var(--sal));
     background: var(--surface); border-top: 1px solid var(--line);
   }
@@ -968,7 +969,6 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   /* on the narrowest phones the long label gives way first (its full text stays the button's name) */
   #bb-lib { flex: 0 1 auto; min-width: 48px; }
   #bb-lib span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  [data-view="home"] .bottombar .bb-ed, [data-view="editor"] .bottombar .bb-home { display: none; }
   .bottombar .btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
 
   /* one column */
@@ -1054,6 +1054,11 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
     background: color-mix(in oklab, var(--fg) 72%, transparent); color: var(--bg); font-family: var(--font-num); font-size: 12px; font-variant-numeric: tabular-nums;
   }
   .page-pill:empty, .sel-bar:not([hidden]):not(.away) ~ .page-pill { display: none; }
+  /* undo and redo float at the page's bottom left, above the mode bar; a selected item's quick actions are in the way, so they step up over them */
+  .fab-hist:not([hidden]) { position: absolute; z-index: 5; left: 12px; bottom: 12px; display: flex; gap: 8px; }
+  .fab-hist .btn { width: 44px; height: 44px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(10, 14, 30, .18); }
+  .fab-hist .btn:disabled { opacity: .45; }
+  .sel-bar:not([hidden]) ~ .fab-hist { bottom: 78px; }
   /* while an item is dragged the quick actions step aside (they sit where the finger holds to scroll) and the
      page number says where it will land */
   .sel-bar.away { opacity: 0; pointer-events: none; transition: opacity .12s; }
@@ -1173,7 +1178,6 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
   .ex-group h3 { padding-left: 4px; font-size: 12.5px; }
   .ex-txt .ex-use { font-size: 12px; }
 }
-@media (max-width: 429px) { #bb-save svg { display: none; } }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 </style>
@@ -1191,7 +1195,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     <button class="btn outline seal-only" id="btn-verify" data-i18n-tip="verify.tip" data-i18n-label="seal.verify"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.75 2.75 3.75v4c0 3.1 2.2 5.4 5.25 6.5 3.05-1.1 5.25-3.4 5.25-6.5v-4z"/><path d="m5.5 8 1.75 1.75L10.75 6.5"/></svg><span class="hide-narrow" id="btn-verify-text" data-i18n="seal.verify"></span></button>
     <button class="btn outline" id="btn-open" data-i18n-tip="open.tip" data-k="⌘O" data-i18n-label="open.new"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M1.75 4.25v8.5h11.5l1-6h-10l-1 6M1.75 4.25V3.25h4l1.25 1.5h5.25v2"/></svg><span class="hide-narrow" data-i18n="open.new"></span></button>
     <div class="tb-editor" id="tb-editor" hidden>
-      <nav class="seg" id="mode-switch" data-i18n-label="mode.label"><button type="button" data-mode-btn="sign" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11.5c1.6-2.4 2.4-5 3.6-5S6.2 10 8 10s1.9-3.2 3.2-3.2 1.2 2.4 2.8 2.4"/><path d="M2 14h12" opacity=".5"/></svg><span data-i18n="mode.sign"></span></button><button type="button" data-mode-btn="cover" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="1.75" width="11" height="12.5" rx="1.25"/><rect x="4.75" y="6.25" width="6.5" height="3.5" rx=".5" fill="currentColor" stroke="none"/></svg><span data-i18n="mode.cover"></span></button><button type="button" data-mode-btn="pages" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4.5" width="8" height="9.75" rx="1.25"/><path d="M5.5 4.5V3.25A1.25 1.25 0 0 1 6.75 2h6A1.25 1.25 0 0 1 14 3.25v6.5A1.25 1.25 0 0 1 12.75 11H10"/></svg><span data-i18n="mode.pages"></span></button><button type="button" data-mode-btn="check" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75 2.75 3.75v4c0 3.1 2.2 5.4 5.25 6.5 3.05-1.1 5.25-3.4 5.25-6.5v-4z"/><path d="m5.5 8 1.75 1.75L10.75 6.5"/></svg><span data-i18n="mode.check"></span></button></nav>
+      <nav class="seg" id="mode-switch" data-i18n-label="mode.label"><button type="button" data-mode-btn="sign" data-i18n-tip="mode.sign" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11.5c1.6-2.4 2.4-5 3.6-5S6.2 10 8 10s1.9-3.2 3.2-3.2 1.2 2.4 2.8 2.4"/><path d="M2 14h12" opacity=".5"/></svg><span data-i18n="mode.sign"></span></button><button type="button" data-mode-btn="cover" data-i18n-tip="mode.cover" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="1.75" width="11" height="12.5" rx="1.25"/><rect x="4.75" y="6.25" width="6.5" height="3.5" rx=".5" fill="currentColor" stroke="none"/></svg><span data-i18n="mode.cover"></span></button><button type="button" data-mode-btn="pages" data-i18n-tip="mode.pages" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4.5" width="8" height="9.75" rx="1.25"/><path d="M5.5 4.5V3.25A1.25 1.25 0 0 1 6.75 2h6A1.25 1.25 0 0 1 14 3.25v6.5A1.25 1.25 0 0 1 12.75 11H10"/></svg><span data-i18n="mode.pages"></span></button><button type="button" data-mode-btn="check" data-i18n-tip="mode.check" aria-current="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75 2.75 3.75v4c0 3.1 2.2 5.4 5.25 6.5 3.05-1.1 5.25-3.4 5.25-6.5v-4z"/><path d="m5.5 8 1.75 1.75L10.75 6.5"/></svg><span data-i18n="mode.check"></span></button></nav>
       <div class="tb-group">
         <button class="btn icon" id="btn-undo" data-i18n-tip="ed.undo" data-k="⌘Z" data-i18n-label="ed.undo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8h-2"/></svg></button>
         <button class="btn icon" id="btn-redo" data-i18n-tip="ed.redo" data-k="⇧⌘Z" data-i18n-label="ed.redo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 3.5 3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8h2"/></svg></button>
@@ -1203,20 +1207,11 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
         <button class="btn icon hide-narrow" id="btn-fit-w" data-i18n-tip="ed.fitW.tip" data-k="⌘9" data-i18n-label="ed.fitW"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 3v10M14.5 3v10M4 8h8M6 6 4 8l2 2M10 6l2 2-2 2"/></svg></button>
         <button class="btn icon hide-narrow" id="btn-fit-p" data-i18n-tip="ed.fitP.tip" data-k="⌘8" data-i18n-label="ed.fitP"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="4" y="1.75" width="8" height="12.5" rx="1"/><path d="M1.5 5V2.5a1 1 0 0 1 1-1M14.5 5V2.5a1 1 0 0 0-1-1M1.5 11v2.5a1 1 0 0 0 1 1M14.5 11v2.5a1 1 0 0 1-1 1" stroke-linecap="round"/></svg></button>
       </div>
-      <!-- 1.3 pages, cover, text-free copy -->
-      <div class="tb-group tb-pages">
-        <button class="btn" id="btn-pages" type="button" data-i18n-tip="pages.tip" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3.5" width="7" height="10" rx="1"/><rect x="7" y="2.5" width="7" height="10" rx="1"/></svg><span data-i18n="pages.btn"></span></button>
-        <button class="btn" id="btn-find" type="button" data-i18n-tip="find.tip" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="6.75" cy="6.75" r="4.25"/><path d="m10 10 3.75 3.75"/><rect x="4.25" y="5.75" width="5" height="2" rx=".4" fill="currentColor"/></svg><span data-i18n="find.btn"></span></button><!-- 1.4 before sending -->
-      </div>
-      <!-- 1.3 stamps, forms, make many -->
-      <div class="tb-group tb-pages tb-forms">
-        <button class="btn" id="btn-forms" type="button" data-i18n-tip="form.tip" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3"/><rect x="5.75" y="7.5" width="5" height="2" rx=".4" stroke-dasharray="1.2 .9"/><path d="M5.75 11.75h3"/></svg><span data-i18n="form.btn"></span></button>
-      </div>
       <button class="btn icon outline" id="btn-rail" data-i18n-tip="ed.rail" data-k="⌘\" data-i18n-label="ed.rail"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5"/><path d="M5.75 2.25v11.5"/></svg></button>
     </div>
     <button class="btn icon outline" id="btn-side" data-i18n-tip="ed.side" data-k="⌥⌘\" data-i18n-label="ed.side"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5"/><path d="M10.25 2.25v11.5"/></svg></button>
     <button class="btn outline" id="btn-install" data-i18n="install.btn" hidden></button>
-    <button class="btn primary" id="btn-export" data-i18n-tip="export.tip" data-k="⌘S" hidden disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8M4.75 6.75 8 10l3.25-3.25M2.5 11.5v2h11v-2"/></svg><span data-i18n="export.btn"></span></button>
+    <button class="btn primary" id="btn-done" type="button" data-i18n-tip="export.tip" data-k="⌘S" aria-haspopup="menu" aria-expanded="false" hidden disabled data-i18n="done.btn"></button>
     <button class="btn icon" id="btn-more" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-label="more.label"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="3.25" r="1.35"/><circle cx="8" cy="8" r="1.35"/><circle cx="8" cy="12.75" r="1.35"/></svg></button>
   </header>
 
@@ -1296,6 +1291,10 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
       <button class="btn danger" id="sb-del" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.75 9.5h6.5L12 4"/></svg><span data-i18n="sel.remove"></span></button>
     </div>
     <div class="page-pill" id="page-pill" aria-hidden="true"></div>
+    <div class="fab-hist" id="fab-hist" hidden>
+      <button class="btn icon" id="fab-undo" type="button" data-i18n-label="ed.undo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8h-2"/></svg></button>
+      <button class="btn icon" id="fab-redo" type="button" data-i18n-label="ed.redo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 3.5 3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8h2"/></svg></button>
+    </div>
     <aside class="side" id="ed-side" data-i18n-label="lib.items" data-mode="lib" data-panel="sign">
       <div class="sheet-head">
         <button class="sheet-grip" type="button" data-i18n-label="sheet.expand"><span></span></button>
@@ -1336,12 +1335,8 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
   <div class="bottombar" id="bottombar" role="region" data-i18n-label="bb.label">
     <button class="btn" id="bb-lib" type="button" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 14.5c2-3 3-6.5 4.5-6.5S7 12 9 12s2.2-4 3.6-4 1.4 3 3.4 3"/><path d="M2 16.5h14" opacity=".5"/></svg><span data-i18n="lib.items"></span></button>
     <span class="grow"></span>
-    <button class="btn icon bb-ed" id="bb-undo" type="button" data-i18n-label="ed.undo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8h-2"/></svg></button>
-    <button class="btn icon bb-ed" id="bb-redo" type="button" data-i18n-label="ed.redo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 3.5 3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8h2"/></svg></button>
-    <button class="btn icon bb-ed" id="bb-fit" type="button" data-i18n-label="ed.fitP"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3v10M14.5 3v10M4 8h8M6 6 4 8l2 2M10 6l2 2-2 2"/></svg></button>
-    <button class="btn primary bb-ed" id="bb-save" type="button" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.75 6.75 8 10l3.25-3.25M2.5 11.5v2h11v-2"/></svg><span data-i18n="save.save"></span></button>
-    <button class="btn outline bb-home seal-only" id="bb-verify" type="button" data-i18n-label="seal.verify"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75 2.75 3.75v4c0 3.1 2.2 5.4 5.25 6.5 3.05-1.1 5.25-3.4 5.25-6.5v-4z"/><path d="m5.5 8 1.75 1.75L10.75 6.5"/></svg><span class="bb-label-opt" data-i18n="seal.verify"></span></button>
-    <button class="btn primary bb-home" id="bb-open" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 4.25v8.5h11.5l1-6h-10l-1 6M1.75 4.25V3.25h4l1.25 1.5h5.25v2"/></svg><span data-i18n="open.short"></span></button>
+    <button class="btn outline seal-only" id="bb-verify" type="button" data-i18n-label="seal.verify"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75 2.75 3.75v4c0 3.1 2.2 5.4 5.25 6.5 3.05-1.1 5.25-3.4 5.25-6.5v-4z"/><path d="m5.5 8 1.75 1.75L10.75 6.5"/></svg><span class="bb-label-opt" data-i18n="seal.verify"></span></button>
+    <button class="btn primary" id="bb-open" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 4.25v8.5h11.5l1-6h-10l-1 6M1.75 4.25V3.25h4l1.25 1.5h5.25v2"/></svg><span data-i18n="open.short"></span></button>
   </div>
 </div>
 <div class="drop-veil" id="drop-veil" hidden><div id="drop-msg"></div></div>
@@ -2127,6 +2122,7 @@ const STR = {
 
   // phones and tablets (compact layout, touch)
   "more.label": ["메뉴 더 보기", "More options"],
+  "done.btn": ["완료", "Done"], "done.label": ["문서 마무리", "Finish this document"],
   "bb.label": ["작업", "Actions"],
   "mode.label": ["편집 모드", "Editing mode"],
   "mode.sign": ["서명·도장", "Sign & stamp"], "mode.cover": ["가리기", "Cover"], "mode.pages": ["쪽", "Pages"], "mode.check": ["점검", "Check"],
@@ -2136,8 +2132,6 @@ const STR = {
   "sheet.expand": ["패널 크게 보기", "Expand panel"], "sheet.shrink": ["패널 작게 보기", "Shrink panel"], "sheet.close": ["패널 닫기", "Close panel"],
   "sel.bar": ["고른 항목", "Selected item"], "sel.adjust": ["조정", "Adjust"], "sel.gan": ["간인", "Across pages"], "sel.remove": ["지우기", "Remove"], "sel.move": ["쪽 이동", "To page"],
   // 1.3 pages, cover, text-free copy
-  "pages.btn": ["쪽 정리", "Pages"],
-  "pages.tip": ["쪽을 더하거나 순서를 바꾸고, 돌리거나 지웁니다", "Add pages, change their order, turn or remove them"],
   "pages.title": ["쪽 정리", "Pages"],
   "pages.list": ["문서의 쪽", "Pages of the document"],
   "pages.hint": ["쪽을 끌어서 순서를 바꿀 수 있습니다. 놓아 둔 서명과 도장은 자기 쪽을 따라 움직이고, 원본 파일은 바뀌지 않습니다.", "Drag a page to change the order. Signatures and stamps you placed move with their page, and the original file stays as it is."],
@@ -2230,8 +2224,6 @@ const STR = {
   "st.save.on.tf": ["글자 없는 사본", "text-free copy"],
   "st.save.on.ai": ["AI 사용 거부 표시", "No AI notice"],
   // 서식: 놓은 항목의 자리를 저장해 두고 같은 문서에 다시 쓰기
-  "form.btn": ["서식", "Forms"],
-  "form.tip": ["놓은 항목을 서식으로 저장하거나, 서식으로 여러 개를 만듭니다", "Save the placed items as a form, or make many files from one"],
   "form.saveAs": ["서식으로 저장…", "Save as form…"],
   "form.useOne": ["‘{name}’ 서식 쓰기", "Use “{name}”"],
   "form.many": ["여러 개 만들기…", "Make many…"],
@@ -2459,7 +2451,6 @@ const STR = {
   // 1.4 before sending: find and cover (찾아서 가리기), before you send (보내기 전 점검), copy for one use (제출용 사본)
   "find.title": ["찾아서 가리기", "Find and cover"],
   "find.btn": ["찾아서 가리기", "Find and cover"],
-  "find.tip": ["번호나 낱말을 찾아서 가릴 곳을 알려 줍니다", "Find numbers and words, and suggest boxes over them"],
   "find.menu": ["찾아서 가리기…", "Find and cover…"],
   "find.busy": ["쪽마다 글자를 읽는 중…", "Reading the text on each page…"],
   "find.scope": ["PDF에 글자로 들어 있는 번호와 낱말만 찾습니다. 사진이나 스캔한 쪽에 찍힌 숫자는 찾지 못하니 눈으로 확인하세요. 찾은 곳은 하나씩 확인한 뒤에만 가립니다.", "Only numbers and words stored as text in the PDF are found. Numbers inside photos or scans can't be found, so check those yourself. Nothing is covered until you've looked at each one."],
@@ -3374,14 +3365,14 @@ function showHome() {
   autosave.flush();
   if (S.doc?.isSample && S.doc.exampleId !== "freelance") makeSampleAssets().then(syncLibrary).catch(() => {}); // back to the first example's items
   S.view = "home"; document.documentElement.dataset.view = "home"; closeMenu(false); closeSheet(false); syncSelBar(); stopCoverDraw(); closeDocToasts();
-  $("#home").hidden = false; $("#main").hidden = true; $("#tb-editor").hidden = true; $("#btn-back").hidden = true; $("#btn-export").hidden = true; $("#btn-verify-text").hidden = false;
+  $("#home").hidden = false; $("#main").hidden = true; $("#tb-editor").hidden = true; $("#btn-back").hidden = true; $("#btn-done").hidden = true; $("#btn-verify-text").hidden = false;
   syncWindowTitle();
   applySide(); syncDocTitle(); renderHome(); syncStatus(); refreshFileChecks();
 }
 function showEditor() {
   S.view = "editor"; document.documentElement.dataset.view = "editor"; closeMenu(false); closeSheet(false);
   setMode(MODES.includes(S.rec?.mode) ? S.rec.mode : "sign");
-  $("#home").hidden = true; $("#main").hidden = false; $("#tb-editor").hidden = false; $("#btn-back").hidden = false; $("#btn-export").hidden = false; $("#btn-verify-text").hidden = true;
+  $("#home").hidden = true; $("#main").hidden = false; $("#tb-editor").hidden = false; $("#btn-back").hidden = false; $("#btn-done").hidden = false; $("#btn-verify-text").hidden = true;
   syncWindowTitle();
   applySide(); syncDocTitle(); syncStatus(); syncDocBar();
   requestAnimationFrame(() => { if (S.fit) applyFit(); else { layoutPages(); scheduleRender(); } updateCurrentPage(); });
@@ -3651,20 +3642,11 @@ function closeMenu(restore = true) {
   Object.assign(MENU, { el: null, veil: null, anchor: null, opener: null });
   if (restore && had && opener?.isConnected) opener.focus({ preventScroll: true });
 }
-// ⋮ in the compact title bar: what the hidden toolbar buttons, the status bar and the menu bar offer on a desktop
+// ⋮ on the Library (compact title bar): what the hidden toolbar buttons, the status bar and the menu bar offer on a desktop
 function moreItems() {
-  const items = [];
-  if (S.view === "home") items.push({ label: t("lib.items"), icon: "pen", fn: () => openSheet("home") },
+  const items = [{ label: t("lib.items"), icon: "pen", fn: () => openSheet("home") },
     { label: t("form.list"), iconNode: svgIcon(FICONS.form), fn: () => { openSheet("home"); requestAnimationFrame(() => $("#forms-side")?.scrollIntoView({ block: "start" })); } }, // 1.3 forms
-    { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }); // 1.4 copy for one use
-  else {
-    items.push({ label: t("open.new"), icon: "folder", fn: choosePdf }, { sep: true },
-      { label: t("pages.m.open"), icon: "pages", fn: openPagesDlg }, { label: t("cover.btn"), iconNode: svgIcon(PICONS.cover), fn: () => placeCover() }, { sep: true },
-      ...sendMenuItems(), { sep: true }, // 1.4 before sending
-      ...formMenuItems(), { sep: true }, // 1.3 stamps, forms, make many
-      { label: t("ed.zoomIn"), icon: "zoomIn", fn: COMMANDS.zoomIn, keepFocus: true }, { label: t("ed.zoomOut"), icon: "zoomOut", fn: COMMANDS.zoomOut, keepFocus: true },
-      { label: t("ed.fitW"), icon: "fitW", fn: COMMANDS.fitWidth }, { label: t("ed.fitP"), icon: "fitP", fn: COMMANDS.fitPage }, { label: t("ed.actual"), icon: "actual", fn: COMMANDS.actual });
-  }
+    { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }]; // 1.4 copy for one use
   if (S.seal) items.push({ sep: true }, { label: t("seal.verifyDots"), icon: "shield", fn: openVerify }, { label: t("sealer.open"), icon: "key", fn: openSealer });
   items.push({ sep: true }, { group: t("lang.label"), items: LANGS.map((l) => ({ label: LANG_NAMES[l], lang: l, checked: l === LANG, fn: () => setLang(l) })) },
     { sep: true }, { label: t("about.btn"), icon: "info", fn: openAbout });
@@ -3724,12 +3706,10 @@ function sheetPeek(side) {
   const row = $("[data-peek]", $(`#mp-${side.dataset.panel}`, side));
   let h = 168;
   if (row) h = Math.max(h, head.offsetHeight + row.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop + 14);
-  // a short (landscape) phone: the page keeps 40% of the window, or failing that of its own height
+  // a short (landscape) phone: the page keeps 40% of the window; the 168 px floor holds only while it leaves that
   if (side.id === "ed-side" && isCompact()) {
-    const st = stage.getBoundingClientRect().height;
-    let cap = st - 0.4 * innerHeight;
-    if (cap < head.offsetHeight + 56) cap = st * 0.58;
-    h = Math.min(h, Math.max(cap, head.offsetHeight));
+    const cap = stage.getBoundingClientRect().height - 0.4 * innerHeight;
+    h = cap >= 168 ? Math.min(h, cap) : Math.min(h, Math.max(cap, head.offsetHeight));
   }
   return Math.min(h, sheetMax(side));
 }
@@ -3774,7 +3754,7 @@ function openSheet(view = S.view, mode = "lib", at = "half") {
   syncSheetBottom();
   if (!(at === "keep" && was)) setSheetH(side, at !== "half" && view === "editor" && mode === "lib" ? sheetPeek(side) : sheetHalf(side));
   side.classList.add("open");
-  $("#bb-lib").setAttribute("aria-expanded", String(mode === "lib"));
+  if (view === "home") $("#bb-lib").setAttribute("aria-expanded", "true");
   $(".side-body", side).scrollTop = 0;
   syncSelBar();
   requestAnimationFrame(() => $(".sheet-title", side).focus({ preventScroll: true }));
@@ -3858,10 +3838,8 @@ $("#sb-gan").addEventListener("click", () => ganinSel());
 $("#sb-move").addEventListener("click", () => openMoveDlg());
 $("#sb-del").addEventListener("click", () => deleteSel());
 
-// the bottom toolbar (compact layout)
-$("#bb-lib").addEventListener("click", () => { if (SHEET.side && (S.view === "home" || $("#ed-side").dataset.mode === "lib")) closeSheet(); else openSheet(S.view, "lib"); });
-function syncFitBtn() { $("#bb-fit").setAttribute("aria-label", t(S.fit === "width" ? "ed.fitP" : "ed.fitW")); }
-$("#bb-fit").addEventListener("click", () => { if (S.fit === "width") COMMANDS.fitPage(); else COMMANDS.fitWidth(); syncFitBtn(); });
+// the Library's bottom toolbar (compact layout; the editor has the mode bar instead)
+$("#bb-lib").addEventListener("click", () => { if (SHEET.side) closeSheet(); else openSheet("home"); });
 
 /* ---------- Android back button (desktop.onBack): the top-most thing closes; false lets Android leave the app ---------- */
 function handleBack() {
@@ -4019,7 +3997,7 @@ function layoutPages() {
   const z = S.zoom;
   for (const p of S.pages) { p.el.style.width = `${Math.round(p.w * z)}px`; p.el.style.height = `${Math.round(p.h * z)}px`; }
   $("#zoom-val").textContent = `${Math.round(z * 100)}%`;
-  syncZoomLabel(); syncFitBtn();
+  syncZoomLabel();
 }
 // the visible percentage comes first in the accessible name (voice control: "click 100%")
 const syncZoomLabel = () => $("#zoom-val").setAttribute("aria-label", t("ed.zoom.label", { pct: $("#zoom-val").textContent }));
@@ -4189,7 +4167,7 @@ function syncOverlays(positionsOnly = false) {
       if (has && !dot) p.thumb.firstChild.append(el("i", { class: "dot", title: t("ov.dot") }));
       if (!has && dot) dot.remove();
     }
-    $("#btn-export").disabled = !S.doc; $("#bb-save").disabled = !S.doc || saving;
+    $("#btn-done").disabled = !S.doc || saving;
   }
   if (window.__pdfeSend) syncFindMarks(); // 1.4 find and cover: the proposed boxes
 }
@@ -4286,8 +4264,9 @@ function redo() {
   syncOverlays(); syncInspector(); syncUndo(); autosave();
 }
 function syncUndo() {
-  $("#btn-undo").disabled = $("#bb-undo").disabled = !S.history.length;
-  $("#btn-redo").disabled = $("#bb-redo").disabled = !S.future.length;
+  $("#btn-undo").disabled = $("#fab-undo").disabled = !S.history.length;
+  $("#btn-redo").disabled = $("#fab-redo").disabled = !S.future.length;
+  $("#fab-hist").hidden = !S.history.length && !S.future.length;
 }
 
 /* ---------- placing ---------- */
@@ -5050,9 +5029,8 @@ $("#save-form").addEventListener("submit", async (e) => {
 let saving = false;
 async function performSave(fileName, dir, openAfter, { seal = false, pages = null, textFree = false, ai = null, clearInfo = false } = {}) {
   if (saving) return; saving = true;
-  const btn = $("#btn-export"); const label = [...btn.childNodes];
+  const btn = $("#btn-done"); const label = [...btn.childNodes];
   btn.disabled = true; btn.replaceChildren(el("span", { class: "spinner" }), el("span", { text: t(seal ? "save.sealing" : "save.saving") }));
-  const bb = $("#bb-save"), bbLabel = [...bb.childNodes]; bb.disabled = true; bb.replaceChildren(el("span", { class: "spinner" }), el("span", { text: t(seal ? "save.sealing" : "save.saving") }));
   try {
     let bytes = await buildPdf({ pages, textFree, ai, clearInfo }), sealed = null;
     // seal the finished bytes; if that fails nothing is written
@@ -5111,7 +5089,7 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
     else if (code === "rate_limited") toast(t("save.busy"));
     else if (/^EACCES|^EPERM/.test(String(e?.message))) toast(t("save.noPerm"), true);
     else toast(e?.message && !code ? e.message : t("save.fail"), true);
-  } finally { saving = false; btn.replaceChildren(...label); btn.disabled = !S.doc; bb.replaceChildren(...bbLabel); bb.disabled = !S.doc; }
+  } finally { saving = false; btn.replaceChildren(...label); btn.disabled = !S.doc; }
 }
 const openPath = (p) => S.shell?.openPath(p).catch(() => toast(t("openPath.fail"), true));
 const revealPath = (p) => S.shell?.showItemInFolder(p).catch(() => toast(t("reveal.fail"), true));
@@ -6507,7 +6485,6 @@ thumbsEl.addEventListener("keydown", (e) => {
     openMenu(pageMenuItems(i), { at: { x: r.right, y: r.top + r.height / 2 }, label: t("page.n", { n: i + 1 }) });
   }
 });
-$("#btn-pages").addEventListener("click", openPagesDlg);
 $("#pg-add-pdf").addEventListener("click", addPagesFromPdf);
 $("#pg-add-img").addEventListener("click", addPagesFromImages);
 $("#pg-save-range").addEventListener("click", () => {
@@ -8963,7 +8940,7 @@ function syncLangSwitch() {
 function rerenderAll() {
   hideTip();
   document.documentElement.lang = LANG;
-  applyStatic(); padSwatches(); txtSwatches(); syncLangSwitch(); syncInstallStatus(); syncWindowTitle(); syncSheetTitle(); syncFitBtn(); closeMenu();
+  applyStatic(); padSwatches(); txtSwatches(); syncLangSwitch(); syncInstallStatus(); syncWindowTitle(); syncSheetTitle(); closeMenu();
   for (const s of $$(".side")) if (s.style.getPropertyValue("--sheet-h")) setSheetH(s, parseFloat(s.style.getPropertyValue("--sheet-h")));
   renderHome();
   if (S.view === "editor") { syncDocTitle(); syncStatus(); syncDocBar(); }
@@ -9606,19 +9583,18 @@ async function openForm(f) {
   }
   toast(t("form.noDoc"), { ms: 9000, actions: [{ label: t("form.pickDoc"), fn: () => { FORMS.pending = f; choosePdf(); } }] });
 }
-// menus: the editor's forms button, the ⋮ menu, the app menu
-function formMenuItems() {
-  const items = [{ label: t("form.saveAs"), iconNode: svgIcon(FICONS.form), fn: openFormDialog, disabled: !S.overlays.length }, ...slotMenuItems(), { sep: true }]; // slots: 1.3 sign here mode
-  for (const f of (FORMS.list || []).slice().sort((a, b) => b.updated - a.updated).slice(0, 6)) items.push({ label: t("form.useOne", { name: f.name }), iconNode: svgIcon(FICONS.use), fn: () => applyForm(f) });
-  items.push({ label: t("form.many"), iconNode: svgIcon(FICONS.many), fn: () => openMany() });
-  return items;
+// 완료: what finishes a document (⌘S opens the first directly)
+function doneItems() {
+  return [{ label: t("export.btn"), icon: "download", fn: () => openSaveDialog() },
+    { label: t("form.saveAs"), iconNode: svgIcon(FICONS.form), fn: openFormDialog, disabled: !S.overlays.length },
+    { label: t("form.many"), iconNode: svgIcon(FICONS.many), fn: () => openMany() }];
 }
 const FICONS = {
   form: '<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3"/><rect x="5.75" y="7.5" width="5" height="2" rx=".4" stroke-dasharray="1.2 .9"/><path d="M5.75 11.75h3"/>',
   use: '<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3M6 9.25l1.5 1.5 3-3"/>',
   many: '<path d="M6 1.75h5L13.5 4.25v8H6z"/><path d="M4 3.75H2.5v10.5H10v-1.5"/><path d="M8 7h3.5M8 9.25h3.5"/>',
 };
-$("#btn-forms").addEventListener("click", async (e) => { const b = e.currentTarget; await loadForms(); openMenu(formMenuItems(), { anchor: b, label: t("form.btn") }); });
+$("#btn-done").addEventListener("click", (e) => openMenu(doneItems(), { anchor: e.currentTarget, label: t("done.label") }));
 
 /* ================================================================
    여러 개 만들기 / Make many: one PDF per row of a list, or the same items on several PDFs.
@@ -10067,14 +10043,6 @@ function slotInspector(box, o) {
       el("button", { class: "btn", type: "button", onclick: () => centerSel(), title: t("insp.center.tip") }, icon("center"), t("insp.center")),
       el("button", { class: "btn wide", type: "button", id: "f-slot-kiosk", onclick: () => openKiosk() }, svgIcon(KICONS.kiosk), t("ks.start")),
       el("button", { class: "btn wide danger", type: "button", onclick: deleteSel, title: kbd("⌫") }, icon("trash"), t("insp.delete"))));
-}
-// the editor's forms menu (and the ⋮ menu on a phone): add a slot, start sign here mode
-function slotMenuItems() {
-  return [{ sep: true },
-    { label: t("ks.add.sign"), iconNode: svgIcon(KICONS.sign), fn: () => placeSlot("sign") },
-    { label: t("ks.add.check"), iconNode: svgIcon(KICONS.check), fn: () => placeSlot("check") },
-    { label: t("ks.add.photo"), iconNode: svgIcon(KICONS.photo), fn: () => placeSlot("photo") },
-    { label: t("ks.start"), iconNode: svgIcon(KICONS.kiosk), fn: () => openKiosk(), disabled: !hasSlots(S.overlays) }];
 }
 // the save dialog says slots aren't saved in the file
 const slotNote = el("p", { class: "save-img-note", id: "save-slot-note", hidden: true });
@@ -11679,18 +11647,12 @@ function renderKitEntry() {
 Object.assign(PICONS, { find: '<circle cx="6.75" cy="6.75" r="4.25"/><path d="m10 10 3.75 3.75"/><rect x="4.25" y="5.75" width="5" height="2" rx=".4" fill="currentColor"/>' });
 Object.assign(COMMANDS, { findCover: openFind, presend: () => openSaveDialog({ check: true }), kit: () => openKit() });
 EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
-function sendMenuItems() {
-  return [{ label: t("find.menu"), iconNode: svgIcon(PICONS.find), fn: openFind }, { label: t("pre.menu"), icon: "shieldOk", fn: () => openSaveDialog({ check: true }) }, { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }];
-}
-$("#btn-find").addEventListener("click", openFind);
 
 /* ---------- the panel of each editing mode (right panel on a desktop, the bottom sheet on a phone) ---------- */
 {
   const mpBtn = (id, inner, key, fn, extra = {}) => el("button", { class: "btn outline", type: "button", id, onclick: fn, ...extra }, svgIcon(inner), el("span", { "data-i18n": key }));
   const mpHead = (key) => el("div", { class: "sec-head" }, el("span", { class: "sec-title", "data-i18n": key }));
-  const PG_ICON = '<rect x="2" y="3.5" width="7" height="10" rx="1"/><rect x="7" y="2.5" width="7" height="10" rx="1"/>';
-  const PG_PDF = '<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3M8.25 7.5v4.5M6 9.75h4.5"/>';
-  const PG_IMG = '<rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="m2.5 11.5 3.5-3 2.5 2 2-1.5 3 2.5"/>';
+  const dlgIcon = (id) => $(`#${id} svg`).innerHTML; // the pages dialog's own buttons are the one source of these two
   const EYE = '<path d="M1.75 8S4 3.75 8 3.75 14.25 8 14.25 8 12 12.25 8 12.25 1.75 8 1.75 8z"/><circle cx="8" cy="8" r="1.75"/>';
   const peek = (b) => { b.dataset.peek = ""; return b; };
 
@@ -11710,8 +11672,8 @@ $("#btn-find").addEventListener("click", openFind);
 
   // 쪽
   $("#mp-pages").append(mpHead("mode.pages"),
-    el("div", { class: "mp-btns" }, peek(mpBtn("mp-pages-open", PG_ICON, "pages.m.open", () => openPagesDlg())),
-      mpBtn("mp-pages-add-pdf", PG_PDF, "pages.addPdf", () => addPagesFromPdf()), mpBtn("mp-pages-add-img", PG_IMG, "pages.addImg", () => addPagesFromImages())));
+    el("div", { class: "mp-btns" }, peek(mpBtn("mp-pages-open", ICONS.pages, "pages.m.open", () => openPagesDlg())),
+      mpBtn("mp-pages-add-pdf", dlgIcon("pg-add-pdf"), "pages.addPdf", () => addPagesFromPdf()), mpBtn("mp-pages-add-img", dlgIcon("pg-add-img"), "pages.addImg", () => addPagesFromImages())));
 
   // 점검
   $("#mp-check").append(mpHead("mode.check"),
@@ -11755,9 +11717,9 @@ window.__pdfeSend = { FIND, KIT, PRE, AFTER, OCR, openFindWith, findInText, find
    ================================================================ */
 $("#btn-back").onclick = showHome; $("#btn-side").onclick = toggleSide;
 $("#btn-open").onclick = choosePdf; $("#btn-open-2").onclick = choosePdf; $("#btn-open-empty").onclick = choosePdf;
-$("#btn-export").onclick = openSaveDialog;
 $("#btn-undo").onclick = undo; $("#btn-redo").onclick = redo;
-$("#bb-undo").onclick = undo; $("#bb-redo").onclick = redo; $("#bb-save").onclick = openSaveDialog; $("#bb-open").onclick = choosePdf; $("#bb-verify").onclick = openVerify;
+$("#fab-undo").onclick = undo; $("#fab-redo").onclick = redo;
+$("#bb-open").onclick = choosePdf; $("#bb-verify").onclick = openVerify;
 $("#btn-zoom-in").onclick = COMMANDS.zoomIn; $("#btn-zoom-out").onclick = COMMANDS.zoomOut;
 $("#zoom-val").onclick = COMMANDS.actual;
 $("#btn-fit-w").onclick = COMMANDS.fitWidth; $("#btn-fit-p").onclick = COMMANDS.fitPage;
