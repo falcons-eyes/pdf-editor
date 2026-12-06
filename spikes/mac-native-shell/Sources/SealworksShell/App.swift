@@ -44,7 +44,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             src.resume()
             signalSources.append(src)
         }
-        // screenshots: `-appearance dark|light` pins the look (the page follows through prefers-color-scheme)
+        // spike-only test hook: `SPIKE_EVAL=1` lets a test run page JS through a distributed notification (see debugEval)
+        if ProcessInfo.processInfo.environment["SPIKE_EVAL"] == "1" {
+            DistributedNotificationCenter.default().addObserver(forName: .init("dev.spike.sealworks-shell.eval"), object: nil, queue: .main) { n in
+                guard let js = n.object as? String else { return }
+                MainActor.assumeIsolated { Shell.shared.debugEval(js) }
+            }
+        }
+                // screenshots: `-appearance dark|light` pins the look (the page follows through prefers-color-scheme)
         switch UserDefaults.standard.string(forKey: "appearance") {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         case "light": NSApp.appearance = NSAppearance(named: .aqua)

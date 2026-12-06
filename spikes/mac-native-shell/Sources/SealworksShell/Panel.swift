@@ -11,7 +11,7 @@ struct PanelNode: Codable {
     var title: String?, hint: String?, text: String?
     var label: String?, value: String?, unit: String?, meta: String?
     var min: Double?, max: Double?, step: Double?, num: Double?
-    var on: Bool?, disabled: Bool?, danger: Bool?, primary: Bool?, sample: Bool?, cancel: Bool?
+    var on: Bool?, disabled: Bool?, danger: Bool?, primary: Bool?, sample: Bool?, cancel: Bool?, multi: Bool?
     var src: String?, color: String?, key: String?, alt: String?
     var items: [PanelNode]?
     var options: [PanelNode]?
@@ -42,13 +42,51 @@ extension Shell {
       const btn = (b) => ({ t: "button", ref: R(b), label: T(b) || b.getAttribute("aria-label") || b.title || "", key: b.id || null,
         danger: b.classList.contains("danger") || null, primary: b.classList.contains("primary") || null,
         disabled: b.disabled || null, on: b.getAttribute("aria-pressed") === "true" || null, cancel: b.hasAttribute("data-close") || null });
-      const INTERACTIVE = "button, input, select, textarea, img";
+      const INTERACTIVE = "button, input, select, textarea, img, canvas, pre";
+      const sw = (b) => ({ t: "sw", ref: R(b), label: T(b) || b.getAttribute("aria-label") || b.title || "", on: b.getAttribute("aria-pressed") === "true",
+        disabled: b.disabled || null, color: b.querySelector("i") ? getComputedStyle(b.querySelector("i")).backgroundColor : getComputedStyle(b).getPropertyValue("--c") || null });
+      // a link's own words, without the screen-reader-only "(opens in the browser)"
+      const link = (a) => ({ t: "link", ref: R(a), label: [...a.childNodes].filter((n) => !n.classList?.contains("sr-only")).map((n) => n.textContent).join("").trim().replace(/\s+/g, " ") });
+      // an inline icon, as an image the frame can draw
+      const svgSrc = (svg) => { try { const c = svg.cloneNode(true); c.setAttribute("xmlns", "http://www.w3.org/2000/svg"); c.setAttribute("color", getComputedStyle(svg).color);
+        // outside the page there is no currentColor and no CSS variables (some of which are system colour keywords
+        // here): write in each shape's computed fill and stroke
+        const src = [...svg.querySelectorAll("*")], dst = [...c.querySelectorAll("*")];
+        src.forEach((e, i) => { const k = getComputedStyle(e); for (const a of ["fill", "stroke"]) if (dst[i].hasAttribute(a) && /var\(|currentColor/.test(dst[i].getAttribute(a))) dst[i].setAttribute(a, k[a]); });
+        const x = new XMLSerializer().serializeToString(c).replaceAll("currentColor", getComputedStyle(svg).color);
+        return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(x))); } catch { return null; } };
+      const kidsOf = (el, skip) => { const out = []; for (const k of el.children) if (k !== skip && vis(k)) { const n = node(k); if (n === undefined) walk(k, out); else if (n) out.push(n); } return out; };
       function node(el) {
         const c = el.classList, tag = el.tagName;
+        // dialogs (Overlays.swift): a labelled row, segmented buttons, chips, a live preview, long text, links
+        if (c.contains("grow") && !el.children.length) return { t: "spacer" };
+        if (c.contains("opt-row") || c.contains("alt-row")) {
+          const first = el.firstElementChild;
+          if (first && first.tagName !== "LABEL" && (first.classList.contains("lbl") || c.contains("alt-row"))) return { t: "row", label: T(first), items: kidsOf(el, first) };
+        }
+        if (c.contains("seg")) { const items = [...el.querySelectorAll("button")].filter(vis).map(btn); return items.length ? { t: "seg", items } : null; }
+        if (c.contains("chips")) { const items = [...el.querySelectorAll("button")].filter(vis).map(btn); return items.length ? { t: "chips", items } : null; }
+        if (c.contains("swatches")) return { t: "swatches", label: "", items: [...el.querySelectorAll("button")].filter(vis).map(sw) };
+        if (tag === "CANVAS") { try { return el.width && el.clientWidth ? { t: "image", src: el.toDataURL("image/png"), num: el.clientWidth, max: el.clientHeight } : null; } catch { return null; } }
+        if (tag === "PRE") return { t: "pre", text: el.textContent };
+        if ((tag === "UL" || tag === "OL") && !el.querySelector(INTERACTIVE)) return { t: "list", items: [...el.children].filter(vis).map((li) => {
+          const kids = [...li.children].filter(vis);
+          return { t: "li", title: T(kids[0] || li), text: kids.slice(1).map(T).join(" ") || null, hint: li.classList.contains("maybe") ? "1" : null };
+        }) };
+        if (tag === "TABLE") return { t: "table", items: [...el.rows].filter(vis).map((tr) => ({ t: "tr", items: [...tr.cells].map((td) => {
+          const i = td.querySelector("input, textarea"), b = td.querySelector("button");
+          if (i) return { t: "input", ref: R(i), value: i.value, label: "", text: i.placeholder || i.getAttribute("aria-label") || null };
+          if (b) return btn(b);
+          return { t: "text", text: td.querySelector(":scope > .sr-only:only-child") ? "" : T(td), hint: td.tagName === "TH" ? "1" : null };
+        }) })) };
+        if (tag === "A") return link(el);
+        if (/^H[1-6]$/.test(tag)) return { t: "subhead", text: T(el) };
+        if (tag === "LABEL" && el.querySelector("input[type=radio]")) { const r = el.querySelector("input[type=radio]");
+          return { t: "radio", ref: R(r), text: T(el), label: T(el.querySelector("b")) || null, hint: T(el.querySelector("small")) || null, on: r.checked, disabled: r.disabled || null }; }
         if (c.contains("sec-head")) return { t: "head", title: T(el.querySelector(".sec-title")) || T(el), hint: T(el.querySelector(".hint")) || null };
         if (c.contains("sel-head")) {
           const inp = el.querySelector("input"), nm = el.querySelector(".nm");
-          return { t: "sel", src: thumb(el.querySelector("img")), ref: R(inp), value: inp ? inp.value : T(nm?.querySelector("strong")), meta: T(nm?.querySelector("span:last-child")) };
+          return { t: "sel", src: thumb(el.querySelector("img")) || (el.querySelector(":scope > svg") ? svgSrc(el.querySelector(":scope > svg")) : null), ref: R(inp), value: inp ? inp.value : T(nm?.querySelector("strong")), meta: T(nm?.querySelector("span:last-child")) };
         }
         if (c.contains("fields")) return { t: "fields", items: [...el.querySelectorAll(".field")].filter(vis).map((f) => {
           const i = f.querySelector("input"); return { t: "field", ref: R(i), label: T(f.querySelector("label")), value: i?.value ?? "", unit: T(f.querySelector(".unit")) }; }) };
@@ -59,8 +97,7 @@ extension Shell {
         if (c.contains("row")) {
           const range = el.querySelector("input[type=range]");
           if (range) return { t: "slider", ref: R(range), label: T(el.querySelector(".lbl")), min: +range.min, max: +range.max, step: +range.step || 1, num: +range.value, value: T(el.querySelector(".val")) };
-          if (el.querySelector(".swatches")) return { t: "swatches", label: T(el.querySelector(".lbl")), items: [...el.querySelectorAll(".swatches button")].map((b) => ({ t: "sw",
-            ref: R(b), label: T(b), on: b.getAttribute("aria-pressed") === "true", disabled: b.disabled || null, color: b.querySelector("i") ? getComputedStyle(b.querySelector("i")).backgroundColor : null })) };
+          if (el.querySelector(".swatches")) return { t: "swatches", label: T(el.querySelector(".lbl")), items: [...el.querySelectorAll(".swatches button")].map(sw) };
           const cb = el.querySelector("input[type=checkbox]");
           if (cb) return { t: "toggle", ref: R(cb), label: T(el.querySelector(".lbl")), text: T(cb.closest("label")) || T(el), on: cb.checked };
         }
@@ -76,12 +113,19 @@ extension Shell {
           return { t: "toggle", ref: R(cb), text: T(el), label: T(el.querySelector("b")) || null, hint: T(el.querySelector("small")) || null, on: cb.checked, disabled: cb.disabled || null }; }
         if (tag === "BUTTON") return btn(el);
         if (tag === "TEXTAREA" || (tag === "INPUT" && !["checkbox", "radio", "range", "hidden", "file"].includes(el.type)))
-          return { t: "input", ref: R(el), value: el.value, label: T(el.labels?.[0]) || el.getAttribute("aria-label") || el.placeholder || "", text: el.placeholder || null };
+          return { t: "input", ref: R(el), value: el.value, label: T(el.labels?.[0]) || el.getAttribute("aria-label") || "", text: el.placeholder || null, multi: tag === "TEXTAREA" || null };
         if (tag === "SELECT") return { t: "select", ref: R(el), value: el.value, label: el.getAttribute("aria-label") || "",
           options: [...el.options].map((o) => ({ t: "opt", value: o.value, label: o.textContent })) };
         const kids = [...el.children].filter(vis);
         if (kids.length && kids.every((k) => k.tagName === "BUTTON")) return { t: "buttons", items: kids.map(btn) };
-        if (!el.querySelector(INTERACTIVE)) { const s = T(el); return s ? { t: "text", text: s, hint: c.contains("hint") || el.closest(".hint") ? "1" : null } : null; }
+        if (!el.querySelector(INTERACTIVE)) {
+          const s = T(el); if (!s) return null;
+          const links = [...el.querySelectorAll("a")].filter(vis).map(link);
+          const bare = (x) => x.replace(/\(.*?\)|[·|,\s]/g, "");
+          if (links.length && bare(s) === bare(links.map((l) => l.label).join(""))) return { t: "links", items: links }; // a line of links only
+          const err = c.contains("err") || el.getAttribute("role") === "alert";
+          return { t: "text", text: s, hint: err ? "err" : c.contains("hint") || el.closest(".hint") ? "1" : null, items: links.length ? links : null };
+        }
         return undefined; // a container: look inside
       }
       function walk(root, out) {
@@ -198,6 +242,8 @@ struct NodeView: View {
             }
         case "slider":
             SliderRow(shell: shell, node: node).id(node.ref)
+        case "swatches" where (node.label ?? "").isEmpty:
+            SwatchRow(shell: shell, items: node.items ?? [])
         case "swatches":
             LabeledContent(node.label ?? "") {
                 HStack(spacing: 6) {
@@ -273,23 +319,133 @@ struct NodeView: View {
             if let l = node.label, !l.isEmpty {
                 LabeledContent(l) {
                     HStack(spacing: 4) {
-                        CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "").textFieldStyle(.roundedBorder)
+                        CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "", multi: node.multi == true).textFieldStyle(.roundedBorder)
                         if let u = node.unit { Text(u).foregroundStyle(.secondary) }
                     }
                 }
             } else {
-                CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "").textFieldStyle(.roundedBorder)
+                CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "", multi: node.multi == true).textFieldStyle(.roundedBorder)
+            }
+        case "row":
+            let items = node.items ?? []
+            LabeledContent {
+                VStack(alignment: .trailing, spacing: 6) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, n in NodeView(shell: shell, node: n) }
+                }
+            } label: { Text(node.label ?? "") }
+        case "seg":
+            let items = node.items ?? []
+            Picker("", selection: Binding(get: { items.firstIndex(where: { $0.on == true }) ?? -1 },
+                                          set: { if items.indices.contains($0) { shell.act(items[$0].ref, "click") } })) {
+                ForEach(Array(items.enumerated()), id: \.offset) { i, b in Text(b.label ?? "").tag(i) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+        case "chips":
+            FlowLayout(spacing: 6) {
+                ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, b in
+                    Button(b.label ?? "") { shell.act(b.ref, "click") }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .tint(b.on == true ? .accentColor : nil)
+                        .disabled(b.disabled == true)
+                }
+            }
+        case "image":
+            HStack {
+                Spacer(minLength: 0)
+                Thumb(src: node.src)
+                    .frame(maxWidth: min(node.num ?? 300, 440), maxHeight: min(node.max ?? 120, 220))
+                Spacer(minLength: 0)
+            }
+            .padding(8)
+            .background(.background.secondary, in: .rect(cornerRadius: 8))
+        case "pre":
+            ScrollView {
+                Text(node.text ?? "").font(.caption.monospaced()).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(height: 300)
+        case "list":
+            ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, li in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(li.title ?? "").fontWeight(.medium)
+                    if let t = li.text { Text(t).font(.callout).foregroundStyle(.secondary).italic() }
+                }
+                .opacity(li.hint != nil ? 0.7 : 1) // the page's "maybe" findings are lighter too
+            }
+        case "links":
+            FlowLayout(spacing: 12, leading: true) {
+                ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, l in
+                    Button(l.label ?? "") { shell.act(l.ref, "click") }.buttonStyle(.link)
+                }
+            }
+        case "link":
+            Button(node.label ?? "") { shell.act(node.ref, "click") }.buttonStyle(.link)
+        case "subhead":
+            Text(node.text ?? "").font(.headline)
+        case "radio":
+            Button { shell.act(node.ref, "check", true) } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: node.on == true ? "largecircle.fill.circle" : "circle")
+                        .foregroundStyle(node.on == true ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(node.label ?? node.text ?? "")
+                        if let h = node.hint, !h.isEmpty { Text(h).font(.callout).foregroundStyle(.secondary) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(node.disabled == true)
+            .accessibilityAddTraits(node.on == true ? [.isSelected] : [])
+        case "spacer":
+            EmptyView()
+        case "table":
+            // the page's small grid (여러 개 만들기: column names, then one line per file)
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
+                ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, tr in
+                    GridRow {
+                        ForEach(Array((tr.items ?? []).enumerated()), id: \.offset) { _, c in
+                            switch c.t {
+                            case "input":
+                                CommitField(shell: shell, ref: c.ref, value: c.value ?? "", prompt: c.text ?? "").textFieldStyle(.roundedBorder)
+                            case "button":
+                                Button { shell.act(c.ref, "click") } label: { Image(systemName: Self.tableSymbol(c.label ?? "")) }
+                                    .buttonStyle(.borderless)
+                                    .help(c.label ?? "")
+                                    .accessibilityLabel(c.label ?? "")
+                                    .disabled(c.disabled == true)
+                            default:
+                                Text(c.text ?? "").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
             }
         case "select":
             Picker(node.label ?? "", selection: Binding(get: { node.value ?? "" }, set: { shell.act(node.ref, "commit", $0) })) {
                 ForEach(Array((node.options ?? []).enumerated()), id: \.offset) { _, o in Text(o.label ?? "").tag(o.value ?? "") }
             }
         default:
-            Text(node.text ?? "")
-                .font(node.hint != nil ? .callout : .body)
-                .foregroundStyle(node.hint != nil ? .secondary : .primary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(node.text ?? "")
+                    .font(node.hint != nil ? .callout : .body)
+                    .foregroundStyle(node.hint == "err" ? AnyShapeStyle(.red) : node.hint != nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, l in
+                    Button(l.label ?? "") { shell.act(l.ref, "click") }.buttonStyle(.link)
+                }
+            }
         }
+    }
+
+    static func tableSymbol(_ label: String) -> String {
+        if label.contains("추가") || label.contains("Add") { return "plus.circle" }
+        if label.contains("지우기") || label.contains("빼기") || label.contains("Remove") || label.contains("Delete") { return "minus.circle" }
+        return "ellipsis.circle"
     }
 
     static func cssColor(_ s: String) -> Color? {
@@ -321,12 +477,14 @@ private struct CommitField: View {
     let ref: String?
     let value: String
     let prompt: String
+    var multi = false
     @State private var text = ""
     @FocusState private var focused: Bool
     @Environment(\.dialogSubmit) private var submit
 
     var body: some View {
-        TextField("", text: $text, prompt: prompt.isEmpty ? nil : Text(prompt))
+        TextField("", text: $text, prompt: prompt.isEmpty ? nil : Text(prompt), axis: multi ? .vertical : .horizontal)
+            .lineLimit(multi ? 2...5 : 1...1)
             .labelsHidden()
             .focused($focused)
             .onAppear { text = value }
@@ -364,7 +522,10 @@ private struct ActionButton: View {
     let b: PanelNode
     var body: some View {
         Button(role: b.danger == true ? .destructive : nil) { shell.act(b.ref, "click") } label: {
-            Label(b.label ?? "", systemImage: Self.symbol(b)).frame(maxWidth: .infinity)
+            Group {
+                if let sym = Self.symbol(b) { Label(b.label ?? "", systemImage: sym) } else { Text(b.label ?? "") }
+            }
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
@@ -373,7 +534,7 @@ private struct ActionButton: View {
     }
 
     /// The page's buttons carry SVG icons; the frame picks the nearest SF Symbol from the button's id or label.
-    static func symbol(_ b: PanelNode) -> String {
+    static func symbol(_ b: PanelNode) -> String? {
         let key = (b.key ?? "") + " " + (b.label ?? "")
         let map: [(String, String)] = [
             ("mp-cover-box", "rectangle.fill"), ("mp-find", "text.magnifyingglass"), ("mp-kit", "person.text.rectangle"),
@@ -386,7 +547,7 @@ private struct ActionButton: View {
             ("지우기", "trash"), ("삭제", "trash"), ("Remove", "trash"), ("Delete", "trash"),
             ("이미지", "photo"), ("Image", "photo"), ("직접 서명", "signature"), ("Draw", "signature"), ("글자", "textformat"), ("Text", "textformat"),
         ]
-        return map.first(where: { key.contains($0.0) })?.1 ?? "circle.dashed"
+        return map.first(where: { key.contains($0.0) })?.1 // none rather than a made-up one
     }
 }
 
@@ -428,7 +589,7 @@ private struct Thumb: View {
     var body: some View {
         if let src, let comma = src.firstIndex(of: ","), let data = Data(base64Encoded: String(src[src.index(after: comma)...])),
            let img = NSImage(data: data) {
-            Image(nsImage: img).resizable().scaledToFit()
+            Image(nsImage: img).resizable().scaledToFit() // PNG thumbnails and inline SVG icons alike
         } else {
             RoundedRectangle(cornerRadius: 6).fill(.quaternary)
         }
@@ -439,4 +600,64 @@ extension EnvironmentValues {
     /// Set inside a mirrored dialog: text fields hand every keystroke to the page and Return presses the dialog's
     /// default button, as in the page's own form.
     @Entry var dialogSubmit: (() -> Void)? = nil
+}
+
+/// The page's colour swatches without a label of their own (the row around them has it).
+private struct SwatchRow: View {
+    let shell: Shell
+    let items: [PanelNode]
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, s in
+                Button { shell.act(s.ref, "click") } label: {
+                    HStack(spacing: 4) {
+                        if let c = s.color.flatMap(NodeView.cssColor) { Circle().fill(c).frame(width: 9, height: 9) }
+                        if let l = s.label, !l.isEmpty { Text(l) }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: s.on == true ? 1.5 : 0))
+                .disabled(s.disabled == true)
+                .controlSize(.small)
+                .help(s.label ?? "")
+            }
+        }
+    }
+}
+
+/// Chips that wrap onto the next line, like the page's `flex-wrap` rows.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+    var leading = false
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews)
+        return CGSize(width: rows.map(\.width).max() ?? 0, height: rows.last.map { $0.y + $0.height } ?? 0)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for row in arrange(width: bounds.width, subviews) {
+            var x = leading ? bounds.minX : bounds.maxX - row.width // trailing by default: chips sit on the right of a LabeledContent
+            for i in row.items {
+                let sz = subviews[i].sizeThatFits(.unspecified)
+                subviews[i].place(at: CGPoint(x: x, y: bounds.minY + row.y), proposal: .init(sz))
+                x += sz.width + spacing
+            }
+        }
+    }
+    private struct Row { var items: [Int] = []; var width: CGFloat = 0; var y: CGFloat = 0; var height: CGFloat = 0 }
+    private func arrange(width: CGFloat, _ subviews: Subviews) -> [Row] {
+        var rows: [Row] = [Row()]
+        for i in subviews.indices {
+            let sz = subviews[i].sizeThatFits(.unspecified)
+            if !rows[rows.count - 1].items.isEmpty, rows[rows.count - 1].width + spacing + sz.width > width {
+                let last = rows[rows.count - 1]
+                rows.append(Row(y: last.y + last.height + spacing))
+            }
+            var r = rows[rows.count - 1]
+            r.width += (r.items.isEmpty ? 0 : spacing) + sz.width
+            r.height = max(r.height, sz.height)
+            r.items.append(i)
+            rows[rows.count - 1] = r
+        }
+        return rows
+    }
 }

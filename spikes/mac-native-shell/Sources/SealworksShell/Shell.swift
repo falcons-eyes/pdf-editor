@@ -194,7 +194,7 @@ final class Shell {
     html.native-shell .btn.primary { background: -apple-system-control-accent !important; color: #fff !important; }
     """
 
-    private func jsString(_ s: String) -> String {
+    func jsString(_ s: String) -> String {
         let data = try! JSONSerialization.data(withJSONObject: [s])
         return String(String(data: data, encoding: .utf8)!.dropFirst().dropLast())
     }

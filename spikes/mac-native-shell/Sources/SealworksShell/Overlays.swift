@@ -32,9 +32,10 @@ struct DialogMirror: Codable, Identifiable {
 }
 
 extension Shell {
-    /// Dialogs mirrored natively. Others (drawing a signature, the page sorter, …) stay web: they are canvases or
-    /// long custom layouts that a generic mirror can't draw well.
-    static let mirroredDialogs = ["dlg-save"]
+    /// Dialogs mirrored natively. Three stay web: drawing a signature (a canvas you draw on), the page sorter
+    /// (thumbnails you drag) and the page's own file browser (the desktop frame uses the system's open panel instead).
+    static let mirroredDialogs = ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-sealer",
+                                  "dlg-hidden", "dlg-about", "dlg-licenses"]
 
     static var overlayCSS: String {
         """
@@ -94,20 +95,28 @@ extension Shell {
           // spike log: what the dev shim's desktop/shell stand-ins were asked to do (openPath, showItemInFolder, …)
           const shimLog = (window.__shimLog ||= []);
           shimLog.push = (...a) => { for (const x of a) post("log", "shim: " + JSON.stringify(x)); return Array.prototype.push.apply(shimLog, a); };
-          // dialogs
+          // dialogs: the top-most open one, in the order they opened (document order says nothing, and the page gives
+          // every dialog its own bound showModal, so the order is read from the `open` attribute as it appears). A web
+          // dialog opened over a mirrored one (drawing a signature from the stamp dialog) hides the sheet until it closes.
+          const stack = [];
           let last = "", timer = 0;
           function snap() {
             timer = 0;
-            const d = [...document.querySelectorAll("dialog[open]")].find((x) => MIRROR.has(x.id));
+            const top = stack.filter((x) => x.open).pop();
+            const d = top && MIRROR.has(top.id) ? top : null;
             let j = "null";
             if (d && kit()) j = JSON.stringify({ id: d.id, title: kit().T(d.querySelector(".dlg-head h2")),
               body: kit().walk(d.querySelector(".dlg-body")),
-              foot: [...d.querySelectorAll(".dlg-foot button")].filter(kit().vis).map(kit().btn) });
+              foot: kit().walk(d.querySelector(".dlg-foot")) });
             if (j !== last) { last = j; post("dialog", j); }
           }
           const schedule = () => { if (!timer) timer = setTimeout(snap, 30); };
-          new MutationObserver((ms) => { if (ms.some((m) => m.attributeName !== "data-nref")) schedule(); })
-            .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+          new MutationObserver((ms) => {
+            for (const m of ms) if (m.attributeName === "open" && m.target.tagName === "DIALOG" && m.target.open) {
+              const i = stack.indexOf(m.target); if (i >= 0) stack.splice(i, 1); stack.push(m.target);
+            }
+            if (ms.some((m) => m.attributeName !== "data-nref")) schedule();
+          }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
           setInterval(() => { if (last !== "null") snap(); }, 300); // typed values change no attribute
           // the page's folder and file pickers (desktop.dialog.open) become the system's open panel
           (async () => {
@@ -208,16 +217,32 @@ extension Shell {
     // MARK: dialogs
 
     func receiveDialog(_ json: String) {
-        if json == "null" { dialog = nil; return }
-        guard let d = try? JSONDecoder().decode(DialogMirror.self, from: Data(json.utf8)) else { return }
+        if json == "null" { if dialog != nil { print("dialog: none") }; dialog = nil; return }
+        let d: DialogMirror
+        do { d = try JSONDecoder().decode(DialogMirror.self, from: Data(json.utf8)) }
+        catch { print("dialog: undecodable \(error) \(json.prefix(300))"); fflush(stdout); return }
+        if d.id != dialog?.id { print("dialog: \(d.id) \(d.title) body=\(d.body.map(\.t)) foot=\(d.foot.compactMap { $0.label ?? ($0.t == "spacer" ? "|" : nil) })"); fflush(stdout) } // spike log
         dialog = d
     }
 
     /// The sheet was dismissed natively (Esc, or a cancel that got there first): close the page's dialog too.
     func cancelDialog() {
-        guard dialog != nil else { return }
+        guard let id = dialog?.id else { return }
+        print("dialog: dismissed \(id)"); fflush(stdout) // spike log
         dialog = nil
-        run("for (const d of document.querySelectorAll('dialog[open]')) if (\(Self.mirroredDialogs).includes(d.id)) d.close(); void 0")
+        run("document.getElementById(\(jsString(id)))?.close(); void 0") // only this one: the one under it stays
+    }
+
+    /// Spike-only test hook (`SPIKE_EVAL=1`): runs a JS function body sent as a distributed notification, so a test
+    /// can open a dialog without driving the page's menus (a background app's NSMenu closes at once).
+    func debugEval(_ js: String) {
+        webView?.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { r in
+            switch r {
+            case .success(let v): print("eval: \(String(describing: v).prefix(400))")
+            case .failure(let e): print("eval error: \(e.localizedDescription)")
+            }
+            fflush(stdout)
+        }
     }
 
     // MARK: the page's pickers
@@ -296,25 +321,55 @@ struct DialogSheet: View {
             }
             .formStyle(.grouped)
             .environment(\.dialogSubmit, submit)
+            // the page's footer as it lays it out: what comes before its spacer sits on the left (a drawing's undo,
+            // 봉인 도구), the rest on the right; without a spacer everything goes right
             HStack {
-                Spacer()
+                if !d.foot.contains(where: { $0.t == "spacer" }) { Spacer() }
                 ForEach(Array(d.foot.enumerated()), id: \.offset) { _, b in
-                    if b.primary == true {
-                        Button(b.label ?? "") { shell.act(b.ref, "click") }
-                            .keyboardShortcut(.defaultAction)
-                            .disabled(b.disabled == true)
-                    } else {
-                        Button(b.label ?? "") { shell.act(b.ref, "click") }
-                            .keyboardShortcut(b.cancel == true ? .cancelAction : nil)
-                            .disabled(b.disabled == true)
+                    switch b.t {
+                    case "spacer": Spacer()
+                    case "button":
+                        if b.primary == true {
+                            Button(b.label ?? "") { shell.act(b.ref, "click") }
+                                .keyboardShortcut(.defaultAction)
+                                .disabled(b.disabled == true)
+                        } else {
+                            Button(b.label ?? "") { shell.act(b.ref, "click") }
+                                .keyboardShortcut(b.cancel == true ? .cancelAction : nil)
+                                .disabled(b.disabled == true)
+                        }
+                    default: NodeView(shell: shell, node: b).font(.callout).foregroundStyle(.secondary)
                     }
                 }
             }
             .controlSize(.large)
             .padding(.horizontal, 20).padding(.bottom, 16).padding(.top, 4)
         }
-        .frame(width: 500)
-        .frame(minHeight: 320, idealHeight: 560, maxHeight: 760)
+        .frame(width: d.id == "dlg-many" ? 640 : 520)
+        // a Form reports no height of its own, so size the sheet by how much there is in it
+        .frame(minHeight: 220, idealHeight: Self.height(d), maxHeight: 760)
+    }
+
+    static func height(_ d: DialogMirror) -> CGFloat {
+        func rows(_ ns: [PanelNode]) -> CGFloat {
+            ns.reduce(0) { sum, n in
+                switch n.t {
+                case "pre": sum + 320
+                case "table": sum + 16 + CGFloat(n.items?.count ?? 0) * 30
+                case "links": sum + 30
+                case "list": sum + CGFloat(n.items?.count ?? 0) * 50
+                case "sel": sum + 60
+                case "chips": sum + 12 + CGFloat(((n.items?.count ?? 0) + 4) / 5) * 26
+                case "image": sum + min(n.max ?? 120, 220) + 24
+                case "group": sum + 34 + (n.on == true ? rows(n.items ?? []) : 0)
+                case "text": sum + 28 + CGFloat((n.text ?? "").count / 36) * 17 + CGFloat(n.items?.count ?? 0) * 20
+                case "toggle", "radio": sum + (n.hint?.isEmpty == false ? 40 + CGFloat((n.hint ?? "").count / 40) * 16 : 40)
+                case "row": sum + 6 + max(30, rows(n.items ?? []))
+                default: sum + 42
+                }
+            }
+        }
+        return min(760, 160 + rows(d.body))
     }
 
     private var submit: () -> Void {
