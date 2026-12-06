@@ -209,7 +209,8 @@ private fun TopBar(shell: Shell, s: PageState, onOpen: () -> Unit, modifier: Mod
         },
         title = {
             Column {
-                Text(if (editor) s.title else s.homeLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                Text(if (editor) s.title else "Sealworks", // the page heads its Library itself (보관함)
+                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 if (editor && s.subtitle.isNotEmpty()) Text(s.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }

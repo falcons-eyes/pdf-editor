@@ -39,6 +39,8 @@ fun MirroredMenu(shell: Shell, m: MenuMirror, expanded: Boolean, offset: DpOffse
 
 /** the page's menu items carry no icons of their own; the frame picks one from the words, or none */
 fun menuIcon(label: String): ImageVector? = listOf(
+    "정보" to Icons.Outlined.Info, "About" to Icons.Outlined.Info, // before "Seal": "Sealworks 정보"
+    "서명" to Icons.Outlined.Draw, "Signature" to Icons.Outlined.Draw, "제출용" to Icons.Outlined.Badge, "copy for" to Icons.Outlined.Badge,
     "파일로 저장" to Icons.Outlined.SaveAlt, "Save" to Icons.Outlined.SaveAlt, "내보내기" to Icons.Outlined.SaveAlt, "Export" to Icons.Outlined.SaveAlt,
     "서식" to Icons.Outlined.Description, "template" to Icons.Outlined.Description, "여러 개" to Icons.Outlined.DynamicFeed, "many" to Icons.Outlined.DynamicFeed,
     "봉인" to Icons.Outlined.Verified, "Seal" to Icons.Outlined.Verified, "인쇄" to Icons.Outlined.Print, "Print" to Icons.Outlined.Print,

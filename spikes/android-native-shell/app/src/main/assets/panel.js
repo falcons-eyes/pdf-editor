@@ -119,6 +119,8 @@
       return { t: "input", ref: R(el), value: el.value, label: T(el.labels?.[0]) || el.getAttribute("aria-label") || "", text: el.placeholder || null, multi: tag === "TEXTAREA" || null };
     if (tag === "SELECT") return { t: "select", ref: R(el), value: el.value, label: el.getAttribute("aria-label") || "",
       options: [...el.options].map((o) => ({ t: "opt", value: o.value, label: o.textContent })) };
+    // a section of plain text and links (the Library's 서식, 저장 공간, about): still a head and its lines, not one paragraph
+    if (el.querySelector(":scope > .sec-head")) return undefined;
     const kids = [...el.children].filter(vis);
     if (kids.length && kids.every((k) => k.tagName === "BUTTON")) return { t: "buttons", items: kids.map(btn) };
     if (!el.querySelector(INTERACTIVE)) {
