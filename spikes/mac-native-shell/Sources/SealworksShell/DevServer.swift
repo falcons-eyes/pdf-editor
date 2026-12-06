@@ -28,7 +28,10 @@ final class DevServer {
     var documents: URL { home.appendingPathComponent("Documents", isDirectory: true) }
 
     func start() async throws -> URL {
-        try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+        // a home like a real one: the page saves to ~/Downloads by default and offers ~/Desktop
+        for d in ["Documents", "Downloads", "Desktop"] {
+            try FileManager.default.createDirectory(at: home.appendingPathComponent(d, isDirectory: true), withIntermediateDirectories: true)
+        }
         let wanted = UInt16(ProcessInfo.processInfo.environment["SPIKE_PORT"] ?? "") ?? 4561
         port = try firstFreePort(from: wanted)
 

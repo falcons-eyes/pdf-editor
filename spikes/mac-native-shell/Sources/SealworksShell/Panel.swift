@@ -11,7 +11,7 @@ struct PanelNode: Codable {
     var title: String?, hint: String?, text: String?
     var label: String?, value: String?, unit: String?, meta: String?
     var min: Double?, max: Double?, step: Double?, num: Double?
-    var on: Bool?, disabled: Bool?, danger: Bool?, primary: Bool?, sample: Bool?
+    var on: Bool?, disabled: Bool?, danger: Bool?, primary: Bool?, sample: Bool?, cancel: Bool?
     var src: String?, color: String?, key: String?, alt: String?
     var items: [PanelNode]?
     var options: [PanelNode]?
@@ -41,7 +41,7 @@ extension Shell {
       };
       const btn = (b) => ({ t: "button", ref: R(b), label: T(b) || b.getAttribute("aria-label") || b.title || "", key: b.id || null,
         danger: b.classList.contains("danger") || null, primary: b.classList.contains("primary") || null,
-        disabled: b.disabled || null, on: b.getAttribute("aria-pressed") === "true" || null });
+        disabled: b.disabled || null, on: b.getAttribute("aria-pressed") === "true" || null, cancel: b.hasAttribute("data-close") || null });
       const INTERACTIVE = "button, input, select, textarea, img";
       function node(el) {
         const c = el.classList, tag = el.tagName;
@@ -64,10 +64,19 @@ extension Shell {
           const cb = el.querySelector("input[type=checkbox]");
           if (cb) return { t: "toggle", ref: R(cb), label: T(el.querySelector(".lbl")), text: T(cb.closest("label")) || T(el), on: cb.checked };
         }
-        if (tag === "LABEL" && el.querySelector("input[type=checkbox]")) { const cb = el.querySelector("input[type=checkbox]"); return { t: "toggle", ref: R(cb), text: T(el), on: cb.checked }; }
+        if (tag === "DETAILS") {
+          const s = el.querySelector(":scope > summary"), items = [];
+          for (const k of el.children) if (k !== s && vis(k)) { const n = node(k); if (n === undefined) walk(k, items); else if (n) items.push(n); }
+          return { t: "group", ref: R(s), title: T(s?.firstElementChild) || T(s), hint: T(s?.querySelector(".save-more-on")) || null, on: el.open, items };
+        }
+        if (c.contains("name-row")) { const i = el.querySelector("input"); return { t: "input", ref: R(i), value: i.value, label: T(i.labels?.[0]), text: i.placeholder || null, unit: T(el.querySelector(".ext")) || null }; }
+        if (c.contains("dir-row")) { const b = el.querySelector("button"); return { t: "dir", text: T(el.querySelector(".dir-box")), ref: R(b), label: T(b) }; }
+        if (tag === "LABEL" && el.htmlFor && document.getElementById(el.htmlFor)) return null; // drawn with its input
+        if (tag === "LABEL" && el.querySelector("input[type=checkbox]")) { const cb = el.querySelector("input[type=checkbox]");
+          return { t: "toggle", ref: R(cb), text: T(el), label: T(el.querySelector("b")) || null, hint: T(el.querySelector("small")) || null, on: cb.checked, disabled: cb.disabled || null }; }
         if (tag === "BUTTON") return btn(el);
         if (tag === "TEXTAREA" || (tag === "INPUT" && !["checkbox", "radio", "range", "hidden", "file"].includes(el.type)))
-          return { t: "input", ref: R(el), value: el.value, label: el.getAttribute("aria-label") || el.placeholder || "" };
+          return { t: "input", ref: R(el), value: el.value, label: T(el.labels?.[0]) || el.getAttribute("aria-label") || el.placeholder || "", text: el.placeholder || null };
         if (tag === "SELECT") return { t: "select", ref: R(el), value: el.value, label: el.getAttribute("aria-label") || "",
           options: [...el.options].map((o) => ({ t: "opt", value: o.value, label: o.textContent })) };
         const kids = [...el.children].filter(vis);
@@ -97,6 +106,8 @@ extension Shell {
         setInterval(snap, 400); schedule();
       };
       start();
+      // the same reader, for the frame's other mirrors (dialogs, menus: Overlays.swift)
+      window.__shellKit = { R, T, vis, btn, walk: (root) => { const out = []; if (root) walk(root, out); return out; } };
       // native → page
       window.__shellAct = (ref, op, v) => {
         const el = document.querySelector(`[data-nref="${ref}"]`); if (!el) return;
@@ -106,6 +117,7 @@ extension Shell {
         else if (op === "input") { el.value = v; fire("input"); }
         else if (op === "commit") { el.value = v; fire("input"); fire("change"); }
         else if (op === "check") { el.checked = !!v; fire("input"); fire("change"); }
+        else if (op === "open") { const d = el.closest("details"); if (d) d.open = !!v; } // a synthetic click on <summary> doesn't toggle here
         schedule();
       };
     })();
@@ -159,7 +171,7 @@ struct InspectorView: View {
     }
 }
 
-private struct NodeView: View {
+struct NodeView: View {
     let shell: Shell
     let node: PanelNode
 
@@ -207,6 +219,32 @@ private struct NodeView: View {
         case "toggle":
             Toggle(isOn: Binding(get: { node.on == true }, set: { shell.act(node.ref, "check", $0) })) {
                 if let l = node.label, !l.isEmpty { Text(l) } else { Text(node.text ?? "") }
+                if let h = node.hint, !h.isEmpty { Text(h) } // the system draws it as the toggle's secondary line
+            }
+            .disabled(node.disabled == true)
+        case "group":
+            // a disclosure row (DisclosureGroup's own binding didn't fire from an accessibility press, so a plain button)
+            Button { shell.act(node.ref, "open", !(node.on == true)) } label: {
+                HStack {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(node.on == true ? 90 : 0))
+                    Text(node.title ?? "")
+                    Spacer()
+                    if let h = node.hint, !h.isEmpty { Text(h).foregroundStyle(.secondary) }
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(node.on == true ? [.isSelected] : [])
+            if node.on == true {
+                ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, n in NodeView(shell: shell, node: n) }
+            }
+        case "dir":
+            LabeledContent {
+                Button(node.label ?? "") { shell.act(node.ref, "click") }
+            } label: {
+                Label(node.text ?? "", systemImage: "folder").lineLimit(1).truncationMode(.middle)
             }
         case "button":
             ActionButton(shell: shell, b: node)
@@ -232,7 +270,16 @@ private struct NodeView: View {
                 }
             }
         case "input":
-            CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.label ?? "").textFieldStyle(.roundedBorder)
+            if let l = node.label, !l.isEmpty {
+                LabeledContent(l) {
+                    HStack(spacing: 4) {
+                        CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "").textFieldStyle(.roundedBorder)
+                        if let u = node.unit { Text(u).foregroundStyle(.secondary) }
+                    }
+                }
+            } else {
+                CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "").textFieldStyle(.roundedBorder)
+            }
         case "select":
             Picker(node.label ?? "", selection: Binding(get: { node.value ?? "" }, set: { shell.act(node.ref, "commit", $0) })) {
                 ForEach(Array((node.options ?? []).enumerated()), id: \.offset) { _, o in Text(o.label ?? "").tag(o.value ?? "") }
@@ -276,14 +323,17 @@ private struct CommitField: View {
     let prompt: String
     @State private var text = ""
     @FocusState private var focused: Bool
+    @Environment(\.dialogSubmit) private var submit
 
     var body: some View {
-        TextField(prompt, text: $text)
+        TextField("", text: $text, prompt: prompt.isEmpty ? nil : Text(prompt))
+            .labelsHidden()
             .focused($focused)
             .onAppear { text = value }
             .onChange(of: value) { _, v in if !focused { text = v } }
-            .onSubmit { shell.act(ref, "commit", text) }
-            .onChange(of: focused) { _, f in if !f, text != value { shell.act(ref, "commit", text) } }
+            .onChange(of: text) { _, v in if submit != nil, v != value { shell.act(ref, "input", v) } }
+            .onSubmit { if let submit { submit() } else { shell.act(ref, "commit", text) } }
+            .onChange(of: focused) { _, f in if submit == nil, !f, text != value { shell.act(ref, "commit", text) } }
     }
 }
 
@@ -383,4 +433,10 @@ private struct Thumb: View {
             RoundedRectangle(cornerRadius: 6).fill(.quaternary)
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Set inside a mirrored dialog: text fields hand every keystroke to the page and Return presses the dialog's
+    /// default button, as in the page's own form.
+    @Entry var dialogSubmit: (() -> Void)? = nil
 }

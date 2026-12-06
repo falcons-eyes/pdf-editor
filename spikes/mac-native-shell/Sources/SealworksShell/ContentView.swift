@@ -42,6 +42,10 @@ struct ContentView: View {
             InspectorView(shell: shell)
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
         }
+        // the page's mirrored dialogs (Overlays.swift) as window sheets
+        .sheet(item: Binding(get: { shell.dialog }, set: { if $0 == nil { shell.cancelDialog() } })) { d in
+            DialogSheet(shell: shell, first: d)
+        }
         .navigationTitle(shell.state.title)
         .navigationSubtitle(shell.state.subtitle)
         .toolbar { toolbar }

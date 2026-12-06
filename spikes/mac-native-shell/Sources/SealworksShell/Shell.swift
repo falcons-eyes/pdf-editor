@@ -34,10 +34,13 @@ final class Shell {
     var state = PageState()
     var panel: [PanelNode] = []
     var inspectorShown = true
+    var dialog: DialogMirror?
     var error: String?
     @ObservationIgnored let server = DevServer()
     @ObservationIgnored weak var webView: WKWebView?
-    @ObservationIgnored private var topInset: CGFloat = 52
+    @ObservationIgnored var topInset: CGFloat = 52
+    @ObservationIgnored var menuFromToolbar = false
+    @ObservationIgnored var autoPicked = false
 
     var inEditor: Bool { state.view == "editor" }
 
@@ -75,25 +78,11 @@ final class Shell {
     func zoomIn() { press("#btn-zoom-in") }
     func zoomOut() { press("#btn-zoom-out") }
     func fitWidth() { press("#btn-fit-w") }
-    /// The page keeps doneItems() private (its script is one IIFE; only window.__pdfe is public). So the frame opens the
-    /// page's own 완료 menu and presses item n in the same JS turn — the menu never paints. A real build would export it.
-    func done(_ index: Int) {
-        run("document.querySelector('#btn-done').click(); document.querySelectorAll('.menu [role^=menuitem]')[\(index)]?.click(); void 0")
-    }
-    /// 완료's menu: native items, page actions. Pops at the click, under the button.
+    /// 완료: the page's own menu (`#btn-done` → openMenu), shown as a native NSMenu by the menu mirror
+    /// (Overlays.swift), placed under the toolbar button instead of the page's hidden one.
     func showDoneMenu() {
-        guard let win = webView?.window, let content = win.contentView else { return }
-        let menu = NSMenu()
-        for (i, item) in state.doneItems.enumerated() {
-            let mi = NSMenuItem(title: item.label, action: item.disabled ? nil : #selector(DoneTarget.pick(_:)), keyEquivalent: "")
-            mi.tag = i
-            mi.target = DoneTarget.shared
-            mi.isEnabled = !item.disabled
-            menu.addItem(mi)
-        }
-        menu.autoenablesItems = false
-        let p = NSApp.currentEvent.map { content.convert($0.locationInWindow, from: nil) } ?? NSPoint(x: content.bounds.maxX - 120, y: content.bounds.maxY - 40)
-        menu.popUp(positioning: nil, at: NSPoint(x: p.x - 30, y: p.y - 18), in: content)
+        menuFromToolbar = true
+        press("#btn-done")
     }
 
     func openExample() { run("void window.__pdfe.loadExample('freelance')") }
@@ -210,11 +199,6 @@ final class Shell {
     }
 }
 
-@MainActor final class DoneTarget: NSObject {
-    static let shared = DoneTarget()
-    @objc func pick(_ sender: NSMenuItem) { Shell.shared.done(sender.tag) }
-}
-
 /// WKWebView in SwiftUI. (macOS 26 also has SwiftUI's own `WebView`/`WebPage`; this spike uses WKWebView because it
 /// needs a user script and a message handler, which is the shape the real app would use too.)
 struct PageView: NSViewRepresentable {
@@ -231,11 +215,16 @@ struct PageView: NSViewRepresentable {
         ucc.addUserScript(WKUserScript(source: "Object.defineProperty(navigator, 'language', { get: () => '\(lang)' })", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         ucc.addUserScript(WKUserScript(source: shell.injectedScript(), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         ucc.addUserScript(WKUserScript(source: Shell.panelScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        ucc.addUserScript(WKUserScript(source: Shell.overlayScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        ucc.addUserScript(WKUserScript(source: "{ const s = document.createElement('style'); s.textContent = \(String(reflecting: Shell.overlayCSS)); document.head.append(s); }", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         // spike log: does this WebKit know the system color keywords the CSS above relies on?
         ucc.addUserScript(WKUserScript(source: "setTimeout(() => window.webkit.messageHandlers.log.postMessage('css: ' + ['-apple-system-label','-apple-system-secondary-label','-apple-system-separator','-apple-system-grid','-apple-system-control-accent','-apple-system-control-background','-apple-system-under-page-background','-apple-system-window-background'].map((k) => k + '=' + CSS.supports('color', k)).join(' ')), 1500)", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         ucc.add(context.coordinator, name: "shell")
         ucc.add(context.coordinator, name: "panel")
         ucc.add(context.coordinator, name: "log")
+        ucc.add(context.coordinator, name: "menu")
+        ucc.add(context.coordinator, name: "dialog")
+        ucc.addScriptMessageHandler(PickHandler(), contentWorld: .page, name: "pick")
         cfg.userContentController = ucc
         cfg.websiteDataStore = .nonPersistent() // throwaway: nothing kept between runs
         let wv = WKWebView(frame: .zero, configuration: cfg)
@@ -270,6 +259,8 @@ struct PageView: NSViewRepresentable {
                 switch message.name {
                 case "panel": shell.receivePanel(json)
                 case "log": print(json); fflush(stdout)
+                case "menu": shell.receiveMenu(json)
+                case "dialog": shell.receiveDialog(json)
                 default: shell.receive(json)
                 }
             }
