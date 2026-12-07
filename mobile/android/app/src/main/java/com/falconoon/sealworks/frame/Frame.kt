@@ -1,5 +1,6 @@
 package com.falconoon.sealworks.frame
 
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -15,36 +16,84 @@ class Frame(
         private set
     var onChange: (() -> Unit)? = null
 
-    // the native-modebar class last set on the page; null when the page may have lost it (a fresh document)
-    private var barOn: Boolean? = null
+    /** reading down: the bars slide away until the reader scrolls up, nears the top, or the view changes */
+    var barsAway: Boolean = false
+        private set
+
+    // the native-chrome class and the insets last set on the page; null when the page may have lost them (a fresh document)
+    private var chromeOn: Boolean? = null
+    private var insets: Triple<Int, Int, Int>? = null
 
     /** a message the page posted through SealworksFrame.post (window.__nativePost) */
     fun receive(name: String, value: String) {
         when (name) {
             "state" -> {
                 val s = FrameState.parse(value) ?: return
+                if (s.view != state.view || s.sideOpen) barsAway = false
                 state = s
-                syncBar()
+                syncChrome()
                 onChange?.invoke()
             }
-            "frame" -> if (value == "ready") barOn = null
+            "scroll" -> {
+                val o = try { JSONObject(value) } catch (e: JSONException) { return }
+                val y = o.optDouble("y", Double.NaN)
+                val dy = o.optDouble("dy", Double.NaN)
+                if (y.isNaN() || dy.isNaN()) return
+                val away = when {
+                    y >= TUCK_FROM && dy > 0 -> true
+                    y < TUCK_FROM || dy < 0 -> false
+                    else -> barsAway
+                }
+                if (away == barsAway) return
+                barsAway = away
+                onChange?.invoke()
+            }
+            "frame" -> if (value == "ready") { chromeOn = null; insets = null }
             "log" -> log(value)
-            else -> {} // panel, scroll, …: drawn natively from phase 2 on
+            else -> {} // panel, menus, …: drawn natively in later phases
         }
     }
 
-    /** the page's phone mode bar button for [id]: false (and nothing run) outside the editor or for an unknown mode */
+    /** the page's mode button for [id]: false (and nothing run) outside the editor or for an unknown mode */
     fun setMode(id: String): Boolean {
         if (state.view != "editor" || state.modes.none { it.id == id }) return false
         run("document.querySelector(${JSONObject.quote("#mode-bar [data-mode-btn=\"$id\"]")})?.click(); void 0")
         return true
     }
 
-    // while the native bar shows, the page's bottom safe area belongs to it (android-frame.js: html.native-modebar)
-    private fun syncBar() {
-        val on = state.modeBarShown
-        if (on == barOn) return
-        barOn = on
-        run("document.documentElement.classList.toggle(\"native-modebar\", $on); void 0")
+    /** clicks the page's own control [id]; only the ones the native bars stand in for */
+    fun press(id: String): Boolean {
+        if (id !in PRESSABLE) return false
+        run("document.getElementById(${JSONObject.quote(id)})?.click(); void 0")
+        return true
+    }
+
+    /** the top bar's back: the editor goes to the Library */
+    fun goHome(): Boolean {
+        if (state.view != "editor") return false
+        run("window.__pdfe?.showHome(); void 0")
+        return true
+    }
+
+    /** what the native bars cover, in CSS px (= dp): the page pads its content and layers by these (android-frame.js) */
+    fun setInsets(top: Int, bottom: Int, bar: Int) {
+        val now = Triple(top, bottom, bar)
+        if (now == insets) return
+        insets = now
+        run("(function(s){s.setProperty('--native-top','${top}px');s.setProperty('--native-bottom','${bottom}px');s.setProperty('--native-bar','${bar}px')})(document.documentElement.style); void 0")
+    }
+
+    // while native draws the bars, the page hides its own and pads by the native ones (android-frame.js: html.native-chrome)
+    private fun syncChrome() {
+        val on = state.chromeShown
+        if (on == chromeOn) return
+        chromeOn = on
+        run("document.documentElement.classList.toggle(\"native-chrome\", $on); void 0")
+    }
+
+    companion object {
+        /** the page controls the native bars press */
+        val PRESSABLE = setOf("btn-done", "btn-more", "btn-open", "bb-lib", "bb-verify", "bb-open")
+        private const val TUCK_FROM = 48.0
     }
 }
