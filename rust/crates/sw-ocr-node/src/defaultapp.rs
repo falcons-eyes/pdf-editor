@@ -94,7 +94,8 @@ mod imp {
     }
 
     pub fn set_pdf_handler(env: Env, _app_path: String) -> Result<JsObject> {
-        let (deferred, promise) = env.create_deferred::<(), _>()?;
+        // never resolved, so the resolver type can't be inferred: name it
+        let (deferred, promise) = env.create_deferred::<(), fn(Env) -> Result<()>>()?;
         deferred.reject(Error::new(Status::GenericFailure, "unsupported"));
         Ok(promise)
     }
