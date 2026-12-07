@@ -278,13 +278,13 @@ private fun SelectField(frame: Frame, node: PanelNode) {
     }
 }
 
-/** Inside a dialog sheet: presses the dialog's primary button (the keyboard's done key in one of its fields) */
-val LocalDialogSubmit = compositionLocalOf<(() -> Unit)?> { null }
+/** true inside a dialog sheet: its fields send each keystroke to the page's */
+val LocalInDialog = compositionLocalOf { false }
 
 /**
  * A text field that hands its value to the page (its `change`) when it loses focus; the IME's done key puts the
- * keyboard away. In a dialog sheet every keystroke reaches the page's field (it checks as you type, 저장's name) and
- * the done key presses the dialog's primary button.
+ * keyboard away. In a dialog sheet every keystroke reaches the page's field (it checks as you type, 저장's name); the
+ * done key only puts the keyboard away there too (the page submits on Enter from some fields only).
  */
 @Composable
 private fun CommitField(
@@ -302,12 +302,12 @@ private fun CommitField(
     var text by remember { mutableStateOf(value) }
     var focused by remember { mutableStateOf(false) }
     var sent by remember { mutableStateOf<String?>(null) }
-    val submit = LocalDialogSubmit.current
+    val inDialog = LocalInDialog.current
     val commit = { if (text != latestValue && text != sent) { sent = text; frame.on(latestRef, "commit", text) } }
     LaunchedEffect(value) { sent = null; if (!focused) text = value }
     OutlinedTextField(
         value = text,
-        onValueChange = { text = it; if (submit != null) { sent = it; frame.on(latestRef, "input", it) } },
+        onValueChange = { text = it; if (inDialog) { sent = it; frame.on(latestRef, "input", it) } },
         modifier = modifier.onFocusChanged { f ->
             if (focused && !f.isFocused) commit()
             focused = f.isFocused
@@ -320,7 +320,7 @@ private fun CommitField(
         keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text,
             imeAction = if (multi) ImeAction.Default else ImeAction.Done),
         // done commits the value and puts the keyboard away
-        keyboardActions = KeyboardActions(onDone = { if (submit != null) submit() else { commit(); focus.clearFocus() } }),
+        keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),
         shape = RoundedCornerShape(if (dense) 8.dp else 12.dp),
     )
 }

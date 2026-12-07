@@ -155,6 +155,13 @@ class Frame(
         return true
     }
 
+    /** Back on dialog [id]'s sheet: the page's Back (a menu in the dialog first, the sealer's views) */
+    fun backDialog(id: String): Boolean {
+        if (overlays.dialog?.id != id) return false
+        run("window.__frameBack?.(${JSONObject.quote(id)}); void 0")
+        return true
+    }
+
     /** a finger rests on toast [ref] (or lets go): the page holds its timer, as under its own pointer */
     fun holdToast(ref: String, hold: Boolean): Boolean {
         if (!REF.matches(ref)) return false
@@ -175,10 +182,8 @@ class Frame(
             is String -> JSONObject.quote(value)
             else -> return false
         }
-        // a press waits while a page dialog is open, unless its control is in one (a dialog sheet, a toast inside the
-        // dialog); a commit doesn't wait: it finishes what was typed before the dialog opened
-        val guard = if (op == "commit") "" else "if(!document.querySelector(\"dialog[open]\")||document.querySelector('[data-nref=\"$ref\"]')?.closest(\"dialog[open]\")) "
-        run("${guard}window.__shellAct?.(${JSONObject.quote(ref)}, ${JSONObject.quote(op)}, $v); void 0")
+        // the adapter (android-frame.js) decides: a control in a dialog acts while that dialog is open, others while none is
+        run("window.__frameAct?.(${JSONObject.quote(ref)}, ${JSONObject.quote(op)}, $v); void 0")
         return true
     }
 

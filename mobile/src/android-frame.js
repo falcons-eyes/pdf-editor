@@ -3,7 +3,8 @@
 // (desktop.nativeFrame: a debug build whose activity hosts the page in Compose); otherwise the page keeps its own
 // chrome and nothing here runs. The frame draws the page's bars (phase 2a), its sheet and floating controls (2b), and
 // its menus, dialogs and toasts (2c). It loads core.js, panel.js (which gives the others their refs) and overlays.js.
-// The signature pad (#dlg-draw) and the page sorter (#dlg-pages) stay the page's own dialogs until 2d.
+// The signature pad (#dlg-draw) and the page sorter (#dlg-pages) stay the page's own dialogs until 2d; so does the
+// sealer (#dlg-sealer), whose passwords the mirror can't yet mark as such.
 // Design: docs/superpowers/specs/2026-12-07-android-native-frame-design.md.
 window.__androidFrame = async (desktop) => {
   if (window.__frameAndroid || !desktop?.nativeFrame || typeof desktop.framePost !== "function") return false;
@@ -15,9 +16,24 @@ window.__androidFrame = async (desktop) => {
   };
   // a fresh document: native sets its classes again from the next state
   window.__nativePost("frame", "ready");
-  // the dialogs overlays.js mirrors: all of its default but the pad and the page sorter. No __nativePick: the page's
-  // pickers keep going through SealworksFiles (the shim)
-  window.__frameConfig ||= { mirror: ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-sealer", "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-find", "dlg-kit"] };
+  // native → page: a native control acts on the page's (panel.js) only where the page would take it: a control in a
+  // dialog while that dialog is open (a second tap on a closing sheet's button never reaches it again), any other
+  // while no dialog is open. A commit doesn't wait: it finishes what was typed before a dialog opened
+  window.__frameAct = (ref, op, v) => {
+    if (!/^[0-9]+$/.test(String(ref))) return false;
+    if (op !== "commit") {
+      const d = document.querySelector(`[data-nref="${ref}"]`)?.closest("dialog");
+      if (d ? !d.open : document.querySelector("dialog[open]")) return false;
+    }
+    return window.__shellAct?.(ref, op, v);
+  };
+  // Back on a dialog's sheet is the page's Back while that dialog is open: a menu in it first, the sealer's views,
+  // stopping 여러 개 (the dialog's cancel would close it instead)
+  window.__frameBack = (id) => { if (document.getElementById(id)?.open) window.__pdfe?.handleBack?.(); };
+  // the dialogs overlays.js mirrors: all of its default but the pad and the page sorter (2d) and the sealer, whose
+  // password fields would be plain text fields (panel.js doesn't say a field is a password, and a keyboard learns what
+  // is typed in a text field). No __nativePick: the page's pickers keep going through SealworksFiles (the shim)
+  window.__frameConfig ||= { mirror: ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-find", "dlg-kit"] };
   const mirrored = new Set(window.__frameConfig.mirror || []);
   const css = document.createElement("style");
   css.id = "native-frame-android";

@@ -26,6 +26,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.DpOffset
@@ -70,7 +72,8 @@ internal fun FrameToasts(toasts: List<FrameToast>, frame: Frame, modifier: Modif
     Column(modifier.widthIn(max = 560.dp).testTag("frame-toasts"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (t in toasts) key(t.id) {
             Snackbar(
-                modifier = Modifier.pointerInput(t.id) {
+                // the page's toasts are a live region (errors an alert): TalkBack reads a snackbar as it comes
+                modifier = Modifier.semantics { liveRegion = toastLiveRegion(t.err) }.pointerInput(t.id) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         frame.holdToast(t.id, true)
@@ -90,3 +93,6 @@ internal fun FrameToasts(toasts: List<FrameToast>, frame: Frame, modifier: Modif
         }
     }
 }
+
+/** how TalkBack reads a toast as it comes: an error interrupts, anything else waits its turn */
+internal fun toastLiveRegion(err: Boolean) = if (err) LiveRegionMode.Assertive else LiveRegionMode.Polite

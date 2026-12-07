@@ -1,6 +1,7 @@
 package com.falconoon.sealworks.frame
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,8 +41,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The page's top-most mirrored dialog as a modal bottom sheet: its title, its body as panel controls, and its footer's
- * buttons, each acting on the page's own (the page validates, saves and closes). Every way out of the sheet (Back, a
- * swipe down, a tap on the scrim) asks the page to cancel its dialog; the sheet goes when the page's dialog does, and
+ * buttons, each acting on the page's own (the page validates, saves and closes). Back is the page's Back; a swipe down
+ * or a tap on the scrim asks the page to cancel its dialog; the sheet goes when the page's dialog does, and
  * stays when the page refuses (a dialog busy with its work). A dialog opened over another is a new sheet.
  * The sheet is a window above the activity's, so the page's toasts and menus show inside it while it is up.
  */
@@ -56,11 +58,12 @@ internal fun DialogSheet(dialog: FrameDialog, overlays: FrameOverlays, frame: Fr
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true,
         confirmValueChange = { v -> if (v == SheetValue.Hidden) { ask(); false } else true })
     val scope = rememberCoroutineScope()
-    val primary = dialog.foot.firstOrNull { it.t == "button" && it.primary == true }
-    val submit = remember(primary?.ref) { { primary?.ref?.let { frame.act(it, "click") }; Unit } }
     // the sheet leaves when the page's dialog does (this composable goes); a dialog that refused gets its sheet back
-    ModalBottomSheet(onDismissRequest = { ask(); scope.launch { state.show() } }, sheetState = state, containerColor = cs.surfaceContainerLow) {
-        CompositionLocalProvider(LocalDialogSubmit provides submit) {
+    // Back is the page's Back (handleBack), not the dialog's cancel: the sheet doesn't take it itself
+    ModalBottomSheet(onDismissRequest = { ask(); scope.launch { state.show() } }, sheetState = state, containerColor = cs.surfaceContainerLow,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)) {
+        BackHandler { frame.backDialog(id) }
+        CompositionLocalProvider(LocalInDialog provides true) {
             Column(Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }.testTag("frame-dialog")) {
                 Text(dialog.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
                 // a menu the page opens from inside its dialog drops from the top of the body

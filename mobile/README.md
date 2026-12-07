@@ -170,7 +170,8 @@ for the plugins' reflection) is decided with these numbers.
 Phase 2a makes the top bar, the mode bar or rail, and the Library bar native. Phase 2b: the sheet, the selection bar
 and the floating undo/redo, zoom and page number are native too, and the page's sheet stays laid out off screen so the
 mirror can read it. Phase 2c: the page's menus are Material menus, its dialogs bottom sheets and its toasts snackbars,
-all acting on the page's own; the signature pad and the page sorter (쪽 정리) stay the page's own until 2d. In the page's wide layout (880px and wider, which has its own toolbar and side
+all acting on the page's own; the signature pad and the page sorter (쪽 정리) stay the page's own until 2d, and the
+sealer until the mirror can tell a password field from a text field. In the page's wide layout (880px and wider, which has its own toolbar and side
 panels) native draws no bars yet, and the page's own bars clear the system bars the frame reports.
 
 With the frame on, `MainActivity` moves Capacitor's WebView into a `ComposeView` and makes the window edge to edge.

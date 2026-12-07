@@ -350,7 +350,7 @@ class FrameTest {
     @Test fun actRunsOnlyRefsAndKnownOps() {
         val f = frame()
         assertTrue(f.act("12", "click"))
-        assertTrue(ran.last(), ran.last().endsWith("window.__shellAct?.(\"12\", \"click\", null); void 0"))
+        assertTrue(ran.last(), ran.last() == "window.__frameAct?.(\"12\", \"click\", null); void 0")
         assertTrue(f.act("7", "commit", "a\"b"))
         assertTrue(ran.last(), ran.last().contains("\"commit\", \"a\\\"b\")"))
         assertTrue(f.act("7", "check", true))
@@ -400,9 +400,26 @@ class FrameTest {
         // a field typed into before a dialog opened over the sheet still reaches the page; a press waits for the dialog
         val f = frame()
         f.act("7", "commit", "50")
-        assertTrue(ran.last(), ran.last().startsWith("window.__shellAct?.(\"7\", \"commit\", \"50\")"))
+        assertTrue(ran.last(), ran.last().startsWith("window.__frameAct?.(\"7\", \"commit\", \"50\")"))
         f.act("7", "click")
-        assertTrue(ran.last(), ran.last().startsWith("if(!document.querySelector(\"dialog[open]\")||"))
+        // the adapter decides: a control in a dialog only while that dialog is open, others only while none is
+        assertEquals("window.__frameAct?.(\"7\", \"click\", null); void 0", ran.last())
+    }
+
+    @Test fun backOnADialogSheetIsThePagesBack() {
+        val f = frame()
+        assertFalse(f.backDialog("dlg-about"))
+        f.receive("dialog", """{"id":"dlg-about","title":"About","body":[],"foot":[]}""")
+        val before = ran.size
+        assertTrue(f.backDialog("dlg-about"))
+        assertEquals("window.__frameBack?.(\"dlg-about\"); void 0", ran.last())
+        assertFalse(f.backDialog("dlg-save"))
+        assertEquals(before + 1, ran.size)
+    }
+
+    @Test fun aSnackbarSpeaks() {
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, toastLiveRegion(true))
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, toastLiveRegion(false))
     }
 
     @Test fun pressAllowsTheFloatingControls() {
@@ -524,8 +541,9 @@ class FrameTest {
 
     @Test fun aControlInsideAnOpenDialogIsPressed() {
         val f = clocked()
+        // the adapter's __frameAct lets a control in an open dialog through (desktop/test/workflows-native-frame.mjs)
         f.act("5", "click")
-        assertTrue(ran.last(), ran.last().startsWith("if(!document.querySelector(\"dialog[open]\")||document.querySelector('[data-nref=\"5\"]')?.closest(\"dialog[open]\"))"))
+        assertEquals("window.__frameAct?.(\"5\", \"click\", null); void 0", ran.last())
         f.press("btn-done")
         assertTrue(ran.last(), ran.last().startsWith("if(!document.querySelector(\"dialog[open]\")) document"))
     }

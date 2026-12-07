@@ -399,10 +399,11 @@ async function runAndroidAdapter(browser) {
     const is = (a, d, m) => a.length > 0 && a[a.length - 1].dialog === d && a[a.length - 1].menu === m;
     check(`${L}: layer posts`, firstLayer?.dialog === false && firstLayer?.menu === false && is(dlgOn, true, false) && is(dlgOff, false, false) && is(menuOn, false, true) && is(menuOff, false, false),
       { firstLayer, dlgOn, dlgOff, menuOn, menuOff });
-    // 2c: overlays.js draws the page's menus, dialogs and toasts natively, except the pad and the page sorter (2d)
-    const MIRROR = ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-sealer", "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-find", "dlg-kit"];
+    // 2c: overlays.js draws the page's menus, dialogs and toasts natively, except the pad and the page sorter (2d) and
+    // the sealer (its password fields would be plain text fields: panel.js doesn't say a field is a password)
+    const MIRROR = ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-find", "dlg-kit"];
     const ov = await page.evaluate(() => ({ loaded: window.__frameOverlays === true, mirror: [...(window.__frameConfig?.mirror || [])].sort() }));
-    check(`${L}: overlays.js loads after panel.js; dlg-draw and dlg-pages stay the page's`,
+    check(`${L}: overlays.js loads after panel.js; dlg-draw, dlg-pages and dlg-sealer stay the page's`,
       ov.loaded && JSON.stringify(ov.mirror) === JSON.stringify([...MIRROR].sort()), ov);
     const dlgs = await page.evaluate(async () => {
       const pause = () => new Promise((r) => setTimeout(r, 500)); // the page animates a dialog in
@@ -434,6 +435,39 @@ async function runAndroidAdapter(browser) {
     });
     check(`${L}: menus, dialogs and toasts post through framePost`,
       ovPosts.menuItems > 0 && ovPosts.menuGone && ovPosts.opened && ovPosts.closed && ovPosts.toast, ovPosts);
+    // every mirrored dialog the page has is inert: TalkBack reads the native sheet, not the see-through web copy
+    const inertAll = await page.evaluate((ids) => ids.map((id) => [id, document.getElementById(id)?.inert ?? null]), MIRROR);
+    check(`${L}: every mirrored dialog is inert`, inertAll.every(([, v]) => v === true), inertAll);
+    // native's presses and Back go through the adapter: a control in a dialog acts only while that dialog is open (a
+    // second tap on a closing sheet's button must not reach the page again); outside dialogs, only while none is open.
+    // Back on a dialog sheet is the page's Back (a menu in it first, the sealer's views), not the dialog's cancel
+    const acts = await page.evaluate(async () => {
+      const pause = () => new Promise((r) => setTimeout(r, 300));
+      const K = window.__shellKit, about = document.getElementById("dlg-about");
+      const btn = about.querySelector(".dlg-foot button"), more = document.getElementById("btn-more");
+      const ref = K.R(btn), mref = K.R(more);
+      let clicks = 0, mores = 0;
+      btn.addEventListener("click", () => clicks++); more.addEventListener("click", () => mores++);
+      window.__pdfe.openAbout(); await pause();
+      const outsideWhileOpen = (window.__frameAct?.(mref, "click"), mores);
+      window.__frameAct?.(ref, "click"); await pause();
+      const closedByIt = clicks === 1 && !about.open;
+      window.__frameAct?.(ref, "click"); await pause();
+      const again = clicks;
+      // Back: a menu opened over the dialog closes first, then the dialog; Back for a dialog that isn't open does nothing
+      window.__pdfe.openAbout(); await pause();
+      more.click(); await pause();
+      const menuUp = !!document.querySelector("body > .menu");
+      window.__frameBack?.("dlg-about"); await pause();
+      const afterOne = { menu: !!document.querySelector("body > .menu"), about: about.open };
+      window.__frameBack?.("dlg-about"); await pause();
+      const afterTwo = about.open;
+      const view = window.__pdfe.S.view;
+      window.__frameBack?.("dlg-about"); await pause();
+      return { outsideWhileOpen, closedByIt, again, menuUp, afterOne, afterTwo, stayed: window.__pdfe.S.view === view };
+    });
+    check(`${L}: a press acts only where the page would take it`, acts.outsideWhileOpen === 0 && acts.closedByIt && acts.again === 1, acts);
+    check(`${L}: Back on a dialog sheet is the page's Back`, acts.menuUp && !acts.afterOne.menu && acts.afterOne.about && !acts.afterTwo && acts.stayed, acts);
     const onScreen = await page.evaluate(async () => {
       document.documentElement.classList.remove("native-chrome");
       window.__pdfe.openSheet("home"); await new Promise((r) => setTimeout(r, 400));

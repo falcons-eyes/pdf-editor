@@ -561,10 +561,14 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   shot("16-frame-dialog-sheet");
   check("frame: a page dialog is a native sheet", !!dn.box && about.open && about.inert && dn.in.some((n) => n.text === about.title) && about.foot.length > 0 && about.foot.every((l) => dn.in.some((n) => n.text === l)),
     JSON.stringify({ sheet: !!dn.box, about, native: dn.in.map((n) => n.text || n.desc) }));
+  // Back on the sheet is the page's Back (handleBack: a menu first, the sealer's views, stopping 여러 개), not the
+  // dialog's cancel
+  await c.eval(() => { const P = window.__pdfe, h = P.handleBack; window.__backs = 0; P.handleBack = (...a) => { window.__backs++; return h(...a); }; return true; });
   sh("input keyevent KEYCODE_BACK");
   const aboutGone = await c.waitFor(() => !document.querySelector("dialog#dlg-about[open]"), 3000);
   await sleep(900);
-  check("frame: Back closes the dialog sheet, not the document", aboutGone && !byId(uiNodes(), "frame-dialog") && await c.eval(() => window.__pdfe.S.view) === "editor", JSON.stringify({ aboutGone }));
+  const backs = await c.eval(() => window.__backs);
+  check("frame: Back closes the dialog sheet, not the document", aboutGone && backs === 1 && !byId(uiNodes(), "frame-dialog") && await c.eval(() => window.__pdfe.S.view) === "editor", JSON.stringify({ aboutGone, backs }));
 
   // a toast the page raises while a dialog is up shows over the dialog's sheet (the page moves its toasts into the dialog)
   await c.eval(() => { window.__pdfe.openAbout(); return true; });
@@ -591,10 +595,11 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const noneOpen = await c.waitFor(() => !document.querySelector("dialog[open]"), 3000);
   check("frame: stacked dialogs", licShown && aboutBack && noneOpen, JSON.stringify({ lic: lic.title, licShown, aboutBack, noneOpen }));
 
-  // a dialog that refuses to close (as 여러 개 does while it runs) keeps its sheet
+  // a dialog that refuses to be cancelled (as 여러 개 does while it runs) keeps its sheet: a tap on the scrim asks the
+  // page (Back is the page's own Back, which decides for itself: it stops 여러 개 rather than closing it)
   await c.eval(() => { window.__pdfe.openAbout(); document.getElementById("dlg-about").addEventListener("cancel", (e) => e.preventDefault(), { once: true }); return true; });
-  await dialogNodes();
-  sh("input keyevent KEYCODE_BACK");
+  const refusing = await dialogNodes();
+  sh(`input tap ${Math.round(screenW / 2)} ${Math.max(200, (refusing.box?.t ?? 800) - 200)}`);
   await sleep(1500);
   const refused = { open: (await pageDlg("dlg-about")).open, sheet: !!byId(uiNodes(), "frame-dialog") };
   if (refused.open) sh("input keyevent KEYCODE_BACK");
@@ -616,14 +621,23 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   await sleep(600);
   const imeTop = sysBars().imeTop, abField = uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === "ab");
   shot("17-frame-dialog-field");
+  // the keyboard's done key puts the keyboard away; it doesn't press 저장 (the page saves on Enter only from fields it
+  // chose, and a field of several left blank would be saved blank)
+  await c.eval(() => { window.__saves = 0; window.__saveSpy = (e) => { window.__saves++; e.stopImmediatePropagation(); e.preventDefault(); };
+    document.getElementById("save-ok")?.addEventListener("click", window.__saveSpy, { capture: true }); return true; });
+  sh("input keyevent KEYCODE_ENTER");
+  await sleep(1200);
+  const doneKey = await c.eval(() => { document.getElementById("save-ok")?.removeEventListener("click", window.__saveSpy, { capture: true });
+    return { saves: window.__saves, open: !!document.querySelector("dialog#dlg-save[open]"), name: document.getElementById("save-name").value }; });
   sh("input keyevent KEYCODE_BACK");
   await sleep(800);
   if (await c.eval(() => !!document.querySelector("dialog#dlg-save[open]"))) sh("input keyevent KEYCODE_BACK");
   const saveClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-save[open]"), 3000);
   if (!saveClosed) await c.eval(() => { document.getElementById("dlg-save").close(); return true; });
   await sleep(900);
-  check("frame: a dialog field", saveOpen && !!nameField && typed && imeTop != null && !!abField && abField.b <= imeTop && saveClosed,
-    JSON.stringify({ saveOpen, name0, field: !!nameField, typed, imeTop, abField: abField && [abField.t, abField.b], saveClosed }));
+  check("frame: a dialog field", saveOpen && !!nameField && typed && imeTop != null && !!abField && abField.b <= imeTop && saveClosed
+    && doneKey.saves === 0 && doneKey.open && doneKey.name === "ab",
+    JSON.stringify({ saveOpen, doneKey, name0, field: !!nameField, typed, imeTop, abField: abField && [abField.t, abField.b], saveClosed }));
 
   // the native sheet and floating controls step aside under a dialog sheet, and come back after it
   await c.eval(() => { const P = window.__pdfe; P.select(null); if (!P.SHEET.side) P.openSheet(); document.querySelector(".stage").scrollTop = 0; return true; });
