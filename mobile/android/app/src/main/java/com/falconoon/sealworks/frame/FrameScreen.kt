@@ -245,6 +245,8 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
             else if (state.view == "home") LibraryBar(state, frame, narrow = conf.screenWidthDp < 360)
         }
     }
+    // the page's top-most mirrored dialog, in every view: a sheet over all of it
+    overlays.dialog?.let { DialogSheet(it, overlays, frame) }
 }
 
 internal const val TOP_BAR_DP = 56
