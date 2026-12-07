@@ -167,6 +167,29 @@ unsigned `assembleRelease` without the OCR models, R8 still off:
 Release builds carry the Compose code even with the frame off, since R8 is off; whether to turn R8 on (keep rules
 for the plugins' reflection) is decided with these numbers.
 
+Phase 1 draws one thing natively: the editor's mode bar (서명·도장, 가리기, 쪽, 점검) under the page in the phone
+layout, a Material 3 `NavigationBar`. The page keeps its other chrome. With the frame on, `MainActivity` moves
+Capacitor's WebView into a `ComposeView`, and the shared mirror scripts (`web/native-frame/core.js`, `panel.js`)
+report the page's state through the `SealworksFrame` plugin. Where things live:
+
+| | |
+|---|---|
+| `app/src/main/java/com/falconoon/sealworks/frame/Frame.kt` | the page's posts in, the mode taps and the `native-modebar` class out |
+| `frame/FrameState.kt` | the state the bar draws from, parsed from the mirror's `state` post |
+| `frame/FrameScreen.kt` | the Compose screen: the WebView above, the bar below |
+| `plugins/SealworksFramePlugin.kt` | page → native (`window.__nativePost`), registered only with the frame on |
+| `src/android-frame.js` | the page side: starts the mirror only when the shim reports `nativeFrame`, hides `#mode-bar` |
+
+To build and test without the frame:
+
+```sh
+cd android && ./gradlew assembleDebug -PsealworksFrame=false
+cd .. && node test/android.mjs --no-frame
+```
+
+`node test/android.mjs` alone expects the frame on and runs the frame's checks (labels, a tap changing the mode,
+the page ending at the bar's top, the insets, the Library without the bar, the language switch, Back).
+
 ## Release (AAB for Google Play)
 
 1. Create the upload key once and keep it out of the repo (`*.jks`/`*.keystore` are gitignored):
