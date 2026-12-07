@@ -34,14 +34,16 @@ html.native-shell.native-chrome .pages { padding-top: calc(12px + var(--native-t
 html.native-shell.native-chrome .home-main { padding-top: calc(16px + var(--native-top, 0px)) !important; }
 html.native-shell.native-chrome .home-wrap { grid-template-columns: minmax(0, 1fr); }
 html.native-shell.native-chrome .sample-bar { top: calc(8px + var(--native-bar, var(--native-top, 0px))) !important; }
-html.native-shell.native-chrome .toasts { bottom: calc(16px + max(var(--native-bottom, 0px), var(--native-sheet, 0px))) !important; }
+html.native-shell.native-chrome .toasts { bottom: calc(16px + max(var(--native-bottom, 0px), var(--native-sheet, 0px) + var(--native-float, 0px))) !important; }
 html.native-shell.native-chrome .pages { padding-bottom: calc(96px + var(--native-sheet, 0px)) !important; }
 html.native-shell.native-chrome .side, html.native-shell.native-chrome .side.open { left: -12000px !important; right: auto !important;
   width: min(100vw, 480px) !important; transform: none !important; visibility: visible !important; transition: none !important; pointer-events: none !important; }
 html.native-shell.native-chrome #sel-bar, html.native-shell.native-chrome #fab-hist, html.native-shell.native-chrome #page-pill { visibility: hidden !important; pointer-events: none !important; }
 `;
   // The page's own sheet stays laid out off screen rather than hidden: panel.js reads what it shows by its client
-  // rects, and native acts on its controls. Its pages and toasts clear the native sheet (--native-sheet).
+  // rects, and native acts on its controls. Its pages clear the native sheet (--native-sheet), its toasts the sheet and
+  // what floats above it (--native-float). The hidden sheets are inert meanwhile, so TalkBack doesn't reach them
+  // (Design 8); __shellAct's click() and value commits still work on inert controls.
   (document.head || document.documentElement).append(css);
   document.documentElement.classList.add("native-shell");
   // a web dialog or page menu draws inside the WebView, under the native sheet and floating controls: tell native
@@ -51,10 +53,15 @@ html.native-shell.native-chrome #sel-bar, html.native-shell.native-chrome #fab-h
     const v = JSON.stringify({ dialog: !!document.querySelector("dialog[open]"), menu: !!document.querySelector("body > .menu") });
     if (v !== layer) { layer = v; window.__nativePost("layer", v); }
   };
+  const syncInert = () => {
+    const on = document.documentElement.classList.contains("native-chrome");
+    for (const side of document.querySelectorAll("#ed-side, #home-side")) if (side.inert !== on) side.inert = on;
+  };
+  new MutationObserver(syncInert).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   const watch = () => {
     if (!document.body) return setTimeout(watch, 50);
     new MutationObserver(syncLayer).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
-    syncLayer();
+    syncLayer(); syncInert();
   };
   watch();
   for (const f of ["native-frame/core.js", "native-frame/panel.js"]) {

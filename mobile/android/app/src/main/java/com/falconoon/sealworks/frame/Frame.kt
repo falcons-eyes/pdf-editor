@@ -33,6 +33,7 @@ class Frame(
     private var chromeOn: Boolean? = null
     private var insets: Triple<Int, Int, Int>? = null
     private var sheetInset: Int? = null
+    private var floatInset: Int? = null
     // after a window change the page relays out, and its scroll position jumps: that isn't reading down
     private var scrollIgnoredUntil = Long.MIN_VALUE
 
@@ -74,7 +75,7 @@ class Frame(
                 onChange?.invoke()
             }
             // a fresh document: the class again from the next state, the insets again now
-            "frame" -> if (value == "ready") { chromeOn = null; insets?.let { sendInsets(it) }; sheetInset?.let { sendSheetInset(it) } }
+            "frame" -> if (value == "ready") { chromeOn = null; insets?.let { sendInsets(it) }; sheetInset?.let { sendSheetInset(it) }; floatInset?.let { sendFloatInset(it) } }
             "log" -> log(value)
             else -> {} // menus, dialogs, toasts: drawn natively in 2c
         }
@@ -115,7 +116,9 @@ class Frame(
             is String -> JSONObject.quote(value)
             else -> return false
         }
-        run("$NO_DIALOG window.__shellAct?.(${JSONObject.quote(ref)}, ${JSONObject.quote(op)}, $v); void 0")
+        // a press waits for an open web dialog; a commit doesn't: it finishes what was typed before the dialog opened
+        val guard = if (op == "commit") "" else "$NO_DIALOG "
+        run("${guard}window.__shellAct?.(${JSONObject.quote(ref)}, ${JSONObject.quote(op)}, $v); void 0")
         return true
     }
 
@@ -134,6 +137,15 @@ class Frame(
     }
 
     private fun sendSheetInset(dp: Int) = run("document.documentElement.style.setProperty('--native-sheet','${dp}px'); void 0")
+
+    /** the height of what floats above the sheet (the selection bar, undo/redo, zoom), in dp: the page's toasts clear it */
+    fun setFloatInset(dp: Int) {
+        if (dp == floatInset) return
+        floatInset = dp
+        sendFloatInset(dp)
+    }
+
+    private fun sendFloatInset(dp: Int) = run("document.documentElement.style.setProperty('--native-float','${dp}px'); void 0")
 
     /** the top bar's back, like the system Back: an open web dialog closes first, then the editor goes to the Library */
     fun goHome(): Boolean {

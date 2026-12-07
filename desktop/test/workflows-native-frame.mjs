@@ -355,6 +355,25 @@ async function runAndroidAdapter(browser) {
       return { pages: getComputedStyle(document.querySelector(".pages")).paddingBottom, toasts: getComputedStyle(document.querySelector(".toasts")).bottom };
     });
     check(`${L}: pads by the native sheet`, pads.pages === "396px" && pads.toasts === "316px", pads);
+    // toasts also clear what floats above the sheet (--native-float: the selection bar, undo/redo and zoom), so
+    // their buttons stay tappable
+    const floatPad = await page.evaluate(() => {
+      const r = document.documentElement.style; r.setProperty("--native-float", "60px");
+      const b = getComputedStyle(document.querySelector(".toasts")).bottom; r.removeProperty("--native-float"); return b;
+    });
+    check(`${L}: toasts clear the native floating row`, floatPad === "376px", { toasts: floatPad });
+    // the hidden sheet is inert (out of TalkBack's reach, Design 8), and native still acts on its controls
+    const inert = await page.evaluate(() => {
+      const sides = ["ed-side", "home-side"].map((id) => document.getElementById(id).inert);
+      const b = [...document.querySelectorAll("#ed-side .side-body button")].find((x) => x.getClientRects().length);
+      let hit = 0; const h = () => hit++; b.addEventListener("click", h);
+      const i = document.createElement("input"); document.querySelector("#ed-side .side-body").append(i);
+      let changed = ""; i.addEventListener("change", () => { changed = i.value; });
+      window.__shellAct(window.__shellKit.R(b), "click"); window.__shellAct(window.__shellKit.R(i), "commit", "abc");
+      b.removeEventListener("click", h); i.remove();
+      return { sides, hit, changed };
+    });
+    check(`${L}: under native-chrome the page's sheets are inert, and native still acts on them`, inert.sides.every(Boolean) && inert.hit === 1 && inert.changed === "abc", inert);
     await page.evaluate(() => window.__pdfe.closeSheet());
     const homeH = await page.evaluate(async () => { window.__pdfe.showHome(); await new Promise((r) => setTimeout(r, 300)); return document.getElementById("home").getBoundingClientRect().height; });
     check(`${L}: the editor and the Library fill the window without the page's bars`, Math.abs(chrome.main - chrome.H) <= 1 && Math.abs(homeH - chrome.H) <= 1, { main: chrome.main, home: homeH, H: chrome.H });
@@ -382,9 +401,10 @@ async function runAndroidAdapter(browser) {
     const onScreen = await page.evaluate(async () => {
       document.documentElement.classList.remove("native-chrome");
       window.__pdfe.openSheet("home"); await new Promise((r) => setTimeout(r, 400));
-      const l = document.getElementById("home-side").getBoundingClientRect().left; window.__pdfe.closeSheet(); return l;
+      const l = document.getElementById("home-side").getBoundingClientRect().left; window.__pdfe.closeSheet();
+      return { left: l, inert: ["ed-side", "home-side"].map((id) => document.getElementById(id).inert) };
     });
-    check(`${L}: without native-chrome the sheet opens on screen`, onScreen >= 0, { left: onScreen });
+    check(`${L}: without native-chrome the sheet opens on screen, not inert`, onScreen.left >= 0 && !onScreen.inert.some(Boolean), onScreen);
     check(`${L}: no page errors`, errors.length === 0, errors);
   } finally {
     await ctx.close();

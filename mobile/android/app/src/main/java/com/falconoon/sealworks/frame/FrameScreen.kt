@@ -38,6 +38,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +55,8 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.unit.dp
@@ -123,6 +127,9 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
     // draws its own chrome. Only a drag the reader makes closes the page's sheet
     val sheetShown = panel.open && state.chromeShown && !webLayer
     val resting = panel.side == "ed-side" && panel.mode == "lib"
+    val floating = editor && state.chromeShown && !webLayer
+    val floatingNow by rememberUpdatedState(floating)
+    var floatDp by remember { mutableIntStateOf(0) }
     val byFrame = remember { booleanArrayOf(false) }
     val pageOpen by rememberUpdatedState(panel.open)
     val sheetState = rememberStandardBottomSheetState(
@@ -130,6 +137,10 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
         confirmValueChange = { v -> if (v == SheetValue.Hidden && !byFrame[0] && pageOpen) frame.closeSheet(); true },
     )
     val scaffold = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
+    // a field in the sheet lets go of the keyboard when the sheet steps aside (a web dialog or menu, the page's own
+    // chrome): letting go commits what was typed
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(sheetShown) { if (!sheetShown) focusManager.clearFocus() }
     LaunchedEffect(sheetShown, resting) {
         byFrame[0] = true
         try {
@@ -185,15 +196,23 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                         }
                         // the selection bar and undo/redo, zoom and the page number float above the sheet (lifted by
                         // what of it shows, at most 60% of the space); nothing floats over a web dialog or menu
-                        if (editor && state.chromeShown && !webLayer) {
+                        if (floating) {
                             val off = runCatching { sheetState.requireOffset() }.getOrNull()
                             val lift = if (off == null) 0.dp else (areaH - with(density) { off.toDp() }).coerceAtLeast(0.dp)
-                            FloatingControls(state, barsShown = !barsAway, lift = lift.coerceAtMost(areaH * 0.6f),
+                            val shownLift = lift.coerceAtMost(areaH * 0.6f)
+                            FloatingControls(state, barsShown = !barsAway, lift = shownLift,
                                 roomy = areaH - lift > 220.dp, narrow = conf.screenWidthDp < 360, frame = frame,
+                                // what floats over the sheet (its height less the lift): the page's toasts clear it
                                 modifier = Modifier.align(Alignment.BottomCenter)
+                                    .onSizeChanged { floatDp = (with(density) { it.height.toDp() } - shownLift).value.roundToInt().coerceAtLeast(0) }
                                     .then(if (bottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))))
                         }
                     }
+                }
+                // what floats above the sheet, once it settles (none while nothing floats)
+                LaunchedEffect(Unit) {
+                    snapshotFlow { if (floatingNow) floatDp else 0 }
+                        .distinctUntilChanged().collectLatest { delay(SHEET_SETTLE_MS); frame.setFloatInset(it) }
                 }
                 // what the sheet covers over the page, once it settles: the page pads its pages and toasts by it
                 LaunchedEffect(sheetState, areaH) {

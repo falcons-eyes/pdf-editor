@@ -57,6 +57,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -285,14 +286,21 @@ private fun CommitField(
     textStyle: TextStyle = LocalTextStyle.current,
 ) {
     val focus = LocalFocusManager.current
-    var text by remember(ref) { mutableStateOf(value) }
+    // the page redraws its sheet after any act (another control here, a swatch), which gives this field a new ref:
+    // what was typed stays, and the commit goes to the latest ref. A value is sent once (done, then the focus it lets
+    // go, would send it twice before the page's new value comes back)
+    val latestRef by rememberUpdatedState(ref)
+    val latestValue by rememberUpdatedState(value)
+    var text by remember { mutableStateOf(value) }
     var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(value) { if (!focused) text = value }
+    var sent by remember { mutableStateOf<String?>(null) }
+    val commit = { if (text != latestValue && text != sent) { sent = text; frame.on(latestRef, "commit", text) } }
+    LaunchedEffect(value) { sent = null; if (!focused) text = value }
     OutlinedTextField(
         value = text,
         onValueChange = { text = it },
         modifier = modifier.onFocusChanged { f ->
-            if (focused && !f.isFocused && text != value) frame.on(ref, "commit", text)
+            if (focused && !f.isFocused) commit()
             focused = f.isFocused
         },
         textStyle = if (numeric) textStyle.copy(textAlign = TextAlign.End) else textStyle,
@@ -302,8 +310,8 @@ private fun CommitField(
         singleLine = !multi, minLines = if (multi) 2 else 1, maxLines = if (multi) 5 else 1,
         keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text,
             imeAction = if (multi) ImeAction.Default else ImeAction.Done),
-        // done commits the value and puts the keyboard away (losing focus would commit it once more: it is equal by then)
-        keyboardActions = KeyboardActions(onDone = { if (text != value) frame.on(ref, "commit", text); focus.clearFocus() }),
+        // done commits the value and puts the keyboard away
+        keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),
         shape = RoundedCornerShape(if (dense) 8.dp else 12.dp),
     )
 }

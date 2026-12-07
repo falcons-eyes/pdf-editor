@@ -384,6 +384,26 @@ class FrameTest {
         assertTrue(ran.any { it !== ran[0] && it.contains("--native-sheet") && it.contains("'300px'") })
     }
 
+    @Test fun floatInsetIsSentOnceAndAgainAfterReady() {
+        val f = frame()
+        f.setFloatInset(60)
+        assertEquals(1, ran.size)
+        assertTrue(ran.last().contains("--native-float") && ran.last().contains("'60px'"))
+        f.setFloatInset(60)
+        assertEquals(1, ran.size)
+        f.receive("frame", "ready")
+        assertTrue(ran.any { it !== ran[0] && it.contains("--native-float") && it.contains("'60px'") })
+    }
+
+    @Test fun aCommitRunsEvenWithAWebDialogOpen() {
+        // a field typed into before a dialog opened over the sheet still reaches the page; a press waits for the dialog
+        val f = frame()
+        f.act("7", "commit", "50")
+        assertTrue(ran.last(), ran.last().startsWith("window.__shellAct?.(\"7\", \"commit\", \"50\")"))
+        f.act("7", "click")
+        assertTrue(ran.last(), ran.last().startsWith("if(!document.querySelector(\"dialog[open]\"))"))
+    }
+
     @Test fun pressAllowsTheFloatingControls() {
         val f = frame()
         for (id in listOf("btn-undo", "btn-redo", "btn-zoom-in", "btn-zoom-out", "btn-fit-w", "sb-adjust", "sb-dup", "sb-move", "sb-gan", "sb-del")) {

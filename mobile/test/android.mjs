@@ -283,6 +283,47 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     await c.eval((v) => { const el = document.getElementById("f-x"); window.__shellAct(window.__shellKit.R(el), "commit", v); return true; }, xField.old);
   }
   check("frame: a field in the sheet", fieldOk, JSON.stringify(fieldInfo));
+
+  // a field keeps what was typed while another control in the sheet acts (the page redraws the selection's sheet,
+  // with new refs), commits it once on done, and commits it when a web dialog opens over the sheet
+  await openInspector();
+  await sleep(1200);
+  await c.eval(() => { if (!window.__shellAct.__rec) { const o = window.__shellAct; window.__shellAct = (r, op, v) => { if (op === "commit") window.__commits.push([r, v]); return o(r, op, v); }; window.__shellAct.__rec = 1; } window.__commits = []; return true; });
+  const typeInto = async (id, want) => {
+    const old = await c.eval((i) => document.getElementById(i)?.value ?? null, id);
+    const n = old != null && await tapInSheet((m) => m.cls === "android.widget.EditText" && m.text === old);
+    for (let i = 0; i < 20 && sysBars().imeTop == null; i++) await sleep(300);
+    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat((old || "").length + 2)}`);
+    sh(`input text ${want}`);
+    await sleep(800);
+    return !!n;
+  };
+  const w0 = await c.eval(() => document.getElementById("f-w").value), wWant = String(Math.round(parseFloat(w0)) + 2);
+  const wTyped = await typeInto("f-w", wWant);
+  const sw2 = await walkSide((n) => n.t === "swatches" ? n.items.find((i) => !i.on && i.label) || null : null);
+  const sw2Tap = sw2 && await tapInSheet((n) => n.text === sw2.label);
+  await sleep(1500);
+  const kept = uiNodes().some((n) => n.cls === "android.widget.EditText" && n.text === wWant);
+  sh("input keyevent 66");
+  const gotW = await c.waitFor((v) => parseFloat(document.getElementById("f-w")?.value) === parseFloat(v), 4000, wWant);
+  await sleep(1500);
+  const wCommits = (await c.eval(() => window.__commits)).filter(([, v]) => v === wWant).length;
+  if (sysBars().imeTop != null) sh("input keyevent KEYCODE_BACK");
+  await sleep(600);
+  check("frame: a sheet field keeps what was typed while the sheet redraws, and commits it once", wTyped && !!sw2Tap && kept && gotW && wCommits === 1,
+    JSON.stringify({ wWant, typed: wTyped, swatch: !!sw2Tap, kept, gotW, wCommits }));
+  const y0 = await c.eval(() => document.getElementById("f-y").value), yWant = String(Math.round(parseFloat(y0)) + 1);
+  const yTyped = await typeInto("f-y", yWant);
+  await c.eval(() => { document.getElementById("dlg-about").showModal(); return true; });
+  const gotY = await c.waitFor((v) => parseFloat(document.getElementById("f-y")?.value) === parseFloat(v), 4000, yWant);
+  await sleep(800);
+  const imeAfter = sysBars().imeTop;
+  await c.eval(() => { document.getElementById("dlg-about").close(); return true; });
+  if (imeAfter != null) sh("input keyevent KEYCODE_BACK");
+  await sleep(800);
+  check("frame: a sheet field commits when a web dialog opens over the sheet (and the keyboard goes)", yTyped && gotY && imeAfter == null, JSON.stringify({ yWant, typed: yTyped, gotY, imeAfter }));
+  // undo the swatch, W and Y
+  await c.eval(async () => { for (let i = 0; i < 3; i++) { window.__pdfe.undo(); await new Promise((r) => setTimeout(r, 200)); } return true; });
   await c.eval(() => { window.__pdfe.select(null); window.__pdfe.closeSheet(); return true; });
   await sleep(600);
 
@@ -311,6 +352,9 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   await c.eval(() => { if (!window.__pdfe.SHEET.side) window.__pdfe.openSheet(); return true; });
   await sleep(1200);
   const drawLabel = await c.eval(() => { const b = document.querySelector("#ed-side [data-add=draw]"); return b ? (b.innerText || b.textContent).trim().replace(/\s+/g, " ") : null; });
+  // the page's own (off-screen) sheet is inert: only the native sheet's controls reach accessibility (Design 8)
+  const a11y = uiNodes().filter((n) => n.text === drawLabel || n.desc === drawLabel);
+  check("frame: the page's hidden sheet is out of the accessibility tree", a11y.length === 1 && a11y[0].r > a11y[0].l, JSON.stringify(a11y.map((n) => [n.cls, n.l, n.t, n.r, n.b])));
   const drawTap = drawLabel && await tapInSheet((n) => n.text === drawLabel);
   const drawOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-draw[open]"), 3000);
   await sleep(900);
@@ -366,6 +410,20 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     selW.length > 0 && inSel(ns).join("|") === selW.map((b) => b.label).join("|") && [fl.undo, fl.zoomIn, fl.zoomOut].every((d) => inFloat(ns).some((n) => n.desc === d)),
     JSON.stringify({ web: selW.map((b) => b.label), native: inSel(ns), floating: inFloat(ns).map((n) => n.text || n.desc) }));
   shot("14-frame-floating");
+  // a toast (with a button) shows above what floats: a probe toast in the page's own toast host
+  const toastClear = async () => {
+    const r = await c.eval(async () => {
+      let h = document.querySelector(".toasts"); if (!h) { h = document.createElement("div"); h.className = "toasts"; document.body.append(h); }
+      const t = document.createElement("div"); t.className = "toast"; t.id = "t-probe"; t.innerHTML = "<span>probe</span><button type=button>Probe</button>"; h.append(t);
+      await new Promise((ok) => setTimeout(ok, 400));
+      return { bottom: t.getBoundingClientRect().bottom, dpr: devicePixelRatio };
+    });
+    const ns = uiNodes(), f = byId(ns, "frame-floating"), web = ns.find((n) => n.cls === "android.webkit.WebView");
+    await c.eval(() => { document.getElementById("t-probe")?.remove(); return true; });
+    return { toastBottom: web && Math.round(web.t + r.bottom * r.dpr), floatTop: f && f.t };
+  };
+  const tc1 = await toastClear();
+  check("frame: a toast shows above the floating controls", tc1.floatTop != null && tc1.toastBottom <= tc1.floatTop, JSON.stringify(tc1));
 
   // the selection bar presses the page's own buttons: 복제 adds an item, 삭제 takes it away again
   // a native node by its label inside one of the frame's tagged boxes (the WebView's own nodes for the page's hidden
@@ -415,6 +473,8 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   ns = uiNodes();
   const undoN = inFloat(ns).find((n) => n.desc === fl.undo), sheetN = sheetUp(ns);
   check("frame: the floating controls sit above the sheet", !!undoN && !!sheetN && undoN.b <= sheetN.t, JSON.stringify({ undo: undoN && [undoN.t, undoN.b], sheet: sheetN && [sheetN.t, sheetN.b] }));
+  const tc2 = await toastClear();
+  check("frame: with the sheet resting, a toast shows above the floating controls", tc2.floatTop != null && tc2.toastBottom <= tc2.floatTop, JSON.stringify(tc2));
   await c.eval(() => { const P = window.__pdfe; P.closeSheet(); document.querySelector('#mode-bar [data-mode-btn="sign"]').click(); return true; });
   await sleep(600);
 
