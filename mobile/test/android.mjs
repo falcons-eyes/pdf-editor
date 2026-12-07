@@ -167,7 +167,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const before = getPhase();
   setPhase("frame");
   const loaded = await c.eval(() => ({ shell: document.documentElement.classList.contains("native-shell"), chrome: document.documentElement.classList.contains("native-chrome"), core: !!window.__frameCore, panel: !!window.__framePanel, overlays: !!window.__frameOverlays }));
-  check("frame: html.native-shell and native-chrome, core.js and panel.js loaded, overlays.js not", loaded.shell && loaded.chrome && loaded.core && loaded.panel && !loaded.overlays, JSON.stringify(loaded));
+  check("frame: html.native-shell and native-chrome, core.js, panel.js and overlays.js loaded", loaded.shell && loaded.chrome && loaded.core && loaded.panel && loaded.overlays, JSON.stringify(loaded));
   const labels = await c.eval(() => ["sign", "cover", "pages", "check"].map((m) => window.__pdfe.t("mode." + m)));
   const webBar = await c.eval(() => getComputedStyle(document.getElementById("mode-bar")).display);
   const byId = (ns, id) => ns.find((n) => n.id === id);

@@ -306,7 +306,7 @@ async function runAndroidAdapter(browser) {
     const posts = await page.evaluate(() => window.__fp.map(([n, v]) => [n, typeof v, n === "state" ? JSON.parse(v).modes?.length : v]));
     check(`${L}: ready first, then a state with the four modes`, posts[0]?.[0] === "frame" && posts[0]?.[2] === "ready"
       && posts.some(([n, t, m]) => n === "state" && t === "string" && m === 4), posts.slice(0, 4));
-    check(`${L}: core and panel loaded, overlays not`, await page.evaluate(() => !!window.__frameCore && !!window.__framePanel && !window.__frameOverlays));
+    check(`${L}: core, panel and overlays loaded`, await page.evaluate(() => !!window.__frameCore && !!window.__framePanel && !!window.__frameOverlays));
     // native says it draws by setting html.native-chrome; until then (a script failed, native not drawing) the page
     // keeps its own bars
     const shown = (sel) => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).display !== "none"; };
@@ -392,12 +392,48 @@ async function runAndroidAdapter(browser) {
     await sleep(200);
     const menuOn = await layers(lm);
     lm = await page.evaluate(() => window.__fp.length);
-    await page.keyboard.press("Escape");
+    // the page's menu is hidden under the frame (overlays.js) and can't take Escape: native dismisses it as the frame does
+    await page.evaluate(() => { const m = document.querySelector(".menu"); if (m) window.__shellMenu(m.dataset.nref, null); });
     await sleep(200);
     const menuOff = await layers(lm);
     const is = (a, d, m) => a.length > 0 && a[a.length - 1].dialog === d && a[a.length - 1].menu === m;
     check(`${L}: layer posts`, firstLayer?.dialog === false && firstLayer?.menu === false && is(dlgOn, true, false) && is(dlgOff, false, false) && is(menuOn, false, true) && is(menuOff, false, false),
       { firstLayer, dlgOn, dlgOff, menuOn, menuOff });
+    // 2c: overlays.js draws the page's menus, dialogs and toasts natively, except the pad and the page sorter (2d)
+    const MIRROR = ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-sealer", "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-find", "dlg-kit"];
+    const ov = await page.evaluate(() => ({ loaded: window.__frameOverlays === true, mirror: [...(window.__frameConfig?.mirror || [])].sort() }));
+    check(`${L}: overlays.js loads after panel.js; dlg-draw and dlg-pages stay the page's`,
+      ov.loaded && JSON.stringify(ov.mirror) === JSON.stringify([...MIRROR].sort()), ov);
+    const dlgs = await page.evaluate(async () => {
+      const pause = () => new Promise((r) => setTimeout(r, 500)); // the page animates a dialog in
+      const look = (id) => { const d = document.getElementById(id); return { open: d.open, inert: d.inert, opacity: getComputedStyle(d).opacity }; };
+      window.__pdfe.openAbout(); await pause();
+      const about = look("dlg-about"); document.getElementById("dlg-about").close();
+      document.getElementById("dlg-pages").showModal(); await pause();
+      const pages = look("dlg-pages"); document.getElementById("dlg-pages").close();
+      return { about, pages };
+    });
+    check(`${L}: a mirrored dialog is inert and see-through; dlg-pages is the page's own`,
+      dlgs.about.open && dlgs.about.inert === true && dlgs.about.opacity === "0" && dlgs.pages.open && !dlgs.pages.inert && dlgs.pages.opacity === "1", dlgs);
+    const ovPosts = await page.evaluate(async () => {
+      const pause = () => new Promise((r) => setTimeout(r, 200));
+      const k = window.__fp.length, since = (n) => window.__fp.slice(k).filter((p) => p[0] === n).map((p) => p[1]);
+      document.getElementById("btn-more").click(); await pause();
+      const menu = since("menu").map((v) => JSON.parse(v)).pop() || null;
+      if (menu) window.__shellMenu(menu.ref, null);
+      await pause();
+      window.__pdfe.openAbout(); await pause();
+      const opened = since("dialog").some((v) => v.includes('"id":"dlg-about"'));
+      document.getElementById("dlg-about").close(); await pause();
+      const closed = since("dialog").pop() === "null";
+      const t = document.createElement("div"); t.className = "toast"; t.innerHTML = "<span>probe</span>";
+      document.getElementById("toasts").append(t); await pause();
+      const toast = since("toast").some((v) => JSON.parse(v).some((x) => x.text === "probe"));
+      t.remove(); await pause();
+      return { menuItems: menu ? menu.items.filter((i) => i.label).length : 0, menuGone: !document.querySelector(".menu"), opened, closed, toast };
+    });
+    check(`${L}: menus, dialogs and toasts post through framePost`,
+      ovPosts.menuItems > 0 && ovPosts.menuGone && ovPosts.opened && ovPosts.closed && ovPosts.toast, ovPosts);
     const onScreen = await page.evaluate(async () => {
       document.documentElement.classList.remove("native-chrome");
       window.__pdfe.openSheet("home"); await new Promise((r) => setTimeout(r, 400));
