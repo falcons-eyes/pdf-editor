@@ -1,7 +1,7 @@
 // Sealworks for Android: the native frame's adapter for the shared mirror scripts (web/native-frame/README.md).
 // Loaded right after android-desktop.js. It starts the mirror only when the shim reports a native frame
 // (desktop.nativeFrame: a debug build whose activity hosts the page in Compose); otherwise the page keeps its own
-// chrome and nothing here runs. Phase 1 draws only the editor's mode bar natively, so it loads core.js and panel.js
+// chrome and nothing here runs. The frame draws the page's bars natively (phase 2a) and loads core.js and panel.js
 // (panel.js gives core.js its refs) and not overlays.js: menus, dialogs and toasts stay the page's own.
 // Design: docs/superpowers/specs/2026-12-07-android-native-frame-design.md.
 window.__androidFrame = async (desktop) => {
@@ -16,10 +16,21 @@ window.__androidFrame = async (desktop) => {
   window.__nativePost("frame", "ready");
   const css = document.createElement("style");
   css.id = "native-frame-android";
+  // native draws the bars while html.native-chrome is set (the frame sets it from the state, so a page whose scripts
+  // never post keeps its own bars). The page's safe areas become the native bars: what pads by --sat/--sab (dialogs,
+  // the sheet, menus, the sign-here layout) clears them without changes to the page.
   css.textContent = `
-html.native-shell #mode-bar { display: none !important; }
-html.native-shell.native-modebar { --sab: 0px !important; }
-html.native-shell.native-modebar .toasts { bottom: calc(var(--status-h) + 16px) !important; }
+html.native-shell.native-chrome { --sat: var(--native-top, 0px) !important; --sab: var(--native-bottom, 0px) !important; }
+html.native-shell.native-chrome #app { grid-template-rows: 0 minmax(0, 1fr) 0 !important; }
+html.native-shell.native-chrome .titlebar,
+html.native-shell.native-chrome #mode-bar,
+html.native-shell.native-chrome #bottombar,
+html.native-shell.native-chrome .status { display: none !important; }
+html.native-shell.native-chrome .pages { padding-top: calc(12px + var(--native-top, 0px)) !important; }
+html.native-shell.native-chrome .home-main { padding-top: calc(16px + var(--native-top, 0px)) !important; }
+html.native-shell.native-chrome .home-wrap { grid-template-columns: minmax(0, 1fr); }
+html.native-shell.native-chrome .sample-bar { top: calc(8px + var(--native-bar, var(--native-top, 0px))) !important; }
+html.native-shell.native-chrome .toasts { bottom: calc(16px + var(--native-bottom, 0px)) !important; }
 `;
   (document.head || document.documentElement).append(css);
   document.documentElement.classList.add("native-shell");
