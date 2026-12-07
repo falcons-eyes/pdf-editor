@@ -184,6 +184,9 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   // fills the window and --sat/--sab carry the bars) or pads the window by them and gives the page 0 (older WebViews).
   // Either way the page's content must clear the status bar by exactly its height (WebView top + --sat), and over the
   // native bar the page gets no bottom inset: the bar pads itself for the navigation bar.
+  const wv = +(/\(com\.[\w.]+webview[\w.]*, (\d+)\./.exec(sh("dumpsys webviewupdate"))?.[1] || 0);
+  console.log(wv >= 140 ? `     insets: WebView ${wv}, Capacitor passes them to the page`
+    : `     insets: WebView ${wv || "?"} (< 140), Capacitor pads the window instead; the page-inset path real phones take is checked by test/frame-insets.mjs on a phone`);
   const ws = sh("dumpsys window");
   const barPx = (type, i) => Math.max(0, ...[...ws.matchAll(new RegExp(`type=${type} frame=\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]`, "g"))].map((m) => +m[i]));
   const statusPx = Math.max(barPx("statusBars", 4), barPx("displayCutout", 4));
