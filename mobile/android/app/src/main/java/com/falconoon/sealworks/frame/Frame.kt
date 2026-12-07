@@ -21,9 +21,18 @@ class Frame(
     var barsAway: Boolean = false
         private set
 
+    /** the page's open sheet as panel.js mirrors it (drawn natively from 2b) */
+    var panel: FramePanel = FramePanel()
+        private set
+
+    /** a web dialog or page menu is open: it draws inside the WebView, so the native sheet and floating controls step aside */
+    var webLayer: Boolean = false
+        private set
+
     // the native-chrome class and the insets last set on the page; null when the page may have lost them (a fresh document)
     private var chromeOn: Boolean? = null
     private var insets: Triple<Int, Int, Int>? = null
+    private var sheetInset: Int? = null
     // after a window change the page relays out, and its scroll position jumps: that isn't reading down
     private var scrollIgnoredUntil = Long.MIN_VALUE
 
@@ -51,10 +60,23 @@ class Frame(
                 barsAway = away
                 onChange?.invoke()
             }
+            "panel" -> {
+                val p = FramePanel.parse(value) ?: return
+                if (p.open && !panel.open) barsAway = false
+                panel = p
+                onChange?.invoke()
+            }
+            "layer" -> {
+                val o = try { JSONObject(value) } catch (e: JSONException) { return }
+                val on = o.optBoolean("dialog") || o.optBoolean("menu")
+                if (on == webLayer) return
+                webLayer = on
+                onChange?.invoke()
+            }
             // a fresh document: the class again from the next state, the insets again now
-            "frame" -> if (value == "ready") { chromeOn = null; insets?.let { sendInsets(it) } }
+            "frame" -> if (value == "ready") { chromeOn = null; insets?.let { sendInsets(it) }; sheetInset?.let { sendSheetInset(it) } }
             "log" -> log(value)
-            else -> {} // panel, menus, …: drawn natively in later phases
+            else -> {} // menus, dialogs, toasts: drawn natively in 2c
         }
     }
 
@@ -79,6 +101,39 @@ class Frame(
         run("$NO_DIALOG document.getElementById(${JSONObject.quote(id)})?.click(); void 0")
         return true
     }
+
+    /**
+     * the page's control [ref] (a data-nref panel.js gave it), through __shellAct: [op] is one of [ACTS], [value] null,
+     * a boolean, a number or a string. Anything else runs nothing
+     */
+    fun act(ref: String, op: String, value: Any? = null): Boolean {
+        if (!REF.matches(ref) || op !in ACTS) return false
+        val v = when (value) {
+            null -> "null"
+            is Boolean -> value.toString()
+            is Number -> value.toString().takeIf { NUM.matches(it) } ?: return false
+            is String -> JSONObject.quote(value)
+            else -> return false
+        }
+        run("$NO_DIALOG window.__shellAct?.(${JSONObject.quote(ref)}, ${JSONObject.quote(op)}, $v); void 0")
+        return true
+    }
+
+    /** closes the page's sheet (the native one follows the page's) */
+    fun closeSheet(): Boolean {
+        if (!panel.open) return false
+        run("window.__pdfe?.closeSheet(); void 0")
+        return true
+    }
+
+    /** the height the native sheet covers over the page, in CSS px (= dp): the page pads its pages and toasts by it */
+    fun setSheetInset(dp: Int) {
+        if (dp == sheetInset) return
+        sheetInset = dp
+        sendSheetInset(dp)
+    }
+
+    private fun sendSheetInset(dp: Int) = run("document.documentElement.style.setProperty('--native-sheet','${dp}px'); void 0")
 
     /** the top bar's back, like the system Back: an open web dialog closes first, then the editor goes to the Library */
     fun goHome(): Boolean {
@@ -110,7 +165,13 @@ class Frame(
 
     companion object {
         /** the page controls the native bars press */
-        val PRESSABLE = setOf("btn-done", "btn-more", "btn-open", "bb-lib", "bb-verify", "bb-open")
+        val PRESSABLE = setOf("btn-done", "btn-more", "btn-open", "bb-lib", "bb-verify", "bb-open",
+            "btn-undo", "btn-redo", "btn-zoom-in", "btn-zoom-out", "btn-fit-w",
+            "sb-adjust", "sb-dup", "sb-move", "sb-gan", "sb-del")
+        /** what __shellAct does with a panel control (web/native-frame/panel.js) */
+        val ACTS = setOf("click", "begin", "input", "commit", "check", "open")
+        private val REF = Regex("^[0-9]+$")
+        private val NUM = Regex("^-?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$")
         // the page's dialogs are modal: what the native bars press waits until none is open
         private const val NO_DIALOG = "if(!document.querySelector(\"dialog[open]\"))"
         private const val TUCK_FROM = 48.0
