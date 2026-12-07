@@ -5,7 +5,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -79,15 +81,30 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
     val under = cs.surfaceContainer
     LaunchedEffect(under) { shell.setUnder(String.format("#%06X", under.toArgb() and 0xFFFFFF)) }
 
-    Column(Modifier.fillMaxSize()) {
+    // window classes: the Flip's cover screen (260 × 512dp), a phone, landscape or an unfolded/large screen
+    val conf = LocalConfiguration.current
+    val wide = conf.screenWidthDp >= 600
+    // the top bar and the floating controls step aside while reading down the page; anything open keeps them
+    val barsShown = !shell.barsAway || panel.open || shell.dialog != null || shell.menu != null || !(editor || s.view == "home")
+    // turning or folding the phone relays the page out, which reads as a scroll: start again with the bars shown
+    LaunchedEffect(conf.screenWidthDp, conf.screenHeightDp) { shell.barsAway = false }
+    var topH by remember { mutableStateOf(0) }
+    val statusTop = WindowInsets.statusBars.getTop(density)
+    LaunchedEffect(barsShown, topH) { if (topH > 0) shell.setBar(with(density) { (if (barsShown) topH else statusTop).toDp().value.toInt() }) }
+
+    // a navigation bar or cutout at the side (landscape) stays clear of the page: the frame's surface shows there
+    Row(Modifier.fillMaxSize().background(cs.surfaceContainer).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+    // a wide window takes the modes as a rail at the side, so the page keeps its height
+    if (editor && wide) ModeRail(shell, s)
+    Column(Modifier.weight(1f).fillMaxHeight()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val areaH = maxHeight
-            // the Flip's cover screen (260 × 512dp) and other narrow or short windows
             val narrow = maxWidth < 360.dp
             val short = areaH < 480.dp
             BottomSheetScaffold(
                 scaffoldState = scaffold,
-                sheetPeekHeight = if (short) minOf(260.dp, areaH * 0.5f) else 260.dp,
+                // the sheet rests at about two fifths of the space: more on a tall phone, half of a short window
+                sheetPeekHeight = if (short) minOf(260.dp, areaH * 0.5f) else (areaH * 0.4f).coerceIn(240.dp, 360.dp),
                 sheetContainerColor = cs.surfaceContainerLow,
                 sheetShadowElevation = 8.dp,
                 containerColor = cs.surfaceContainer,
@@ -117,10 +134,17 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
                         addView(wv, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
                     } }, modifier = Modifier.fillMaxSize())
 
-                    // the top bar floats over the page; the page starts below it (--native-top)
-                    TopBar(shell, s, onOpen, Modifier.align(Alignment.TopCenter).onSizeChanged { sz ->
-                        shell.setInsets(with(density) { sz.height.toDp().value.toInt() }, 0)
-                    })
+                    // the top bar floats over the page; the page starts below it (--native-top). Reading down tucks it
+                    // away (the page is already laid out under it, so nothing reflows); the status bar keeps a scrim
+                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+                        .background(cs.surfaceContainer.copy(alpha = 0.94f)))
+                    androidx.compose.animation.AnimatedVisibility(barsShown, Modifier.align(Alignment.TopCenter),
+                        enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
+                        TopBar(shell, s, onOpen, Modifier.onSizeChanged { sz ->
+                            topH = sz.height
+                            shell.setInsets(with(density) { sz.height.toDp().value.toInt() }, 0)
+                        })
+                    }
 
                     // what floats over the page above the sheet: snackbars, quick actions, undo/redo, zoom
                     val sheetTop = runCatching { sheetState.requireOffset() }.getOrNull()
@@ -134,7 +158,7 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
                         AnimatedVisibility(editor && s.selBar.isNotEmpty(), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
                             SelBar(shell, s, narrow)
                         }
-                        if (editor && roomy) Box(Modifier.fillMaxWidth()) {
+                        if (editor && roomy && barsShown) Box(Modifier.fillMaxWidth()) {
                             // undo / redo (the page's #fab-hist), bottom left
                             Row(Modifier.align(Alignment.BottomStart), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SmallFloatingActionButton(onClick = { if (s.canUndo) shell.undo() }, containerColor = cs.surfaceContainerHigh,
@@ -167,29 +191,11 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
                 }
             }
         }
-        // the bottom bar: the four modes in the editor (#mode-bar), the Library's bar at home (#bottombar)
-        if (editor) NavigationBar {
-            for ((id, label) in s.modes) {
-                val on = s.mode == id
-                NavigationBarItem(selected = on, onClick = { shell.setMode(id) }, icon = { Icon(modeIcon(id, on), null) },
-                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-            }
-        } else if (s.view == "home") BottomAppBar(
-            actions = {
-                // the cover screen has room for the icon only
-                if (LocalConfiguration.current.screenWidthDp < 360) FilledTonalIconButton(onClick = { shell.openLibrarySheet() }, modifier = Modifier.padding(start = 8.dp)) {
-                    Icon(Icons.Outlined.Draw, s.libLabel)
-                } else FilledTonalButton(onClick = { shell.openLibrarySheet() }, modifier = Modifier.padding(start = 8.dp)) {
-                    Icon(Icons.Outlined.Draw, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                    Text(s.libLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (s.verifyShown) IconButton(onClick = { shell.verify() }) { Icon(Icons.Outlined.Verified, s.verifyLabel) }
-            },
-            floatingActionButton = {
-                ExtendedFloatingActionButton(onClick = onOpen, icon = { Icon(Icons.Outlined.FileOpen, null) }, text = { Text(s.openLabel) },
-                    elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation())
-            },
-        )
+        // the bottom bar: the four modes in the editor (#mode-bar), the Library's bar at home (#bottombar). Both are
+        // shorter than Material's 80dp and paint behind the transparent navigation bar
+        if (editor && !wide) ModeBar(shell, s)
+        else if (s.view == "home") HomeBar(shell, s, onOpen)
+    }
     }
 
     // a page dialog as a sheet
@@ -211,6 +217,56 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
     }
 }
 
+/** The four modes (#mode-bar) as a 64dp bar: Material's NavigationBar is fixed at 80dp. */
+@Composable
+private fun ModeBar(shell: Shell, s: PageState) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+            for ((id, label) in s.modes) {
+                val on = s.mode == id
+                NavigationBarItem(selected = on, onClick = { shell.setMode(id) }, icon = { Icon(modeIcon(id, on), null) },
+                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) })
+            }
+        }
+    }
+}
+
+/** The modes at the side of a wide window (landscape, an unfolded or large screen). */
+@Composable
+private fun ModeRail(shell: Shell, s: PageState) {
+    NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer, windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Vertical)) {
+        Spacer(Modifier.weight(1f))
+        for ((id, label) in s.modes) {
+            val on = s.mode == id
+            NavigationRailItem(selected = on, onClick = { shell.setMode(id) }, icon = { Icon(modeIcon(id, on), null) },
+                label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) })
+        }
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+/** The Library's bar (#bottombar): 서명·도장, 봉인 확인 and 새 PDF 열기, 72dp instead of BottomAppBar's 80. */
+@Composable
+private fun HomeBar(shell: Shell, s: PageState, onOpen: () -> Unit) {
+    val narrow = LocalConfiguration.current.screenWidthDp < 360
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(72.dp).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // the cover screen has room for the icon only
+            if (narrow) FilledTonalIconButton(onClick = { shell.openLibrarySheet() }) { Icon(Icons.Outlined.Draw, s.libLabel) }
+            else FilledTonalButton(onClick = { shell.openLibrarySheet() }) {
+                Icon(Icons.Outlined.Draw, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                Text(s.libLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            // 봉인 확인 is also on the Library page itself: the cover screen keeps the bar to two buttons
+            if (s.verifyShown && !narrow) IconButton(onClick = { shell.verify() }) { Icon(Icons.Outlined.Verified, s.verifyLabel) }
+            Spacer(Modifier.weight(1f))
+            ExtendedFloatingActionButton(onClick = onOpen, icon = { Icon(Icons.Outlined.FileOpen, null) }, text = { Text(s.openLabel, maxLines = 1) },
+                elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation())
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TopBar(shell: Shell, s: PageState, onOpen: () -> Unit, modifier: Modifier) {
@@ -218,6 +274,7 @@ private fun TopBar(shell: Shell, s: PageState, onOpen: () -> Unit, modifier: Mod
     val editor = s.view == "editor"
     TopAppBar(
         modifier = modifier,
+        expandedHeight = 56.dp,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = cs.surfaceContainer.copy(alpha = 0.94f)),
         navigationIcon = {
             if (editor) IconButton(onClick = { shell.goHome() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, s.backLabel) }

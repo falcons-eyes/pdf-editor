@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -43,7 +44,9 @@ class MainActivity : ComponentActivity() {
     private val chooseMany = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { us: List<Uri> -> chooserCb?.onReceiveValue(if (us.isEmpty()) null else us.toTypedArray()); chooserCb = null }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // fully edge to edge: no scrim under the 3-button navigation bar; the app's own bars paint behind it
+        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
+        window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         // the activity, not the application: the WebView takes prefers-color-scheme from its context's theme
         // (isLightTheme), and only the activity carries the DayNight one

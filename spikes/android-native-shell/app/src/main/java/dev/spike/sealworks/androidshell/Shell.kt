@@ -45,6 +45,8 @@ class Shell(private val ctx: Context) {
     var folderAsk by mutableStateOf<Int?>(null)
     /** the page's `<input type=file>`: the WebView's file chooser, answered by the activity's system picker */
     var onFileChooser: ((ValueCallback<Array<Uri>>, Array<String>, Boolean) -> Unit)? = null
+    /** the top bar and floating controls are tucked away while the page scrolls down (see shell.js) */
+    var barsAway by mutableStateOf(false)
     /** set when 완료 was pressed in the top bar: its menu drops from there, not from the hidden web button */
     var menuFromDone = false
 
@@ -81,7 +83,7 @@ class Shell(private val ctx: Context) {
             override fun onPageFinished(view: WebView, url: String) {
                 Log.i(TAG, "page finished: $url")
                 view.evaluateJavascript(scripts, null)
-                applyInsets()
+                applyInsets(); barNow = -1; barsAway = false
             }
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
                 val p = req.url.path ?: return null
@@ -181,6 +183,9 @@ class Shell(private val ctx: Context) {
         if (top == insetTop && bottom == insetBottom) return
         insetTop = top; insetBottom = bottom; applyInsets()
     }
+    /** the height of the top bar as it shows now (the status bar while tucked away): the page's sticky sample bar follows it */
+    private var barNow = -1
+    fun setBar(px: Int) { if (px != barNow) { barNow = px; run("document.documentElement?.style.setProperty('--native-bar', '${px}px'); void 0") } }
     private var underCss = ""
     fun setUnder(css: String) { if (css != underCss) { underCss = css; applyInsets() } }
     private fun applyInsets() = run("(() => { const s = document.documentElement?.style; if (!s) return; s.setProperty('--native-top', '${insetTop}px'); s.setProperty('--native-bottom', '${insetBottom}px');" +
@@ -197,6 +202,8 @@ class Shell(private val ctx: Context) {
                         "dialog" -> { val d = DialogMirror.parse(json); if (d?.id != dialog?.id) Log.i(TAG, "dialog: ${d?.id}"); dialog = d }
                         "toast" -> toasts = ToastMirror.list(json)
                         "log" -> Log.i(TAG, json)
+                        "scroll" -> { val o = JSONObject(json); val y = o.optInt("y"); val dy = o.optInt("dy")
+                            barsAway = when { y < 48 -> false; dy > 0 -> true; dy < 0 -> false; else -> barsAway } }
                         "fileinput" -> fileAccept = json to System.currentTimeMillis()
                         else -> Log.i(TAG, "post $name: ${json.take(200)}")
                     }

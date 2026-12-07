@@ -23,8 +23,9 @@ SERIAL=R3CT80TPMNV spikes/android-native-shell/run.sh
 |---|---|
 | 편집기 위 앱 바: ← 보관함, 제목·부제, 열기, 완료 | `__pdfe.showHome()` 대신 페이지의 `handleBack`(dev shim의 `__shimBack`) / 시스템 문서 선택기(`ACTION_OPEN_DOCUMENT`) → content URI를 WebView에 `/__native/blob/<id>`로 내주고 → 임시 홈에 복사 → `__shimOpenFile` / 숨긴 `#btn-done`을 눌러 페이지가 연 완료 메뉴를 버튼 아래 `DropdownMenu`로 |
 | 보관함 위 앱 바: Sealworks, ⋮ | 숨긴 `#btn-more`를 눌러 페이지가 연 메뉴(서명·도장, 서식, 제출용 사본, 봉인 확인, 언어, 정보)를 `DropdownMenu`로 |
-| 아래 `NavigationBar`: 서명·도장 / 가리기 / 쪽 / 점검 | 숨긴 폰용 모드 바(`#mode-bar [data-mode-btn]`)를 클릭. 페이지가 모드를 바꾸고 아래 시트를 여는 것까지 그대로 |
-| 보관함 아래 `BottomAppBar`: 서명·도장, 봉인 확인, 새 PDF 열기(`ExtendedFloatingActionButton`) | 숨긴 `#bb-lib`, `#bb-verify`, 위와 같은 열기 |
+| 아래 모드 바(64dp, `NavigationBarItem`): 서명·도장 / 가리기 / 쪽 / 점검. 폭이 600dp 이상이면(가로 화면 등) 왼쪽 `NavigationRail` | 숨긴 폰용 모드 바(`#mode-bar [data-mode-btn]`)를 클릭. 페이지가 모드를 바꾸고 아래 시트를 여는 것까지 그대로 |
+| 보관함 아래 막대(72dp): 서명·도장, 봉인 확인, 새 PDF 열기(`ExtendedFloatingActionButton`) | 숨긴 `#bb-lib`, `#bb-verify`, 위와 같은 열기 |
+| 화면 크기에 맞추기 | 아래 "화면 크기에 맞춘 것" 참고 |
 | 아래 시트(`BottomSheetScaffold`): 모드별 패널, 선택 항목 검사기(조정), 보관함의 서명·도장 | 페이지가 지금 연 시트(`__pdfe.SHEET.side`: `#ed-side`나 `#home-side`)를 노드로 읽어 그림. 페이지가 시트를 열고 닫으면 따라가며 사용자가 끌어 내리면 `closeSheet()` |
 | 선택 막대(조정, 복제, 옮기기, 간인, 지우기) | 숨긴 `#sel-bar`의 버튼을 읽어 떠 있는 알약 모양 막대로. 네 개가 넘으면 아이콘만 |
 | 떠 있는 실행 취소·다시 실행, 쪽 알약(2 / 2), 축소·배율·확대 | `SmallFloatingActionButton`과 알약. 아래 시트가 올라오면 같이 올라감 |
@@ -38,6 +39,17 @@ SERIAL=R3CT80TPMNV spikes/android-native-shell/run.sh
 | 라이트·다크, 색 | DayNight 테마와 Material You 동적 색. 페이지는 `prefers-color-scheme`을 따르며 문서 밑 바탕은 프레임의 `surfaceContainer` 색을 CSS 변수로 받음 |
 
 페이지는 고치지 않았습니다. `?mobile=1`로 페이지가 폰 배치(아래 모드 바, 아래 시트, 선택 막대)로 뜨게 한 다음 주입한 CSS로 웹 타이틀바, 모드 바, 아래 막대, 선택 막대, 떠 있는 버튼, 메뉴, 알림, 미러하는 대화상자를 감췄습니다. 웹 옆 패널은 화면 밖으로 밀어 두고 DOM은 살려 둡니다. 웹뷰는 앱 바 밑까지 화면 전체를 덮고 `--native-top`(앱 바 높이)만큼 문서와 보관함 윗여백을 늘렸습니다.
+
+### 화면 크기에 맞춘 것
+
+처음 만든 프레임은 Flip4 펼친 화면(411×917dp)에서 위아래로 자리를 많이 썼습니다. 상태 표시줄, 64dp 앱 바, 80dp `NavigationBar`가 있었고 3버튼 내비게이션 밑에는 시스템이 깐 흰 띠가 따로 있었습니다. 지금은 이렇게 맞춥니다.
+
+- 시스템 내비게이션 바를 투명하게 두고(`SystemBarStyle.auto(TRANSPARENT, TRANSPARENT)`, `isNavigationBarContrastEnforced = false`) 앱의 아래 막대가 그 밑까지 칠합니다. 그래서 흰 띠가 사라집니다.
+- 앱 바는 56dp, 모드 바는 64dp, 보관함 막대는 72dp입니다. Material 기본값(64·80·80dp)보다 낮습니다.
+- 문서나 보관함을 아래로 읽어 내려가면 앱 바와 떠 있는 실행 취소·확대 버튼이 비켜 섭니다. 위로 올리거나 맨 위로 가면 돌아옵니다. `shell.js`가 `.stage`와 `.home-main`의 스크롤 방향을 알려 줍니다. 웹뷰는 원래 앱 바 밑까지 깔려 있어서 숨겨도 페이지 배치는 다시 계산되지 않습니다. 페이지의 예시 문서 안내 띠는 `--native-bar`를 따라 상태 표시줄 바로 밑으로 올라갑니다. 시트, 대화상자, 메뉴가 열려 있거나 화면을 돌리면 다시 보입니다.
+- 아래 시트가 멈추는 높이는 남은 공간의 40%(240–360dp)입니다. 펼친 Flip4에서는 서명·도장 타일과 안내 글까지 한 번에 보입니다. 남은 높이가 480dp보다 낮으면(가로 화면, 커버 화면) 그 절반입니다.
+- 폭이 600dp 이상이면 모드를 왼쪽 레일로 옮겨 세로 공간을 문서에 줍니다. 가로 화면의 내비게이션 바나 카메라 구멍 자리는 프레임 바탕색으로 비워 둡니다(`safeDrawing`의 좌우).
+- 360dp보다 좁으면(커버 화면) 아래 16번처럼 줄입니다.
 
 ### macOS에서 가져온 것
 
@@ -53,7 +65,7 @@ SERIAL=R3CT80TPMNV spikes/android-native-shell/run.sh
 
 ## 스크린샷 (`screenshots/`)
 
-Flip4 펼친 화면(1080×2640)을 `adb exec-out screencap`으로 찍고 상태 표시줄을 잘라 낸 뒤 절반 크기로 줄였습니다. 이름마다 `-light`, `-dark` 두 장이 있습니다. 다크는 `adb shell cmd uimode night yes`로 바꿔 찍고 `no`로 되돌렸습니다.
+Flip4 펼친 화면(1080×2640)을 `adb exec-out screencap`으로 찍고 상태 표시줄을 잘라 낸 뒤 절반 크기로 줄였습니다. 이름마다 `-light`, `-dark` 두 장이 있습니다. 찍을 때마다 스파이크 앱의 데이터와 임시 홈의 보관함·저장 파일을 비우고 시작해서 아홉 장면이 같은 상태에서 나옵니다. 누를 곳은 좌표 대신 `uiautomator dump`로 네이티브 컨트롤의 글자를 찾아 정합니다. 다크는 `adb shell cmd uimode night yes`로 바꿔 찍고 `no`로 되돌렸습니다.
 
 - `home`: 보관함. 위는 네이티브 앱 바, 아래는 `BottomAppBar`와 새 PDF 열기 버튼입니다. 목록은 페이지 그대로입니다.
 - `editor-sign`: 예시 계약서, 서명·도장 모드. 아래 시트에 보관함 타일, 이미지·직접 서명·글자·날짜 버튼이 있습니다.
@@ -63,9 +75,9 @@ Flip4 펼친 화면(1080×2640)을 `adb exec-out screencap`으로 찍고 상태 
 - `inspector`: 도장을 고르고 '조정'을 누른 선택 항목 검사기(X·Y·W·H, 회전, 불투명도, 잉크 색, 동작 버튼)
 - `signature-pad`: 서명 그리기 시트에 adb로 그은 물결 한 획
 - `page-sorter`: 쪽 정리 시트. 두 줄 카드, 2쪽의 점은 그 쪽에 서명·도장이 있다는 뜻입니다.
-- `cover-mode`: 아래 `NavigationBar`로 가리기 모드로 바꾼 상태
+- `cover-mode`: 아래 모드 바로 가리기 모드로 바꾼 상태
 
-`cover-screen-*`(라이트·다크 각 4장)는 커버 화면 크기에서 찍었습니다. 아래 16번 참고. 보관함, 편집기, 서명·도장 시트, 파일로 저장 시트입니다.
+`cover-screen-*`는 같은 아홉 장면을 커버 화면 크기(260×512dp)에서 찍은 것입니다. 아래 16번 참고.
 
 화면 오른쪽 가장자리의 얇은 손잡이는 Samsung Edge 패널(시스템 UI)입니다. 문서 선택기 화면은 계정 이름과 다른 파일이 보여서 넣지 않았습니다.
 
@@ -110,7 +122,7 @@ Flip4에서 직접 눌러 확인한 것:
     - 선택 항목 빠른 동작 다섯 개가 넘쳐 삭제가 가려졌습니다. 폭이 360dp보다 좁으면 모두 40dp 아이콘으로 바꿨습니다.
     - 실행 취소·다시 실행이 확대 알약 밑으로 들어갔습니다. 좁으면 확대 버튼을 40dp로 줄이고 쪽 번호 알약은 숨깁니다.
     - 시트 높이 260dp가 문서를 다 덮었습니다. 남은 높이가 480dp보다 낮으면 그 절반으로 줄이고, 시트 위 공간이 220dp보다 적으면 떠 있는 버튼을 숨깁니다.
-    - 이미지·직접 서명·글자·날짜 세 버튼은 한 줄에 둘씩 놓았고, 보관함 아래 막대의 서명·도장 버튼은 아이콘만 남겼습니다.
+    - 이미지·직접 서명·글자·날짜 세 버튼은 한 줄에 둘씩 놓았습니다. 보관함 아래 막대는 서명·도장을 아이콘만 남기고 봉인 확인은 뺐습니다(보관함 화면에도 있습니다). 그래야 새 PDF 열기가 한 줄에 들어갑니다.
     - 완료 메뉴와 저장 시트는 고치지 않아도 들어맞았습니다. 예시 문서 안내 띠(페이지 것)가 위쪽을 많이 차지하는 것은 그대로 두었습니다.
 
 ### 앞으로의 작업량(대략)
@@ -140,4 +152,4 @@ Flip4에서 직접 눌러 확인한 것:
 - `app/src/main/java/.../Overlays.kt`: 메뉴 → `DropdownMenu`, 대화상자 → `ModalBottomSheet`, 알림 → `Snackbar`
 - `app/src/main/assets/shell.js`: 브리지 심, 주입 CSS, 120ms 상태 폴링, 고른 파일을 임시 홈에 쓰기
 - `app/src/main/assets/panel.js`, `overlays.js`: Mac 스파이크에서 옮긴 패널·메뉴·대화상자·알림·서명 칸·쪽 정리 미러
-- `screenshots/`: 위 스크린샷 26장(펼친 화면 18장, 커버 크기 8장)
+- `screenshots/`: 위 스크린샷 36장(펼친 화면 18장, 커버 크기 18장)

@@ -34,7 +34,7 @@
   html.native-shell .home-main { padding-top: calc(16px + var(--native-top, 0px)) !important; padding-bottom: calc(24px + var(--native-bottom, 0px)) !important; }
   /* narrow windows (the Flip's cover screen, 260dp): the Library's one-column grid grows to its widest child's min-content */
   html.native-shell .home-wrap { grid-template-columns: minmax(0, 1fr) !important; }
-  html.native-shell .sample-bar { top: calc(8px + var(--native-top, 0px)) !important; }
+  html.native-shell .sample-bar { top: calc(8px + var(--native-bar, var(--native-top, 0px))) !important; transition: top .2s ease; }
   /* the side panel (a bottom sheet on phones) is drawn natively: the web one keeps working, laid out off screen */
   html.native-shell .side, html.native-shell .side.open { left: -12000px !important; right: auto !important; width: min(100vw, 480px) !important;
     transform: none !important; visibility: visible !important; transition: none !important; pointer-events: none !important; }
@@ -84,6 +84,16 @@
     if (j !== last) { last = j; __nativePost("state", j); }
   };
   setInterval(snap, 120);
+  // the document's and the Library's scrolling (.stage, .home-main): the frame tucks its top bar and floating
+  // controls away while reading down and brings them back on the way up
+  let lastY = new WeakMap(), sent = 0;
+  document.addEventListener("scroll", (e) => {
+    const el = e.target === document ? document.scrollingElement : e.target;
+    if (!el || !(el.classList?.contains("stage") || el.classList?.contains("home-main") || el === document.scrollingElement)) return;
+    const y = el.scrollTop, dy = y - (lastY.get(el) ?? y); lastY.set(el, y);
+    const now = performance.now(); if (Math.abs(dy) < 6 || now - sent < 60) return;
+    sent = now; __nativePost("scroll", { y: Math.round(y), dy: Math.round(dy) });
+  }, { capture: true, passive: true });
   // spike log: forward the page's errors to logcat
   addEventListener("error", (e) => __nativePost("log", "page error: " + e.message + " @" + e.lineno));
   addEventListener("unhandledrejection", (e) => __nativePost("log", "page rejection: " + (e.reason?.message || e.reason)));
