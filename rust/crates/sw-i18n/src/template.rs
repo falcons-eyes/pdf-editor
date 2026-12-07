@@ -302,14 +302,14 @@ pub(crate) fn render(nodes: &[Node<'_>], cx: &mut Ctx<'_>, out: &mut String) {
                 let name = *name;
                 if name == "fm" {
                     cx.last = match cx.platform {
-                        Platform::Android => (cx.word)("os.fmAndroid"),
+                        Platform::Android | Platform::Ios => (cx.word)("os.fmAndroid"),
                         Platform::Windows => (cx.word)("os.fmWin"),
                         Platform::Mac => "Finder".into(),
                     };
                     out.push_str(&cx.last);
                 } else if name == "pc" {
                     cx.last = match cx.platform {
-                        Platform::Android => (cx.word)("os.device"),
+                        Platform::Android | Platform::Ios => (cx.word)("os.device"),
                         Platform::Windows => "PC".into(),
                         Platform::Mac => "Mac".into(),
                     };

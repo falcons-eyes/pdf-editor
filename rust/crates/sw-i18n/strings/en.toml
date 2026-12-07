@@ -1,6 +1,7 @@
 # Sealworks UI strings: English (en). Ported from the STR table in web/pdf-editor.html, keys unchanged.
 # Syntax: see rust/crates/sw-i18n/src/lib.rs (placeholders {name}, {fm}, {pc}, Korean particles {을} {이} {은} {과} {으로},
-# plural/select blocks {n, plural, =0 {..} one {..} other {..}}, **bold**). Keys ending in "@a" are Android overrides.
+# plural/select blocks {n, plural, =0 {..} one {..} other {..}}, **bold**). Keys ending in "@a" are the phone apps' overrides (Android, and iOS
+# unless an "@i" key says otherwise).
 
 "os.fmWin" = "File Explorer"
 "lang.label" = "Language"
@@ -921,6 +922,7 @@
 "ks.pin.bad" = "The PIN must be four digits. Leave it empty for none."
 "ks.pinning@a" = "To keep people inside the app, turn on App pinning in Settings under Security, then open Recent apps, tap this app's icon and choose Pin."
 "ks.pinning" = ""
+"ks.pinning@i" = "To keep people inside the app, turn on Guided Access in Settings › Accessibility, then triple-click the side button (or the Home button) on this screen."
 "ks.leave.how" = "To leave, press and hold the small button in the top right corner for 2 seconds."
 "ks.go" = "Start"
 # 서명 받는 화면
@@ -1101,6 +1103,10 @@
 "verify.dropAnother@a" = "You can check another PDF too."
 "sandbox.firstRun@a" = "PDFs opened or shared from another app can be checked against their original only while Sealworks is open. Files you choose with “Open new PDF” stay checkable next time."
 "home.explain.sandbox@a" = "**Permission** Originals opened or shared from another app are checked only while Sealworks is open. Choose them with “Open new PDF” to keep checking."
+# iOS: the shell's "show in folder" opens the share sheet
+"showIn@i" = "Share"
+"home.reveal@i" = "Share the original PDF"
+"home.reveal.aria@i" = "Share the original of {name}"
 
 # find and cover on scanned pages (desktop.ocrPage; docs/superpowers/specs/2026-11-30-native-ocr-find-design.md)
 "find.scope.ocr" = "Numbers and words stored as text in the PDF are found, and scanned pages without text are read to find them. Nothing is covered until you've looked at each one."

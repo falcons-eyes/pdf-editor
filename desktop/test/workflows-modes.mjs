@@ -448,6 +448,9 @@ async function run(mode, browser) {
   await page.click("#save-ok");
   await page.waitForFunction(() => !document.querySelector("#btn-done .spinner") && window.__pdfe.S.rec?.export, null, { timeout: 20000 });
   await sleep(300);
+  // the save toast: open, and show in Finder on the desktop; Android has no folder to show
+  const toastBtns = await page.$$eval(".toasts .toast button", (bs) => bs.map((b) => b.textContent));
+  check(tag("save toast: open" + (android ? ", no show-in-folder" : " and show in Finder")), JSON.stringify(toastBtns) === JSON.stringify(android ? [await tr("open")] : [await tr("open"), "Show in Finder"]), toastBtns);
   ds = await doneSt();
   check(tag("after saving 완료 is off and says it's saved"), ds.disabled && ds.state === "saved" && ds.tip === (await tr("done.saved")), ds);
   const sub = await page.evaluate(() => { const s = document.getElementById("doc-sub"), st = s.querySelector(".fstate"), r = st?.getBoundingClientRect(); return { shown: getComputedStyle(s).display !== "none" && !!r && r.width > 0, state: st?.textContent || "", h: s.getBoundingClientRect().height, tb: document.querySelector(".titlebar").getBoundingClientRect().height }; });
@@ -566,6 +569,54 @@ async function run(mode, browser) {
   check(tag("no page errors"), errors.length === 0, errors);
 }
 
+// iOS: the native frame's dev server reports the Mac (darwin), so the shell says &os=ios (or __frameConfig.platform):
+// the Files app, "device", the phone wording, 공유 for "show in folder" (the shell opens the share sheet). In the native
+// frame (html.native-shell, --native-top) the example's notice starts under the frame's bar and scrolls away with the
+// document, so it never sits where the frame's toast banners hang.
+async function runIos(browser) {
+  console.log("\n== ios ==");
+  const tag = (s) => `ios: ${s}`;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "ko-KR" });
+  await ctx.route(/^https?:\/\//, (route) => {
+    const u = route.request().url();
+    if (u.startsWith(`http://localhost:${PORT}/`)) return route.continue();
+    const f = Object.keys(LOCAL).find((k) => u.endsWith("/" + k));
+    if (f && /cdnjs\.cloudflare\.com/.test(u)) return route.fulfill({ path: LOCAL[f], contentType: "application/javascript", headers: { "Access-Control-Allow-Origin": "*" } });
+    return route.abort();
+  });
+  const page = await ctx.newPage(), errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(`http://localhost:${PORT}/?desktop=1&standalone=1&mobile=1&os=ios`);
+  await page.waitForFunction(() => window.__pdfe?.S?.fs && window.__pdfe.S.samples?.length, null, { timeout: 20000 });
+  // en and back: redraws everything (the storage note isn't redrawn when the disk store comes up after the first paint)
+  await page.evaluate(async () => { await window.__pdfe.setLang("en"); await window.__pdfe.setLang("ko"); });
+  const w = await page.evaluate(() => { const { t } = window.__pdfe; return { cls: document.documentElement.classList.contains("is-ios"), showIn: t("showIn"), col: t("home.col.file"), explain: t("home.explain.file"), empty: t("home.empty.p"), sample: t("sample.bar"), reveal: t("home.reveal"), pinning: t("ks.pinning"), store: document.getElementById("store-info").textContent, mobileStore: t("store.mobile") }; });
+  check(tag("is-ios, and 'show in folder' is 공유"), w.cls && w.showIn === "공유" && w.reveal === "원본 PDF 공유", w);
+  check(tag("the file manager is 파일 앱"), w.col === "저장한 파일 (파일 앱)" && w.explain.includes("파일 앱에") && !/Finder/.test(w.col + w.explain), w);
+  check(tag("no window to drop on"), !/창에|끌어다/.test(w.empty + w.sample), [w.empty, w.sample]);
+  check(tag("storage says it's in the app, no folder to show"), w.store.includes(w.mobileStore.slice(0, 20)) && !mentionsMac(w.store), w.store);
+  check(tag("kiosk: Guided Access, not Android's app pinning"), /사용법 유도/.test(w.pinning), w.pinning);
+  await page.evaluate(() => {
+    const s = document.createElement("style"); // what the frames do themselves: pad the pages under their bars
+    s.textContent = "html.native-shell .pages { padding-top: calc(12px + var(--native-top)) !important; }";
+    document.head.append(s); document.documentElement.classList.add("native-shell"); document.documentElement.style.setProperty("--native-top", "100px");
+  });
+  await page.evaluate(() => window.__pdfe.loadExample("freelance"));
+  await page.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.doc?.isSample);
+  const at = (y) => page.evaluate(async (y) => {
+    const st = document.getElementById("stage"); st.scrollTop = y; await new Promise((r) => setTimeout(r, 150));
+    const b = document.getElementById("sample-bar"), r = b.getBoundingClientRect(), p = document.querySelector(".page").getBoundingClientRect();
+    return { pos: getComputedStyle(b).position, top: Math.round(r.top - st.getBoundingClientRect().top), bottom: Math.round(r.bottom - st.getBoundingClientRect().top), page: Math.round(p.top - st.getBoundingClientRect().top), scroll: st.scrollTop };
+  }, y);
+  const a0 = await at(0);
+  check(tag("native frame: the example's notice starts under --native-top, the page under it"), a0.top >= 100 && a0.top <= 116 && a0.page >= a0.bottom + 8 && a0.page <= a0.bottom + 24, a0);
+  const a1 = await at(300);
+  check(tag("native frame: the notice scrolls away with the document"), a1.pos === "static" && a1.top === a0.top - a1.scroll, a1);
+  check(tag("no page errors"), errors.length === 0, errors);
+  await ctx.close();
+}
+function mentionsMac(s) { return /Finder|\/Library\//.test(s); }
+
 const home = await makeHome();
 const srv = await startServer(home);
 const browser = await chromium.launch({ executablePath: chromiumPath(), headless: !argv.includes("--headed") });
@@ -574,6 +625,7 @@ try {
     fs.rmSync(path.join(home, "Library"), { recursive: true, force: true });
     try { await run(m, browser); } catch (e) { check(`${m}: run finished`, false, String(e?.stack || e).split("\n").slice(0, 14).join(" | ")); }
   }
+  if (MODES.includes("desktop")) try { await runIos(browser); } catch (e) { check("ios: run finished", false, String(e?.stack || e).split("\n").slice(0, 14).join(" | ")); }
   console.log(`\n${pass} passed, ${fail} failed`);
 } finally { await browser.close(); srv.kill(); fs.rmSync(home, { recursive: true, force: true }); }
 process.exit(fail ? 1 : 0);

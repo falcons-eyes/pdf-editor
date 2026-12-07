@@ -33,6 +33,10 @@ access.request get page paths /android/<id>/<display name>, backed by the dev-ho
 app's store ("~/Library/Application Support/PDF Editor") can be read or written; anything else rejects with
 EPERM, and so does writing a new name into a document's virtual folder /android/<id>/.
 window.__shimAndroid.revoke(id) makes a document's permission lost (EPERM) until access.request.
+
+Add &os=ios (with &mobile=1) for the iOS native frame's wording: `platform: "ios"` makes the page say 파일 앱 and
+기기, use the phone wording ("@a" keys) and iOS's own ("@i": 공유 for "show in folder", which the iOS shell answers
+with the share sheet). The file stand-ins stay the Mac ones.
 """
 
 import base64

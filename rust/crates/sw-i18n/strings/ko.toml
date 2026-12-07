@@ -1,6 +1,7 @@
 # Sealworks UI strings: 한국어 (ko). Ported from the STR table in web/pdf-editor.html, keys unchanged.
 # Syntax: see rust/crates/sw-i18n/src/lib.rs (placeholders {name}, {fm}, {pc}, Korean particles {을} {이} {은} {과} {으로},
-# plural/select blocks {n, plural, =0 {..} one {..} other {..}}, **bold**). Keys ending in "@a" are Android overrides.
+# plural/select blocks {n, plural, =0 {..} one {..} other {..}}, **bold**). Keys ending in "@a" are the phone apps' overrides (Android, and iOS
+# unless an "@i" key says otherwise).
 
 "os.fmWin" = "파일 탐색기"
 "lang.label" = "언어"
@@ -921,6 +922,7 @@
 "ks.pin.bad" = "번호는 숫자 네 자리로 정해 주세요. 정하지 않으려면 비워 두세요."
 "ks.pinning@a" = "서명하는 분이 앱 밖으로 나가지 않게 하려면, 설정의 보안 메뉴에서 앱 고정을 켠 다음 최근 앱 화면에서 이 앱 아이콘을 눌러 고정을 고르세요."
 "ks.pinning" = ""
+"ks.pinning@i" = "서명하는 분이 앱 밖으로 나가지 않게 하려면, 설정 › 손쉬운 사용에서 ‘사용법 유도’를 켠 다음 이 화면에서 측면 버튼(홈 버튼이 있으면 홈 버튼)을 세 번 누르세요."
 "ks.leave.how" = "끝낼 때는 화면 오른쪽 위의 작은 단추를 2초 동안 누르고 있으세요."
 "ks.go" = "시작"
 # 서명 받는 화면
@@ -1101,6 +1103,10 @@
 "verify.dropAnother@a" = "다른 PDF도 확인할 수 있습니다."
 "sandbox.firstRun@a" = "다른 앱에서 열거나 공유한 PDF는 앱을 쓰는 동안만 원본을 확인할 수 있습니다. ‘새 PDF 열기’로 고른 파일은 다음에도 계속 확인합니다."
 "home.explain.sandbox@a" = "**권한** 다른 앱에서 열거나 공유한 원본은 앱을 쓰는 동안만 확인합니다. ‘새 PDF 열기’로 고르면 계속 확인합니다."
+# iOS: the shell's "show in folder" opens the share sheet
+"showIn@i" = "공유"
+"home.reveal@i" = "원본 PDF 공유"
+"home.reveal.aria@i" = "{name} 원본 공유"
 
 # 스캔한 쪽도 찾아서 가리기 (desktop.ocrPage; docs/superpowers/specs/2026-11-30-native-ocr-find-design.md)
 "find.scope.ocr" = "PDF에 글자로 들어 있는 번호와 낱말을 찾고, 글자가 없는 스캔한 쪽은 글자를 읽어서 찾습니다. 찾은 곳은 하나씩 확인한 뒤에만 가립니다."

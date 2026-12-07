@@ -303,6 +303,13 @@ dialog.pg-dlg { width: min(860px, calc(100vw - 32px)); }
   background: var(--surface); border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(20, 28, 52, .10); font-size: 12px; color: var(--muted);
 }
 .sample-bar b { color: var(--fg); font-weight: 600; }
+/* in a native frame (html.native-shell) the frame's own bars cover the top of the page (--native-top tall) and its
+   toast banners hang just under them, where these bars would float. Here the document's notices (example, file
+   warning, copy for one use) open the document under that inset and scroll away with it. The frames pad .pages by
+   --native-top themselves, so .pages gives back what the spacer adds */
+html.native-shell .stage::before { content: ""; display: block; height: var(--native-top, 0px); }
+html.native-shell .stage > .pages { margin-top: calc(-1 * var(--native-top, 0px)); }
+html.native-shell .stage > .sample-bar { position: static; margin: 8px auto 0; }
 
 /* overlays */
 .ov { position: absolute; transform-origin: 50% 50%; cursor: grab; touch-action: none; }
@@ -1557,7 +1564,7 @@ const MARK_MM = 5; // a placed check mark: a little over a printed form's 4 to 4
    Words. Every app phrase is here as [한국어, English]; a function entry picks a template from params
    (plural forms) and must return a template, never user data. Placeholders:
      {name}… params, inserted as given (user data — document, signature, file names — is never rewritten)
-     {fm} Finder / 파일 탐색기 / File Explorer   {pc} Mac / PC
+     {fm} Finder / 파일 탐색기 / File Explorer / 파일 앱 (Android, iOS)   {pc} Mac / PC / 기기
      {을} {이} {은} {과} {으로}  Korean particle chosen for the param just before it (을/를, 이/가 …)
      **bold** (only through rich())
    Shortcut glyphs in a template (⌘ ⇧ ⌥ ⌫) read as Ctrl / Shift / Alt / Delete on Windows.
@@ -2356,6 +2363,7 @@ const STR = {
   "ks.pin.bad": ["번호는 숫자 네 자리로 정해 주세요. 정하지 않으려면 비워 두세요.", "The PIN must be four digits. Leave it empty for none."],
   "ks.pinning@a": ["서명하는 분이 앱 밖으로 나가지 않게 하려면, 설정의 보안 메뉴에서 앱 고정을 켠 다음 최근 앱 화면에서 이 앱 아이콘을 눌러 고정을 고르세요.", "To keep people inside the app, turn on App pinning in Settings under Security, then open Recent apps, tap this app's icon and choose Pin."],
   "ks.pinning": ["", ""],
+  "ks.pinning@i": ["서명하는 분이 앱 밖으로 나가지 않게 하려면, 설정 › 손쉬운 사용에서 ‘사용법 유도’를 켠 다음 이 화면에서 측면 버튼(홈 버튼이 있으면 홈 버튼)을 세 번 누르세요.", "To keep people inside the app, turn on Guided Access in Settings › Accessibility, then triple-click the side button (or the Home button) on this screen."],
   "ks.leave.how": ["끝낼 때는 화면 오른쪽 위의 작은 단추를 2초 동안 누르고 있으세요.", "To leave, press and hold the small button in the top right corner for 2 seconds."],
   "ks.go": ["시작", "Start"],
   // 서명 받는 화면
@@ -2639,7 +2647,8 @@ const STR = {
   "ex.presend.use": ["보내기 전 점검 · 견적서나 지원 서류를 낼 때도 써요", "Before you send · also for quotes and applications"],
   "ex.presend.toast": ["저장 창의 보내기 전 점검을 열어 보세요. 빈 칸, 메모, 파일 제목에 남은 이전 거래처 이름이 보입니다.", "Open Before you send in the save window. It shows the empty field, the comment and the old client's name left in the file's title."],
 
-  // Android app (docs/design/android.md): a key + "@a" replaces the key there
+  // the phone and tablet apps (Android, docs/design/android.md, and iOS): a key + "@a" replaces the key there;
+  // on iOS a key + "@i" comes first, where iOS differs from Android
   "os.fmAndroid": ["파일 앱", "Files"],
   "os.device": ["기기", "device"],
   "home.search.ph@a": ["문서 이름으로 찾기", "Search by name"],
@@ -2667,6 +2676,10 @@ const STR = {
   "verify.dropAnother@a": ["다른 PDF도 확인할 수 있습니다.", "You can check another PDF too."],
   "sandbox.firstRun@a": ["다른 앱에서 열거나 공유한 PDF는 앱을 쓰는 동안만 원본을 확인할 수 있습니다. ‘새 PDF 열기’로 고른 파일은 다음에도 계속 확인합니다.", "PDFs opened or shared from another app can be checked against their original only while Sealworks is open. Files you choose with “Open new PDF” stay checkable next time."],
   "home.explain.sandbox@a": ["**권한** 다른 앱에서 열거나 공유한 원본은 앱을 쓰는 동안만 확인합니다. ‘새 PDF 열기’로 고르면 계속 확인합니다.", "**Permission** Originals opened or shared from another app are checked only while Sealworks is open. Choose them with “Open new PDF” to keep checking."],
+  // iOS: the shell's "show in folder" opens the share sheet (a saved file goes on by mail, Messages or Save to Files)
+  "showIn@i": ["공유", "Share"],
+  "home.reveal@i": ["원본 PDF 공유", "Share the original PDF"],
+  "home.reveal.aria@i": ["{name} 원본 공유", "Share the original of {name}"],
 };
 
 const LANGS = ["ko", "en"];
@@ -2676,8 +2689,9 @@ const systemLang = () => (/^ko/i.test(navigator.language || "") ? "ko" : "en");
 let LANG = (() => { try { const v = localStorage.getItem("pdfe.lang"); if (LANGS.includes(v)) return v; } catch {} return systemLang(); })();
 const LOCALE = () => (LANG === "ko" ? "ko-KR" : "en-US");
 // wording follows the computer the app runs on: Finder and ⌘ on a Mac, 파일 탐색기 / File Explorer and Ctrl on Windows
-// Android (docs/design/android.md): the Files app, "this device", and touch wording (STR keys ending in "@a")
-const OS = { win: false, android: false };
+// Android (docs/design/android.md) and iOS: the Files app, "this device", and touch wording (STR keys ending in "@a";
+// "@i" ones win on iOS). The app says which it is: desktop.platform, or a native frame's __frameConfig.platform
+const OS = { win: false, android: false, ios: false };
 const KEYS_WIN = [[/⇧⌘/g, "Ctrl+Shift+"], [/⌥⌘/g, "Ctrl+Alt+"], [/⌘/g, "Ctrl+"], [/⇧ /g, "Shift + "], [/⌥ /g, "Alt + "], [/⌫/g, "Delete"]];
 const kbd = (s) => (OS.win ? KEYS_WIN.reduce((v, [re, to]) => v.replace(re, to), s) : s);
 // Korean particles after a value the template doesn't know in advance (a file name, a search term)
@@ -2690,14 +2704,14 @@ function finalSound(word) { // 0 open syllable, 1 closed, 2 closed with ㄹ (tak
 }
 // templates are app phrases, so OS wording and key glyphs apply to them; params (user data) go in afterwards untouched
 function t(key, p = {}) {
-  const e = (OS.android && STR[key + "@a"]) || STR[key];
+  const e = (OS.ios && STR[key + "@i"]) || ((OS.android || OS.ios) && STR[key + "@a"]) || STR[key];
   if (!e) { console.warn("i18n: missing", key); return key; }
   let s = e[LANG === "en" ? 1 : 0];
   if (typeof s === "function") s = s(p);
   let last = "";
   return kbd(s).replace(/\{([^{}]+)\}/g, (m, k) => {
-    if (k === "fm") return (last = OS.android ? t("os.fmAndroid") : OS.win ? t("os.fmWin") : "Finder");
-    if (k === "pc") return (last = OS.android ? t("os.device") : OS.win ? "PC" : "Mac");
+    if (k === "fm") return (last = OS.android || OS.ios ? t("os.fmAndroid") : OS.win ? t("os.fmWin") : "Finder");
+    if (k === "pc") return (last = OS.android || OS.ios ? t("os.device") : OS.win ? "PC" : "Mac");
     if (PARTICLES[k]) { const f = finalSound(last), [a, b] = PARTICLES[k]; return k === "으로" ? (f === 1 ? a : b) : f ? a : b; }
     if (k in p) return (last = String(p[k] ?? ""));
     return m;
@@ -3610,7 +3624,7 @@ function openAbout() { renderAbout(); if (!$("#dlg-about").open) $("#dlg-about")
 function renderStoreInfo() {
   const box = $("#store-info"); box.textContent = "";
   box.append(el("div", { class: "sec-head", style: "margin:0" }, el("span", { class: "sec-title", text: t("store.title") })));
-  if (S.fs && OS.android) box.append(el("p", { class: "hint", style: "margin:0", text: t("store.mobile") }));
+  if (S.fs && (OS.android || OS.ios)) box.append(el("p", { class: "hint", style: "margin:0", text: t("store.mobile") }));
   else if (S.fs) {
     box.append(el("p", { class: "hint", style: "margin:0" }, t("store.disk"), el("br"), el("span", { class: "mono path", text: Store.DIR })),
       el("button", { class: "btn outline sm", type: "button", style: "justify-self:start", onclick: () => openPath(Store.DIR) }, icon("reveal"), t("showIn")));
@@ -3907,6 +3921,8 @@ function handleBack() {
   return false;
 }
 // what can be shown in Finder / File Explorer (Android's Files app can't be pointed at a document)
+// "show in folder": Android has no such place to show (the button is left out); on iOS the shell shares the file
+// instead, and the button says so (showIn@i)
 const canReveal = () => !!S.shell && !OS.android;
 
 /* ================================================================
@@ -8945,11 +8961,13 @@ async function setupDesktop() {
   try { desktop = window.claude?.use ? await window.claude.use("desktop") : null; } catch { desktop = null; }
   if (!desktop) { if (window.claude?.use) status("install.off"); return; }
   S.desktop = desktop;
-  const platform = desktop.platform || (await desktop.os?.platform?.().catch(() => "")) || "";
+  // a native frame may name the platform itself (the iOS shell runs on a dev server that reports the Mac's)
+  const platform = window.__frameConfig?.platform || desktop.platform || (await desktop.os?.platform?.().catch(() => "")) || "";
   if (platform === "win32") { OS.win = true; document.documentElement.classList.add("is-win"); rerenderAll(); }
   // the Android app (docs/design/android.md): touch first, the Files app's words, no window chrome
-  S.mobile = desktop.mobile === true || platform === "android";
+  S.mobile = desktop.mobile === true || platform === "android" || platform === "ios";
   if (platform === "android") { OS.android = true; document.documentElement.classList.add("is-android"); }
+  if (platform === "ios") { OS.ios = true; document.documentElement.classList.add("is-ios"); }
   if (S.mobile) { document.documentElement.classList.add("is-mobile"); syncTouch(); rerenderAll(); }
   // tamper-evident seal: only the standalone app has it; without it every seal control stays hidden
   // the Mac App Store build: a sandbox decides which files the app may read; the page says so instead of "missing"
@@ -10206,7 +10224,7 @@ function renderKioskSetup() {
   pin.addEventListener("keydown", (e) => e.stopPropagation());
   add(body, el("label", { class: "fld-label", for: "ks-pin", text: t("ks.pin") }), el("div", { class: "ks-pin-row" }, pin),
     el("p", { class: "hint", id: "ks-pin-hint", style: "margin:0", text: t("ks.pin.hint") }));
-  const pinning = t("ks.pinning"); // Android only: the system's own app pinning
+  const pinning = t("ks.pinning"); // the phone apps only: Android's app pinning, iOS's Guided Access
   if (pinning) add(body, el("p", { class: "hint", id: "ks-pinning", style: "margin:0", text: pinning }));
   add(body, el("p", { class: "hint", style: "margin:0", text: t("ks.leave.how") }), el("p", { class: "save-msg warn", id: "ks-msg", "aria-live": "polite", text: st.msg || "" }));
   add(foot, el("span", { class: "grow" }), el("button", { class: "btn", type: "button", onclick: () => ksDlg.close() }, t("dlg.cancel")),
