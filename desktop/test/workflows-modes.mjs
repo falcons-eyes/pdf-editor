@@ -88,6 +88,9 @@ async function run(mode, browser) {
   console.log(`\n== ${mode} ==`);
   const android = mode === "android", tag = (s) => `${mode}: ${s}`;
   const { page, errors } = await openPage(browser, mode);
+  // the storage note follows the store the moment it moves to disk (the rest of the home waits for the stored state)
+  const note = await page.evaluate(() => { const { t, S } = window.__pdfe; return { fs: !!S.fs, text: document.getElementById("store-info").textContent, want: t(window.__pdfe.S.desktop?.platform === "android" ? "store.mobile" : "store.disk") }; });
+  check(tag("storage note: on disk as soon as the store is"), note.fs && note.text.includes(note.want.slice(0, 24)), note);
   const open = async (file) => {
     await page.evaluate((f) => { window.__shimDialogNext = [f]; }, `~/Documents/${file}`);
     await page.click(android ? "#bb-open" : "#btn-open");
@@ -588,8 +591,7 @@ async function runIos(browser) {
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`http://localhost:${PORT}/?desktop=1&standalone=1&mobile=1&os=ios`);
   await page.waitForFunction(() => window.__pdfe?.S?.fs && window.__pdfe.S.samples?.length, null, { timeout: 20000 });
-  // en and back: redraws everything (the storage note isn't redrawn when the disk store comes up after the first paint)
-  await page.evaluate(async () => { await window.__pdfe.setLang("en"); await window.__pdfe.setLang("ko"); });
+  await page.evaluate(() => window.__pdfe.setLang("ko"));
   const w = await page.evaluate(() => { const { t } = window.__pdfe; return { cls: document.documentElement.classList.contains("is-ios"), showIn: t("showIn"), col: t("home.col.file"), explain: t("home.explain.file"), empty: t("home.empty.p"), sample: t("sample.bar"), reveal: t("home.reveal"), pinning: t("ks.pinning"), store: document.getElementById("store-info").textContent, mobileStore: t("store.mobile") }; });
   check(tag("is-ios, and 'show in folder' is 공유"), w.cls && w.showIn === "공유" && w.reveal === "원본 PDF 공유", w);
   check(tag("the file manager is 파일 앱"), w.col === "저장한 파일 (파일 앱)" && w.explain.includes("파일 앱에") && !/Finder/.test(w.col + w.explain), w);

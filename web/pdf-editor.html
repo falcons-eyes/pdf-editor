@@ -8895,6 +8895,7 @@ async function enableDisk() {
   try {
     await Store.useDisk(d.fs);
     S.fs = d.fs; S.shell = d.shell; FB.places = null;
+    renderStoreInfo(); // where things are kept changed now; the rest of the home waits for the stored state below
     const moved = await Store.migrateFromBrowser().catch(() => false);
     await loadStoredState();
     renderHome(); syncLibrary(); refreshFileChecks();
