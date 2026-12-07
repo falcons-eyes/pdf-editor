@@ -1,7 +1,8 @@
 # A native frame for the Android app (design, 2026-12-07)
 
-Status: draft for the owner. Nothing here is built in `mobile/` yet. The decisions in the last section come
-first; each phase then gets its own implementation plan in `docs/superpowers/plans/`.
+Status: approved by the owner on 2026-12-07, with all six recommendations in the last section taken.
+Nothing here is built in `mobile/` yet; each phase gets its own implementation plan in
+`docs/superpowers/plans/`, starting with phase 0.
 
 Evidence: the throwaway spike in `spikes/android-native-shell/` (branch `claude/android-native-shell-95b9df`,
 commits `14bcfc1`…`58538ca`, README and 36 screenshots there), tried on the Galaxy Z Flip4.
@@ -106,18 +107,18 @@ That adds up to about 6–8 weeks, in line with the spike README's 1.5–2 month
 - **The three frames drift.** If macOS and iOS go ahead too, the shared script needs one owner and one
   test.
 
-## Decisions for the owner
+## Decisions (owner, 2026-12-07)
 
-1. **When, and on which release?** After the current store work settles, as its own release (1.5.0) rather
-   than riding a fix release.
-2. **Mirror first or page API first?** Recommended: mirror first (it works today in three frames), with
-   the contract test; the page API as a later clean-up.
-3. **Share the script with macOS and iOS now?** Recommended: yes, in phase 0. It costs a few days now and
-   saves keeping three copies in step.
-4. **First release scope?** Recommended: phones in portrait and landscape, foldables open. The cover screen
-   stays out (the Flip4 doesn't run apps there), and tablets get the rail but no two-pane layout yet.
-5. **APK size budget and R8?** Measure in phase 1, then decide.
-6. **Keep the off switch for one release?** Recommended: yes.
+1. **When, and on which release?** After the current store work settles, as its own release (1.5.0), not
+   riding a fix release.
+2. **Mirror first or page API first?** Mirror first (it works today in three frames), with the contract
+   test; the page API is a later clean-up.
+3. **Share the script with macOS and iOS now?** Yes, in phase 0. It costs a few days now and saves keeping
+   three copies in step.
+4. **First release scope?** Phones in portrait and landscape, foldables open. The cover screen stays out
+   (the Flip4 doesn't run apps there), and tablets get the rail but no two-pane layout yet.
+5. **APK size budget and R8?** Measured in phase 1, decided then.
+6. **Keep the off switch for one release?** Yes.
 
 ## Not in this design
 
