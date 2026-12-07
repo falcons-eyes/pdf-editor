@@ -6,6 +6,9 @@
 //
 //   node test/frame-insets.mjs --serial <serial> [--install]
 //
+// From 2b it also checks the native sheet: the cover mode's sheet rests on the mode bar (or the screen's bottom beside
+// a rail), with the floating undo above it, before and after turning.
+//
 // It never uninstalls or clears anything: it drives the .dev debug build already on the phone (--install puts
 // app/build/outputs/apk/debug/app-debug.apk over it with `adb install -r`, which keeps the app's data). The phone must
 // be awake and unlocked. It opens the example document (not kept in the Library) and goes back to the Library. It
@@ -62,7 +65,12 @@ const nodes = () => {
   const bounds = (re) => { const m = re.exec(xml); return m ? /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(m[0]).slice(1).map(Number) : null; };
   const web = bounds(/<node [^>]*class="android\.webkit\.WebView"[^>]*>/), top = bounds(/<node [^>]*resource-id="frame-topbar"[^>]*>/);
   const bar = bounds(/<node [^>]*resource-id="frame-(?:modebar|librarybar)"[^>]*>/);
-  return { webT: web?.[1] ?? null, webB: web?.[3] ?? null, topB: top?.[3] ?? null, barT: bar?.[1] ?? null, barB: bar?.[3] ?? null };
+  const rail = bounds(/<node [^>]*resource-id="frame-moderail"[^>]*>/), sheet = bounds(/<node [^>]*resource-id="frame-sheet"[^>]*>/);
+  // the native undo (the WebView may list the page's own, hidden, with an empty box)
+  const undo = undoLabel ? [...xml.matchAll(/<node [^>]*>/g)].map((m) => m[0]).filter((t) => t.includes(`content-desc="${undoLabel}"`))
+    .map((t) => /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(t).slice(1).map(Number)).find((b) => b[2] > b[0]) ?? null : null;
+  return { webT: web?.[1] ?? null, webB: web?.[3] ?? null, topB: top?.[3] ?? null, barT: bar?.[1] ?? null, barB: bar?.[3] ?? null,
+    rail: !!rail, sheetT: sheet?.[1] ?? null, sheetB: sheet?.[3] ?? null, undoB: undo?.[3] ?? null };
 };
 // where the page's content starts (CSS px from the WebView's top), scrolled to the top: the first page in the editor,
 // the Library's first block. The example opens scrolled to where it asks for a signature
@@ -77,6 +85,7 @@ const sysBars = () => {
   const barPx = (type, i) => Math.max(0, ...[...w.matchAll(new RegExp(`type=${type} frame=\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]`, "g"))].filter((m) => i === 2 || (+m[2] === 0 && +m[3] - +m[1] > +m[4] - +m[2])).map((m) => +m[i])); // top insets: frames along the top edge
   return { statusPx: Math.max(barPx("statusBars", 4), barPx("displayCutout", 4)), navTop: barPx("navigationBars", 2) };
 };
+let undoLabel = null;
 const screenH = +(/Physical size: \d+x(\d+)/.exec(sh("wm size"))?.[1] || 0);
 const { statusPx } = sysBars();
 const rotation0 = { auto: sh("settings get system accelerometer_rotation").trim(), user: sh("settings get system user_rotation").trim() };
@@ -102,8 +111,24 @@ try {
   await ev("__pdfe.loadSample().then(() => 1)");
   await waitFor("__pdfe.S.view === 'editor' && __pdfe.S.pages.length > 0", 30_000);
   await sleep(1500);
+  undoLabel = await ev("__pdfe.t('ed.undo')");
   const { n } = await under("editor");
   check("editor: the top bar is the status bar + 56dp", n.topB != null && Math.abs(n.topB - (statusPx + 56 * (await page()).dpr)) <= 3, JSON.stringify({ topBar: n.topB, statusPx }));
+
+  // the native sheet (2b): the cover mode's sheet rests on the mode bar (on the screen's bottom beside a rail), and the
+  // floating undo, when it shows, sits above it
+  const sheetCheck = async (where) => {
+    await ev(`(() => { document.querySelector('#mode-bar [data-mode-btn="cover"]').click(); if (!__pdfe.SHEET.side) __pdfe.openSheet(); return 1; })()`);
+    await contentTop(); // scrolled to the top: the bars show
+    await sleep(800);
+    const m = nodes(), floor = m.rail ? m.webB : m.barT; // beside a rail the sheet ends where the page does: the screen's bottom
+    check(`${where}: the native sheet rests on the ${m.rail ? "screen's bottom (a rail)" : "mode bar"}; the floating undo (when shown) is above it`,
+      m.sheetT != null && floor != null && Math.abs(m.sheetB - floor) <= 3 && (m.undoB == null || m.undoB <= m.sheetT),
+      JSON.stringify({ sheet: [m.sheetT, m.sheetB], floor, rail: m.rail, undoBottom: m.undoB }));
+    await ev("(__pdfe.closeSheet(), 1)");
+    await sleep(600);
+  };
+  await sheetCheck("editor");
 
   // the insets change while the native bars show: landscape, then portrait again. The top bar follows the new status
   // bar and the content still clears it
@@ -114,6 +139,7 @@ try {
     check(`editor, turned to ${label}: the top bar follows the status bar and the content clears it`,
       m.topB != null && Math.abs(m.topB - (b.statusPx + 56 * p.dpr)) <= 3 && top != null && (m.webT ?? 0) + top * p.dpr >= m.topB - 1,
       JSON.stringify({ topBar: m.topB, statusPx: b.statusPx, content: top != null && top * p.dpr, webTop: m.webT }));
+    await sheetCheck(`editor, turned to ${label}`);
   }
 } finally {
   try { setRotation(rotation0.auto, rotation0.user); } catch {}

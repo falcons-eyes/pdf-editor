@@ -342,6 +342,112 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   await c.eval(() => { window.__pdfe.closeSheet(); return true; });
   await sleep(600);
 
+  // 2b: the selection bar and the floating undo/redo, zoom and page number are native too. An item placed (and
+  // selected), the sheet closed, the editor at its top
+  const fl = await c.eval(async () => {
+    const P = window.__pdfe, w = (ms) => new Promise((r) => setTimeout(r, ms));
+    if (P.S.mode !== "sign") { document.querySelector('#mode-bar [data-mode-btn="sign"]').click(); await w(400); }
+    P.closeSheet();
+    P.placeAsset([...P.S.assets.values()][0].id, 0); await w(300);
+    const id = P.S.overlays[P.S.overlays.length - 1].id;
+    P.select(id); P.closeSheet();
+    document.querySelector(".stage").scrollTop = 0;
+    return { id, undo: P.t("ed.undo"), redo: P.t("ed.redo"), zoomIn: P.t("ed.zoomIn"), zoomOut: P.t("ed.zoomOut") };
+  });
+  const webSel = () => c.eval(() => { const sb = document.getElementById("sel-bar"); return sb && !sb.hidden && !sb.classList.contains("away")
+    ? [...sb.querySelectorAll(".btn")].filter((b) => !b.hidden).map((b) => ({ id: b.id, label: (b.innerText || b.textContent || "").trim().replace(/\s+/g, " ") || b.getAttribute("aria-label") || "" })) : []; });
+  const reselect = async () => { await c.eval((id) => { const P = window.__pdfe; P.select(id); P.closeSheet(); return true; }, fl.id); await sleep(1200); };
+  await sleep(1500);
+  let selW = await webSel();
+  ns = uiNodes();
+  const inSel = (ns) => inside(ns, byId(ns, "frame-selbar")).map((n) => n.text || n.desc);
+  const inFloat = (ns) => inside(ns, byId(ns, "frame-floating"));
+  check("frame: the page's floating controls are native",
+    selW.length > 0 && inSel(ns).join("|") === selW.map((b) => b.label).join("|") && [fl.undo, fl.zoomIn, fl.zoomOut].every((d) => inFloat(ns).some((n) => n.desc === d)),
+    JSON.stringify({ web: selW.map((b) => b.label), native: inSel(ns), floating: inFloat(ns).map((n) => n.text || n.desc) }));
+  shot("14-frame-floating");
+
+  // the selection bar presses the page's own buttons: 복제 adds an item, 삭제 takes it away again
+  // a native node by its label inside one of the frame's tagged boxes (the WebView's own nodes for the page's hidden
+  // controls carry the same labels)
+  const tapIn = async (tag, pred, ms = 5000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      const ns = uiNodes(), box = byId(ns, tag);
+      const n = box && ns.find((m) => m.r > m.l && m.x >= box.l && m.x <= box.r && m.y >= box.t && m.y <= box.b && pred(m));
+      if (n) { sh(`input tap ${n.x} ${n.y}`); return n; }
+      await sleep(700);
+    }
+    return null;
+  };
+  const selTap = async (id) => { const b = (await webSel()).find((x) => x.id === id); return b && await tapIn("frame-selbar", (n) => n.text === b.label || n.desc === b.label); };
+  const n0 = await c.eval(() => window.__pdfe.S.overlays.length);
+  const dupTap = await selTap("sb-dup");
+  const dup = await c.waitFor((n) => window.__pdfe.S.overlays.length === n + 1, 3000, n0);
+  await sleep(900);
+  const delTap = await selTap("sb-del");
+  const del = await c.waitFor((n) => window.__pdfe.S.overlays.length === n, 3000, n0);
+  check("frame: the selection bar acts on the page", !!dupTap && dup && !!delTap && del, JSON.stringify({ n0, dup: !!dupTap && dup, del: !!delTap && del }));
+
+  // undo, redo and zoom press the page's own buttons
+  await reselect();
+  const h0 = await c.eval(() => window.__pdfe.S.history.length);
+  const undoTap = await tapIn("frame-floating", (n) => n.desc === fl.undo);
+  const undone = await c.waitFor((h) => window.__pdfe.S.history.length === h - 1, 3000, h0);
+  await sleep(900);
+  const redoTap = await tapIn("frame-floating", (n) => n.desc === fl.redo);
+  const redone = await c.waitFor((h) => window.__pdfe.S.history.length === h, 3000, h0);
+  const z0 = await c.eval(() => document.getElementById("zoom-val").textContent);
+  const zinTap = await tapIn("frame-floating", (n) => n.desc === fl.zoomIn);
+  const zoomed = await c.waitFor((z) => document.getElementById("zoom-val").textContent !== z, 3000, z0);
+  // the zoom text fits the width: what the page's own fit-width gives
+  const fit = await c.eval(async () => { document.getElementById("btn-fit-w").click(); await new Promise((r) => setTimeout(r, 400)); const f = document.getElementById("zoom-val").textContent; document.getElementById("btn-zoom-in").click(); await new Promise((r) => setTimeout(r, 400)); return f; });
+  await sleep(900);
+  const zNow = await c.eval(() => document.getElementById("zoom-val").textContent);
+  const fitTap = await tapIn("frame-floating", (n) => n.text === zNow);
+  const fitted = await c.waitFor((f) => document.getElementById("zoom-val").textContent === f, 3000, fit);
+  check("frame: undo, redo and zoom", !!undoTap && undone && !!redoTap && redone && !!zinTap && zoomed && !!fitTap && fitted,
+    JSON.stringify({ h0, undo: !!undoTap && undone, redo: !!redoTap && redone, z0, zoomIn: !!zinTap && zoomed, fit, zNow, fitted: !!fitTap && fitted }));
+
+  // with the cover mode's sheet resting, the floating controls sit above it
+  await c.eval(() => { const P = window.__pdfe; P.select(null); document.querySelector('#mode-bar [data-mode-btn="cover"]').click(); if (!P.SHEET.side) P.openSheet(); document.querySelector(".stage").scrollTop = 0; return true; });
+  await sleep(1500);
+  ns = uiNodes();
+  const undoN = inFloat(ns).find((n) => n.desc === fl.undo), sheetN = sheetUp(ns);
+  check("frame: the floating controls sit above the sheet", !!undoN && !!sheetN && undoN.b <= sheetN.t, JSON.stringify({ undo: undoN && [undoN.t, undoN.b], sheet: sheetN && [sheetN.t, sheetN.b] }));
+  await c.eval(() => { const P = window.__pdfe; P.closeSheet(); document.querySelector('#mode-bar [data-mode-btn="sign"]').click(); return true; });
+  await sleep(600);
+
+  // under 360dp the selection bar is icons, its labels their descriptions
+  try {
+    await reselect();
+    sh("wm density 520");
+    await sleep(2500);
+    selW = await webSel();
+    ns = uiNodes();
+    const selN = inside(ns, byId(ns, "frame-selbar"));
+    shot("14b-frame-selbar-narrow");
+    check("frame: under 360dp → the selection bar is icons", selW.length > 0 && selW.every((b) => selN.some((n) => n.desc === b.label)) && !selN.some((n) => selW.some((b) => n.text === b.label)),
+      JSON.stringify({ web: selW.map((b) => b.label), native: selN.map((n) => [n.text, n.desc]) }));
+  } finally {
+    sh("wm density reset");
+  }
+  await sleep(2500);
+
+  // a web dialog is over the page: nothing native floats over it
+  await reselect();
+  await c.eval(() => { document.getElementById("dlg-about").showModal(); return true; });
+  await sleep(1200);
+  ns = uiNodes();
+  const over = { floating: !!byId(ns, "frame-floating"), selbar: !!byId(ns, "frame-selbar") };
+  sh("input keyevent KEYCODE_BACK");
+  const aboutClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-about[open]"), 3000);
+  if (!aboutClosed) await c.eval(() => { document.getElementById("dlg-about").close(); return true; });
+  check("frame: nothing floats over a web dialog", !over.floating && !over.selbar && aboutClosed, JSON.stringify({ ...over, aboutClosed }));
+  // the item placed for these checks goes again
+  await c.eval((id) => { const P = window.__pdfe; P.select(id); document.getElementById("sb-del").click(); P.select(null); return true; }, fl.id);
+  await sleep(600);
+
   // 600dp and wider: the modes are a rail at the side
   try {
     sh("wm density 240");

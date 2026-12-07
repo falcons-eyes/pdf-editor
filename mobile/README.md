@@ -167,8 +167,9 @@ unsigned `assembleRelease` without the OCR models, R8 still off:
 Release builds carry the Compose code even with the frame off, since R8 is off; whether to turn R8 on (keep rules
 for the plugins' reflection) is decided with these numbers.
 
-Phase 2a makes the top bar, the mode bar or rail, and the Library bar native. The page keeps its sheet, menus and
-dialogs until phases 2b and 2c. In the page's wide layout (880px and wider, which has its own toolbar and side
+Phase 2a makes the top bar, the mode bar or rail, and the Library bar native. Phase 2b: the sheet, the selection bar
+and the floating undo/redo, zoom and page number are native too; menus, dialogs and toasts stay the page's own until
+2c, and the page's sheet stays laid out off screen so the mirror can read it. In the page's wide layout (880px and wider, which has its own toolbar and side
 panels) native draws no bars yet, and the page's own bars clear the system bars the frame reports.
 
 With the frame on, `MainActivity` moves Capacitor's WebView into a `ComposeView` and makes the window edge to edge.
@@ -190,8 +191,12 @@ Where things live (paths from `mobile/`; Kotlin under `android/app/src/main/java
 | `…/frame/FrameState.kt` | the state the bars draw from, parsed from the mirror's `state` post |
 | `…/frame/FrameScreen.kt` | the Compose screen: the WebView edge to edge, the top bar over it, a bottom bar or a rail, the keyboard |
 | `…/frame/Bars.kt` | the top bar, the mode bar, the mode rail and the Library bar |
+| `…/frame/FramePanel.kt` | the page's open sheet, parsed from the mirror's `panel` post |
+| `…/frame/Sheet.kt` | the native sheet: its handle, title row and close, the panel scrolling under it |
+| `…/frame/Panel.kt` | the panel's nodes as Material controls, each acting on the page's own (`Frame.act`) |
+| `…/frame/Floating.kt` | the selection bar and the floating undo/redo, zoom and page number |
 | `…/MainActivity.kt` (`hostFrame`) | the WebView into Compose, edge to edge, SystemBars' insets handling off |
-| `android/app/src/main/res/drawable/ic_*.xml` | the bars' icons, the page's own glyphs |
+| `android/app/src/main/res/drawable/ic_*.xml` | the frame's icons, the page's own glyphs |
 | `…/plugins/SealworksFramePlugin.kt` | page → native (`window.__nativePost`), registered only with the frame on |
 | `src/android-frame.js` | the page side: starts the mirror only when the shim reports `nativeFrame`; under `html.native-chrome` hides the page's bars and maps its safe areas onto the native ones |
 
@@ -204,7 +209,9 @@ cd .. && node test/android.mjs --no-frame
 
 `node test/android.mjs` alone expects the frame on and runs the frame's checks: the top bar's title and 완료, the page
 running edge to edge under it, the mode labels and a tap changing the mode, reading down tucking the top bar away,
-the sheet resting on the mode bar, the rail at 600dp, the language switch, the native back and the Library bar, a
+the native sheet (resting on the mode bar, a choice and a field acting on the page, closing from either side, a web
+dialog opened from it, two-up rows under 360dp, the Library's sheet), the selection bar and the floating controls
+(acting on the page, above the sheet, icons under 360dp, gone over a web dialog), the rail at 600dp, the language switch, the native back and the Library bar, a
 web dialog clearing the top bar, the keyboard, the icon-only Library button under 360dp, dark mode and Back. Some
 of these change the AVD's density and night mode; the test resets both afterwards.
 

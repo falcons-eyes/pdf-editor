@@ -183,6 +183,16 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                                 TopBar(state, frame)
                             }
                         }
+                        // the selection bar and undo/redo, zoom and the page number float above the sheet (lifted by
+                        // what of it shows, at most 60% of the space); nothing floats over a web dialog or menu
+                        if (editor && state.chromeShown && !webLayer) {
+                            val off = runCatching { sheetState.requireOffset() }.getOrNull()
+                            val lift = if (off == null) 0.dp else (areaH - with(density) { off.toDp() }).coerceAtLeast(0.dp)
+                            FloatingControls(state, barsShown = !barsAway, lift = lift.coerceAtMost(areaH * 0.6f),
+                                roomy = areaH - lift > 220.dp, narrow = conf.screenWidthDp < 360, frame = frame,
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                                    .then(if (bottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))))
+                        }
                     }
                 }
                 // what the sheet covers over the page, once it settles: the page pads its pages and toasts by it
