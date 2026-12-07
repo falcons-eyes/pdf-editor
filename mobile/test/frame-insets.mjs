@@ -1,8 +1,8 @@
-// The native frame's insets on a real phone, the path the emulator test can't take. Capacitor's SystemBars passes the
-// window insets through to the page only with WebView 140+ (and viewport-fit=cover); the test AVD's WebView is older,
-// so there Capacitor pads the window and the page gets 0, and a WebView that stopped getting insets (ComposeView
-// consuming them, say) would go unnoticed. Run this on a phone with an up-to-date WebView after changing the frame,
-// the activity's hosting or anything about insets:
+// The native frame's insets on a real phone. The frame owns the system bars: the window is edge to edge, the page
+// runs from the top of the screen under the native top bar, and the frame tells the page what its bars cover
+// (--native-top/--native-bottom → --sat/--sab). A phone with an up-to-date WebView (140+) also passes the window
+// insets to the page itself, which the test AVD's older WebView doesn't, so the page could pad twice there and nowhere
+// else. Run this on such a phone after changing the frame, the activity's hosting or anything about insets:
 //
 //   node test/frame-insets.mjs --serial <serial> [--install]
 //
@@ -30,8 +30,6 @@ const sh = (c) => adb("shell", c);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let pass = 0, fail = 0;
-// the WebView rounds insets up to whole CSS pixels (79 device px at 2.625 → 31px), so a page inset is right within one CSS pixel
-const near = (devicePx, want, dpr) => Math.abs(devicePx - want) <= Math.max(2, dpr);
 const check = (name, ok, detail = "") => { ok ? pass++ : fail++; console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`); };
 
 const webview = /\(com\.[\w.]+webview[\w.]*, (\d+)\./.exec(sh("dumpsys webviewupdate"))?.[1];
@@ -62,8 +60,16 @@ const nodes = () => {
   sh("uiautomator dump /sdcard/sw-ui.xml >/dev/null 2>&1 || true");
   const xml = adb("exec-out", "cat", "/sdcard/sw-ui.xml");
   const bounds = (re) => { const m = re.exec(xml); return m ? /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(m[0]).slice(1).map(Number) : null; };
-  const [webT, webB, barT, barB] = [bounds(/<node [^>]*class="android\.webkit\.WebView"[^>]*>/), bounds(/<node [^>]*resource-id="frame-modebar"[^>]*>/)].flatMap((b) => (b ? [b[1], b[3]] : [null, null]));
-  return { webT, webB, barT, barB };
+  const web = bounds(/<node [^>]*class="android\.webkit\.WebView"[^>]*>/), top = bounds(/<node [^>]*resource-id="frame-topbar"[^>]*>/);
+  const bar = bounds(/<node [^>]*resource-id="frame-(?:modebar|librarybar)"[^>]*>/);
+  return { webT: web?.[1] ?? null, webB: web?.[3] ?? null, topB: top?.[3] ?? null, barT: bar?.[1] ?? null, barB: bar?.[3] ?? null };
+};
+// where the page's content starts (CSS px from the WebView's top), scrolled to the top: the first page in the editor,
+// the Library's first block. The example opens scrolled to where it asks for a signature
+const contentTop = async () => {
+  await ev(`(() => { for (const s of document.querySelectorAll(".stage, .home-main")) s.scrollTop = 0; return 1; })()`);
+  await sleep(1200);
+  return ev(`(() => { const e = __pdfe.S.view === "editor" ? document.querySelector(".pages .page") : document.querySelector(".home-main")?.firstElementChild; return e ? e.getBoundingClientRect().top : null; })()`);
 };
 // the system bars now (they move when the screen turns)
 const sysBars = () => {
@@ -72,35 +78,42 @@ const sysBars = () => {
   return { statusPx: Math.max(barPx("statusBars", 4), barPx("displayCutout", 4)), navTop: barPx("navigationBars", 2) };
 };
 const screenH = +(/Physical size: \d+x(\d+)/.exec(sh("wm size"))?.[1] || 0);
-const { statusPx, navTop } = sysBars(), navPx = screenH - navTop;
+const { statusPx } = sysBars();
 const rotation0 = { auto: sh("settings get system accelerometer_rotation").trim(), user: sh("settings get system user_rotation").trim() };
 const setRotation = (auto, user) => { for (const [k, v] of [["accelerometer_rotation", auto], ["user_rotation", user]]) if (/^\d+$/.test(v)) sh(`settings put system ${k} ${v}`); else sh(`settings delete system ${k}`); };
 
 try {
-  check("the page is up with the native frame", await waitFor("!!window.__pdfe && document.documentElement.classList.contains('native-shell')", 15_000));
+  check("the page is up with the native frame", await waitFor("!!window.__pdfe && document.documentElement.classList.contains('native-chrome')", 15_000));
   await ev("(__pdfe.showHome(), 1)");
   await waitFor("__pdfe.S.view === 'home'", 5000);
   await sleep(800);
-  let p = await page(), n = nodes();
-  check("Library: the page clears the status bar (WebView top + --sat = its height)", n.webT != null && statusPx > 0 && near(n.webT + p.sat * p.dpr, statusPx, p.dpr), JSON.stringify({ webTop: n.webT, sat: p.sat, dpr: p.dpr, statusPx }));
-  check("Library: no native bar; the page clears the navigation bar (screen bottom - WebView bottom + --sab = its height)",
-    n.barT == null && n.webB != null && navPx > 0 && near(screenH - n.webB + p.sab * p.dpr, navPx, p.dpr), JSON.stringify({ bar: n.barT, webBottom: n.webB, sab: p.sab, screenH, navPx }));
+  // the page under the native bars: edge to edge, its content below the top bar, the bottom bar painting behind the
+  // navigation bar, and the page's bottom inset ending at the bar (the bar pads itself for the navigation bar)
+  const under = async (where) => {
+    const top = await contentTop(), p = await page(), n = nodes();
+    check(`${where}: the WebView runs from the screen's top; the content starts below the top bar`,
+      n.webT === 0 && n.topB != null && top != null && n.webT + top * p.dpr >= n.topB - 1, JSON.stringify({ webTop: n.webT, content: top != null && top * p.dpr, topBar: n.topB }));
+    check(`${where}: the bottom bar reaches the screen's bottom; the page clears it`,
+      n.barB != null && n.barB >= screenH - 1 && n.webB != null && n.webB - p.sab * p.dpr <= n.barT + 1, JSON.stringify({ bar: [n.barT, n.barB], screenH, webBottom: n.webB, sab: p.sab }));
+    return { p, n };
+  };
+  await under("Library");
 
   await ev("__pdfe.loadSample().then(() => 1)");
   await waitFor("__pdfe.S.view === 'editor' && __pdfe.S.pages.length > 0", 30_000);
   await sleep(1500);
-  p = await page(); n = nodes();
-  check("editor: the page still clears the status bar", n.webT != null && near(n.webT + p.sat * p.dpr, statusPx, p.dpr), JSON.stringify({ webTop: n.webT, sat: p.sat, statusPx }));
-  check("editor: --sab 0 over the native bar; the WebView ends at the bar's top; the bar reaches the navigation bar",
-    p.sab === 0 && n.barT != null && Math.abs(n.webB - n.barT) <= 1 && n.barB >= navTop - 1, JSON.stringify({ sab: p.sab, webBottom: n.webB, bar: [n.barT, n.barB], navTop }));
+  const { n } = await under("editor");
+  check("editor: the top bar is the status bar + 56dp", n.topB != null && Math.abs(n.topB - (statusPx + 56 * (await page()).dpr)) <= 3, JSON.stringify({ topBar: n.topB, statusPx }));
 
-  // the insets change while the native bar shows: landscape, then portrait again
+  // the insets change while the native bars show: landscape, then portrait again. The top bar follows the new status
+  // bar and the content still clears it
   for (const [label, user] of [["landscape", "1"], ["portrait again", "0"]]) {
     setRotation("0", user);
     await sleep(2500);
-    p = await page(); n = nodes();
-    const b = sysBars();
-    check(`editor, turned to ${label}: the page clears the status bar`, n.webT != null && b.statusPx > 0 && near(n.webT + p.sat * p.dpr, b.statusPx, p.dpr), JSON.stringify({ webTop: n.webT, sat: p.sat, statusPx: b.statusPx }));
+    const top = await contentTop(), p = await page(), m = nodes(), b = sysBars();
+    check(`editor, turned to ${label}: the top bar follows the status bar and the content clears it`,
+      m.topB != null && Math.abs(m.topB - (b.statusPx + 56 * p.dpr)) <= 3 && top != null && (m.webT ?? 0) + top * p.dpr >= m.topB - 1,
+      JSON.stringify({ topBar: m.topB, statusPx: b.statusPx, content: top != null && top * p.dpr, webTop: m.webT }));
   }
 } finally {
   try { setRotation(rotation0.auto, rotation0.user); } catch {}

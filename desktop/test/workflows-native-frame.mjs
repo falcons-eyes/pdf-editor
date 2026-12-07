@@ -311,10 +311,13 @@ async function runAndroidAdapter(browser) {
       const gone = (sel) => { const e = document.querySelector(sel); return !e || getComputedStyle(e).display === "none"; };
       const probe = (v) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;top:0;width:1px;height:${v}`; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; };
       return { titlebar: document.querySelector(".titlebar").getBoundingClientRect().height, modeBar: gone("#mode-bar"), bottombar: gone("#bottombar"), status: gone(".status"),
-        sat: probe("var(--sat)"), sab: probe("var(--sab)"), page: document.querySelector(".pages .page")?.getBoundingClientRect().top };
+        sat: probe("var(--sat)"), sab: probe("var(--sab)"), page: document.querySelector(".pages .page")?.getBoundingClientRect().top,
+        main: document.getElementById("main").getBoundingClientRect().height, H: innerHeight };
     });
     check(`${L}: under native-chrome the page's bars are gone`, chrome.titlebar === 0 && chrome.modeBar && chrome.bottombar && chrome.status, chrome);
     check(`${L}: the safe areas are the native bars`, chrome.sat === 80 && chrome.sab === 0 && chrome.page >= 92, chrome);
+    const homeH = await page.evaluate(async () => { window.__pdfe.showHome(); await new Promise((r) => setTimeout(r, 300)); return document.getElementById("home").getBoundingClientRect().height; });
+    check(`${L}: the editor and the Library fill the window without the page's bars`, Math.abs(chrome.main - chrome.H) <= 1 && Math.abs(homeH - chrome.H) <= 1, { main: chrome.main, home: homeH, H: chrome.H });
     check(`${L}: no page errors`, errors.length === 0, errors);
   } finally {
     await ctx.close();

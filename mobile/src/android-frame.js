@@ -22,6 +22,7 @@ window.__androidFrame = async (desktop) => {
   css.textContent = `
 html.native-shell.native-chrome { --sat: var(--native-top, 0px) !important; --sab: var(--native-bottom, 0px) !important; }
 html.native-shell.native-chrome #app { grid-template-rows: 0 minmax(0, 1fr) 0 !important; }
+html.native-shell.native-chrome #app > .home, html.native-shell.native-chrome #app > .main { grid-row: 2 !important; }
 html.native-shell.native-chrome .titlebar,
 html.native-shell.native-chrome #mode-bar,
 html.native-shell.native-chrome #bottombar,

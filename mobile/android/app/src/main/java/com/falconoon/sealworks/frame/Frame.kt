@@ -11,6 +11,7 @@ import org.json.JSONObject
 class Frame(
     private val run: (String) -> Unit,
     private val log: (String) -> Unit = { android.util.Log.i("SealworksFrame", it) },
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     var state: FrameState = FrameState()
         private set
@@ -23,6 +24,8 @@ class Frame(
     // the native-chrome class and the insets last set on the page; null when the page may have lost them (a fresh document)
     private var chromeOn: Boolean? = null
     private var insets: Triple<Int, Int, Int>? = null
+    // after a window change the page relays out, and its scroll position jumps: that isn't reading down
+    private var scrollIgnoredUntil = Long.MIN_VALUE
 
     /** a message the page posted through SealworksFrame.post (window.__nativePost) */
     fun receive(name: String, value: String) {
@@ -38,7 +41,7 @@ class Frame(
                 val o = try { JSONObject(value) } catch (e: JSONException) { return }
                 val y = o.optDouble("y", Double.NaN)
                 val dy = o.optDouble("dy", Double.NaN)
-                if (y.isNaN() || dy.isNaN()) return
+                if (y.isNaN() || dy.isNaN() || now() < scrollIgnoredUntil) return
                 val away = when {
                     y >= TUCK_FROM && dy > 0 -> true
                     y < TUCK_FROM || dy < 0 -> false
@@ -52,6 +55,14 @@ class Frame(
             "log" -> log(value)
             else -> {} // panel, menus, …: drawn natively in later phases
         }
+    }
+
+    /** the window changed (turned, folded, resized): the page relays out, which reads as a scroll, so the bars come back */
+    fun showBars() {
+        scrollIgnoredUntil = now() + RELAYOUT_MS
+        if (!barsAway) return
+        barsAway = false
+        onChange?.invoke()
     }
 
     /** the page's mode button for [id]: false (and nothing run) outside the editor or for an unknown mode */
@@ -95,5 +106,6 @@ class Frame(
         /** the page controls the native bars press */
         val PRESSABLE = setOf("btn-done", "btn-more", "btn-open", "bb-lib", "bb-verify", "bb-open")
         private const val TUCK_FROM = 48.0
+        private const val RELAYOUT_MS = 1000L
     }
 }

@@ -197,6 +197,34 @@ class FrameTest {
         assertEquals(c1, changes)
     }
 
+    @Test fun showBarsBringsThemBackOnce() {
+        val f = frame()
+        var changes = 0
+        f.onChange = { changes++ }
+        f.receive("state", state("editor"))
+        f.receive("scroll", """{"y":400,"dy":30}""")
+        assertTrue(f.barsAway)
+        val c0 = changes
+        f.showBars()
+        assertFalse(f.barsAway)
+        assertEquals(c0 + 1, changes)
+        f.showBars()
+        assertEquals(c0 + 1, changes)
+    }
+
+    @Test fun showBarsIgnoresTheRelayoutsScrollForASecond() {
+        var t = 10_000L
+        val f = Frame(run = { ran += it }, log = { logged += it }, now = { t })
+        f.receive("state", state("editor"))
+        f.showBars()
+        t += 500
+        f.receive("scroll", """{"y":1570,"dy":1570}""")
+        assertFalse(f.barsAway)
+        t += 600
+        f.receive("scroll", """{"y":1600,"dy":30}""")
+        assertTrue(f.barsAway)
+    }
+
     @Test fun frameIsOffInRelease() {
         if (BuildConfig.BUILD_TYPE == "release") assertFalse(BuildConfig.NATIVE_FRAME)
     }
