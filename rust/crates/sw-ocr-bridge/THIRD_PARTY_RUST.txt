@@ -15,6 +15,7 @@ bit-set 0.11.1: Apache-2.0 OR MIT  https://github.com/contain-rs/bit-vec
 bit-vec 0.10.2: Apache-2.0 OR MIT  https://github.com/contain-rs/bit-vec
 bitflags 2.13.2: MIT OR Apache-2.0  https://github.com/bitflags/bitflags
 block-buffer 0.10.4: MIT OR Apache-2.0  https://github.com/RustCrypto/utils
+block2 0.6.2: MIT  https://github.com/madsmtm/objc2
 brotli 8.0.4: BSD-3-Clause AND MIT  https://github.com/dropbox/rust-brotli
 brotli-decompressor 5.0.3: BSD-3-Clause/MIT  https://github.com/dropbox/rust-brotli-decompressor
 bytemuck 1.25.2: Zlib OR Apache-2.0 OR MIT  https://github.com/Lokathor/bytemuck
@@ -111,9 +112,11 @@ num-iter 0.1.46: MIT OR Apache-2.0  https://github.com/rust-num/num-iter
 num-rational 0.4.2: MIT OR Apache-2.0  https://github.com/rust-num/num-rational
 num-traits 0.2.19: MIT OR Apache-2.0  https://github.com/rust-num/num-traits
 objc2 0.6.5: MIT  https://github.com/madsmtm/objc2
+objc2-app-kit 0.3.2: Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
 objc2-core-foundation 0.3.2: Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
 objc2-encode 4.1.0: MIT  https://github.com/madsmtm/objc2
 objc2-foundation 0.3.2: MIT  https://github.com/madsmtm/objc2
+objc2-uniform-type-identifiers 0.3.2: Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
 objc2-vision 0.3.2: Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
 once_cell 1.21.4: MIT OR Apache-2.0  https://github.com/matklad/once_cell
 ordered-channel 1.2.0: MIT OR Apache-2.0  https://gitlab.com/kornelski/ordered-channel
@@ -200,7 +203,7 @@ zmij 1.0.23: MIT  https://github.com/dtolnay/zmij
 zune-core 0.5.3: MIT OR Apache-2.0 OR Zlib  https://github.com/etemesi254/zune-image
 zune-jpeg 0.5.15: MIT OR Apache-2.0 OR Zlib  https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg
 
-Crates without a license file in their package (their license is the expression above): alloc-stdlib 0.2.4, napi 2.16.17, napi-derive-backend 1.0.75, napi-sys 2.4.0, nom-language 0.1.0, objc2 0.6.5, objc2-core-foundation 0.3.2, objc2-encode 4.1.0, objc2-foundation 0.3.2, objc2-vision 0.3.2, tract-extra 0.23.11, tract-transformers 0.23.11.
+Crates without a license file in their package (their license is the expression above): alloc-stdlib 0.2.4, block2 0.6.2, napi 2.16.17, napi-derive-backend 1.0.75, napi-sys 2.4.0, nom-language 0.1.0, objc2 0.6.5, objc2-app-kit 0.3.2, objc2-core-foundation 0.3.2, objc2-encode 4.1.0, objc2-foundation 0.3.2, objc2-uniform-type-identifiers 0.3.2, objc2-vision 0.3.2, tract-extra 0.23.11, tract-transformers 0.23.11.
 
 License texts, as the crates ship them
 
@@ -8814,11 +8817,11 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ==============================================================================
-Used by: napi 2.16.17, napi-derive-backend 1.0.75, napi-sys 2.4.0, nom-language 0.1.0, objc2 0.6.5, objc2-core-foundation 0.3.2, objc2-encode 4.1.0, objc2-foundation 0.3.2, objc2-vision 0.3.2, tract-extra 0.23.11, tract-transformers 0.23.11 (MIT, from each crate's license expression; no file in the package)
+Used by: block2 0.6.2, napi 2.16.17, napi-derive-backend 1.0.75, napi-sys 2.4.0, nom-language 0.1.0, objc2 0.6.5, objc2-app-kit 0.3.2, objc2-core-foundation 0.3.2, objc2-encode 4.1.0, objc2-foundation 0.3.2, objc2-uniform-type-identifiers 0.3.2, objc2-vision 0.3.2, tract-extra 0.23.11, tract-transformers 0.23.11 (MIT, from each crate's license expression; no file in the package)
 ------------------------------------------------------------------------------
 MIT License
 
-Copyright (c) the authors of napi, napi-derive-backend, napi-sys, nom-language, objc2, objc2-core-foundation, objc2-encode, objc2-foundation, objc2-vision, tract-extra, tract-transformers
+Copyright (c) the authors of block2, napi, napi-derive-backend, napi-sys, nom-language, objc2, objc2-app-kit, objc2-core-foundation, objc2-encode, objc2-foundation, objc2-uniform-type-identifiers, objc2-vision, tract-extra, tract-transformers
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
