@@ -325,7 +325,8 @@ async function run(mode, browser) {
     check(tag("closing a dialog outside 가리기 does not start drawing"), await notDrawing(), await drawing());
     await goMode("cover"); await page.click(`${live} [data-mode-btn=check]`); await sleep(120);
     check(tag("switching to 점검 stops drawing"), await notDrawing());
-    await goMode("cover"); await page.keyboard.press("Escape"); await sleep(100);
+    // (re-pointed: with a box selected the first Esc now only lets go of it; nothing selected here, so Esc puts the pen away)
+    await goMode("cover"); await page.evaluate(() => window.__pdfe.select(null)); await page.keyboard.press("Escape"); await sleep(100);
     check(tag("Escape stops drawing"), await notDrawing());
     await page.click("#mp-find"); await sleep(250); await closeDlg();
     check(tag("a dialog opened after Escape does not bring drawing back"), await notDrawing());
@@ -494,6 +495,60 @@ async function run(mode, browser) {
     const h = await page.evaluate(() => { const e = document.querySelector("#mp-sign .sec-lib .sec-title"), r = e?.getBoundingClientRect(), tt = document.getElementById("ed-sheet-title")?.textContent.trim(); return { text: e?.textContent.trim() || "", shown: !!r && r.width > 0 && r.height > 0, title: tt }; });
     check(tag("sign sheet: the library heading is shown and isn't the sheet title"), h.shown && h.text.length > 0 && h.text !== h.title, h);
   }
+  // ---- flow review fixes ----
+  await page.evaluate(() => { window.__pdfe.closeSheet(false); window.__pdfe.showHome(); });
+  await open("six.pdf");
+  await page.evaluate(() => { const { S, act } = window.__pdfe; act(() => { S.overlays = []; }); window.__pdfe.select(null); });
+  await page.evaluate(() => window.__pdfe.setMode("sign")); await sleep(150);
+  // 서명 받기 시작: while it is off, the panel says why
+  const why = () => page.evaluate(() => { const b = document.getElementById("mp-kiosk"), w = document.getElementById("mp-kiosk-why"); return { off: b.disabled, why: !w.hidden && w.textContent === window.__pdfe.t("ks.needSlots"), describedBy: b.getAttribute("aria-describedby") }; });
+  let w1 = await why();
+  check(tag("서명 받기 off: the panel says why"), w1.off && w1.why && w1.describedBy === "mp-kiosk-why", w1);
+  await page.evaluate(() => document.getElementById("mp-slot-sign").click()); await sleep(200);
+  w1 = await why();
+  check(tag("서명 받기 on once a box is in: the reason goes"), !w1.off && !w1.why, w1);
+  // a saved form used from the panel when its items are already in place adds nothing twice
+  await page.evaluate(() => window.__pdfeForms.saveFormFromDoc("flow-form")); await sleep(200);
+  await page.evaluate(() => { window.__pdfe.setMode("pages"); window.__pdfe.setMode("sign"); }); await sleep(200); // the panel lists it
+  const nBefore = await page.evaluate(() => window.__pdfe.S.overlays.length);
+  await page.evaluate(() => [...document.querySelectorAll("#mp-forms-list button")].find((b) => b.title === "flow-form").click()); await sleep(250);
+  check(tag("using a form already in place adds nothing, and says so"), (await page.evaluate(() => window.__pdfe.S.overlays.length)) === nBefore && (await page.evaluate(() => [...document.querySelectorAll(".toast span")].some((x) => x.textContent === window.__pdfe.t("form.already", { name: "flow-form" })))));
+  await page.evaluate(() => { const { S, act } = window.__pdfe; act(() => { S.overlays = []; }); });
+  await page.evaluate(() => [...document.querySelectorAll("#mp-forms-list button")].find((b) => b.title === "flow-form").click()); await sleep(250);
+  check(tag("…and places it when it isn't"), (await page.evaluate(() => window.__pdfe.S.overlays.length)) === nBefore);
+  // the text dialog's button says the item is also placed (editor) — not "Add to Library"
+  await page.evaluate(() => document.querySelector("#mp-sign [data-add=text]").click()); await sleep(250);
+  check(tag("text dialog in the editor: the button says add and place"), await page.evaluate(() => document.getElementById("dlg-text").open && document.getElementById("txt-save").textContent === window.__pdfe.t("lib.addPlace")));
+  await closeDlg();
+  // put on every page: the toast has an undo button, not a shortcut in words
+  await page.evaluate(() => { const { S, placeAsset, select } = window.__pdfe; placeAsset(S.samples[0], 0); select(S.overlays.at(-1).id); }); await sleep(200);
+  const nAll = await page.evaluate(() => window.__pdfe.S.overlays.length);
+  await page.evaluate(() => [...document.querySelectorAll("#inspector button")].find((b) => b.textContent.trim() === window.__pdfe.t("insp.all")).click()); await sleep(250);
+  const undoLabel = await page.evaluate(() => window.__pdfe.t("undo"));
+  const allToast = await page.evaluate((u) => [...document.querySelectorAll(".toast")].map((x) => ({ text: x.querySelector("span").textContent, undo: [...x.querySelectorAll("button")].some((b) => b.textContent === u) })).find((x) => x.text === window.__pdfe.t("insp.allDone", { n: 5 })), undoLabel);
+  check(tag("every page: the toast offers undo as a button, no ⌘Z in words"), !!allToast?.undo && !/⌘Z/.test(allToast.text), allToast);
+  await page.evaluate((u) => [...document.querySelectorAll(".toast button")].find((b) => b.textContent === u).click(), undoLabel); await sleep(200);
+  check(tag("…and its undo takes the copies back"), (await page.evaluate(() => window.__pdfe.S.overlays.length)) === nAll);
+  if (!android) {
+    // 가리기: Esc first lets go of the box just drawn (the pen stays on), then puts the pen away; the hint offers it back
+    await page.evaluate(() => window.__pdfe.select(null));
+    await goMode("cover"); await sleep(200);
+    const pr = await page.evaluate(() => { const p = window.__pdfe.S.pages[0].el.getBoundingClientRect(); return { x: p.left + p.width * 0.3, y: p.top + Math.min(p.height, innerHeight - p.top) * 0.4 }; });
+    await page.mouse.move(pr.x, pr.y); await page.mouse.down(); await page.mouse.move(pr.x + 120, pr.y + 40, { steps: 6 }); await page.mouse.up(); await sleep(200);
+    const cv = () => page.evaluate(() => { const h = document.getElementById("mp-cover-hint"); return { drawing: window.__pdfe.COVER.drawing, sel: !!window.__pdfe.S.sel, hint: h.firstChild.textContent, pen: !document.getElementById("mp-cover-pen").hidden }; });
+    const c0 = await cv();
+    await page.keyboard.press("Escape"); await sleep(150);
+    const c1 = await cv();
+    check(tag("가리기: the first Esc lets go of the box, the pen stays on"), c0.sel && c0.drawing && !c1.sel && c1.drawing && !c1.pen, { c0, c1 });
+    await page.keyboard.press("Escape"); await sleep(150);
+    const c2 = await cv();
+    check(tag("가리기: the next Esc puts the pen away and the hint says so, with a way back"), !c2.drawing && c2.pen && c2.hint === (await tr("mp.cover.off")), c2);
+    await page.click("#mp-cover-pen"); await sleep(150);
+    const c3 = await cv();
+    check(tag("가리기: “Draw again” turns the pen back on"), c3.drawing && !c3.pen && c3.hint === (await tr("mp.cover.draw")), c3);
+    await goMode("sign");
+  }
+
   // screenshots of each mode, to look at
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.evaluate(() => window.__pdfe.closeSheet(false));

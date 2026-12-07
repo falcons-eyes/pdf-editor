@@ -65,7 +65,8 @@ async function panelBtn(page, mode, sel) {
 // (re-pointed: 완료 had a menu of these three; now 완료 itself saves as a file, and the other two are buttons in the
 // 서명·도장 panel, beside the saved forms)
 async function doneItem(page, key) {
-  if (key === "export.btn") return page.click("#btn-done");
+  // 완료 is off once the saved file matches the work: saving again (another copy) is ⌘S, as a person would do it
+  if (key === "export.btn") return (await page.$eval("#btn-done", (b) => b.disabled)) ? page.evaluate(() => window.__pdfe.openSaveDialog()) : page.click("#btn-done");
   await panelBtn(page, "sign", key === "form.saveAs" ? "#mp-form-save" : "#mp-many");
 }
 // open a document from the picker while one is already open: go home first

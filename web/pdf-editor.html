@@ -1500,7 +1500,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
 <dialog id="dlg-hidden" aria-labelledby="dlg-hidden-title">
   <div class="dlg-head"><h2 id="dlg-hidden-title" data-i18n="hid.title"></h2><button class="btn icon" data-close data-i18n-label="dlg.close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
   <div class="dlg-body" id="hidden-body"></div>
-  <div class="dlg-foot"><span class="grow"></span><button class="btn" data-close data-i18n="dlg.close"></button></div>
+  <div class="dlg-foot"><span class="grow"></span><button class="btn" data-close data-i18n="dlg.close"></button><button class="btn primary" id="hid-tf" type="button" hidden data-i18n="save.nothing.tf"></button></div>
 </dialog>
 
 <dialog id="dlg-files" class="fb-dlg" aria-labelledby="fb-title">
@@ -1568,7 +1568,8 @@ const STR = {
   "lang.label": ["언어", "Language"],
   "lib.name": ["보관함", "Library"],
   "lib.items": ["서명 · 도장", "Signatures & stamps"],
-  "lib.add": ["보관함에 추가", "Add to Library"],
+  "lib.add": ["서명·도장에 추가", "Add to Signatures & stamps"],
+  "lib.addPlace": ["추가하고 문서에 놓기", "Add and place"],
   "lib.hint.home": ["등록한 서명과 도장은 계속 남아서 다른 문서에서도 바로 다시 쓸 수 있습니다. 이름을 누르면 바꿀 수 있습니다.", "Signatures and stamps you add stay here, ready for any document. Click a name to rename it."],
   "lib.hint.editor": ["항목을 누르면 지금 보이는 쪽에 놓이고, 쪽 위로 끌어다 놓을 수도 있습니다. 마지막에 쓴 크기를 기억합니다.", "Click an item to place it on the page in view, or drag it onto a page. The last size you used is remembered."],
   "lib.count": ["{n}개", "{n}"],
@@ -1612,7 +1613,7 @@ const STR = {
   "ed.fitW": ["폭 맞춤", "Fit width"], "ed.fitW.tip": ["쪽 너비를 창에 맞추기", "Fit the page width to the window"],
   "ed.fitP": ["쪽 맞춤", "Fit page"], "ed.fitP.tip": ["한 쪽 전체를 창에 맞추기", "Fit a whole page in the window"],
   "ed.rail": ["왼쪽 쪽 목록 보기/숨기기", "Show or hide the page list"],
-  "ed.side": ["오른쪽 서명·도장 패널 보기/숨기기", "Show or hide the Signatures & stamps panel"],
+  "ed.side": ["오른쪽 패널 보기/숨기기", "Show or hide the right panel"],
   "ed.pages": ["쪽 목록", "Pages"], "ed.document": ["문서", "Document"],
   "install.btn": ["앱으로 설치", "Install as app"],
   "export.btn": ["파일로 저장", "Save as file"],
@@ -1754,7 +1755,7 @@ const STR = {
   // inspector
   "insp.title": ["선택 항목", "Selection"],
   "insp.hint.some": ["문서 위의 서명이나 도장을 누르면 위치·크기·색을 다듬을 수 있습니다.", "Click a signature or stamp on the document to adjust its position, size and color."],
-  "insp.hint.none": ["보관함에서 서명이나 도장을 골라 문서에 놓아 보세요.", "Pick a signature or stamp on the right and place it on the document."],
+  "insp.hint.none": ["‘서명 · 도장’에서 서명이나 도장을 골라 문서에 놓아 보세요.", "Pick a signature or stamp in “Signatures & stamps” and place it on the document."],
   "key.paste": ["복사한 이미지 붙여넣기", "Paste a copied image"],
   "key.copy": ["고른 항목을 다른 쪽에 복사", "Copy the selected item to another page"],
   "key.shiftDrag": ["⇧ 끌기", "⇧ drag"], "key.shiftDrag.d": ["비율 무시하고 크기 조절", "Resize freely"],
@@ -1777,7 +1778,7 @@ const STR = {
   "move.bad": ["1부터 {n} 사이의 쪽 번호를 넣어 주세요.", "Enter a page from 1 to {n}."],
   "move.done": ["{p}쪽으로 옮겼어요", "Moved to page {p}"],
   "insp.delete": ["문서에서 지우기", "Remove from document"],
-  "insp.allDone": ["{n}개 쪽에 같은 위치로 넣었습니다. ⌘Z로 되돌릴 수 있습니다.", pl("Added to 1 more page at the same spot. Undo with ⌘Z.", "Added to {n} more pages at the same spot. Undo with ⌘Z.")],
+  "insp.allDone": ["{n}개 쪽에 같은 위치로 넣었습니다.", pl("Added to 1 more page at the same spot.", "Added to {n} more pages at the same spot.")],
   "insp.allAlready": ["모든 쪽에 이미 들어가 있습니다.", "It's already on every page."],
   "copied": ["복사했습니다. 다른 쪽으로 가서 ⌘V로 붙여넣으세요.", "Copied. Go to another page and paste with ⌘V."],
 
@@ -1792,7 +1793,7 @@ const STR = {
   "save.existsChanged": ["이 파일은 마지막으로 저장한 뒤 앱 밖에서 수정되었습니다. 덮어쓰면 그 수정 내용이 사라집니다. 다른 이름을 권합니다.", "This file was changed outside the app since you last saved it. Replacing it will lose those changes. A different name is safer."],
   "save.existsMine": ["지난번에 저장한 파일입니다. 저장하면 지금 작업 내용으로 바뀝니다.", "This is the file you saved last time. Saving replaces it with your current work."],
   "save.existsOther": ["앱이 만들지 않은 같은 이름의 파일이 있습니다. 저장하면 그 파일을 덮어씁니다.", "A file with this name already exists, and the app didn't create it. Saving will replace it."],
-  "save.nothing": ["아직 놓은 서명·도장이 없습니다. 오른쪽 서명·도장 패널에서 골라 문서에 놓아 주세요.", "Nothing placed yet. Pick a signature or stamp in the panel on the right and place it on the document."],
+  "save.nothing": ["아직 놓은 서명·도장이 없습니다. ‘서명 · 도장’에서 골라 문서에 놓아 주세요.", "Nothing placed yet. Pick a signature or stamp in “Signatures & stamps” and place it on the document."],
   "save.suffix": ["_서명", "_signed"],
   "save.pickFolder": ["저장할 폴더 고르기", "Choose a folder to save in"],
   "save.saving": ["저장 중…", "Saving…"], "save.sealing": ["봉인하는 중…", "Sealing…"],
@@ -1853,8 +1854,7 @@ const STR = {
   "gan.where": ["{a}쪽과 {b}쪽 사이", "Between pages {a} and {b}"],
   "gan.hint": ["쪽마다 도장이 반씩 들어갑니다. 위치나 크기를 바꾸면 모든 쪽이 함께 바뀝니다.", "Each page carries half of the stamp. Changing its position or size changes every page."],
   "gan.remove": ["간인 지우기", "Remove cross-page seal"],
-  "gan.removed": ["간인을 모든 쪽에서 지웠습니다. ⌘Z로 되돌릴 수 있습니다.", "Removed the cross-page seal from every page. Undo with ⌘Z."],
-  "gan.removed@a": ["간인을 모든 쪽에서 지웠습니다. 실행 취소로 되돌릴 수 있습니다.", "Removed the cross-page seal from every page. Use Undo to bring it back."],
+  "gan.removed": ["간인을 모든 쪽에서 지웠습니다.", "Removed the cross-page seal from every page."],
   "gan.aria": ["간인 ‘{name}’, {page}쪽, {other}쪽과 이어짐", "Cross-page seal “{name}”, page {page}, joined to page {other}"],
   "gan.size": ["도장 폭", "Stamp width"],
 
@@ -1915,7 +1915,7 @@ const STR = {
   "menu.zoomIn": ["확대", "Zoom In"], "menu.zoomOut": ["축소", "Zoom Out"], "menu.actual": ["실제 크기", "Actual Size"],
   "menu.fitW": ["폭 맞춤", "Fit Width"], "menu.fitP": ["쪽 맞춤", "Fit Page"],
   "menu.rail": ["왼쪽 쪽 목록 보기/숨기기", "Show/Hide Page List"],
-  "menu.side": ["오른쪽 서명·도장 패널 보기/숨기기", "Show/Hide Signatures & Stamps Panel"],
+  "menu.side": ["오른쪽 패널 보기/숨기기", "Show/Hide Right Panel"],
   "menu.lang": ["언어", "Language"],
 
   // seal (docs/design/seal-and-language.md, "Words")
@@ -2142,6 +2142,7 @@ const STR = {
   "mp.fields": ["칸 넣기·서명 받기", "Boxes and signing"],
   "mp.cover.box": ["상자 놓기", "Place a box"],
   "mp.cover.draw": ["쪽 위를 끌어서 가릴 곳을 그리세요.", "Drag on the page to draw what to cover."],
+  "mp.cover.off": ["그리기를 멈췄습니다.", "Drawing is off."], "mp.cover.on": ["다시 그리기", "Draw again"],
   "open.short": ["PDF 열기", "Open PDF"],
   "sheet.expand": ["패널 크게 보기", "Expand panel"], "sheet.shrink": ["패널 작게 보기", "Shrink panel"], "sheet.close": ["패널 닫기", "Close panel"],
   "sel.bar": ["고른 항목", "Selected item"], "sel.adjust": ["조정", "Adjust"], "sel.gan": ["간인", "Across pages"], "sel.remove": ["지우기", "Remove"], "sel.move": ["쪽 이동", "To page"],
@@ -2261,7 +2262,8 @@ const STR = {
   "form.match": ["‘{name}’ 서식을 쓸까요?", "Use the “{name}” form?"],
   "form.match.go": ["서식 쓰기", "Use form"],
   "form.applied": ["‘{name}’ 서식의 항목 {n}개를 놓았습니다.", pl("Placed 1 item from the form “{name}”.", "Placed {n} items from the form “{name}”.")],
-  "form.missing": ["보관함에 없는 항목 {n}개는 빼고 놓았습니다.", pl("1 item that's no longer in the Library was left out.", "{n} items that are no longer in the Library were left out.")],
+  "form.missing": ["‘서명 · 도장’에 없는 항목 {n}개는 빼고 놓았습니다.", pl("1 item that's no longer in Signatures & stamps was left out.", "{n} items that are no longer in Signatures & stamps were left out.")],
+  "form.already": ["‘{name}’ 서식의 항목이 이미 모두 놓여 있습니다.", "The items of “{name}” are already all in place."],
   "form.noDoc": ["이 서식의 문서가 보관함에 없습니다. 같은 PDF를 골라 주세요.", "This form's document isn't in the Library anymore. Please choose the same PDF."],
   "form.pickDoc": ["PDF 고르기", "Choose PDF"],
   // 여러 개 만들기
@@ -2648,8 +2650,6 @@ const STR = {
   "lib.tile@a": ["{name} — 눌러서 지금 보이는 쪽에 놓기", "{name} — tap to place it on the page in view"],
   "lib.clickRename@a": ["눌러서 이름 바꾸기", "Tap to rename"],
   "insp.hint.some@a": ["문서 위의 서명이나 도장을 누르면 위치·크기·색을 다듬을 수 있습니다.", "Tap a signature or stamp on the document to adjust its position, size and color."],
-  "insp.hint.none@a": ["‘서명 · 도장’에서 서명이나 도장을 골라 문서에 놓아 보세요.", "Pick a signature or stamp in “Signatures & stamps” and place it on the document."],
-  "save.nothing@a": ["아직 놓은 서명·도장이 없습니다. ‘서명 · 도장’에서 골라 문서에 놓아 주세요.", "Nothing placed yet. Pick a signature or stamp in “Signatures & stamps” and place it on the document."],
   "save.hint@a": ["고른 폴더에, 폴더를 고르지 않았다면 저장할 때 고른 곳에 서명을 넣은 새 PDF가 만들어집니다. 원본 PDF와 보관함의 작업 내용은 그대로입니다.", "A new PDF with your signatures is created in the chosen folder or, if you haven't chosen one, where you pick when saving. The original PDF and your work in the Library stay as they are."],
   "save.sandboxNote@a": ["폴더를 고르지 않았다면 저장할 때 위치를 묻습니다. ‘바꾸기…’로 폴더를 한 번 고르면 다음부터 그 폴더에 바로 저장합니다.", "If you haven't chosen a folder, you'll pick the place when you save. Choose a folder once with “Change…” and later saves go straight there."],
   "add.draw.tip@a": ["손가락이나 펜으로 서명 그리기", "Draw a signature with your finger or a stylus"],
@@ -2662,7 +2662,6 @@ const STR = {
   "save.seal.first@a": ["처음 봉인할 때 봉인하는 사람 정보를 이 기기에 만듭니다. 이 이름이 봉인에 들어갑니다.", "The first time you seal, a sealer identity is created on this device. This name goes into the seal."],
   "sealer.warn@a": ["봉인 정보는 이 기기에만 있습니다. 백업 없이 기기를 잃어버리거나 초기화하거나 앱을 지우면 새로 만들어야 하고, 지문도 바뀝니다.", "Your sealer identity lives only on this device. If you lose or reset it, or uninstall the app, without a backup, you'll have to make a new one, with a new fingerprint."],
   "sealer.backup.go@a": ["백업 파일 저장…", "Save backup file…"],
-  "insp.allDone@a": ["{n}개 쪽에 같은 위치로 넣었습니다. 실행 취소로 되돌릴 수 있습니다.", pl("Added to 1 more page at the same spot. Use Undo to take it back.", "Added to {n} more pages at the same spot. Use Undo to take it back.")],
   "ov.removed@a": ["{label} 지움. 실행 취소로 되돌릴 수 있습니다.", "Removed {label}. Use Undo to bring it back."],
   "verify.drop@a": ["확인할 PDF를 고르세요.", "Choose a PDF to check."],
   "verify.dropAnother@a": ["다른 PDF도 확인할 수 있습니다.", "You can check another PDF too."],
@@ -4823,7 +4822,7 @@ function deleteSel() {
   const o = getOv(S.sel), label = o ? ovLabel(o) : "", hadFocus = !!o && document.activeElement === overlayEls.get(o.id);
   const g = o?.gan?.g; // a 간인 goes as a whole: half a stamp on one page means nothing
   act(() => { S.overlays = S.overlays.filter((x) => x.id !== S.sel && !(g && x.gan?.g === g)); S.sel = null; });
-  if (g) toast(t("gan.removed")); else if (label) announce(t("ov.removed", { label }));
+  if (g) toast(t("gan.removed"), { doc: true, actions: [{ label: t("undo"), fn: undo }] }); else if (label) announce(t("ov.removed", { label }));
   // keep keyboard focus on the page: the next item there, or the document
   if (hadFocus) { const next = S.overlays.find((x) => x.page === o.page) || S.overlays[0]; ((next && overlayEls.get(next.id)) || stage).focus({ preventScroll: true }); }
 }
@@ -4840,7 +4839,7 @@ function applyToAllPages() {
       S.overlays.push({ ...o, id: uid(), page: p.i, fx: { ...o.fx }, x: fx * p.w - o.w / 2, y: fy * p.h - o.h / 2 }); added++;
     }
   });
-  toast(added ? t("insp.allDone", { n: added }) : t("insp.allAlready"));
+  if (added) toast(t("insp.allDone", { n: added }), { doc: true, actions: [{ label: t("undo"), fn: undo }] }); else toast(t("insp.allAlready"));
 }
 // "Move to page…": the item keeps its spot (as a share of the page, for pages of another size), one undo step
 function moveSelToPage(i) {
@@ -5020,6 +5019,7 @@ async function openSaveDialog(opts = {}) {
   if (!S.doc || S.view !== "editor") return;
   // check, name (1.4 before you send): open with the check list unfolded (the menu's "Before you send…"), a file name to start from
   const { range = null, textFree = false, check = false, name = null } = opts instanceof Event ? {} : opts || {};
+  PRE.resume = null; // back in the save dialog: nothing to come back to
   if (!S.overlays.length && !pagesEdited() && range == null && !textFree && !check) { toast(t("save.nothing"), { doc: true, actions: [{ label: t("save.nothing.tf"), fn: () => openSaveDialog({ textFree: true }) }] }); return; }
   const some = range != null ? parseRange(range, S.pages.length) : null;
   // a copy of some pages, or a text-free copy, is named apart from the document's own saved file
@@ -5742,7 +5742,15 @@ function renderHiddenDialog() {
   if (HID.last) box.append(el("div", { class: "v-file" }, el("strong", { text: HID.last.name })), ...hiddenNodes(HID.last).filter(Boolean));
   else if (HID.run) box.append(el("p", { class: "hid-wait", "aria-live": "polite" }, el("span", { class: "spinner" }), t("hid.checking")));
   else box.append(el("p", { text: t("hid.fail") }));
+  // text that people can't see: a text-free copy (every page a picture) leaves none of it behind
+  const sure = !!HID.last?.findings.some((f) => f.sev !== "maybe");
+  $("#hid-tf").hidden = !sure;
 }
+$("#hid-tf").addEventListener("click", () => {
+  $("#dlg-hidden").close();
+  if ($("#dlg-save").open) { const c = $("#save-textfree"); if (!c.checked) { c.checked = true; c.dispatchEvent(new Event("change")); } $("#save-more").open = true; return; } // opened from the check in the save dialog
+  openSaveDialog({ textFree: true });
+});
 function openHiddenDialog() { if (!HID.last) runHiddenScan(); renderHiddenDialog(); if (!$("#dlg-hidden").open) $("#dlg-hidden").showModal(); }
 
 /* ---------- 믿는 사람 / People I trust: { fingerprint, label, addedAt } in prefs, only ever added by the person ---------- */
@@ -6564,12 +6572,19 @@ const coverFill = () => (S.prefs.coverFill === "white" ? "white" : "black");
 // a mouse draws the box by dragging on a page; a finger places one in the middle of the page in view (placeCover)
 function startCoverDraw() {
   if (COVER.drawing || !S.doc || S.view !== "editor") return;
-  COVER.drawing = true; COVER.paused = false; stage.classList.add("cover-draw");
+  COVER.drawing = true; COVER.paused = false; stage.classList.add("cover-draw"); syncCoverHint();
 }
 function stopCoverDraw() {
   COVER.paused = false;
   if (!COVER.drawing) return;
-  COVER.drawing = false; stage.classList.remove("cover-draw");
+  COVER.drawing = false; stage.classList.remove("cover-draw"); syncCoverHint();
+}
+// the 가리기 panel's hint: how to draw, or (after Esc) that drawing is off, with a button to draw again
+function syncCoverHint() {
+  const h = $("#mp-cover-hint"); if (!h) return;
+  const off = S.mode === "cover" && !COVER.drawing && !COVER.paused;
+  h.firstChild.dataset.i18n = off ? "mp.cover.off" : "mp.cover.draw"; h.firstChild.textContent = t(h.firstChild.dataset.i18n);
+  $("#mp-cover-pen").hidden = !off;
 }
 // a modal dialog (any of them, built early or late) takes the pointer: drawing waits, and comes back when the last one closes
 const showModalPlain = HTMLDialogElement.prototype.showModal;
@@ -6622,7 +6637,13 @@ pagesEl.addEventListener("pointerdown", (e) => {
   };
   pageEl.addEventListener("pointermove", move); pageEl.addEventListener("pointerup", up); pageEl.addEventListener("pointercancel", up);
 }, true);
-window.addEventListener("keydown", (e) => { if (COVER.drawing && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stopCoverDraw(); } }, true);
+// Esc in 가리기: first lets go of a selected box (the pen stays on), then puts the pen away; the panel's hint then offers it back
+window.addEventListener("keydown", (e) => {
+  if (!COVER.drawing || e.key !== "Escape" || MENU.el) return;
+  e.preventDefault(); e.stopPropagation();
+  if (S.sel) { select(null); announce(t("ov.deselected")); return; }
+  stopCoverDraw();
+}, true);
 // the inspector for a cover box: position and size (width and height apart), colour, and the usual actions
 function coverInspector(box, o) {
   const field = (key, label, get, set) => {
@@ -6893,7 +6914,9 @@ $("#pad-save").onclick = async () => {
   const a = await makeAssetFromSource(c.toDataURL("image/png"), { kind: "draw", name: t("draw.name", { date: new Date().toLocaleDateString(LOCALE(), { month: "numeric", day: "numeric" }) }) });
   $("#dlg-draw").close(); await addToLibrary(a); if (S.view === "editor") placeAsset(a.id); else toast(t("draw.added"));
 };
-function openDraw() { pad.strokes = []; pad.cur = null; pad.pen = false; $("#dlg-draw").showModal(); requestAnimationFrame(padResize); }
+// the add button names where the item goes: in the editor it is also placed on the page (a sign-here slot sets its own words)
+function addBtnWords(b) { b.dataset.i18n = S.view === "editor" ? "lib.addPlace" : "lib.add"; b.textContent = t(b.dataset.i18n); }
+function openDraw() { if (!pad.onDone) addBtnWords($("#pad-save")); pad.strokes = []; pad.cur = null; pad.pen = false; $("#dlg-draw").showModal(); requestAnimationFrame(padResize); }
 
 /* ================================================================
    Text / date stamp
@@ -6962,6 +6985,7 @@ function textPresets() {
 function openText() {
   $("#txt-sub").value = ""; $("#txt-who").value = ""; setLook("plain"); // 1.3 stamps
   textPresets();
+  addBtnWords($("#txt-save"));
   $("#txt-input").value = ""; syncTextPreview(); $("#dlg-text").showModal(); $("#txt-input").focus();
 }
 for (const b of $$("[data-add]")) b.addEventListener("click", () => ({ image: chooseImages, draw: openDraw, text: openText })[b.dataset.add]());
@@ -11305,7 +11329,9 @@ function applyFind() {
   FIND.kept = [...FIND.kept.filter((k) => !gone.has(key(k))), ...skipped.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm }))];
   FIND.peek = false; FIND.step = "setup"; FIND.res = null; FIND.focusId = null; findDlg.close(); syncFindMarks(); syncKitBar();
   announce(t("find.placed", { n: chosen.length }));
-  toast(t("find.placed", { n: chosen.length }), { ms: 10000, doc: true, actions: [{ label: t("undo"), fn: undo }] });
+  // came here from the pre-send check (확인하고 가리기, 찾기): the way back to the save dialog, with the name typed there
+  const back = PRE.resume?.doc === docKey() ? { label: t("pre.back"), fn: () => openSaveDialog({ check: true, name: PRE.resume?.name || null }) } : null;
+  toast(t("find.placed", { n: chosen.length }), { ms: back ? 30000 : 10000, doc: true, actions: [{ label: t("undo"), fn: undo }, back].filter(Boolean) });
 }
 // the proposed boxes on the pages while the list is open (or set aside to look)
 const findMarks = new Map();
@@ -11484,7 +11510,7 @@ const syncPreSoon = debounce(() => { if ($("#dlg-save").open && PRE.raw) renderP
 $("#save-form").addEventListener("input", (e) => { if (!e.target.closest("#save-check")) syncPreSoon(); });
 $("#save-form").addEventListener("change", (e) => { if (!e.target.closest("#save-check")) syncPreSoon(); });
 // a fix that needs the page: the save dialog steps aside, a toast brings it back with the same name
-function leaveSave() { PRE.resume = { name: $("#save-name").value }; $("#dlg-save").close(); }
+function leaveSave() { PRE.resume = { name: $("#save-name").value, doc: docKey() }; $("#dlg-save").close(); }
 function leaveToLook(page, box = null) {
   leaveSave();
   const p = S.pages[page]; if (!p) return;
@@ -11720,7 +11746,8 @@ EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
   const fields = el("section", { class: "sec", id: "mp-fields" }, mpHead("mp.fields"),
     el("div", { class: "mp-btns" },
       mpBtn("mp-slot-sign", KICONS.sign, "ks.add.sign", () => placeSlot("sign")), mpBtn("mp-slot-check", KICONS.check, "ks.add.check", () => placeSlot("check")),
-      mpBtn("mp-slot-photo", KICONS.photo, "ks.add.photo", () => placeSlot("photo")), mpBtn("mp-kiosk", KICONS.kiosk, "ks.start", () => openKiosk())));
+      mpBtn("mp-slot-photo", KICONS.photo, "ks.add.photo", () => placeSlot("photo")), mpBtn("mp-kiosk", KICONS.kiosk, "ks.start", () => openKiosk(), { "aria-describedby": "mp-kiosk-why" })),
+    el("p", { class: "hint", id: "mp-kiosk-why", "data-i18n": "ks.needSlots" })); // shown while 서명 받기 is off
   // 서식으로 저장 and 여러 개 만들기 (once in 완료's menu; 완료 now only saves) sit with the forms they make and use
   const forms = el("section", { class: "sec", id: "mp-forms" }, mpHead("form.list"),
     el("div", { class: "mp-btns" }, mpBtn("mp-form-save", FICONS.form, "form.saveAs", () => openFormDialog()), mpBtn("mp-many", FICONS.many, "form.many", () => openMany())),
@@ -11731,7 +11758,8 @@ EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
   $("#mp-cover").append(mpHead("mode.cover"),
     el("div", { class: "mp-btns" }, peek(mpBtn("mp-cover-box", PICONS.cover, "mp.cover.box", () => placeCover() /* a box in view, however it is activated; with a mouse the pen is simply on while in 가리기 */)),
       mpBtn("mp-find", PICONS.find, "find.menu", () => openFind()), mpBtn("mp-kit", PICONS.cover, "kit.menu", () => openKit())),
-    el("p", { class: "hint", id: "mp-cover-hint", "data-i18n": "mp.cover.draw" }));
+    el("p", { class: "hint", id: "mp-cover-hint" }, el("span", { "data-i18n": "mp.cover.draw" }), " ",
+      el("button", { class: "btn sm outline", type: "button", id: "mp-cover-pen", hidden: true, "data-i18n": "mp.cover.on", onclick: () => { startCoverDraw(); stage.focus({ preventScroll: true }); } })));
 
   // 쪽
   $("#mp-pages").append(mpHead("mode.pages"),
@@ -11748,13 +11776,14 @@ EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
 }
 // the saved forms (as many as the ⋮ menu lists), the slot-dependent button, the touch-only hint; run whenever one of them may have changed
 function syncModeKiosk() {
-  const b = $("#mp-kiosk"); if (b) b.disabled = !hasSlots(S.overlays);
+  const b = $("#mp-kiosk"); if (b) { b.disabled = !hasSlots(S.overlays); $("#mp-kiosk-why").hidden = !b.disabled; }
   const f = $("#mp-form-save"); if (f) f.disabled = !S.overlays.length; // a form is the items placed: none, nothing to keep
 }
 function syncModePanel() {
   if (!$("#mp-kiosk")) return;
   syncModeKiosk();
   $("#mp-cover-hint").hidden = isTouch();
+  syncCoverHint();
   renderModeForms();
 }
 function renderModeForms() {
@@ -11763,7 +11792,8 @@ function renderModeForms() {
   box.textContent = "";
   const list = FORMS.list.slice().sort((a, b) => b.updated - a.updated).slice(0, 6);
   if (!list.length) { add(box, el("p", { class: "hint", style: "margin:0", text: t("form.empty") })); return; }
-  for (const f of list) add(box, el("button", { class: "btn outline", type: "button", title: f.name, onclick: () => applyForm(f) }, svgIcon(FICONS.use), el("span", { text: t("form.useOne", { name: f.name }) })));
+  const inPlace = (f) => { const have = new Set(S.overlays.map((o) => JSON.stringify(formItem(o)))); return f.items.length > 0 && f.items.every((it) => have.has(JSON.stringify(it))); };
+  for (const f of list) add(box, el("button", { class: "btn outline", type: "button", title: f.name, onclick: () => (inPlace(f) ? toast(t("form.already", { name: f.name }), { doc: true }) : applyForm(f)) }, svgIcon(FICONS.use), el("span", { text: t("form.useOne", { name: f.name }) })));
 }
 modeHooks.push(() => { syncSheetTitle(); syncModePanel(); });
 // 가리기 with a mouse draws at once; leaving it puts the pen away (no DOM beyond classes, so it may run before the editor shows)
