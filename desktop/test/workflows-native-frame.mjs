@@ -179,16 +179,35 @@ async function run(layout, browser) {
     check(tag("every panel ref is a live element"), dead.length === 0 && refs(p?.nodes).length > 0, dead);
     if (layout !== "desktop") await page.evaluate(() => window.__pdfe.closeSheet());
 
-    // 완료 menu
+    // 완료: one press of #btn-done. The page opens what comes next and the scripts mirror it: its save dialog (the
+    // save flow), or on pages before that flow its own menu. The state no longer lists what 완료 offers.
+    const stNow = await last(page, "state", 0);
+    check(tag("완료 is one press: the state lists no 완료 items"), !!stNow && !("doneItems" in stNow), stNow && Object.keys(stNow).filter((k) => k.startsWith("done")));
     m0 = await mark(page);
     await page.evaluate(() => document.getElementById("btn-done").click());
-    const exportLabel = await page.evaluate(() => window.__pdfe.t("export.btn"));
-    const m = await last(page, "menu", m0);
-    check(tag("완료 menu mirrored"), !!m && m.items.some((i) => i.label === exportLabel) && m.items.every((i) => i.t !== "item" || i.ref), m);
+    let m = null, dl = null;
+    for (let i = 0; i < 40 && !m && !dl; i++) {
+      [m, dl] = await page.evaluate((a) => {
+        const p = window.__posts.filter((x) => x[2] > a);
+        const find = (n, ok) => { for (let k = p.length - 1; k >= 0; k--) if (p[k][0] === n) { try { const v = JSON.parse(p[k][1]); if (ok(v)) return v; } catch {} } return null; };
+        return [find("menu", (v) => v && Array.isArray(v.items)), find("dialog", (v) => v && v.id === "dlg-save")];
+      }, m0);
+      if (!m && !dl) await sleep(50);
+    }
+    check(tag("완료 opens the page's next step, mirrored (its save dialog, or its menu)"),
+      (!!m && m.items.some((i) => i.t === "item") && m.items.every((i) => i.t !== "item" || i.ref)) || (!!dl && !!dl.title),
+      m ? { menu: m.items.map((i) => i.label) } : dl ? { dialog: dl.id } : "nothing mirrored");
+    if (dl) await page.evaluate(() => document.getElementById("dlg-save")?.close());
+    // a page menu closes through __shellMenu: 완료's where the page has one, otherwise ⋮ (#btn-more)
+    if (!m) {
+      m0 = await mark(page);
+      await page.evaluate(() => document.getElementById("btn-more").click());
+      m = await last(page, "menu", m0);
+    }
     if (m) await page.evaluate((r) => window.__shellMenu(r, null), m.ref);
     await sleep(300);
     const left = await page.evaluate((a) => ({ open: [...document.querySelectorAll(".menu")].map((e) => e.dataset.nref), menus: window.__posts.filter((x) => x[0] === "menu" && x[2] > a).length }), m0);
-    check(tag("menu closes through __shellMenu"), left.open.length === 0, { ...left, posted: m?.ref });
+    check(tag("menu closes through __shellMenu"), !!m && left.open.length === 0, { ...left, posted: m?.ref });
 
     // a mirrored dialog
     m0 = await mark(page);

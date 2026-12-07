@@ -435,18 +435,20 @@ async function main() {
   await sleep(800);
   shot("02-editor-signed");
 
-  // ---- the 완료 menu stays clear of the status bar and the navigation bar (the WebView is edge to edge); the ⋮ menu is gone from the editor ----
+  // ---- what 완료 opens stays clear of the status bar and the navigation bar (the WebView is edge to edge): the save
+  // dialog on pages with the save flow, the page's 완료 menu before it; the ⋮ menu is gone from the editor ----
   await c.eval(() => { document.querySelector("#btn-done").click(); return true; });
   await sleep(400);
   const menu = await c.eval(() => {
     const inset = (k) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;${k}:0;width:1px;height:env(safe-area-inset-${k},0px)`; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; };
-    const m = document.querySelector(".menu"); if (!m) return null;
-    const r = m.getBoundingClientRect(), first = m.querySelector('[role^="menuitem"]').getBoundingClientRect();
-    return { top: r.top, bottom: r.bottom, firstTop: first.top, H: innerHeight, sat: inset("top"), sab: inset("bottom"), scrolls: m.scrollHeight > m.clientHeight };
+    const m = document.querySelector(".menu") || document.querySelector("dialog#dlg-save[open]"); if (!m) return null;
+    const firstEl = m.matches(".menu") ? m.querySelector('[role^="menuitem"]') : m.querySelector("h1, h2, h3, button, input, [tabindex]") || m;
+    const r = m.getBoundingClientRect(), first = firstEl.getBoundingClientRect();
+    return { kind: m.matches(".menu") ? "menu" : "dialog", top: r.top, bottom: r.bottom, firstTop: first.top, H: innerHeight, sat: inset("top"), sab: inset("bottom"), scrolls: m.scrollHeight > m.clientHeight };
   });
-  shot("02b-done-menu");
-  await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; });
-  check("완료 menu: inside the safe area (below the status bar, above the navigation bar)", menu && menu.top >= menu.sat - 0.5 && menu.firstTop >= menu.sat && menu.bottom <= menu.H - menu.sab + 0.5, JSON.stringify(menu));
+  shot("02b-done");
+  await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); document.querySelector("dialog#dlg-save[open]")?.close(); return true; });
+  check("완료: what it opens (its menu or the save dialog) is inside the safe area (below the status bar, above the navigation bar)", menu && menu.top >= menu.sat - 0.5 && menu.firstTop >= menu.sat && menu.bottom <= menu.H - menu.sab + 0.5, JSON.stringify(menu));
   // the native frame (debug builds, NATIVE_FRAME): Compose draws the mode bar; without it the page's own bar is checked
   const frameOn = await c.eval(() => document.documentElement.classList.contains("native-shell"));
   check(`native frame ${EXPECT_FRAME ? "on (debug build)" : "off (--no-frame: built with -PsealworksFrame=false)"}`, frameOn === EXPECT_FRAME, `frame ${frameOn ? "on" : "off"}`);

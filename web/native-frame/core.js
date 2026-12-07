@@ -22,8 +22,8 @@
       mode: S.mode || "sign",
       modes: ["sign", "cover", "pages", "check"].map((id) => ({ id, label: t("mode." + id) })), modeLabel: t("mode.label"),
       doneLabel: t("done.btn"), doneDisabled: !!q("#btn-done")?.disabled, doneHidden: !!q("#btn-done")?.hidden,
-      // mirrors the page's private doneItems(): 내보내기 / 서식으로 저장 / 여러 개 만들기 (the macOS toolbar menu)
-      doneItems: [["export.btn", false], ["form.saveAs", !(S.overlays || []).length], ["form.many", false]].map(([k, d]) => ({ label: t(k), disabled: d })),
+      // 완료 is one press of #btn-done: the page opens what comes next itself (its save dialog, or on older pages its
+      // own menu, which overlays.js mirrors), so the frames need no list of what 완료 offers
       openLabel: t("open.new"), homeLabel: t("lib.name"), backLabel: q("#btn-back")?.getAttribute("aria-label") || t("lib.name"),
       moreLabel: q("#btn-more")?.getAttribute("aria-label") || "",
       undoLabel: t("ed.undo"), redoLabel: t("ed.redo"),

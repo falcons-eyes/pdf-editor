@@ -129,6 +129,8 @@ extension Shell {
 
     func receiveDialog(_ json: String) {
         if json == "null" { if dialog != nil { print("dialog: none") }; dialog = nil; return }
+        // 완료 opened a dialog, not a menu: the next page menu drops from where the page puts it
+        menuFromToolbar = false
         let d: DialogMirror
         do { d = try JSONDecoder().decode(DialogMirror.self, from: Data(json.utf8)) }
         catch { print("dialog: undecodable \(error) \(json.prefix(300))"); fflush(stdout); return }
