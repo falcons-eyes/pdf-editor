@@ -16,6 +16,8 @@ android {
     buildTypes {
         debug { } // debug signing only
     }
+    // the shared mirror scripts (core.js, panel.js, overlays.js) come straight from the repo's web/native-frame/
+    sourceSets { main { assets.srcDirs += ['../../../web/native-frame'] } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

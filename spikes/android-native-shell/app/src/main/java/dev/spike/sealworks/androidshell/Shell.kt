@@ -59,7 +59,7 @@ class Shell(private val ctx: Context) {
     /** picked documents, served to the page at /__native/blob/<id> (shouldInterceptRequest) */
     private val blobs = HashMap<String, Uri>()
 
-    private val scripts by lazy { listOf("shell.js", "panel.js", "overlays.js").joinToString("\n;\n") { ctx.assets.open(it).bufferedReader().readText() } }
+    private val scripts by lazy { listOf("shell.js", "core.js", "panel.js", "overlays.js").joinToString("\n;\n") { ctx.assets.open(it).bufferedReader().readText() } }
 
     @SuppressLint("SetJavaScriptEnabled")
     fun makeWebView(): WebView {

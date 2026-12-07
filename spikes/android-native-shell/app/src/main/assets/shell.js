@@ -1,5 +1,6 @@
-// Android native frame: the bridge, the injected CSS, and the page-state poll (Shell.swift's injectedScript on macOS).
-// Injected before panel.js and overlays.js. The page keeps all document logic; native only draws and forwards input.
+// Android spike: the frame's adapter for the shared mirror scripts (web/native-frame/README.md) and the CSS that hides
+// the phone layout's own chrome. Injected before core.js, panel.js and overlays.js. The page keeps all document logic;
+// native only draws and forwards input.
 (() => {
   if (window.__nativeShell) return;
   window.__nativeShell = true;
@@ -40,9 +41,6 @@
     transform: none !important; visibility: visible !important; transition: none !important; pointer-events: none !important; }
   /* quick actions, undo/redo and the page number float natively */
   html.native-shell #sel-bar, html.native-shell #fab-hist, html.native-shell #page-pill { visibility: hidden !important; pointer-events: none !important; }
-  html.native-shell .menu, html.native-shell .menu-veil, html.native-shell .toasts { visibility: hidden !important; }
-  html.native-shell :is(#dlg-save, #dlg-move, #dlg-text, #dlg-form, #dlg-many, #dlg-verify, #dlg-sealer, #dlg-hidden, #dlg-about, #dlg-licenses, #dlg-draw, #dlg-pages, #dlg-find, #dlg-kit) { opacity: 0 !important; pointer-events: none !important; }
-  html.native-shell :is(#dlg-save, #dlg-move, #dlg-text, #dlg-form, #dlg-many, #dlg-verify, #dlg-sealer, #dlg-hidden, #dlg-about, #dlg-licenses, #dlg-draw, #dlg-pages, #dlg-find, #dlg-kit)::backdrop { background: transparent !important; backdrop-filter: none !important; }
   /* Android look: Roboto / the system's Korean font, a Material surface under the page */
   html.native-shell { --font-ui: Roboto, "Noto Sans CJK KR", system-ui, sans-serif !important; --bg: var(--native-under, #f3f3f6) !important; }
   html.native-shell .stage, html.native-shell .home-main { background: var(--native-under, #f3f3f6) !important; }
@@ -50,51 +48,17 @@
   document.head.append(css);
   document.documentElement.classList.add("native-shell");
 
-  const q = (s) => document.querySelector(s);
-  const T = (el) => el ? (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ") : "";
-  let last = "";
-  const snap = () => {
-    const P = window.__pdfe; if (!P || !P.S) return;
-    const S = P.S, t = P.t;
-    const sb = q("#sel-bar");
-    const st = {
-      view: S.view || "home",
-      title: q("#doc-title")?.textContent || "Sealworks",
-      subtitle: q("#doc-sub")?.textContent || "",
-      mode: S.mode || "sign",
-      modes: ["sign", "cover", "pages", "check"].map((id) => ({ id, label: t("mode." + id) })),
-      doneLabel: t("done.btn"), doneDisabled: !!q("#btn-done")?.disabled, doneHidden: !!q("#btn-done")?.hidden,
-      openLabel: t("open.new"), homeLabel: t("lib.name"), backLabel: q("#btn-back")?.getAttribute("aria-label") || t("lib.name"),
-      moreLabel: q("#btn-more")?.getAttribute("aria-label") || "",
-      undoLabel: t("ed.undo"), redoLabel: t("ed.redo"),
-      canUndo: !q("#btn-undo")?.disabled, canRedo: !q("#btn-redo")?.disabled,
-      zoom: q("#zoom-val")?.textContent || "", zoomIn: t("ed.zoomIn"), zoomOut: t("ed.zoomOut"),
-      pill: q("#page-pill")?.textContent || "",
-      // the selected item's quick actions (#sel-bar): shown while the sheet is closed
-      selBar: sb && !sb.hidden && !sb.classList.contains("away") ? [...sb.querySelectorAll(".btn")].filter((b) => !b.hidden).map((b) => ({ id: b.id, label: T(b), danger: b.classList.contains("danger") })) : [],
-      // the Library's bottom bar (#bottombar)
-      libLabel: T(q("#bb-lib")), libOpen: q("#bb-lib")?.getAttribute("aria-expanded") === "true",
-      verifyLabel: q("#bb-verify")?.getAttribute("aria-label") || "", verifyShown: !!q("#bb-verify") && getComputedStyle(q("#bb-verify")).display !== "none",
-      stPage: T(q("#st-page")), stItems: T(q("#st-items")),
-      langs: [...document.querySelectorAll("#lang-sw button")].map((b) => ({ id: b.lang, label: b.textContent, on: b.getAttribute("aria-pressed") === "true" })),
-      aboutLabel: T(q("#btn-about")), privateLabel: T(q(".status .private span")),
-      dark: matchMedia("(prefers-color-scheme: dark)").matches,
-    };
-    const j = JSON.stringify(st);
-    if (j !== last) { last = j; __nativePost("state", j); }
+  // the page's pickers (desktop.dialog.open, through overlays.js): native answers with the picked documents
+  // ([{ url, name }], served by the frame) or a dev-home folder ({ folder: "~/Downloads" }); files are staged into the
+  // dev server's temp home and handed to the dev shim's own Storage Access Framework stand-in, which gives the page
+  // /android/<id>/<name> paths
+  window.__nativePick = async (x, open) => {
+    const got = await __nativeAsk("pick", x);
+    if (!got) return null;
+    window.__shimDialogNext = got.folder ? [got.folder] : await Promise.all(got.map((g) => __nativeStage(g.url, g.name)));
+    return open(x);
   };
-  setInterval(snap, 120);
-  // the document's and the Library's scrolling (.stage, .home-main): the frame tucks its top bar and floating
-  // controls away while reading down and brings them back on the way up
-  let lastY = new WeakMap(), sent = 0;
-  document.addEventListener("scroll", (e) => {
-    const el = e.target === document ? document.scrollingElement : e.target;
-    if (!el || !(el.classList?.contains("stage") || el.classList?.contains("home-main") || el === document.scrollingElement)) return;
-    const y = el.scrollTop, dy = y - (lastY.get(el) ?? y); lastY.set(el, y);
-    const now = performance.now(); if (Math.abs(dy) < 6 || now - sent < 60) return;
-    sent = now; __nativePost("scroll", { y: Math.round(y), dy: Math.round(dy) });
-  }, { capture: true, passive: true });
-  // spike log: forward the page's errors to logcat
-  addEventListener("error", (e) => __nativePost("log", "page error: " + e.message + " @" + e.lineno));
-  addEventListener("unhandledrejection", (e) => __nativePost("log", "page rejection: " + (e.reason?.message || e.reason)));
+  // spike log: what the dev shim's desktop/shell stand-ins were asked to do (openPath, showItemInFolder, …)
+  const shimLog = (window.__shimLog ||= []);
+  shimLog.push = (...a) => { for (const x of a) __nativePost("log", "shim: " + JSON.stringify(x)); return Array.prototype.push.apply(shimLog, a); };
 })();

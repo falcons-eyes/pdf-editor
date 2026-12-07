@@ -46,14 +46,14 @@ SERIAL=R3CT80TPMNV spikes/android-native-shell/run.sh
 
 - 시스템 내비게이션 바를 투명하게 두고(`SystemBarStyle.auto(TRANSPARENT, TRANSPARENT)`, `isNavigationBarContrastEnforced = false`) 앱의 아래 막대가 그 밑까지 칠합니다. 그래서 흰 띠가 사라집니다.
 - 앱 바는 56dp, 모드 바는 64dp, 보관함 막대는 72dp입니다. Material 기본값(64·80·80dp)보다 낮습니다.
-- 문서나 보관함을 아래로 읽어 내려가면 앱 바와 떠 있는 실행 취소·확대 버튼이 비켜 섭니다. 위로 올리거나 맨 위로 가면 돌아옵니다. `shell.js`가 `.stage`와 `.home-main`의 스크롤 방향을 알려 줍니다. 웹뷰는 원래 앱 바 밑까지 깔려 있어서 숨겨도 페이지 배치는 다시 계산되지 않습니다. 페이지의 예시 문서 안내 띠는 `--native-bar`를 따라 상태 표시줄 바로 밑으로 올라갑니다. 시트, 대화상자, 메뉴가 열려 있거나 화면을 돌리면 다시 보입니다.
+- 문서나 보관함을 아래로 읽어 내려가면 앱 바와 떠 있는 실행 취소·확대 버튼이 비켜 섭니다. 위로 올리거나 맨 위로 가면 돌아옵니다. 공유 스크립트 `core.js`가 `.stage`와 `.home-main`의 스크롤 방향을 알려 줍니다. 웹뷰는 원래 앱 바 밑까지 깔려 있어서 숨겨도 페이지 배치는 다시 계산되지 않습니다. 페이지의 예시 문서 안내 띠는 `--native-bar`를 따라 상태 표시줄 바로 밑으로 올라갑니다. 시트, 대화상자, 메뉴가 열려 있거나 화면을 돌리면 다시 보입니다.
 - 아래 시트가 멈추는 높이는 남은 공간의 40%(240–360dp)입니다. 펼친 Flip4에서는 서명·도장 타일과 안내 글까지 한 번에 보입니다. 남은 높이가 480dp보다 낮으면(가로 화면, 커버 화면) 그 절반입니다.
 - 폭이 600dp 이상이면 모드를 왼쪽 레일로 옮겨 세로 공간을 문서에 줍니다. 가로 화면의 내비게이션 바나 카메라 구멍 자리는 프레임 바탕색으로 비워 둡니다(`safeDrawing`의 좌우).
 - 360dp보다 좁으면(커버 화면) 아래 16번처럼 줄입니다.
 
 ### macOS에서 가져온 것
 
-주입 스크립트 세 개(`assets/shell.js`, `panel.js`, `overlays.js`)는 Mac 스파이크의 `Shell.swift`, `Panel.swift`, `Overlays.swift`에 들어 있던 JS를 거의 그대로 옮긴 것입니다. 바꾼 곳은 다음과 같습니다.
+페이지를 읽는 스크립트 세 개(`core.js`, `panel.js`, `overlays.js`)는 이제 저장소의 `web/native-frame/`에 있고 Mac 스파이크와 같이 씁니다. Gradle이 그 폴더를 assets로 묶고, 앞에 이 앱의 어댑터 `assets/shell.js`를 넣습니다(계약 테스트: `cd desktop && npm run test:native-frame`). 처음 Mac 스파이크에서 옮겨 올 때 바꾼 곳은 다음과 같습니다.
 
 - `webkit.messageHandlers.*.postMessage` 대신 `addJavascriptInterface`로 건 `SealworksShell.post(name, json)` 하나를 씁니다. 답이 필요한 호출(파일 고르기)은 `SealworksShell.ask(name, id, json)`으로 묻고 네이티브가 `evaluateJavascript("__nativeResolve(id, …)")`로 답합니다.
 - 패널 스크립트는 `#ed-side` 하나가 아니라 페이지가 지금 연 시트(`SHEET.side`)를 읽습니다. 폰에서는 보관함에도 시트가 있기 때문입니다.
@@ -150,6 +150,6 @@ Flip4에서 직접 눌러 확인한 것:
 - `app/src/main/java/.../Panel.kt`: 노드 → Compose 뷰(칸, 슬라이더, 견본, 세그먼트, 버튼, 보관함 타일 등)
 - `app/src/main/java/.../PadAndPages.kt`: 서명 칸, 쪽 정리 격자와 끌기
 - `app/src/main/java/.../Overlays.kt`: 메뉴 → `DropdownMenu`, 대화상자 → `ModalBottomSheet`, 알림 → `Snackbar`
-- `app/src/main/assets/shell.js`: 브리지 심, 주입 CSS, 120ms 상태 폴링, 고른 파일을 임시 홈에 쓰기
-- `app/src/main/assets/panel.js`, `overlays.js`: Mac 스파이크에서 옮긴 패널·메뉴·대화상자·알림·서명 칸·쪽 정리 미러
+- `app/src/main/assets/shell.js`: 공유 스크립트용 어댑터(`__nativePost`, `__nativeAsk`, `__nativePick`), 주입 CSS, 고른 파일을 임시 홈에 쓰기
+- `../../web/native-frame/` (`core.js`, `panel.js`, `overlays.js`): Mac 스파이크와 같이 쓰는 상태 폴링·패널·메뉴·대화상자·알림·서명 칸·쪽 정리 미러
 - `screenshots/`: 위 스크린샷 36장(펼친 화면 18장, 커버 크기 18장)
