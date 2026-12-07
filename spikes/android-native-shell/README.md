@@ -13,7 +13,7 @@ SERIAL=R3CT80TPMNV spikes/android-native-shell/run.sh
 - Mac에서 `web/dev_server.py`를 4563 포트로 띄우고 `adb reverse tcp:4563 tcp:4563`로 폰의 `localhost:4563`을 Mac에 잇습니다. 4321·4343·4386·4391·4561은 다른 세션 포트라 거부합니다(`SPIKE_PORT`로 바꿀 수 있음).
 - dev server의 홈(`PDFE_DEV_HOME`)은 실행할 때마다 새 임시 폴더를 쓰고 끝나면 지웁니다. 실제 앱 데이터(`~/Library/Application Support/PDF Editor`)와 `web/.devhome/`은 건드리지 않습니다.
 - 그다음 `./gradlew installDebug`로 디버그 서명 APK를 깔고 실행합니다. Ctrl-C로 끄면 dev server, `adb reverse`, 임시 홈을 정리합니다.
-- 앱 id는 `dev.spike.sealworks.androidshell`, 이름은 "Sealworks 셸 스파이크"입니다. 폰에 있는 실제 Sealworks 앱(`com.falconoon.sealworks`, `.dev`)과 따로 깔리며 PDF 인텐트 필터가 없어서 파일 처리기나 기본 앱이 되지 않습니다.
+- 앱 id는 `dev.spike.sealworks.androidshell`, 런처 이름과 아이콘은 실제 앱과 같은 "Sealworks"입니다. 아이콘은 `mobile/android`의 mipmap을 복사했습니다. Sealworks 2.0은 새 앱이 아니라 같은 앱의 메이저 업데이트라서 이렇게 맞췄습니다. 폰에 있는 실제 Sealworks 앱(`com.falconoon.sealworks`, `.dev`)과 따로 깔리며 PDF 인텐트 필터가 없어서 파일 처리기나 기본 앱이 되지 않습니다.
 - 페이지 주소는 `http://localhost:4563/?desktop=1&standalone=1&sandboxed=1&os=android&mobile=1`입니다. dev server의 Android 대역(`/android/<id>/<name>` 경로, 뒤로 가기, 파일 열기)을 그대로 씁니다.
 - 지우려면 `adb uninstall dev.spike.sealworks.androidshell`.
 

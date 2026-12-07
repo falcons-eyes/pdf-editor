@@ -206,7 +206,7 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
             title = { Text("저장할 폴더") },
             text = {
                 Column {
-                    Text("스파이크는 Mac의 dev server 임시 홈에 저장합니다.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    Text("이 빌드는 Mac 개발 서버의 임시 폴더에 저장합니다.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                     for (f in listOf("~/Downloads", "~/Documents", "~/Desktop")) ListItem(headlineContent = { Text(f) }, leadingContent = { Icon(Icons.Outlined.Folder, null) },
                         modifier = Modifier.padding(top = 4.dp).then(Modifier), colors = ListItemDefaults.colors(containerColor = cs.surfaceContainerHigh),
                         tonalElevation = 0.dp, shadowElevation = 0.dp,

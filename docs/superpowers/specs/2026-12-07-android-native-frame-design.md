@@ -1,6 +1,8 @@
 # A native frame for the Android app (design, 2026-12-07)
 
 Status: approved by the owner on 2026-12-07, with all six recommendations in the last section taken.
+Release amended the same day: the frame ships as Sealworks 2.0, a major update of the same app (see
+"Same app, major update").
 Nothing here is built in `mobile/` yet; each phase gets its own implementation plan in
 `docs/superpowers/plans/`, starting with phase 0.
 
@@ -40,13 +42,26 @@ Read from `mobile/` at the spike's base:
 | Spike piece | In the app |
 |---|---|
 | Compose frame: `ShellScreen.kt`, `Panel.kt`, `Overlays.kt`, `PadAndPages.kt`, `Model.kt` | Moves over nearly as is (about 1,470 lines of Kotlin with `MainActivity.kt` and `Shell.kt`). |
-| `panel.js`, `overlays.js` (read the open sheet, menus, dialogs, toasts; forward actions to hidden web controls) | Carries over. The same two scripts already run unchanged in the macOS and iOS spikes, so they should live in one shared place. |
+| `panel.js`, `overlays.js` (read the open sheet, menus, dialogs, toasts; forward actions to hidden web controls) | Carries over. The macOS and iOS spikes ran their own copies of the same mirror, so it should live in one shared place (done in phase 0: `web/native-frame/`). |
 | `shell.js`: state snapshot, scroll reporting, injected CSS that hides the web chrome | Carries over, minus the dev-server bits. |
 | `addJavascriptInterface("SealworksShell")` | Replaced by a Capacitor plugin. Capacitor already limits plugin calls to the app's own origin. |
 | Page served by `web/dev_server.py` over `adb reverse`, plaintext `localhost:4563` | Gone: the page is in the APK (`https://localhost`, as today). |
 | Picked files served at `/__native/blob/<id>` and staged into the dev server's temp home | Gone: 열기 and the page's pickers already go through `SealworksFiles` via the shim. |
 | Folder picker `AlertDialog` (three temp-home folders) | Gone: the shim's real SAF folder flow. |
 | WebView debugging always on | Debug builds only, as `MainActivity` already does. |
+
+## Same app, major update
+
+Owner, 2026-12-07: iOS, macOS and Android all carry the Sealworks name, and the native frame is not a new app.
+It ships as a major update of the existing one, Sealworks 2.0.
+
+- Same Play listing and package: `com.falconoon.sealworks`, signed with the same upload key. No new
+  applicationId, no second listing, no "new app" install for anyone.
+- Users go from 1.x to 2.0 by the normal Play update. Their Library, settings and signatures stay where they
+  are: the WebView's storage (same origin, `https://localhost`), the app's files and the seal keys in
+  `SealKeys` belong to the package and move with it. Nothing gets migrated or reset.
+- `versionName` 2.0.0, and `versionCode` above the highest code already on Play.
+- The store listing keeps its name, Sealworks, and gets new screenshots for the frame.
 
 ## Design
 
@@ -88,7 +103,7 @@ Read from `mobile/` at the spike's base:
 | 2. The frame | Everything in the spike: top bar, mode bar and rail, sheet, dialog sheets, menus, snackbars, selection bar, undo/redo and zoom, signature pad, page sorter, Library bar, back button, dark mode, window sizes. Files through `SealworksFiles`: 열기, save, VIEW/SEND intents on a running app and a cold start. | 2–3 weeks |
 | 3. Hardening | Keyboard and IME next to sheets (`adjustResize`), TalkBack, large fonts, rotation and folding on a real device, process death and restore, the one save that hung in the spike (never reproduced), replacing the 120ms state poll with change events. | 1–2 weeks |
 | 4. Tests | `test/android.mjs` presses web controls that are now hidden: keep CDP for document checks and add a native layer (the spike's `uiautomator` label lookup) for the frame. Update `device-touch.mjs`; re-take the screenshot set (the spike's clean-state script). | 1 week, overlapping 2–3 |
-| 5. Release | Raise `versionCode` and the version, internal testing track, then closed testing on the Flip4 and at least one non-Samsung phone, then a staged production rollout. Managed publishing is on, so going live stays the owner's press. New store screenshots. | 3–5 days |
+| 5. Release | Raise the version to 2.0.0 and `versionCode` above Play's highest, internal testing track, then closed testing on the Flip4 and at least one non-Samsung phone, then a staged production rollout. Managed publishing is on, so going live stays the owner's press. New store screenshots. | 3–5 days |
 
 That adds up to about 6–8 weeks, in line with the spike README's 1.5–2 months.
 
@@ -109,8 +124,9 @@ That adds up to about 6–8 weeks, in line with the spike README's 1.5–2 month
 
 ## Decisions (owner, 2026-12-07)
 
-1. **When, and on which release?** After the current store work settles, as its own release (1.5.0), not
-   riding a fix release.
+1. **When, and on which release?** After the current store work settles, as its own release, not riding
+   a fix release. First set as 1.5.0; changed the same day to 2.0.0, a major update of the same app (see
+   "Same app, major update").
 2. **Mirror first or page API first?** Mirror first (it works today in three frames), with the contract
    test; the page API is a later clean-up.
 3. **Share the script with macOS and iOS now?** Yes, in phase 0. It costs a few days now and saves keeping
