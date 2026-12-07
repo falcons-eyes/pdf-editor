@@ -68,10 +68,20 @@ const frameSource = () => FILES.map((f) => fs.readFileSync(path.join(ROOT, "web"
 const ADAPTER = `window.__posts = []; window.__postSeq = 0;
 window.__nativePost = (n, v) => window.__posts.push([n, typeof v === "string" ? v : JSON.stringify(v), ++window.__postSeq]);`;
 
-const STATE_KEYS = ["view", "title", "subtitle", "mode", "modes", "doneLabel", "doneDisabled", "doneItems", "openLabel", "homeLabel",
-  "undoLabel", "redoLabel", "canUndo", "canRedo", "zoom", "stPage", "stItems", "stInstall", "langs", "langLabel", "aboutLabel",
-  "privateLabel", "privateTip", // macOS PageState (spikes/mac-native-shell/Sources/SealworksShell/Shell.swift)
-  "doneHidden", "backLabel", "moreLabel", "zoomIn", "zoomOut", "pill", "selBar", "libLabel", "libOpen", "verifyLabel", "verifyShown", "dark"]; // Android Model.kt
+// every key a frame reads from the state post. The macOS frame's PageState is read from its source, because its
+// decoder used to drop the whole update for one missing key; the others are listed by hand.
+const MAC_STATE = path.join(ROOT, "spikes", "mac-native-shell", "Sources", "SealworksShell", "Shell.swift");
+const macKeys = () => {
+  const src = fs.readFileSync(MAC_STATE, "utf8");
+  const body = /\nstruct PageState[^{]*\{([\s\S]*?)\n\}/.exec(src)?.[1] || "";
+  return [...body.matchAll(/^    var (\w+)/gm)].map((m) => m[1]);
+};
+const STATE_KEYS = [...new Set([...macKeys(),
+  "doneHidden", "backLabel", "moreLabel", "zoomIn", "zoomOut", "pill", "selBar", "libLabel", "libOpen", "verifyLabel", "verifyShown", "dark", // Android Model.kt
+  "modeLabel", "compact", "sideOpen", "sideTitle", "closeLabel", "bottom", // iOS spike PageState (branch spike/ios-native-shell)
+  "railTip", // macOS spike PageState on branch spike/mac-native-shell (the thumbnail rail)
+])];
+const BTN_KEYS = ["id", "ref", "key", "label", "disabled", "danger", "on"]; // selBar / bottom items: Android reads id, label, danger; iOS the rest
 
 async function newPage(browser, layout, atStart) {
   const ctx = await browser.newContext(VIEW[layout].ctx);
@@ -119,7 +129,9 @@ async function run(layout, browser) {
     await page.evaluate(frameSource());
 
     const st = await last(page, "state", 0);
-    check(tag("state carries every key both frames read"), !!st && STATE_KEYS.every((k) => k in st), st ? STATE_KEYS.filter((k) => !(k in st)) : "no state post");
+    check(tag("state reads the macOS PageState keys from its source"), macKeys().length >= 20, macKeys().length);
+    check(tag("state carries every key the frames read, none null"), !!st && STATE_KEYS.every((k) => k in st && st[k] !== null), st ? STATE_KEYS.filter((k) => !(k in st) || st[k] === null) : "no state post");
+    check(tag("Library bar buttons carry every field"), Array.isArray(st?.bottom) && st.bottom.every((b) => BTN_KEYS.every((k) => k in b)) && (layout === "desktop" || st.bottom.length > 0), st?.bottom);
     check(tag("home state"), st?.view === "home" && JSON.stringify(st.modes?.map((m) => m.id)) === '["sign","cover","pages","check"]', st && { view: st.view, modes: st.modes });
     check(tag("dialog.open untouched without __nativePick"), openBefore === "function" && await page.evaluate(async () => { await new Promise((r) => setTimeout(r, 300)); return window.__desk.dialog.open === window.__openBefore; }));
 
@@ -138,6 +150,15 @@ async function run(layout, browser) {
     await page.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length === 6, null, { timeout: 10000 });
     const st2 = await last(page, "state", m0, (s) => s.view === "editor" && /six/.test(s.title + s.subtitle));
     check(tag("editor state"), !!st2, await lastRaw(page, "state", m0));
+
+    // the selected item's quick actions carry every field (phone layouts: #sel-bar)
+    if (layout !== "desktop") {
+      m0 = await mark(page);
+      const placed = await page.evaluate(async () => { const { S, placeAsset } = window.__pdfe; await placeAsset([...S.assets.keys()][0], 0); return { sel: window.__pdfe.S.sel, bar: !document.getElementById("sel-bar").hidden }; });
+      const ss = await last(page, "state", m0, (s) => s.selBar?.length > 0);
+      check(tag("selection bar buttons carry every field"), !!ss && ss.selBar.every((b) => BTN_KEYS.every((k) => k in b) && b.ref), ss?.selBar ?? { placed, state: await lastRaw(page, "state", m0) });
+      await page.evaluate(() => window.__pdfe.undo());
+    }
 
     // the side panel follows the mode; in the phone layouts it is a sheet that must be open
     m0 = await mark(page);
@@ -198,6 +219,31 @@ async function run(layout, browser) {
   }
 }
 
+// a frame with its own picker (both real frames have one): the page's dialog.open goes through __nativePick with the
+// page's own word for the panel's button, and what the frame answers opens the document
+async function runPicker(layout, browser) {
+  console.log(`\n== ${layout}, with a native picker ==`);
+  const tag = (s) => `${layout}: ${s}`;
+  const { ctx, page, errors } = await newPage(browser, layout, false);
+  try {
+    await page.evaluate(async () => { window.__desk = await window.claude.use("desktop"); window.__openBefore = window.__desk.dialog.open; });
+    await page.evaluate(ADAPTER + `
+      window.__nativePick = async (x, open) => { window.__pickArgs = x; window.__shimDialogNext = ["~/Documents/six.pdf"]; return open(x); };`);
+    await page.evaluate(frameSource());
+    await page.waitForFunction(() => window.__desk.dialog.open !== window.__openBefore, null, { timeout: 3000 }).catch(() => {});
+    check(tag("dialog.open goes through __nativePick"), await page.evaluate(() => window.__desk.dialog.open !== window.__openBefore));
+    const opener = await page.evaluate(() => ["#bb-open", "#btn-open"].find((s) => { const e = document.querySelector(s); return e && e.getBoundingClientRect().width > 0; }));
+    await page.click(opener);
+    const opened = await page.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length === 6, null, { timeout: 10000 }).then(() => true, () => false);
+    check(tag("the frame's answer opens the document"), opened, await page.evaluate(() => ({ view: window.__pdfe.S.view, pages: window.__pdfe.S.pages.length })));
+    const args = await page.evaluate(() => ({ x: window.__pickArgs, ok: window.__pickArgs && window.__pdfe.t("fb." + (window.__pickArgs.kind || "pdf") + ".ok") }));
+    check(tag("the picker gets the page's word for its button"), !!args.x && typeof args.x.ok === "string" && args.x.ok.length > 0 && args.x.ok === args.ok, args);
+    check(tag("picker: no page errors"), errors.length === 0, errors);
+  } finally {
+    await ctx.close();
+  }
+}
+
 // the frame injects at document start: the scripts wait for the page instead of failing
 async function runAtStart(browser) {
   console.log("\n== desktop, injected at document start ==");
@@ -218,6 +264,7 @@ try {
   srv = await startServer(home);
   browser = await chromium.launch({ headless: !argv.includes("--headed"), executablePath: chromiumPath() });
   for (const l of LAYOUTS) await run(l, browser).catch((e) => check(`${l}: ran to the end`, false, String(e).split("\n")[0]));
+  for (const l of LAYOUTS) await runPicker(l, browser).catch((e) => check(`${l}: picker ran to the end`, false, String(e).split("\n")[0]));
   if (LAYOUTS.includes("desktop")) await runAtStart(browser).catch((e) => check("document start: ran to the end", false, String(e).split("\n")[0]));
 } finally {
   await browser?.close();

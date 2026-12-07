@@ -35,6 +35,20 @@ struct PageState: Codable, Equatable {
     var privateTip = ""
 }
 
+extension PageState {
+    /// The page's snapshot over the defaults. Synthesized Decodable throws on any missing key, so a key the frame knows
+    /// and the shared core.js doesn't send (yet) would drop every update; here it keeps its default instead. A value of
+    /// the wrong type still throws.
+    static func lenient(from data: Data) throws -> PageState {
+        var merged = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PageState())) as? [String: Any] ?? [:]
+        guard let page = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw DecodingError.typeMismatch([String: Any].self, .init(codingPath: [], debugDescription: "state is not an object"))
+        }
+        merged.merge(page.filter { !($0.value is NSNull) }) { _, sent in sent }
+        return try JSONDecoder().decode(PageState.self, from: JSONSerialization.data(withJSONObject: merged))
+    }
+}
+
 /// The seam: native controls call into the page with evaluateJavaScript; the page reports its state back
 /// through one message handler. Everything about documents stays in the web engine.
 @MainActor @Observable
@@ -59,7 +73,10 @@ final class Shell {
 
     // MARK: page → native
     func receive(_ json: String) {
-        guard let data = json.data(using: .utf8), let s = try? JSONDecoder().decode(PageState.self, from: data) else { return }
+        let s: PageState
+        do { s = try PageState.lenient(from: Data(json.utf8)) } catch {
+            print("state: undecodable (\(error)) \(json.prefix(200))"); fflush(stdout); return
+        }
         if s != state {
             if s.view != state.view || s.mode != state.mode || s.title != state.title {
                 print("page: view=\(s.view) mode=\(s.mode) title=\(s.title) done=\(s.doneItems.map(\.label))") // spike log
