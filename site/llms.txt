@@ -4,16 +4,21 @@
 > review) that puts your signature and stamp on a PDF you received and saves a new file. It
 > works on your device: no account, no upload, no internet connection needed, no ads, no
 > analytics (see the privacy policy). Made by Falcon Eyes Inc. (주식회사 팔콘아이즈), Korea.
+> Version 2.0 (desktop) arranges the editor in four modes (Sign & stamp, Cover, Pages, Check)
+> with one Done button that saves a new file.
 
 ## What it does
+- Four editor modes, each with one panel: Sign & stamp, Cover, Pages, Check. Done saves a new file in one press and is off when there is nothing new to save.
 - Signatures (drawn), stamps from photos with the white background removed, text and date stamps, check marks
 - 간인: a seal placed across the edges between pages, as on Korean contracts
 - The same item in the same spot on every page
 - Cover boxes: when you save, a page with a cover box is redrawn as an image, so the text under the box is removed. That page can no longer be searched or selected.
+- Find and cover: finds ID (resident registration), phone, card, account and passport numbers and proposes cover boxes. Scanned pages are read by on-device OCR (Apple Vision on macOS, PaddleOCR on Windows); nothing is uploaded.
+- Before you send: one list of uncovered personal data, hidden text, empty fields, a missing 간인, leftover comments and file details. Copy for one use: a "for this recipient only" pattern on ID and bank book copies.
 - Pages: combine PDFs, reorder, rotate, put photos on pages
 - Forms and Make many: one PDF per row of a pasted list
 - Sign here mode: collect in-person signatures on one device, one file per person
-- Seal and Verify seal: a PDF digital signature (PAdES) over the finished file, using a certificate Sealworks creates on your device. It shows whether the file changed after sealing. It does not prevent edits.
+- Seal and Verify seal: a PDF digital signature (PAdES) over the finished file, using a certificate Sealworks creates on your device. It shows whether the file changed after sealing. It does not prevent edits. Optional trusted time (RFC 3161 time stamp from DigiCert, PAdES B-T), off by default; only the seal's hash is sent.
 - No AI notice (a machine-readable rights reservation, not a lock), hidden text check, text-free copy
 
 ## What it does not do
@@ -23,8 +28,8 @@
 
 ## Facts
 - Price: free for everyone, including businesses. No payment screen.
-- Platforms: macOS 13+, Windows 10 and 11 (64-bit) from GitHub releases (version 1.4.0). Android 8+ from Google Play (https://play.google.com/store/apps/details?id=com.falconoon.sealworks), version 1.2.0, without the 1.3 features such as Pages, Forms, Sign here mode and cover boxes; live since 2026-11-29. The Mac App Store version (1.2.0) is in review.
-- Android app: has no internet permission.
+- Platforms: macOS 13+, Windows 10 and 11 (64-bit) from GitHub releases (version 2.0.0). Android 8+ from Google Play (https://play.google.com/store/apps/details?id=com.falconoon.sealworks), version 1.2.0, without the 1.3 features such as Pages, Forms, Sign here mode and cover boxes; live since 2026-11-29. The Mac App Store version (1.2.0) is in review.
+- Network: none, except the opt-in trusted time on the desktop. The Android app has no internet permission.
 - Languages: Korean and English.
 - Source: source-available (PolyForm Strict with additional permissions), not open source.
 - Privacy: the app collects no personal information.

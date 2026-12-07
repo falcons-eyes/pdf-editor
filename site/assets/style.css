@@ -486,3 +486,12 @@ th { font-weight: 650; background: var(--bg-alt); }
   .site-header, .site-footer, .skip, video { display: none !important; }
   body { background: #fff; color: #000; }
 }
+
+/* 2.0: the "new" pill above the hero title and the four-mode section */
+.hero-new { margin: 0 0 18px; font-size: .92rem; font-weight: 620; }
+.hero-new a { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; border: 1px solid var(--line-strong); border-radius: 999px; padding: 5px 14px; background: var(--surface); }
+.hero-new a:hover { color: var(--ink-hover); border-color: var(--ink); }
+.modes .job-tag { margin: 0 0 4px; }
+.also { max-width: 52em; margin: clamp(24px, 3vw, 36px) 0 0; padding: 0 0 0 1.2em; color: var(--muted); }
+.also li { margin: 8px 0; line-height: 1.55; }
+.also strong { color: var(--text); }

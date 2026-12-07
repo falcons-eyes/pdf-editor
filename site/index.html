@@ -40,10 +40,10 @@
   "name": "Sealworks",
   "url": "https://sealworks.falconoon.com/",
   "inLanguage": "en",
-  "description": "Sign and stamp PDFs you received and save a new copy. Cover boxes that really remove text, page tools, make-many from a list, Sign here mode for in-person signatures, and a seal that shows any later edit (a digital signature with a self-made certificate, not a certified e-signature). Works on your device with no account or internet connection.",
+  "description": "Sign and stamp PDFs you received and save a new copy, in an editor with four modes (Sign & stamp, Cover, Pages, Check) and one Done button. Cover boxes that really remove text, find and cover that also reads scanned pages on the device, page tools, make-many from a list, Sign here mode for in-person signatures, and a seal that shows any later edit (a digital signature with a self-made certificate, not a certified e-signature). Works on your device with no account or internet connection; an optional trusted time sends only the seal's hash.",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "macOS 13 or later, Windows 10, Windows 11 (64-bit)",
-  "softwareVersion": "1.4.0",
+  "softwareVersion": "2.0.0",
   "downloadUrl": "https://github.com/falcons-eyes/pdf-editor/releases/latest",
   "sameAs": ["https://play.google.com/store/apps/details?id=com.falconoon.sealworks"],
   "isAccessibleForFree": true,
@@ -53,10 +53,13 @@
     "Seal across pages (간인): a stamp across every page edge in one go, as on Korean contracts",
     "The same item in the same spot on every page",
     "Cover boxes: a covered page is redrawn as an image when you save, so the text underneath is removed",
+    "Find and cover: finds ID, phone, card and account numbers and proposes cover boxes, also on scanned pages read by on-device OCR",
+    "Before you send: one list of uncovered personal data, hidden text, empty fields and file details",
     "Pages: combine PDFs, reorder, rotate, put 2, 4 or 6 photos on a page",
     "Forms and Make many: one PDF per row of a pasted list",
     "Sign here mode: in-person signatures on one device, one file per person",
     "Seal and Verify seal: shows whether a file changed after sealing, using a certificate Sealworks creates",
+    "Optional trusted time on each seal (PAdES B-T)",
     "No AI notice, hidden text check and text-free copy"
   ],
   "license": "https://github.com/falcons-eyes/pdf-editor/blob/main/LICENSE",
@@ -89,7 +92,7 @@
       "name": "Are my files uploaded anywhere?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Sealworks doesn’t use an account or the internet, so files never leave your device. It works with Wi-Fi off, and the Android app has no internet permission."
+        "text": "No. Sealworks doesn’t use an account or the internet, so files never leave your device. It works with Wi-Fi off, and the Android app has no internet permission. The only exception is a trusted time on the desktop, if you turn it on: then sealing sends a hash of the seal, never the file."
       }
     },
     {
@@ -143,6 +146,7 @@
     <a class="brand" href="/" aria-label="Sealworks home"><img src="/assets/logo-64.png" width="30" height="30" alt=""><span>Sealworks</span></a>
     <nav class="site-nav" aria-label="Main">
       <ul>
+        <li class="nav-anchor"><a href="#new">New in 2.0</a></li>
         <li class="nav-anchor"><a href="#jobs">What it’s for</a></li>
         <li class="nav-anchor"><a href="#how">How it works</a></li>
         <li class="nav-anchor"><a href="#seal">Seal</a></li>
@@ -159,6 +163,7 @@
 <section class="hero" id="top" aria-labelledby="hero-title">
   <div class="wrap">
     <div class="hero-copy">
+      <p class="hero-new"><a href="#new">New in Sealworks 2.0: four modes, one Done button</a></p>
       <h1 id="hero-title">
         <span class="line"><span class="sig-word">Sign<svg class="sig-stroke" viewBox="0 0 120 20" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path pathLength="1" d="M3 14 C 14 2, 22 2, 30 11 S 46 19, 56 9 S 74 1, 84 10 S 104 16, 117 7"/></svg></span> and stamp PDFs.</span>
         <span class="line">Seal them, <span class="nowrap">too.<img class="seal-ring" src="/assets/seal-mark.svg" width="100" height="100" alt=""></span></span>
@@ -205,8 +210,47 @@
       </div>
     </div>
     <div class="hero-shot">
-      <img src="/assets/app-en-1600.webp" srcset="/assets/app-en-960.webp 960w, /assets/app-en-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 100vw" width="1600" height="1000" alt="Sealworks with a residential lease signed on the tenant’s line, dated and initialed, and the list of signatures and stamps on the right" fetchpriority="high">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="/assets/app-en-dark-960.webp 960w, /assets/app-en-dark-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 100vw">
+        <img src="/assets/app-en-1600.webp" srcset="/assets/app-en-960.webp 960w, /assets/app-en-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 100vw" width="1600" height="1000" alt="Sealworks 2.0: the modes Sign &amp; stamp, Cover, Pages and Check and the Done button at the top, and a residential lease signed on the tenant’s line, dated and initialed" fetchpriority="high">
+      </picture>
     </div>
+  </div>
+</section>
+
+<section class="section" id="new" aria-labelledby="new-title">
+  <div class="wrap">
+    <h2 id="new-title" class="section-title">New in 2.0: four modes, one Done button</h2>
+    <p class="section-lead">The editor is rebuilt around four modes. Each has one panel with everything that belongs to it, and the same four sit at the top of the window or, in a narrow window, in a bar at the bottom. Your Library, signatures and forms carry over from 1.x.</p>
+    <ul class="checks modes">
+      <li>
+        <p class="job-tag">Sign &amp; stamp</p>
+        <h3>Sign, stamp and ask others to sign</h3>
+        <p>Your signatures and stamps, text and date stamps, boxes for others to fill, Sign here mode, and your saved forms with Make many.</p>
+      </li>
+      <li>
+        <p class="job-tag">Cover</p>
+        <h3>Cover what shouldn’t go out</h3>
+        <p>Drag a cover box on the page, let Find and cover propose boxes over ID, phone, card and account numbers, or make a copy for one use.</p>
+      </li>
+      <li>
+        <p class="job-tag">Pages</p>
+        <h3>Put the pages in order</h3>
+        <p>Add pages from a PDF or from photos, reorder, rotate and delete them, or put 2, 4 or 6 photos on one page.</p>
+      </li>
+      <li>
+        <p class="job-tag">Check</p>
+        <h3>Check before it goes out</h3>
+        <p>Before you send lists anything uncovered or left behind. The hidden text check and Verify seal are here too.</p>
+      </li>
+    </ul>
+    <ul class="also">
+      <li><strong>Done saves in one press.</strong> It opens the save window straight away, and turns off when there’s nothing new to save.</li>
+      <li><strong>Find and cover reads scanned pages.</strong> Scans and phone photos are read on your computer (Apple Vision on a Mac, PaddleOCR on Windows), then searched like any other page. Nothing is uploaded.</li>
+      <li><strong>A trusted time, if you want it.</strong> Each seal can carry a time stamp from DigiCert. It’s off until you turn it on, and only a hash of the seal is sent.</li>
+      <li><strong>Open PDFs in Sealworks.</strong> After your first save, Sealworks offers once to become your default PDF app and shows you how.</li>
+      <li><strong>Drag to any page.</strong> Hold a signature at the top or bottom edge of the window and the document scrolls under it.</li>
+    </ul>
   </div>
 </section>
 
@@ -240,7 +284,7 @@
         <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/idcopy-en.webp" aria-label="A sample ID card with the second half of its number covered by a cover box and a “submitted to the bank for a loan only” pattern across the page"><source src="/assets/work/idcopy-en.mp4" type="video/mp4"></video>
         <p class="job-tag">Sending documents</p>
         <h3>Cover the ID number before you send</h3>
-        <p>Put a <strong>cover box</strong> over the number and save: that page is redrawn as an image, so the text underneath is gone. That page can no longer be searched. A “for this purpose only” pattern can mark the page, though it can’t stop misuse.</p>
+        <p>In <strong>Cover</strong>, drag a box over the number, or let <strong>Find and cover</strong> find it for you, even on a scan. When you save, that page is redrawn as an image, so the text underneath is gone and the page can no longer be searched. A “for this purpose only” pattern can mark the page, though it can’t stop misuse.</p>
         <p class="card-link"><a href="/guide/redact-pdf-offline/">How to redact a PDF offline</a></p>
       </li>
       <li>
@@ -265,17 +309,17 @@
         </li>
         <li>
           <h3>Place your signature and stamp</h3>
-          <p>Drag one from the list to the right spot, then adjust its size and angle.</p>
+          <p>In <strong>Sign &amp; stamp</strong>, drag one from the panel to the right spot, then adjust its size and angle.</p>
         </li>
         <li>
-          <h3>Save a new file</h3>
+          <h3>Press Done</h3>
           <p>Sealworks writes a new PDF, like <code>Contract_signed.pdf</code>. Your original is never changed.</p>
         </li>
       </ol>
     </div>
     <figure class="demo">
       <div class="media">
-        <video data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/demo-en-poster.webp" aria-label="Opening the lease a landlord emailed from the Library, dragging a signature and the date onto it, initialing every page at once, then saving it as a new file">
+        <video data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/demo-en-poster.webp" aria-label="Opening the lease a landlord emailed from the Library, dragging a signature and the date onto it, initialing every page at once, then pressing Done to save it as a new file">
           <source src="/assets/demo-en.mp4" type="video/mp4">
         </video>
       </div>
@@ -317,7 +361,7 @@
     <div class="seal-copy">
       <img class="seal-badge" src="/assets/seal-mark.svg" width="56" height="56" alt="">
       <h2 id="seal-title">Seal it, and any later edit shows</h2>
-      <p>Turn on <strong>Seal and save</strong> and Sealworks adds a digital signature that covers the whole finished file. If anyone changes even one character afterwards, <strong>Verify seal</strong> shows it.</p>
+      <p>Turn on <strong>Seal and save</strong> and Sealworks adds a digital signature that covers the whole finished file. If anyone changes even one character afterwards, <strong>Verify seal</strong> in the Check mode shows it. If you like, each seal can also carry a trusted time from DigiCert.</p>
       <p class="claim">A seal can’t stop anyone from editing a copy. It makes edits impossible to hide.</p>
       <p class="seal-note">It isn’t a certified electronic signature under any law. Re-saving in another app breaks the seal, so keep files as you received them. How to check a seal and back up your key is on the <a href="/support/#verify">support page</a>.</p>
     </div>
@@ -340,7 +384,7 @@
       <li>
         <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/receipts-en.webp" aria-label="Four receipt photos placed on one A4 page of an expense claim, then stamped with an approval stamp"><source src="/assets/work/receipts-en.mp4" type="video/mp4"></video>
         <h3>Four receipts on one A4 page</h3>
-        <p><strong>Pages</strong> puts 2, 4 or 6 photos on a page, combines PDFs and reorders them.</p>
+        <p>The <strong>Pages</strong> mode puts 2, 4 or 6 photos on a page, combines PDFs and reorders them.</p>
       </li>
       <li>
         <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/bundle-en.webp" aria-label="An evidence list, a transfer receipt and chat screenshots combined into one file, with page numbers and a certified copy stamp on every page"><source src="/assets/work/bundle-en.mp4" type="video/mp4"></video>
@@ -371,7 +415,7 @@
       </div>
       <div class="qa">
         <h3 id="faq-upload">Are my files uploaded anywhere?</h3>
-        <p>No. Sealworks doesn’t use an account or the internet, so files never leave your device. It works with <span class="nowrap">Wi-Fi</span> off, and the Android app has no internet permission.</p>
+        <p>No. Sealworks doesn’t use an account or the internet, so files never leave your device. It works with <span class="nowrap">Wi-Fi</span> off, and the Android app has no internet permission. The only exception is a trusted time on the desktop, if you turn it on: then sealing sends a hash of the seal, never the file.</p>
       </div>
       <div class="qa">
         <h3 id="faq-legal">Is it legally binding?</h3>
@@ -406,7 +450,7 @@
         <div class="panel-head">
           <h3>Download now</h3>
         </div>
-        <p>Get the Mac and Windows versions from GitHub. They run on macOS 13 or later and on 64-bit Windows 10 and 11.</p>
+        <p>Get Sealworks 2.0 for Mac and Windows from GitHub. It runs on macOS 13 or later and on 64-bit Windows 10 and 11. Updating from 1.x keeps your Library.</p>
         <ul class="files">
           <li><span class="for">Mac with Apple silicon</span><code>…-arm64.dmg</code></li>
           <li><span class="for">Mac with an Intel processor</span><code>…-x64.dmg</code></li>
@@ -419,7 +463,7 @@
       </div>
       <div class="panel stores">
         <h3>App stores</h3>
-        <p>The Android app is on Google Play now; the Mac App Store and Microsoft Store versions are coming soon. Store versions install and update like any other app. Google Play has version 1.2; 1.3 features such as Pages, Forms and Sign here mode follow in the next update.</p>
+        <p>The Android app is on Google Play now; the Mac App Store and Microsoft Store versions are coming soon. Store versions install and update like any other app. Google Play has version 1.2 for now, without the features from 1.3 on, such as Pages, Forms, Sign here mode and the four modes.</p>
         <ul class="store-list">
           <li class="badge-item" data-store="mac">
             <!-- Mac App Store link at launch: wrap the <picture> below in <a href="https://apps.apple.com/app/idXXXXXXXXXX">. -->
