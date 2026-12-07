@@ -65,7 +65,7 @@ Flip4 펼친 화면(1080×2640)을 `adb exec-out screencap`으로 찍고 상태 
 - `page-sorter`: 쪽 정리 시트. 두 줄 카드, 2쪽의 점은 그 쪽에 서명·도장이 있다는 뜻입니다.
 - `cover-mode`: 아래 `NavigationBar`로 가리기 모드로 바꾼 상태
 
-`cover-screen-*-light`(4장)는 커버 화면 크기에서 찍었습니다. 아래 16번 참고. 보관함, 편집기, 서명·도장 시트, 파일로 저장 시트입니다.
+`cover-screen-*`(라이트·다크 각 4장)는 커버 화면 크기에서 찍었습니다. 아래 16번 참고. 보관함, 편집기, 서명·도장 시트, 파일로 저장 시트입니다.
 
 화면 오른쪽 가장자리의 얇은 손잡이는 Samsung Edge 패널(시스템 UI)입니다. 문서 선택기 화면은 계정 이름과 다른 파일이 보여서 넣지 않았습니다.
 
@@ -140,4 +140,4 @@ Flip4에서 직접 눌러 확인한 것:
 - `app/src/main/java/.../Overlays.kt`: 메뉴 → `DropdownMenu`, 대화상자 → `ModalBottomSheet`, 알림 → `Snackbar`
 - `app/src/main/assets/shell.js`: 브리지 심, 주입 CSS, 120ms 상태 폴링, 고른 파일을 임시 홈에 쓰기
 - `app/src/main/assets/panel.js`, `overlays.js`: Mac 스파이크에서 옮긴 패널·메뉴·대화상자·알림·서명 칸·쪽 정리 미러
-- `screenshots/`: 위 스크린샷 22장(펼친 화면 18장, 커버 크기 4장)
+- `screenshots/`: 위 스크린샷 26장(펼친 화면 18장, 커버 크기 8장)
