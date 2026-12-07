@@ -32,6 +32,8 @@
   /* the WebView runs edge to edge under the native top bar: the page starts below it */
   html.native-shell .pages { padding-top: calc(12px + var(--native-top, 0px)) !important; padding-bottom: calc(96px + var(--native-bottom, 0px)) !important; }
   html.native-shell .home-main { padding-top: calc(16px + var(--native-top, 0px)) !important; padding-bottom: calc(24px + var(--native-bottom, 0px)) !important; }
+  /* narrow windows (the Flip's cover screen, 260dp): the Library's one-column grid grows to its widest child's min-content */
+  html.native-shell .home-wrap { grid-template-columns: minmax(0, 1fr) !important; }
   html.native-shell .sample-bar { top: calc(8px + var(--native-top, 0px)) !important; }
   /* the side panel (a bottom sheet on phones) is drawn natively: the web one keeps working, laid out off screen */
   html.native-shell .side, html.native-shell .side.open { left: -12000px !important; right: auto !important; width: min(100vw, 480px) !important;

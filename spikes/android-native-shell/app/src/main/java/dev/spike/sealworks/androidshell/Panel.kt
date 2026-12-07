@@ -130,8 +130,10 @@ fun NodeView(shell: Shell, node: PanelNode) {
         "buttons" -> {
             val items = node.items ?: emptyList()
             if (node.key == "inline" || (items.size in 2..3 && items.all { (it.label ?: "").length <= 8 })) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (b in items) ActionButton(shell, b, Modifier.weight(1f, fill = true), compact = items.size >= 3)
+                // a narrow window (the cover screen) takes two a row: three labels don't fit in 260dp
+                val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (narrow) 2 else Int.MAX_VALUE) {
+                    for (b in items) ActionButton(shell, b, Modifier.weight(1f, fill = true), compact = items.size >= 3 || narrow)
                 }
             } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { for (b in items) ActionButton(shell, b, Modifier.fillMaxWidth()) }
         }

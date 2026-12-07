@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
@@ -81,9 +82,12 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val areaH = maxHeight
+            // the Flip's cover screen (260 × 512dp) and other narrow or short windows
+            val narrow = maxWidth < 360.dp
+            val short = areaH < 480.dp
             BottomSheetScaffold(
                 scaffoldState = scaffold,
-                sheetPeekHeight = 260.dp,
+                sheetPeekHeight = if (short) minOf(260.dp, areaH * 0.5f) else 260.dp,
                 sheetContainerColor = cs.surfaceContainerLow,
                 sheetShadowElevation = 8.dp,
                 containerColor = cs.surfaceContainer,
@@ -121,14 +125,16 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
                     // what floats over the page above the sheet: snackbars, quick actions, undo/redo, zoom
                     val sheetTop = runCatching { sheetState.requireOffset() }.getOrNull()
                     val lift = if (sheetTop != null && sheetState.currentValue != SheetValue.Hidden) with(density) { (areaH.toPx() - sheetTop).toDp() } else 0.dp
+                    // too little page left above the sheet: the floating controls would sit under the top bar
+                    val roomy = areaH - lift > 220.dp
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = lift.coerceIn(0.dp, areaH * 0.6f) + 12.dp, start = 12.dp, end = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Toasts(shell, shell.toasts)
                         // the selected item's quick actions (#sel-bar), above the floating controls
                         AnimatedVisibility(editor && s.selBar.isNotEmpty(), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
-                            SelBar(shell, s)
+                            SelBar(shell, s, narrow)
                         }
-                        if (editor) Box(Modifier.fillMaxWidth()) {
+                        if (editor && roomy) Box(Modifier.fillMaxWidth()) {
                             // undo / redo (the page's #fab-hist), bottom left
                             Row(Modifier.align(Alignment.BottomStart), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SmallFloatingActionButton(onClick = { if (s.canUndo) shell.undo() }, containerColor = cs.surfaceContainerHigh,
@@ -137,15 +143,16 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
                                     contentColor = if (s.canRedo) cs.onSurface else cs.onSurface.copy(alpha = 0.38f)) { Icon(Icons.AutoMirrored.Outlined.Redo, s.redoLabel) }
                             }
                             // the page number (#page-pill), bottom centre
-                            if (s.pill.isNotEmpty() && s.selBar.isEmpty()) Surface(Modifier.align(Alignment.Center), shape = RoundedCornerShape(50), color = cs.inverseSurface.copy(alpha = 0.8f)) {
+                            if (s.pill.isNotEmpty() && s.selBar.isEmpty() && !narrow) Surface(Modifier.align(Alignment.Center), shape = RoundedCornerShape(50), color = cs.inverseSurface.copy(alpha = 0.8f)) {
                                 Text(s.pill, color = cs.inverseOnSurface, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                             }
                             // zoom, bottom right
                             Surface(Modifier.align(Alignment.BottomEnd), shape = RoundedCornerShape(50), color = cs.surfaceContainerHigh, shadowElevation = 3.dp) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { shell.zoomOut() }) { Icon(Icons.Outlined.ZoomOut, s.zoomOut) }
+                                    val zb = if (narrow) Modifier.size(40.dp) else Modifier
+                                    IconButton(onClick = { shell.zoomOut() }, zb) { Icon(Icons.Outlined.ZoomOut, s.zoomOut) }
                                     TextButton(onClick = { shell.fitWidth() }, contentPadding = PaddingValues(horizontal = 2.dp)) { Text(s.zoom, style = MaterialTheme.typography.labelLarge) }
-                                    IconButton(onClick = { shell.zoomIn() }) { Icon(Icons.Outlined.ZoomIn, s.zoomIn) }
+                                    IconButton(onClick = { shell.zoomIn() }, zb) { Icon(Icons.Outlined.ZoomIn, s.zoomIn) }
                                 }
                             }
                         }
@@ -169,7 +176,10 @@ fun ShellScreen(shell: Shell, onOpen: () -> Unit) {
             }
         } else if (s.view == "home") BottomAppBar(
             actions = {
-                FilledTonalButton(onClick = { shell.openLibrarySheet() }, modifier = Modifier.padding(start = 8.dp)) {
+                // the cover screen has room for the icon only
+                if (LocalConfiguration.current.screenWidthDp < 360) FilledTonalIconButton(onClick = { shell.openLibrarySheet() }, modifier = Modifier.padding(start = 8.dp)) {
+                    Icon(Icons.Outlined.Draw, s.libLabel)
+                } else FilledTonalButton(onClick = { shell.openLibrarySheet() }, modifier = Modifier.padding(start = 8.dp)) {
                     Icon(Icons.Outlined.Draw, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                     Text(s.libLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -241,14 +251,16 @@ private fun TopBar(shell: Shell, s: PageState, onOpen: () -> Unit, modifier: Mod
 }
 
 @Composable
-private fun SelBar(shell: Shell, s: PageState) {
+private fun SelBar(shell: Shell, s: PageState, narrow: Boolean) {
     val cs = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHighest, shadowElevation = 6.dp) {
         Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val tight = s.selBar.size >= 4
             for (b in s.selBar) {
                 val color = if (b.danger) cs.error else cs.onSurface
-                if (tight && b.id != "sb-adjust" && b.id != "sb-gan") IconButton(onClick = { shell.press("#${b.id}") }) { Icon(selIcon(b.id), b.label, tint = color) }
+                // narrow: every action as a 40dp icon (five fit in 260dp)
+                if (narrow) IconButton(onClick = { shell.press("#${b.id}") }, Modifier.size(40.dp)) { Icon(selIcon(b.id), b.label, tint = color) }
+                else if (tight && b.id != "sb-adjust" && b.id != "sb-gan") IconButton(onClick = { shell.press("#${b.id}") }) { Icon(selIcon(b.id), b.label, tint = color) }
                 else TextButton(onClick = { shell.press("#${b.id}") }, colors = ButtonDefaults.textButtonColors(contentColor = color)) {
                     Icon(selIcon(b.id), null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(b.label, maxLines = 1)
                 }
