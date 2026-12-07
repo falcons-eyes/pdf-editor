@@ -46,6 +46,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.roundToInt
 
 /** Material 3 with the system's colours (Material You on Android 12+), light or dark with the system. */
@@ -74,9 +87,9 @@ fun FrameTheme(content: @Composable () -> Unit) {
  * modes (a bar, or a rail at the side of a wide window) or the Library's bar, painting behind the navigation bar.
  * The page pads its content and its own layers by what the bars cover (Frame.setInsets → android-frame.js).
  */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun FrameScreen(state: FrameState, barsAway: Boolean, webView: WebView, frame: Frame) {
+fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLayer: Boolean, webView: WebView, frame: Frame) {
     val cs = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val conf = LocalConfiguration.current
@@ -105,29 +118,80 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, webView: WebView, frame: F
         frame.setInsets(top, bottom, bar)
     }
 
+    // the native sheet follows the page's (panel.open): resting for a mode's panel, open for the selection and the
+    // Library. It steps aside (hidden, the page's sheet still open) while a web dialog or menu is up, or while the page
+    // draws its own chrome. Only a drag the reader makes closes the page's sheet
+    val sheetShown = panel.open && state.chromeShown && !webLayer
+    val resting = panel.side == "ed-side" && panel.mode == "lib"
+    val byFrame = remember { booleanArrayOf(false) }
+    val pageOpen by rememberUpdatedState(panel.open)
+    val sheetState = rememberStandardBottomSheetState(
+        initialValue = SheetValue.Hidden, skipHiddenState = false,
+        confirmValueChange = { v -> if (v == SheetValue.Hidden && !byFrame[0] && pageOpen) frame.closeSheet(); true },
+    )
+    val scaffold = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
+    LaunchedEffect(sheetShown, resting) {
+        byFrame[0] = true
+        try {
+            when {
+                !sheetShown -> sheetState.hide()
+                resting -> sheetState.partialExpand()
+                else -> sheetState.expand()
+            }
+        } finally { byFrame[0] = false }
+    }
+
     // a navigation bar or cutout at the side (landscape) stays clear of the page: the frame's surface shows there.
     // The keyboard pushes everything up (the window is edge to edge, so adjustResize no longer does)
     Row(Modifier.fillMaxSize().background(cs.surfaceContainer).semantics { testTagsAsResourceId = true }
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).imePadding()) {
         if (rail) ModeRail(state) { frame.setMode(it) }
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                // a MATCH_PARENT holder: a wrap-content WebView lays the page out with 100vh = 0
-                AndroidView(
-                    factory = { ctx ->
-                        (webView.parent as? ViewGroup)?.removeView(webView)
-                        FrameLayout(ctx).apply { addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)) }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                // the space above the bottom bar (Design 6): the sheet rests at two fifths of it, between 240 and
+                // 360dp, or at half (at most 260dp) when it is under 480dp tall; it opens up to 88%
+                val areaH = maxHeight
+                val peek = if (areaH < 480.dp) minOf(260.dp, areaH * 0.5f) else (areaH * 0.4f).coerceIn(240.dp, 360.dp)
+                BottomSheetScaffold(
+                    scaffoldState = scaffold,
+                    sheetPeekHeight = peek,
+                    sheetContainerColor = cs.surfaceContainerLow,
+                    sheetShadowElevation = 8.dp,
+                    sheetDragHandle = null,
+                    containerColor = cs.surfaceContainer,
+                    sheetContent = {
+                        FrameSheet(panel, state.closeLabel, frame, minHeight = peek, maxHeight = areaH * 0.88f,
+                            // with no bottom bar under it (a rail), the sheet's end clears the navigation bar
+                            modifier = if (bottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
                     },
-                    modifier = Modifier.fillMaxSize(),
-                )
-                if (state.chromeShown) {
-                    // the status bar keeps a scrim while the top bar is away
-                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
-                        .background(cs.surfaceContainer.copy(alpha = 0.94f)))
-                    androidx.compose.animation.AnimatedVisibility(topShown, Modifier.align(Alignment.TopCenter),
-                        enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
-                        TopBar(state, frame)
+                ) { _ ->
+                    Box(Modifier.fillMaxSize()) {
+                        // a MATCH_PARENT holder: a wrap-content WebView lays the page out with 100vh = 0
+                        AndroidView(
+                            factory = { ctx ->
+                                (webView.parent as? ViewGroup)?.removeView(webView)
+                                FrameLayout(ctx).apply { addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)) }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (state.chromeShown) {
+                            // the status bar keeps a scrim while the top bar is away
+                            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+                                .background(cs.surfaceContainer.copy(alpha = 0.94f)))
+                            androidx.compose.animation.AnimatedVisibility(topShown, Modifier.align(Alignment.TopCenter),
+                                enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
+                                TopBar(state, frame)
+                            }
+                        }
                     }
+                }
+                // what the sheet covers over the page, once it settles: the page pads its pages and toasts by it
+                LaunchedEffect(sheetState, areaH) {
+                    snapshotFlow {
+                        val off = runCatching { sheetState.requireOffset() }.getOrNull()
+                        if (off == null || sheetState.currentValue == SheetValue.Hidden && sheetState.targetValue == SheetValue.Hidden) 0
+                        else (areaH.value - with(density) { off.toDp() }.value).roundToInt().coerceAtLeast(0)
+                    }.distinctUntilChanged().collectLatest { delay(SHEET_SETTLE_MS); frame.setSheetInset(it) }
                 }
             }
             if (state.modeBarShown && !wide) ModeBar(state) { frame.setMode(it) }
@@ -137,6 +201,9 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, webView: WebView, frame: F
 }
 
 internal const val TOP_BAR_DP = 56
+
+// the sheet's height reaches the page once it stops moving, not on every frame of a drag
+private const val SHEET_SETTLE_MS = 120L
 
 /**
  * What the frame covers, in dp (top, bottom, bar): with the bars drawn, the top bar (status bar + 56dp), the navigation

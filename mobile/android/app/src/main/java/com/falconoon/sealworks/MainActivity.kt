@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import com.falconoon.sealworks.frame.Frame
+import com.falconoon.sealworks.frame.FramePanel
 import com.falconoon.sealworks.frame.FrameScreen
 import com.falconoon.sealworks.frame.FrameState
 import com.falconoon.sealworks.frame.FrameTheme
@@ -74,7 +75,9 @@ class MainActivity : BridgeActivity() {
         val f = Frame(run = { js -> wv.post { wv.evaluateJavascript(js, null) } })
         val ui = mutableStateOf(FrameState())
         val away = mutableStateOf(false)
-        f.onChange = { ui.value = f.state; away.value = f.barsAway }
+        val panel = mutableStateOf(FramePanel())
+        val layer = mutableStateOf(false)
+        f.onChange = { ui.value = f.state; away.value = f.barsAway; panel.value = f.panel; layer.value = f.webLayer }
         frame = f
         // edge to edge, no contrast scrim under the navigation bar: the frame's bars paint behind both system bars
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -92,7 +95,7 @@ class MainActivity : BridgeActivity() {
         setContentView(ComposeView(this).apply {
             // the WebView still gets the window insets (the page's safe areas outside the frame's views, like loading)
             consumeWindowInsets = false
-            setContent { FrameTheme { FrameScreen(ui.value, away.value, wv, f) } }
+            setContent { FrameTheme { FrameScreen(ui.value, away.value, panel.value, layer.value, wv, f) } }
         })
         ViewCompat.requestApplyInsets(window.decorView)
     }

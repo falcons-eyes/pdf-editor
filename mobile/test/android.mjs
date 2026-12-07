@@ -146,8 +146,9 @@ async function tapWhere(pred, ms = 15_000) {
 
 /* ---------------- the native frame ---------------- */
 // Phase 2a (docs/superpowers/plans/2026-12-07-android-native-frame-phase2a-chrome.md): the page in Compose, edge to
-// edge, with the top bar, the editor's mode bar (a rail at 600dp and wider) and the Library bar drawn natively; the
-// page keeps its sheet, menus and dialogs. Starts and ends in the editor with the example document.
+// edge, with the top bar, the editor's mode bar (a rail at 600dp and wider) and the Library bar drawn natively. Phase
+// 2b (…-phase2b-sheet.md): the sheet, the selection bar and the floating controls too; the page keeps its menus and
+// dialogs. Starts and ends in the editor with the example document.
 const sysBars = () => {
   const ws = sh("dumpsys window");
   const barPx = (type, i) => Math.max(0, ...[...ws.matchAll(new RegExp(`type=${type} frame=\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]`, "g"))].map((m) => +m[i]));
@@ -214,12 +215,132 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     away && inTop(ns).some((n) => n.text === head.title), JSON.stringify({ away, nativeBar, statusCss: statusPx / dpr }));
   shot("11-frame-cover-sheet");
 
-  // the page's sheet rests on the native bar; the WebView ends where the bar starts
-  const web2 = ns.find((n) => n.cls === "android.webkit.WebView"), bar = byId(ns, "frame-modebar");
-  const sheet = await c.eval(() => { const s = document.getElementById("ed-side"), r = s.getBoundingClientRect(); return { open: s.classList.contains("open"), bottom: r.bottom, H: innerHeight }; });
-  check("frame: the sheet rests on the native bar (sheet bottom at the WebView's bottom; WebView bottom == bar top; the bar reaches the screen's bottom)",
-    sheet.open && Math.abs(sheet.bottom - sheet.H) <= 2 && !!web2 && !!bar && Math.abs(web2.b - bar.t) <= 1 && bar.b >= screenH - 1, JSON.stringify({ sheet, web: web2 && [web2.t, web2.b], bar: bar && [bar.t, bar.b], screenH }));
+  // 2b: the sheet is native. It rests on the mode bar; the page's own sheet stays laid out off screen for the mirror
+  // a native sheet "shows" when its node is on screen above the bottom bar (a hidden one may stay in the tree below it)
+  const sheetUp = (ns) => { const f = byId(ns, "frame-sheet"), floor = byId(ns, "frame-modebar")?.t ?? byId(ns, "frame-librarybar")?.t ?? screenH; return f && f.b - f.t > 40 && f.t < floor - 40 ? f : null; };
+  const inSheet = (ns) => inside(ns, sheetUp(ns));
+  // the WebView keeps the page's own (off-screen) sheet in the accessibility tree, with zero-size bounds: a native
+  // node is one inside the native sheet
+  const sheetNodes = (ns) => { const f = sheetUp(ns); return f ? ns.filter((n) => n.r > n.l && n.x >= f.l && n.x <= f.r && n.y >= f.t && n.y <= f.b) : []; };
+  const tapInSheet = async (pred, ms = 5000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { const n = sheetNodes(uiNodes()).find(pred); if (n) { sh(`input tap ${n.x} ${n.y}`); return n; } await sleep(700); }
+    return null;
+  };
+  const sheetTitle = await c.eval(() => document.getElementById("ed-sheet-title").textContent.trim());
+  ns = uiNodes();
+  const fs = sheetUp(ns), bar = byId(ns, "frame-modebar");
+  const edSide = await c.eval(() => ({ right: document.getElementById("ed-side").getBoundingClientRect().right, side: window.__pdfe.SHEET.side?.id || null }));
+  check("frame: the native sheet rests on the mode bar and the page's sheet is off screen",
+    !!fs && inSheet(ns).some((n) => n.text === sheetTitle) && !!bar && Math.abs(fs.b - bar.t) <= 2 && edSide.right <= 0 && edSide.side === "ed-side",
+    JSON.stringify({ sheet: fs && [fs.t, fs.b], bar: bar && [bar.t, bar.b], sheetTitle, inSheet: inSheet(ns).map((n) => n.text || n.desc).slice(0, 12), edSide }));
+
+  // the selected item's sheet (조정: the page's inspector) has the choices and a text field the mode panels don't
+  const openInspector = () => c.eval(async () => {
+    const P = window.__pdfe, w = (ms) => new Promise((r) => setTimeout(r, ms));
+    if (P.S.mode !== "sign") { document.querySelector('#mode-bar [data-mode-btn="sign"]').click(); await w(400); }
+    P.select(P.S.overlays[0].id); await w(500);
+    document.getElementById("sb-adjust").click(); await w(600);
+    return document.getElementById("ed-side").dataset.mode === "insp" && P.SHEET.side?.id === "ed-side";
+  });
+  // the first of the editor sheet's nodes (panel.js's walk, depth first) that [pred] maps to something
+  const walkSide = async (pred) => {
+    const find = (a) => { for (const n of a) { const r = pred(n) || (n.items && find(n.items)); if (r) return r; } return null; };
+    return find(await c.eval(() => window.__shellKit.walk(document.querySelector("#ed-side .side-body"))));
+  };
+
+  // a choice in the sheet (a segment or a swatch that isn't on) reaches the page's own button (and is put back after)
+  const insp = await openInspector();
+  await sleep(1200);
+  const seg = await walkSide((n) => { if (n.t !== "seg" && n.t !== "swatches") return null; const it = n.items.find((i) => !i.on && !i.disabled && i.label), was = n.items.find((i) => i.on); return it ? { ref: it.ref, label: it.label, was: was?.label || null } : null; });
+  // the page redraws the selection's sheet after a change (new refs): its buttons are found again by label
+  const pressedNamed = (l) => [...document.querySelectorAll("#ed-side .side-body button[aria-pressed]")].some((b) => (b.innerText || b.textContent || b.getAttribute("aria-label") || b.title || "").trim().replace(/\s+/g, " ") === l && b.getAttribute("aria-pressed") === "true");
+  const segTap = seg && await tapInSheet((n) => n.text === seg.label);
+  const segOn = !!seg && await c.waitFor(pressedNamed, 3000, seg.label);
+  check("frame: a choice in the sheet reaches the page", insp && !!segTap && segOn, JSON.stringify({ insp, seg, tapped: !!segTap, segOn }));
+  if (seg?.was) await c.eval((l) => { const b = [...document.querySelectorAll("#ed-side .side-body button[aria-pressed]")].find((x) => (x.innerText || x.textContent || x.getAttribute("aria-label") || x.title || "").trim().replace(/\s+/g, " ") === l); b?.click(); return true; }, seg.was);
+  await sleep(600);
+
+  // a field in the sheet: the selected item's X (the example's sheets have no text field; X is the page's
+  // inputmode=decimal input). A new number typed natively reaches the page, and the field stays above the IME
+  const xField = await c.eval(() => { const el = document.getElementById("f-x"); return el ? { old: el.value, want: String(Math.max(1, Math.round(parseFloat(el.value)) - 3)) } : null; });
+  let fieldOk = false, fieldInfo = { field: xField };
+  if (xField) {
+    const fieldNode = await tapInSheet((n) => n.cls === "android.widget.EditText" && n.text === xField.old);
+    let imeTop = null;
+    for (let i = 0; i < 20 && imeTop == null; i++) { await sleep(300); imeTop = sysBars().imeTop; }
+    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(xField.old.length + 2)}`);
+    sh(`input text ${xField.want}`);
+    await sleep(800);
+    const typed = uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === xField.want);
+    sh("input keyevent 66");
+    const got = await c.waitFor((w) => parseFloat(document.getElementById("f-x")?.value) === parseFloat(w), 4000, xField.want);
+    if (sysBars().imeTop != null) sh("input keyevent KEYCODE_BACK");
+    await sleep(600);
+    fieldOk = !!fieldNode && got && imeTop != null && !!typed && typed.b <= imeTop;
+    fieldInfo = { field: xField, tapped: !!fieldNode, imeTop, typed: typed && [typed.t, typed.b], got };
+    // the page redraws the selection's sheet after a change: its X has a new ref
+    await c.eval((v) => { const el = document.getElementById("f-x"); window.__shellAct(window.__shellKit.R(el), "commit", v); return true; }, xField.old);
+  }
+  check("frame: a field in the sheet", fieldOk, JSON.stringify(fieldInfo));
+  await c.eval(() => { window.__pdfe.select(null); window.__pdfe.closeSheet(); return true; });
+  await sleep(600);
+
+  // closing from either side: a drag down closes the page's sheet; the page closing its sheet hides the native one
+  // (and nothing reopens it)
+  await c.eval(() => { const P = window.__pdfe; if (P.S.mode !== "cover") document.querySelector('#mode-bar [data-mode-btn="cover"]').click(); return true; });
+  await sleep(500);
+  await c.eval(() => { if (!window.__pdfe.SHEET.side) window.__pdfe.openSheet(); return true; });
+  await sleep(1200);
+  ns = uiNodes();
+  const titleNode = inSheet(ns).find((n) => n.text === sheetTitle);
+  if (titleNode) sh(`input swipe ${titleNode.x} ${titleNode.y} ${titleNode.x} ${screenH - 4} 400`);
+  const dragged = await c.waitFor(() => !window.__pdfe.SHEET.side, 3000);
+  await c.eval(() => { window.__pdfe.openSheet(); return true; });
+  await sleep(1200);
+  const reopened = !!sheetUp(uiNodes());
   await c.eval(() => { window.__pdfe.closeSheet(); return true; });
+  await sleep(1500);
+  const after = { up: !!sheetUp(uiNodes()), side: await c.eval(() => window.__pdfe.SHEET.side?.id || null) };
+  check("frame: closing from either side", !!titleNode && dragged && reopened && !after.up && after.side === null, JSON.stringify({ title: !!titleNode, dragged, reopened, after }));
+
+  // a web dialog opened from the sheet (직접 서명 → #dlg-draw) shows over the page: the native sheet steps aside and
+  // comes back when it closes, with the page's sheet still open
+  await c.eval(() => { document.querySelector('#mode-bar [data-mode-btn="sign"]').click(); return true; });
+  await sleep(500);
+  await c.eval(() => { if (!window.__pdfe.SHEET.side) window.__pdfe.openSheet(); return true; });
+  await sleep(1200);
+  const drawLabel = await c.eval(() => { const b = document.querySelector("#ed-side [data-add=draw]"); return b ? (b.innerText || b.textContent).trim().replace(/\s+/g, " ") : null; });
+  const drawTap = drawLabel && await tapInSheet((n) => n.text === drawLabel);
+  const drawOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-draw[open]"), 3000);
+  await sleep(900);
+  const during = { up: !!sheetUp(uiNodes()), side: await c.eval(() => window.__pdfe.SHEET.side?.id || null) };
+  sh("input keyevent KEYCODE_BACK");
+  const drawClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-draw[open]"), 3000);
+  if (!drawClosed) await c.eval(() => { document.getElementById("dlg-draw").close(); return true; });
+  await sleep(1200);
+  const back2 = !!sheetUp(uiNodes());
+  check("frame: a web dialog from the sheet", !!drawTap && drawOpen && !during.up && during.side === "ed-side" && drawClosed && back2,
+    JSON.stringify({ drawLabel, tapped: !!drawTap, drawOpen, during, drawClosed, back: back2 }));
+
+  // under 360dp: short button rows go two to a row
+  try {
+    await c.eval(() => { document.querySelector('#mode-bar [data-mode-btn="cover"]').click(); return true; });
+    await sleep(500);
+    await c.eval(() => { if (!window.__pdfe.SHEET.side) window.__pdfe.openSheet(); return true; });
+    sh("wm density 520");
+    await sleep(2500);
+    ns = uiNodes();
+    const btns = sheetNodes(ns).filter((n) => n.cls === "android.widget.Button");
+    const rows = new Map(); for (const b of btns) { const k = [...rows.keys()].find((t) => Math.abs(t - b.t) <= 4) ?? b.t; rows.set(k, (rows.get(k) || 0) + 1); }
+    shot("13-frame-sheet-narrow");
+    check("frame: under 360dp → two-up button rows", btns.length > 0 && [...rows.values()].every((v) => v <= 2), JSON.stringify({ buttons: btns.map((b) => [b.text || b.desc, b.t]), rows: [...rows.values()] }));
+  } finally {
+    sh("wm density reset");
+  }
+  await sleep(2000);
+  await c.eval(() => { window.__pdfe.closeSheet(); return true; });
+  await sleep(600);
 
   // 600dp and wider: the modes are a rail at the side
   try {
@@ -303,6 +424,20 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     !!back && atHome && !!libBar && libIn.some((n) => n.text === lib.lib || n.desc === lib.lib) && libIn.some((n) => n.text === lib.open) && libBar.b >= screenH - 1,
     JSON.stringify({ back: !!back, atHome, bar: libBar && [libBar.t, libBar.b], screenH, inBar: libIn.map((n) => n.text || n.desc), lib }));
   shot("12-frame-home");
+
+  // the Library's sheet is native too, and opening it brings a tucked-away top bar back
+  await c.eval(() => { const m = document.querySelector(".home-main"); m.scrollTop = 0; return true; });
+  for (let i = 0; i < 6; i++) { await c.eval(() => { document.querySelector(".home-main").scrollBy(0, 80); return true; }); await sleep(120); }
+  await sleep(600);
+  const homeTitle = await c.eval(() => document.querySelector("#home-side .sheet-title")?.textContent.trim() || "");
+  const libTap = await tapWhere((n) => (n.text === lib.lib || n.desc === lib.lib) && n.y > screenH / 2, 5000);
+  await sleep(1500);
+  ns = uiNodes();
+  const libSheet = { up: !!sheetUp(ns), title: inSheet(ns).some((n) => n.text === homeTitle), topBar: !!byId(ns, "frame-topbar"), side: await c.eval(() => window.__pdfe.SHEET.side?.id || null) };
+  shot("12b-frame-library-sheet");
+  check("frame: the Library's sheet", !!libTap && libSheet.up && libSheet.title && libSheet.topBar && libSheet.side === "home-side", JSON.stringify({ tapped: !!libTap, homeTitle, ...libSheet }));
+  await c.eval(() => { window.__pdfe.closeSheet(); document.querySelector(".home-main").scrollTop = 0; return true; });
+  await sleep(1200);
 
   // a web dialog's header clears the native top bar (the page pads it by --sat, now --native-top)
   await c.eval(() => { document.getElementById("bb-verify").click(); return true; });
