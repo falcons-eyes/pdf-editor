@@ -47,11 +47,12 @@ async function panelBtn(page, mode, sel) {
   await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: "nearest" }), sel);
   await page.click(sel);
 }
-// an item of 완료 (the titlebar button), by its words key
+// what 완료 offered, by its words key
+// (re-pointed: 완료 had a menu of these three; now 완료 itself saves as a file, and the other two are buttons in the
+// 서명·도장 panel, beside the saved forms)
 async function doneItem(page, key) {
-  const label = await page.evaluate((k) => window.__pdfe.t(k), key);
-  await page.click("#btn-done");
-  await page.getByRole("menuitem", { name: label, exact: true }).click();
+  if (key === "export.btn") return page.click("#btn-done");
+  await panelBtn(page, "sign", key === "form.saveAs" ? "#mp-form-save" : "#mp-many");
 }
 // open a document from the picker while one is already open: go home first
 async function homeOpen(page, android) {

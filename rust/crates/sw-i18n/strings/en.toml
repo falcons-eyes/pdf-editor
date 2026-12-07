@@ -667,7 +667,9 @@
 # phones and tablets (compact layout, touch)
 "more.label" = "More options"
 "done.btn" = "Done"
-"done.label" = "Finish this document"
+"done.label" = "Save as a new PDF file"
+"done.nothing" = "Nothing placed yet, so nothing to save"
+"done.saved" = "Saved as a file. Change something to save again"
 "bb.label" = "Actions"
 "mode.label" = "Editing mode"
 "mode.sign" = "Sign & stamp"

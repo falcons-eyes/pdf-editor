@@ -134,7 +134,7 @@ async function run(mode, browser) {
   const goMode = async (m) => { await page.click(`${live} [data-mode-btn=${m}]`); await sleep(120); }; // android: this opens the sheet at its peek
   const closeDlg = async () => { await page.keyboard.press("Escape"); await sleep(120); };
   const sheetOpen = () => page.evaluate(() => !!window.__pdfe.SHEET.side);
-  const idsPerMode = { sign: ["mp-slot-sign", "mp-slot-check", "mp-slot-photo", "mp-kiosk"], cover: ["mp-cover-box", "mp-find", "mp-kit"], pages: ["mp-pages-add-pdf", "mp-pages-add-img", "mp-pages-open"], check: ["mp-presend", "mp-hidden"] };
+  const idsPerMode = { sign: ["mp-slot-sign", "mp-slot-check", "mp-slot-photo", "mp-kiosk", "mp-form-save", "mp-many"], cover: ["mp-cover-box", "mp-find", "mp-kit"], pages: ["mp-pages-add-pdf", "mp-pages-add-img", "mp-pages-open"], check: ["mp-presend", "mp-hidden"] };
   const hasSeal = await page.evaluate(() => !!window.__pdfe.S.seal);
   if (hasSeal) idsPerMode.check.push("mp-verify");
   const own = {}, homes = {};
@@ -251,7 +251,8 @@ async function run(mode, browser) {
     check(tag("choosing a mode with the keyboard moves focus into its panel"), await page.evaluate(() => document.activeElement?.closest("#mp-check")?.id === "mp-check"), await page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName));
     await page.click(`${live} [data-mode-btn=sign]`); await sleep(150);
     check(tag("a mouse click leaves focus on the mode button"), await page.evaluate(() => !!document.activeElement?.closest("#mode-switch")));
-    check(tag("#btn-done's tooltip names its menu"), await page.evaluate(() => (document.getElementById("btn-done").getAttribute("data-tip") || "") === window.__pdfe.t("done.label")), await page.evaluate(() => document.getElementById("btn-done").getAttribute("data-tip")));
+    // 완료's tooltip says what it does, or why it is off (re-pointed: it named the 완료 menu, which is gone)
+    check(tag("#btn-done's tooltip matches its state"), await page.evaluate(() => { const b = document.getElementById("btn-done"), t = window.__pdfe.t; return (b.getAttribute("data-tip") || "") === t(b.disabled ? (b.dataset.state === "saved" ? "done.saved" : "done.nothing") : "done.label"); }), await page.evaluate(() => document.getElementById("btn-done").getAttribute("data-tip")));
   }
 
   if (android) {
@@ -370,12 +371,14 @@ async function run(mode, browser) {
   check(tag("#btn-done is shown, primary"), (await visible(page, "#btn-done")) && (await page.evaluate(() => document.getElementById("btn-done").classList.contains("primary"))));
   const doneText = await page.evaluate(() => [document.getElementById("btn-done").textContent.trim(), window.__pdfe.t("done.btn")]);
   check(tag("#btn-done reads done.btn"), doneText[0] === doneText[1] && !!doneText[0], doneText);
-  await page.click("#btn-done"); await sleep(250);
-  const items = await page.$$eval(".menu [role^=menuitem]", (xs) => xs.map((x) => x.textContent.trim()));
-  const want = await page.evaluate(() => ["export.btn", "form.saveAs", "form.many"].map((k) => window.__pdfe.t(k)));
-  check(tag("완료 offers save, save as form, make many"), JSON.stringify(items) === JSON.stringify(want), { items, want });
-  check(tag("save as form is disabled with nothing placed"), await page.$eval(".menu [role^=menuitem]:nth-child(2)", (x) => x.getAttribute("aria-disabled") === "true"));
-  await page.keyboard.press("Escape"); await sleep(150);
+  // 완료 has one meaning, save as a file (no menu); with nothing placed there is nothing to save, so it is off and says why
+  const doneSt = () => page.evaluate(() => { const b = document.getElementById("btn-done"); return { disabled: b.disabled, tip: b.getAttribute("data-tip"), state: b.dataset.state, popup: b.getAttribute("aria-haspopup") }; });
+  const tr = (k) => page.evaluate((k) => window.__pdfe.t(k), k);
+  let ds = await doneSt();
+  check(tag("완료 is no menu button"), ds.popup === null, ds);
+  check(tag("완료 is off with nothing placed, and says why"), ds.disabled && ds.state === "nothing" && ds.tip === (await tr("done.nothing")), ds);
+  // the less common ways to finish live with the saved forms, in 서명·도장
+  check(tag("save as form (서명·도장) is off with nothing placed"), await page.evaluate(() => document.getElementById("mp-form-save")?.disabled === true));
   const placed = () => page.evaluate(() => { document.getElementById("stage").scrollTop = 0; const { S, placeAsset } = window.__pdfe; placeAsset(S.samples[0], 0); return S.overlays.length; });
   const rect = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, w: r.width, h: r.height }; }, sel);
   if (android) {
@@ -383,7 +386,7 @@ async function run(mode, browser) {
     check(tag("phone: no undo button while there is nothing to undo"), !(await visible(page, "#fab-undo")));
     const fixedAtBottom = () => page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => {
       const cs = getComputedStyle(e), r = e.getBoundingClientRect();
-      return (cs.position === "fixed" || e.matches("#mode-bar, #bottombar, #sel-bar, #page-pill, #fab-undo, #fab-redo")) && cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0 && r.bottom > innerHeight - 140 && !e.closest("dialog, .toasts") && e.id !== "tip";
+      return (cs.position === "fixed" || e.matches("#mode-bar, #bottombar, #sel-bar, #page-pill, #fab-undo, #fab-redo")) && cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0 && r.bottom > innerHeight - 140 && !e.closest("dialog, .toasts") && !(e.classList.contains("tip") && !e.classList.contains("show")); // the tooltip (class tip, no id) while hidden
     }).map((e) => e.id || e.className));
     const before = await fixedAtBottom();
     check(tag("phone: one bar of chrome"), before.includes("mode-bar") && before.every((x) => ["mode-bar", "page-pill"].includes(x)), before);
@@ -414,16 +417,56 @@ async function run(mode, browser) {
     await placed(); await sleep(200);
     check(tag("desktop: no floating undo"), !(await visible(page, "#fab-undo")) && !(await visible(page, "#fab-redo")));
   }
-  // with something placed (nothing to save otherwise), 완료's first item and ⌘S open the save dialog
+  // with something placed, 완료 turns on and opens the save dialog directly; ⌘S does the same
   await page.evaluate(() => window.__pdfe.select(null));
-  await page.click("#btn-done"); await sleep(250);
-  await page.click(".menu [role^=menuitem]:nth-child(1)"); await sleep(300);
-  check(tag("the first item opens the save dialog"), await page.evaluate(() => document.getElementById("dlg-save").open));
+  ds = await doneSt();
+  check(tag("완료 turns on after a change"), !ds.disabled && ds.state === "ready" && ds.tip === (await tr("done.label")), ds);
+  check(tag("save as form (서명·도장) turns on with something placed"), await page.evaluate(() => document.getElementById("mp-form-save")?.disabled === false));
+  await page.click("#btn-done"); await sleep(300);
+  check(tag("완료 opens the save dialog, no menu"), await page.evaluate(() => document.getElementById("dlg-save").open && !document.querySelector(".menu")));
   await closeDlg();
   if (!android) {
     await page.evaluate(() => document.getElementById("stage").focus());
     await page.keyboard.press("Meta+s"); await sleep(300);
     check(tag("⌘S still saves"), await page.evaluate(() => document.getElementById("dlg-save").open));
+    await closeDlg();
+  }
+  // 서식으로 저장 and 여러 개 만들기 from the 서명·도장 panel (phone: from a closed sheet, as a tap on the active mode closes it)
+  const openSign = async () => { if (android) { await page.evaluate(() => window.__pdfe.closeSheet(false)); await sleep(300); } await goMode("sign"); await sleep(250); };
+  await openSign();
+  await page.evaluate(() => document.getElementById("mp-form-save").scrollIntoView({ block: "nearest" }));
+  await page.click("#mp-form-save"); await sleep(300);
+  check(tag("#mp-form-save opens save as form"), await page.evaluate(() => document.getElementById("dlg-form").open)); await closeDlg();
+  await openSign();
+  await page.evaluate(() => document.getElementById("mp-many").scrollIntoView({ block: "nearest" }));
+  await page.click("#mp-many"); await sleep(300);
+  check(tag("#mp-many opens make many"), await page.evaluate(() => document.getElementById("dlg-many").open)); await closeDlg();
+  if (android) await page.evaluate(() => window.__pdfe.closeSheet(false));
+  // save: 완료 goes off and says it's saved; the title says so too (on the phone as well, in one short line)
+  await page.click("#btn-done"); await sleep(300);
+  await page.click("#save-ok");
+  await page.waitForFunction(() => !document.querySelector("#btn-done .spinner") && window.__pdfe.S.rec?.export, null, { timeout: 20000 });
+  await sleep(300);
+  ds = await doneSt();
+  check(tag("after saving 완료 is off and says it's saved"), ds.disabled && ds.state === "saved" && ds.tip === (await tr("done.saved")), ds);
+  const sub = await page.evaluate(() => { const s = document.getElementById("doc-sub"), st = s.querySelector(".fstate"), r = st?.getBoundingClientRect(); return { shown: getComputedStyle(s).display !== "none" && !!r && r.width > 0, state: st?.textContent || "", h: s.getBoundingClientRect().height, tb: document.querySelector(".titlebar").getBoundingClientRect().height }; });
+  check(tag("the title shows the file state after saving"), sub.shown && sub.state === (await tr("title.same")), sub);
+  if (android) {
+    const vis = await page.evaluate(() => { const s = document.getElementById("doc-sub"); return [...s.childNodes].filter((n) => n.nodeType === 3 ? n.textContent.trim() : false).map((n) => { const r = document.createRange(); r.selectNode(n); return r.getBoundingClientRect().width; }); });
+    check(tag("phone: the title's second line is the file state alone"), vis.every((w) => w === 0), vis);
+  }
+  // a change turns 완료 back on; undoing it, back to what was saved, turns it off again
+  await page.evaluate(() => { const { S, act } = window.__pdfe; act(() => { S.overlays[0].x += 12; }); }); await sleep(350);
+  ds = await doneSt();
+  check(tag("a change after saving turns 완료 on"), !ds.disabled && ds.state === "ready", ds);
+  check(tag("the title says edited since saving"), (await page.evaluate(() => document.querySelector("#doc-sub .fstate")?.textContent)) === (await tr("file.behind")));
+  await page.evaluate(() => window.__pdfe.undo()); await sleep(350);
+  ds = await doneSt();
+  check(tag("undo back to the saved state turns 완료 off"), ds.disabled && ds.state === "saved", ds);
+  if (!android) {
+    await page.evaluate(() => document.getElementById("stage").focus());
+    await page.keyboard.press("Meta+s"); await sleep(300);
+    check(tag("⌘S still opens save when the file matches (another copy)"), await page.evaluate(() => document.getElementById("dlg-save").open));
     await closeDlg();
   }
   // 880 and 1100 px wide windows, both languages: nothing in the title bar is clipped, 완료 is whole

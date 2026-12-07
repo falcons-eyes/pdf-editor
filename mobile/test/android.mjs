@@ -332,8 +332,14 @@ async function main() {
   await sleep(800);
   shot("02-editor-signed");
 
-  // ---- the 완료 menu stays clear of the status bar and the navigation bar (the WebView is edge to edge); the ⋮ menu is gone from the editor ----
+  // ---- 완료 opens the save dialog itself (re-pointed: it opened a menu, which this check measured); a menu (an item's
+  // touch-and-hold menu, near the navigation bar) stays clear of the status bar and the navigation bar (the WebView is
+  // edge to edge); the ⋮ menu is gone from the editor ----
   await c.eval(() => { document.querySelector("#btn-done").click(); return true; });
+  await sleep(500);
+  const done = await c.eval(() => { const d = document.getElementById("dlg-save"), r = { save: d.open, menu: !!document.querySelector(".menu") }; d.close(); return r; });
+  check("완료 opens the save dialog, no menu", done && done.save && !done.menu, JSON.stringify(done));
+  await c.eval(() => { const { S, openItemMenu } = window.__pdfe; openItemMenu(S.overlays.at(-1), { x: innerWidth / 2, y: innerHeight - 4 }); return true; });
   await sleep(400);
   const menu = await c.eval(() => {
     const inset = (k) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;${k}:0;width:1px;height:env(safe-area-inset-${k},0px)`; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; };
@@ -341,9 +347,9 @@ async function main() {
     const r = m.getBoundingClientRect(), first = m.querySelector('[role^="menuitem"]').getBoundingClientRect();
     return { top: r.top, bottom: r.bottom, firstTop: first.top, H: innerHeight, sat: inset("top"), sab: inset("bottom"), scrolls: m.scrollHeight > m.clientHeight };
   });
-  shot("02b-done-menu");
+  shot("02b-item-menu");
   await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; });
-  check("완료 menu: inside the safe area (below the status bar, above the navigation bar)", menu && menu.top >= menu.sat - 0.5 && menu.firstTop >= menu.sat && menu.bottom <= menu.H - menu.sab + 0.5, JSON.stringify(menu));
+  check("a menu near the bottom: inside the safe area (below the status bar, above the navigation bar)", menu && menu.top >= menu.sat - 0.5 && menu.firstTop >= menu.sat && menu.bottom <= menu.H - menu.sab + 0.5, JSON.stringify(menu));
   const modes = await c.eval(() => { const b = document.getElementById("mode-bar"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", ids: [...b.querySelectorAll("[data-mode-btn]")].map((x) => x.dataset.modeBtn), h: Math.round(r.height), bottom: Math.round(r.bottom), H: innerHeight, more: !!document.querySelector("#btn-more")?.offsetParent }; });
   check("editor: the mode bar replaces the ⋮ menu (four modes, reachable, no ⋮)", modes.shown && modes.ids.join() === "sign,cover,pages,check" && modes.h >= 44 && modes.bottom <= modes.H && !modes.more, JSON.stringify(modes));
   const saved = await c.eval(async () => {

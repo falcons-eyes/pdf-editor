@@ -667,7 +667,9 @@
 # phones and tablets (compact layout, touch)
 "more.label" = "메뉴 더 보기"
 "done.btn" = "완료"
-"done.label" = "문서 마무리"
+"done.label" = "새 PDF 파일로 저장"
+"done.nothing" = "아직 놓은 것이 없어 저장할 내용이 없습니다"
+"done.saved" = "파일로 저장했습니다. 고치면 다시 저장할 수 있습니다"
 "bb.label" = "작업"
 "mode.label" = "편집 모드"
 "mode.sign" = "서명·도장"

@@ -951,7 +951,9 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   [data-view="editor"] .brand-mark { display: none; }
   .doc-name { display: flex; }
   .doc-name strong { font-size: 15px; max-width: none; }
-  #doc-sub { display: none; }
+  /* under the name: the file state alone (saved? edited since?), the rest of the line is for the desktop title */
+  #doc-sub { font-size: 0; overflow: hidden; text-overflow: ellipsis; }
+  #doc-sub .fstate { font-size: 12px; }
 
   /* the bar at the bottom: the four modes in the editor, the bottom toolbar at home */
   [data-view="editor"] .mode-bar { grid-row: 3; display: flex; align-items: stretch; gap: 2px; min-width: 0; padding: 4px calc(4px + var(--sar)) calc(4px + var(--sab)) calc(4px + var(--sal)); background: var(--surface); border-top: 1px solid var(--line); }
@@ -1080,7 +1082,8 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
 @media (min-width: 700px) and (max-width: 879px) {
   .doc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .doc-list .no-match { grid-column: 1 / -1; }
-  #doc-sub { display: block; }
+  #doc-sub { display: block; font-size: 11px; }
+  #doc-sub .fstate { font-size: inherit; }
 }
 /* 1.4 before sending: find and cover, the check in the save dialog, the copy for one use */
 .find-mark { position: absolute; transform-origin: center; pointer-events: none; box-sizing: border-box; border: 2px dashed var(--seal); background: color-mix(in oklab, var(--seal) 14%, transparent); border-radius: 2px; z-index: 3; }
@@ -1219,7 +1222,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     </div>
     <button class="btn icon outline" id="btn-side" data-i18n-tip="ed.side" data-k="⌥⌘\" data-i18n-label="ed.side"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5"/><path d="M10.25 2.25v11.5"/></svg></button>
     <button class="btn outline" id="btn-install" data-i18n="install.btn" hidden></button>
-    <button class="btn primary" id="btn-done" type="button" data-i18n-tip="done.label" data-k="⌘S" aria-haspopup="menu" aria-expanded="false" hidden disabled data-i18n="done.btn"></button>
+    <button class="btn primary" id="btn-done" type="button" data-k="⌘S" hidden disabled data-i18n="done.btn"></button>
     <button class="btn icon" id="btn-more" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-label="more.label"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="3.25" r="1.35"/><circle cx="8" cy="8" r="1.35"/><circle cx="8" cy="12.75" r="1.35"/></svg></button>
   </header>
 
@@ -2130,7 +2133,9 @@ const STR = {
 
   // phones and tablets (compact layout, touch)
   "more.label": ["메뉴 더 보기", "More options"],
-  "done.btn": ["완료", "Done"], "done.label": ["문서 마무리", "Finish this document"],
+  "done.btn": ["완료", "Done"], "done.label": ["새 PDF 파일로 저장", "Save as a new PDF file"],
+  "done.nothing": ["아직 놓은 것이 없어 저장할 내용이 없습니다", "Nothing placed yet, so nothing to save"],
+  "done.saved": ["파일로 저장했습니다. 고치면 다시 저장할 수 있습니다", "Saved as a file. Change something to save again"],
   "bb.label": ["작업", "Actions"],
   "mode.label": ["편집 모드", "Editing mode"],
   "mode.sign": ["서명·도장", "Sign & stamp"], "mode.cover": ["가리기", "Cover"], "mode.pages": ["쪽", "Pages"], "mode.check": ["점검", "Check"],
@@ -3240,6 +3245,23 @@ function exportOf(r) {
   const dirty = (r.exportedOverlays ? JSON.stringify(r.overlays || []) !== JSON.stringify(r.exportedOverlays) : (r.editedAt || 0) > (r.export.at || 0)) || (r.edit?.at || 0) > (r.export.at || 0);
   return dirty ? "behind" : "same";
 }
+// 완료: on while there is something not yet in a file. "nothing": nothing placed and no page changed (the save dialog
+// would only say so); "saved": the last saved file matches the work, and Finder hasn't lost or changed it. ⌘S still opens
+// the save dialog in both (another copy, a sealed one); any change, or an undo back past the save, turns it on again
+function doneState() {
+  if (!S.doc) return "none";
+  if (saving) return "saving";
+  if (!S.overlays.length && !pagesEdited()) return "nothing";
+  const r = S.rec, file = r && fileChecks.get(r.id)?.file;
+  if (r?.export && file !== "missing" && file !== "changed" && exportOf({ ...r, overlays: snap() }) === "same") return "saved";
+  return "ready";
+}
+function syncDone() {
+  const b = $("#btn-done"); if (!b) return;
+  const st = doneState();
+  b.disabled = st !== "ready"; b.dataset.state = st;
+  if (st !== "saving") b.dataset.tip = t(st === "saved" ? "done.saved" : st === "nothing" ? "done.nothing" : "done.label");
+}
 // what Finder says now (cached; refreshed on the 보관함 screen and when the window regains focus)
 const fileChecks = new Map();
 async function fileStateOf(fp) {
@@ -3397,11 +3419,12 @@ function syncDocTitle() {
   tl.textContent = S.doc.isSample ? exampleTitle(S.doc) : S.doc.name;
   $("#ed-h1").textContent = tl.textContent;
   sub.append(t("title.pages", { n: S.pages.length, size: fmtBytes(S.doc.size) }));
+  syncDone();
   if (S.doc.isSample) { sub.append(t("title.sample")); return; }
   if (!S.rec) return;
   const f = fileLabel(S.rec);
   sub.append(t("title.autosaved"));
-  sub.append(el("span", { class: f.cls === "warn" || f.key === "behind" || (f.key === "none" && S.overlays.length) ? "dirty" : "", text: f.key === "none" ? t("title.notSaved") : f.key === "same" ? (S.rec.export.path ? t("title.same") : t("file.downloaded")) : f.text }));
+  sub.append(el("span", { class: "fstate" + (f.cls === "warn" || f.key === "behind" || (f.key === "none" && S.overlays.length) ? " dirty" : ""), text: f.key === "none" ? t("title.notSaved") : f.key === "same" ? (S.rec.export.path ? t("title.same") : t("file.downloaded")) : f.text }));
   if (f.sealed && f.key === "same") sub.append(t("title.sealed"));
   sub.dataset.tip = f.tip || t("title.tip");
 }
@@ -4194,7 +4217,7 @@ function syncOverlays(positionsOnly = false) {
       if (has && !dot) p.thumb.firstChild.append(el("i", { class: "dot", title: t("ov.dot") }));
       if (!has && dot) dot.remove();
     }
-    $("#btn-done").disabled = !S.doc || saving;
+    syncDone();
   }
   if (window.__pdfeSend) syncFindMarks(); // 1.4 find and cover: the proposed boxes
 }
@@ -5116,7 +5139,7 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
     else if (code === "rate_limited") toast(t("save.busy"));
     else if (/^EACCES|^EPERM/.test(String(e?.message))) toast(t("save.noPerm"), true);
     else toast(e?.message && !code ? e.message : t("save.fail"), true);
-  } finally { saving = false; btn.replaceChildren(...label); btn.disabled = !S.doc; }
+  } finally { saving = false; btn.replaceChildren(...label); syncDone(); }
 }
 const openPath = (p) => S.shell?.openPath(p).catch(() => toast(t("openPath.fail"), true));
 const revealPath = (p) => S.shell?.showItemInFolder(p).catch(() => toast(t("reveal.fail"), true));
@@ -9623,18 +9646,13 @@ async function openForm(f) {
   }
   toast(t("form.noDoc"), { ms: 9000, actions: [{ label: t("form.pickDoc"), fn: () => { FORMS.pending = f; choosePdf(); } }] });
 }
-// 완료: what finishes a document (⌘S opens the first directly)
-function doneItems() {
-  return [{ label: t("export.btn"), icon: "download", fn: () => openSaveDialog() },
-    { label: t("form.saveAs"), iconNode: svgIcon(FICONS.form), fn: openFormDialog, disabled: !S.overlays.length },
-    { label: t("form.many"), iconNode: svgIcon(FICONS.many), fn: () => openMany() }];
-}
 const FICONS = {
   form: '<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3"/><rect x="5.75" y="7.5" width="5" height="2" rx=".4" stroke-dasharray="1.2 .9"/><path d="M5.75 11.75h3"/>',
   use: '<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3M6 9.25l1.5 1.5 3-3"/>',
   many: '<path d="M6 1.75h5L13.5 4.25v8H6z"/><path d="M4 3.75H2.5v10.5H10v-1.5"/><path d="M8 7h3.5M8 9.25h3.5"/>',
 };
-$("#btn-done").addEventListener("click", (e) => openMenu(doneItems(), { anchor: e.currentTarget, label: t("done.label") }));
+// 완료 saves as a file, as ⌘S does (서식으로 저장 and 여러 개 만들기 are in the 서명·도장 panel and the File menu)
+$("#btn-done").addEventListener("click", () => openSaveDialog());
 
 /* ================================================================
    여러 개 만들기 / Make many: one PDF per row of a list, or the same items on several PDFs.
@@ -11703,7 +11721,10 @@ EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
     el("div", { class: "mp-btns" },
       mpBtn("mp-slot-sign", KICONS.sign, "ks.add.sign", () => placeSlot("sign")), mpBtn("mp-slot-check", KICONS.check, "ks.add.check", () => placeSlot("check")),
       mpBtn("mp-slot-photo", KICONS.photo, "ks.add.photo", () => placeSlot("photo")), mpBtn("mp-kiosk", KICONS.kiosk, "ks.start", () => openKiosk())));
-  const forms = el("section", { class: "sec", id: "mp-forms" }, mpHead("form.list"), el("div", { class: "mp-forms-list", id: "mp-forms-list" }));
+  // 서식으로 저장 and 여러 개 만들기 (once in 완료's menu; 완료 now only saves) sit with the forms they make and use
+  const forms = el("section", { class: "sec", id: "mp-forms" }, mpHead("form.list"),
+    el("div", { class: "mp-btns" }, mpBtn("mp-form-save", FICONS.form, "form.saveAs", () => openFormDialog()), mpBtn("mp-many", FICONS.many, "form.many", () => openMany())),
+    el("div", { class: "mp-forms-list", id: "mp-forms-list" }));
   $("#mp-sign").append(fields, forms);
 
   // 가리기
@@ -11726,7 +11747,10 @@ EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
   applyStatic($("#ed-side"));
 }
 // the saved forms (as many as the ⋮ menu lists), the slot-dependent button, the touch-only hint; run whenever one of them may have changed
-function syncModeKiosk() { const b = $("#mp-kiosk"); if (b) b.disabled = !hasSlots(S.overlays); }
+function syncModeKiosk() {
+  const b = $("#mp-kiosk"); if (b) b.disabled = !hasSlots(S.overlays);
+  const f = $("#mp-form-save"); if (f) f.disabled = !S.overlays.length; // a form is the items placed: none, nothing to keep
+}
 function syncModePanel() {
   if (!$("#mp-kiosk")) return;
   syncModeKiosk();
