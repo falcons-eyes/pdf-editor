@@ -199,7 +199,8 @@ DESKTOP_SHIM = r"""<script>
   // defaultApp.<op>; window.__shimDefaultApp = "yes"|"no"|"unknown"|"reject"|"hang" changes later check() answers;
   // &dother=pkg:Name makes the Android check name another default app; window.__shimDefaultAppSet = "fail" makes set() reject
   // (otherwise set() succeeds and later checks say "yes"); trySample() records window.__shimTrySample; __shimDefaultAppProof() = the sample came back.
-  if (q.get("standalone") && (q.get("defaultApp") || "no") !== "off") {
+  // (none with &os=ios: iOS has no default PDF app setting)
+  if (q.get("standalone") && q.get("os") !== "ios" && (q.get("defaultApp") || "no") !== "off") {
     const first = q.get("defaultApp") || "no", kind = q.get("dkind") || (android ? "android" : q.get("os") === "win32" ? "win" : "mac");
     let proofCb = null;
     const dother = q.get("dother"), oi = dother ? dother.indexOf(":") : -1;

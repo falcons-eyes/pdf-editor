@@ -3730,7 +3730,7 @@ function moreItems() {
     { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }]; // 1.4 copy for one use
   if (S.seal) items.push({ sep: true }, { label: t("seal.verifyDots"), icon: "shield", fn: openVerify }, { label: t("sealer.open"), icon: "key", fn: openSealer });
   items.push({ sep: true }, { group: t("lang.label"), items: LANGS.map((l) => ({ label: LANG_NAMES[l], lang: l, checked: l === LANG, fn: () => setLang(l) })) },
-    ...(S.desktop?.defaultApp ? [{ sep: true }, defaultAppItem()] : []),
+    ...(defaultAppApi() ? [{ sep: true }, defaultAppItem()] : []),
     { sep: true }, { label: t("about.btn"), icon: "info", fn: openAbout });
   return items;
 }
@@ -5197,6 +5197,8 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
 /* ---------- offer to make Sealworks the default PDF app (desktop.defaultApp; absent in the browser and where unsupported) ----------
    prefs.defaultAppAsk: shown 0|1|2 (the card is shown at most twice), savesSinceLater (null until the first card), never.
    The card counts as 나중에 the moment it shows, so a card that is dismissed or times out needs no extra bookkeeping. */
+// iOS has no default PDF app to set (a file opens in whatever app the person shares it to), so no offer, guide or menu item
+function defaultAppApi() { return OS.ios ? null : S.desktop?.defaultApp; }
 let offeringDefault = false;
 const DEFAULT_APP_CHECK_MS = 3000;
 /* ---------- the guide: one dialog, numbered steps, the system's labels in bold, a button where the app can take you there ---------- */
@@ -5205,7 +5207,7 @@ const DFLT = { state: null, other: null, macFailed: false, proofNo: false, busy:
 // "**bold**" in a string → <b>; built as nodes, never as HTML
 const richNodes = (str) => String(str).split("**").map((x, i) => (i % 2 ? el("b", { text: x }) : x));
 function guideSteps() {
-  const da = S.desktop?.defaultApp, kind = da?.kind;
+  const da = defaultAppApi(), kind = da?.kind;
   const stepBtn = (label, fn, primary = true) => el("button", { class: "btn" + (primary ? " primary" : " outline"), type: "button", disabled: DFLT.busy, onclick: fn }, label);
   const li = (...kids) => el("li", {}, ...kids);
   if (kind === "mac") {
@@ -5232,7 +5234,7 @@ function renderDefaultApp() {
 // ask again (the app regained focus, or the sample came back); the card and menu follow the answer
 let dfltSeq = 0, dfltApplied = 0; // answers can arrive out of order: one older than the newest applied is dropped
 async function refreshDefaultApp() {
-  const da = S.desktop?.defaultApp; if (!da) return null;
+  const da = defaultAppApi(); if (!da) return null;
   const seq = ++dfltSeq;
   const r = await Promise.race([
     Promise.resolve().then(() => da.check()).then((x) => x || { state: "unknown" }, () => ({ state: "unknown" })),
@@ -5255,12 +5257,12 @@ async function guardedStep(fn) {
   finally { clearTimeout(timer); DFLT.busy = false; if ($("#dlg-default-app").open) renderDefaultApp(); }
 }
 const guideMacSet = () => guardedStep(async () => {
-  const da = S.desktop?.defaultApp;
+  const da = defaultAppApi();
   try { await da.set(); } catch (e) { console.warn("default app set", e); DFLT.macFailed = true; return; }
   if ((await refreshDefaultApp()) !== "yes") DFLT.macFailed = true;
 });
 const guideTrySample = () => guardedStep(async () => {
-  const da = S.desktop?.defaultApp, path = `${Store.DIR}/${DEFAULT_APP_SAMPLE}`;
+  const da = defaultAppApi(), path = `${Store.DIR}/${DEFAULT_APP_SAMPLE}`;
   try {
     const { bytes } = await makeSamplePdf(LANG);
     await S.fs.mkdir(Store.DIR, { recursive: true });
@@ -5279,13 +5281,13 @@ async function onDefaultAppProof() {
 }
 $("#dlg-default-app").addEventListener("click", () => { if (DFLT.state === "yes") $("#dlg-default-app").close(); }); // once it says done, the next tap closes it
 function openDefaultAppGuide() {
-  if (!S.desktop?.defaultApp) return;
+  if (!defaultAppApi()) return;
   DFLT.macFailed = false; DFLT.proofNo = false;
   renderDefaultApp();
   if (!$("#dlg-default-app").open) $("#dlg-default-app").showModal();
   refreshDefaultApp();
 }
-const recheckDefaultApp = () => { if (S.desktop?.defaultApp && !document.hidden) refreshDefaultApp(); };
+const recheckDefaultApp = () => { if (defaultAppApi() && !document.hidden) refreshDefaultApp(); };
 window.addEventListener("focus", recheckDefaultApp);
 document.addEventListener("visibilitychange", recheckDefaultApp);
 // the prefs object is filled in place once and never replaced, so a handler holding it can't write to a stale copy
@@ -5301,7 +5303,7 @@ async function windowInFront(waitMs = 60000) {
   return true;
 }
 async function maybeOfferDefaultApp(afterP = null) {
-  const da = S.desktop?.defaultApp;
+  const da = defaultAppApi();
   if (!da || offeringDefault) return;
   const ask = defaultAskPrefs();
   if (ask.never || ask.shown >= 2) return;
@@ -9120,7 +9122,7 @@ function sendMenu() {
       { label: t("menu.side"), accelerator: "CmdOrCtrl+Alt+\\", click: () => runCommand("toggleSide") },
       { type: "separator" },
       { label: t("menu.lang"), submenu: LANGS.map((l) => ({ label: LANG_NAMES[l], type: "radio", checked: l === LANG, click: () => setLang(l) })) },
-      ...(S.desktop.defaultApp ? [{ label: t(DFLT.state === "yes" ? "dflt.menuYes" : "dflt.menu"), click: () => openDefaultAppGuide() }] : []),
+      ...(defaultAppApi() ? [{ label: t(DFLT.state === "yes" ? "dflt.menuYes" : "dflt.menu"), click: () => openDefaultAppGuide() }] : []),
     ] },
   ]).catch(() => {});
 }
@@ -12031,7 +12033,7 @@ async function boot() {
   applySide();
   renderHome(); syncStatus();
   if (!window.PDFLib || !pdfjsLib) toast(t("engine.fail"), true);
-  setupDesktop().then(syncStatus).then(() => { const da = S.desktop?.defaultApp; if (da) { da.onProof?.(() => onDefaultAppProof()); refreshDefaultApp(); } });
+  setupDesktop().then(syncStatus).then(() => { const da = defaultAppApi(); if (da) { da.onProof?.(() => onDefaultAppProof()); refreshDefaultApp(); } });
   // example items show in the library until the first real signature is added
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }

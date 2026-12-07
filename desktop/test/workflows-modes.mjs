@@ -80,6 +80,8 @@ async function openPage(browser, mode) {
 }
 
 
+// the buttons of the save toast ("Saved: …", "Sealed and saved: …", "저장했습니다: …"), not of the toasts beside it
+const saveToast = (page) => page.$$eval(".toasts .toast", (ts) => { const s = ts.find((x) => /saved:|저장했습니다:/i.test(x.querySelector("span")?.textContent || "")); return s ? [...s.querySelectorAll("button")].map((b) => b.textContent) : null; });
 const modeAttr = (page, sel) => page.$$eval(`${sel} [data-mode-btn]`, (bs) => bs.map((b) => b.dataset.modeBtn));
 const visible = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0; }, sel);
 const current = (page, m) => page.evaluate((m) => [...document.querySelectorAll(`[data-mode-btn="${m}"]`)].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.getAttribute("aria-current")), m);
@@ -451,8 +453,9 @@ async function run(mode, browser) {
   await page.click("#save-ok");
   await page.waitForFunction(() => !document.querySelector("#btn-done .spinner") && window.__pdfe.S.rec?.export, null, { timeout: 20000 });
   await sleep(300);
-  // the save toast: open, and show in Finder on the desktop; Android has no folder to show
-  const toastBtns = await page.$$eval(".toasts .toast button", (bs) => bs.map((b) => b.textContent));
+  // the save toast: open, and show in Finder on the desktop; Android has no folder to show (the offer to become the
+  // default PDF app, once after a save, is a toast of its own)
+  const toastBtns = await saveToast(page);
   check(tag("save toast: open" + (android ? ", no show-in-folder" : " and show in Finder")), JSON.stringify(toastBtns) === JSON.stringify(android ? [await tr("open")] : [await tr("open"), "Show in Finder"]), toastBtns);
   ds = await doneSt();
   check(tag("after saving 완료 is off and says it's saved"), ds.disabled && ds.state === "saved" && ds.tip === (await tr("done.saved")), ds);
@@ -616,6 +619,42 @@ async function runIos(browser) {
   check(tag("native frame: the notice scrolls away with the document"), a1.pos === "static" && a1.top === a0.top - a1.scroll, a1);
   check(tag("no page errors"), errors.length === 0, errors);
   await ctx.close();
+
+  // the other channel (window.__frameConfig.platform, here over a shim that offers desktop.defaultApp as the Mac does):
+  // a save says 열기 · 공유, and iOS gets no offer to become the default PDF app (it has no such setting)
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "ko-KR" });
+  await ctx2.route(/^https?:\/\//, (route) => {
+    const u = route.request().url();
+    if (u.startsWith(`http://localhost:${PORT}/`)) return route.continue();
+    const f = Object.keys(LOCAL).find((k) => u.endsWith("/" + k));
+    if (f && /cdnjs\.cloudflare\.com/.test(u)) return route.fulfill({ path: LOCAL[f], contentType: "application/javascript", headers: { "Access-Control-Allow-Origin": "*" } });
+    return route.abort();
+  });
+  await ctx2.addInitScript(() => { window.__frameConfig = { platform: "ios" }; });
+  fs.rmSync(path.join(home, "Library"), { recursive: true, force: true }); // a first save in a fresh store
+  const p2 = await ctx2.newPage(), errors2 = [];
+  p2.on("pageerror", (e) => errors2.push(String(e)));
+  await p2.goto(`http://localhost:${PORT}/?desktop=1&standalone=1&mobile=1`);
+  await p2.waitForFunction(() => window.__pdfe?.S?.fs && window.__pdfe.S.samples?.length, null, { timeout: 20000 });
+  check(tag("__frameConfig.platform names iOS too"), await p2.evaluate(() => document.documentElement.classList.contains("is-ios") && window.__pdfe.t("showIn") === "공유" && !!window.__pdfe.S.desktop.defaultApp));
+  await p2.evaluate(() => { window.__shimDialogNext = ["~/Documents/two.pdf"]; });
+  await p2.click("#bb-open");
+  await p2.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.rec && window.__pdfe.S.doc?.name === "two.pdf", null, { timeout: 8000 });
+  await p2.evaluate(() => { const { S, placeAsset } = window.__pdfe; placeAsset(S.samples[0], 0); }); await sleep(300);
+  await p2.click("#btn-done"); await sleep(300);
+  await p2.fill("#save-name", "ios-share-check"); // a name no other run has saved
+  await p2.click("#save-ok");
+  await p2.waitForFunction(() => [...document.querySelectorAll(".toasts .toast span")].some((x) => /saved:|저장했습니다:/i.test(x.textContent)), null, { timeout: 20000 });
+  const btns = await saveToast(p2);
+  await sleep(2500); // the default-app offer follows a save once the save dialog is gone
+  const toasts = await p2.$$eval(".toasts .toast span", (ss) => ss.map((x) => x.textContent));
+  const want = await p2.evaluate(() => [window.__pdfe.t("open"), window.__pdfe.t("showIn")]);
+  check(tag("save toast: open · share"), JSON.stringify(btns) === JSON.stringify(want) && /^(공유|Share)$/.test(want[1]), { btns, want });
+  const ask = await p2.evaluate(() => window.__pdfe.t("dflt.ask"));
+  const asked = await p2.evaluate(() => JSON.stringify(window.__shimLog || []).includes("defaultApp.check"));
+  check(tag("no offer to become the default PDF app (not even asked)"), !toasts.includes(ask) && !asked, { toasts, asked });
+  check(tag("no page errors (save)"), errors2.length === 0, errors2);
+  await ctx2.close();
 }
 function mentionsMac(s) { return /Finder|\/Library\//.test(s); }
 
