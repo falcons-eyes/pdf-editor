@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -93,7 +96,7 @@ fun FrameTheme(content: @Composable () -> Unit) {
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLayer: Boolean, webView: WebView, frame: Frame) {
+fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLayer: Boolean, overlays: FrameOverlays, webView: WebView, frame: Frame) {
     val cs = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val conf = LocalConfiguration.current
@@ -162,6 +165,7 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                 // the space above the bottom bar (Design 6): the sheet rests at two fifths of it, between 240 and
                 // 360dp, or at half (at most 260dp) when it is under 480dp tall; it opens up to 88%
                 val areaH = maxHeight
+                val areaW = maxWidth
                 val peek = if (areaH < 480.dp) minOf(260.dp, areaH * 0.5f) else (areaH * 0.4f).coerceIn(240.dp, 360.dp)
                 BottomSheetScaffold(
                     scaffoldState = scaffold,
@@ -191,21 +195,35 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                                 .background(cs.surfaceContainer.copy(alpha = 0.94f)))
                             androidx.compose.animation.AnimatedVisibility(topShown, Modifier.align(Alignment.TopCenter),
                                 enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
-                                TopBar(state, frame)
+                                TopBar(state, frame, overlays.menu)
                             }
                         }
                         // the selection bar and undo/redo, zoom and the page number float above the sheet (lifted by
                         // what of it shows, at most 60% of the space); nothing floats over a web dialog or menu
+                        val off = runCatching { sheetState.requireOffset() }.getOrNull()
+                        val lift = if (off == null) 0.dp else (areaH - with(density) { off.toDp() }).coerceAtLeast(0.dp)
+                        val shownLift = lift.coerceAtMost(areaH * 0.6f)
                         if (floating) {
-                            val off = runCatching { sheetState.requireOffset() }.getOrNull()
-                            val lift = if (off == null) 0.dp else (areaH - with(density) { off.toDp() }).coerceAtLeast(0.dp)
-                            val shownLift = lift.coerceAtMost(areaH * 0.6f)
                             FloatingControls(state, barsShown = !barsAway, lift = shownLift,
                                 roomy = areaH - lift > 220.dp, narrow = conf.screenWidthDp < 360, frame = frame,
                                 // what floats over the sheet (its height less the lift): the page's toasts clear it
                                 modifier = Modifier.align(Alignment.BottomCenter)
                                     .onSizeChanged { floatDp = (with(density) { it.height.toDp() } - shownLift).value.roundToInt().coerceAtLeast(0) }
                                     .then(if (bottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))))
+                        }
+                        // the page's menus, dialogs and toasts are native (2c); a dialog sheet draws its own on top
+                        if (overlays.dialog == null) {
+                            // the page's toasts, above whatever floats (or the sheet), in every view
+                            FrameToasts(overlays.toasts, frame, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp,
+                                bottom = shownLift + if (floating) floatDp.dp + 8.dp else 12.dp)
+                                .then(if (bottomBar || floating) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))))
+                            // a menu the page opened where it is (an item's ⋮, a card): where the page put it, in its CSS
+                            // px (= dp) from the WebView's origin. 완료's and ⋮'s drop from the native button (TopBar)
+                            val m = overlays.menu
+                            val inBar = m?.anchor != null && topShown &&
+                                (m.anchor == "btn-done" && editor && !state.doneHidden || m.anchor == "btn-more" && state.view == "home")
+                            if (m != null && !inBar) Box(Modifier.offset(m.x.coerceIn(0.0, areaW.value.toDouble()).dp,
+                                m.y.coerceIn(0.0, areaH.value.toDouble()).dp).size(1.dp)) { FrameMenuPopup(m, frame) }
                         }
                     }
                 }

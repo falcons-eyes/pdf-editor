@@ -174,6 +174,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const inside = (ns, box) => box ? ns.filter((n) => (n.text || n.desc) && n.y >= box.t && n.y <= box.b && n.x >= box.l && n.x <= box.r) : [];
   const inBar = (ns) => inside(ns, byId(ns, "frame-modebar")).filter((n) => n.text);
   const screenH = +(/Physical size: \d+x(\d+)/.exec(sh("wm size"))?.[1] || 0);
+  const screenW = +(/Physical size: (\d+)x\d+/.exec(sh("wm size"))?.[1] || 0);
   const dpr = await c.eval(() => devicePixelRatio);
   // the run so far left the document scrolled: start at its top, with the bars shown
   await c.eval(() => { document.querySelector(".stage").scrollTop = 0; return true; });
@@ -410,22 +411,6 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     selW.length > 0 && inSel(ns).join("|") === selW.map((b) => b.label).join("|") && [fl.undo, fl.zoomIn, fl.zoomOut].every((d) => inFloat(ns).some((n) => n.desc === d)),
     JSON.stringify({ web: selW.map((b) => b.label), native: inSel(ns), floating: inFloat(ns).map((n) => n.text || n.desc) }));
   shot("14-frame-floating");
-  // a toast (with a button) shows above what floats: a probe toast in the page's own toast host
-  const toastClear = async () => {
-    const r = await c.eval(async () => {
-      let h = document.querySelector(".toasts"); if (!h) { h = document.createElement("div"); h.className = "toasts"; document.body.append(h); }
-      const t = document.createElement("div"); t.className = "toast"; t.id = "t-probe"; t.innerHTML = "<span>probe</span><button type=button>Probe</button>"; h.append(t);
-      await new Promise((ok) => setTimeout(ok, 400));
-      return { bottom: t.getBoundingClientRect().bottom, dpr: devicePixelRatio };
-    });
-    const ns = uiNodes(), f = byId(ns, "frame-floating"), web = ns.find((n) => n.cls === "android.webkit.WebView");
-    await c.eval(() => { document.getElementById("t-probe")?.remove(); return true; });
-    return { toastBottom: web && Math.round(web.t + r.bottom * r.dpr), floatTop: f && f.t };
-  };
-  const tc1 = await toastClear();
-  check("frame: a toast shows above the floating controls", tc1.floatTop != null && tc1.toastBottom <= tc1.floatTop, JSON.stringify(tc1));
-
-  // the selection bar presses the page's own buttons: 복제 adds an item, 삭제 takes it away again
   // a native node by its label inside one of the frame's tagged boxes (the WebView's own nodes for the page's hidden
   // controls carry the same labels)
   const tapIn = async (tag, pred, ms = 5000) => {
@@ -438,6 +423,31 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     }
     return null;
   };
+  // the page's toasts are native snackbars (2c), above what floats: a probe toast in the page's own toast host, whose
+  // button records its click. nativeToast leaves it up (dropToast takes it away)
+  const nativeToast = async (text, ms = 5000) => {
+    const hidden = await c.eval((t) => {
+      const h = document.getElementById("toasts");
+      const el = document.createElement("div"); el.className = "toast"; el.id = "t-probe";
+      el.innerHTML = `<span>${t}</span><button type=button>Probe</button>`; el.querySelector("button").onclick = () => { window.__probeClicked = t; };
+      h.append(el); return getComputedStyle(h).visibility === "hidden";
+    }, text);
+    const end = Date.now() + ms;
+    let ns = [], box = null;
+    while (Date.now() < end && !(box && inside(ns, box).some((n) => n.text === text))) { await sleep(500); ns = uiNodes(); box = byId(ns, "frame-toasts"); }
+    const f = byId(ns, "frame-floating");
+    return { hidden, toast: box && inside(ns, box).some((n) => n.text === text) ? [box.t, box.b] : null, floatTop: f ? f.t : null };
+  };
+  const dropToast = () => c.eval(() => { document.getElementById("t-probe")?.remove(); return true; });
+  const tc1 = await nativeToast("probe one");
+  check("frame: a page toast is a native snackbar above the floating controls", tc1.hidden && !!tc1.toast && tc1.floatTop != null && tc1.toast[1] <= tc1.floatTop, JSON.stringify(tc1));
+  await c.eval(() => { window.__probeClicked = null; return true; });
+  const probeTap = await tapIn("frame-toasts", (n) => n.text === "Probe");
+  const probed = await c.waitFor(() => window.__probeClicked === "probe one", 3000);
+  check("frame: a snackbar's action runs the page's", !!probeTap && probed, JSON.stringify({ tapped: !!probeTap, probed }));
+  await dropToast();
+
+  // the selection bar presses the page's own buttons: 복제 adds an item, 삭제 takes it away again
   const selTap = async (id) => { const b = (await webSel()).find((x) => x.id === id); return b && await tapIn("frame-selbar", (n) => n.text === b.label || n.desc === b.label); };
   const n0 = await c.eval(() => window.__pdfe.S.overlays.length);
   const dupTap = await selTap("sb-dup");
@@ -473,8 +483,41 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   ns = uiNodes();
   const undoN = inFloat(ns).find((n) => n.desc === fl.undo), sheetN = sheetUp(ns);
   check("frame: the floating controls sit above the sheet", !!undoN && !!sheetN && undoN.b <= sheetN.t, JSON.stringify({ undo: undoN && [undoN.t, undoN.b], sheet: sheetN && [sheetN.t, sheetN.b] }));
-  const tc2 = await toastClear();
-  check("frame: with the sheet resting, a toast shows above the floating controls", tc2.floatTop != null && tc2.toastBottom <= tc2.floatTop, JSON.stringify(tc2));
+  const tc2 = await nativeToast("probe two");
+  check("frame: with the sheet resting, the snackbar sits above the floating controls", !!tc2.toast && tc2.floatTop != null && tc2.toast[1] <= tc2.floatTop, JSON.stringify(tc2));
+  await dropToast();
+
+  // the page's menus are native (2c): 완료's drops from the native 완료, with the page's items in order. A native menu
+  // is a window of its own (uiautomator then reads only it), so what it leaves alone is read from the page
+  const doneText = await c.eval(() => document.getElementById("btn-done").textContent.trim());
+  const nativeSheetVar = () => c.eval(() => getComputedStyle(document.documentElement).getPropertyValue("--native-sheet").trim());
+  ns = uiNodes();
+  const doneBtn = inside(ns, byId(ns, "frame-topbar")).find((n) => n.text === doneText);
+  const sheetVar0 = await nativeSheetVar();
+  const doneTap = await tapIn("frame-topbar", (n) => n.text === doneText);
+  await sleep(1500);
+  ns = uiNodes();
+  const menuBox = byId(ns, "frame-menu");
+  const pageItems = await c.eval(() => [...document.querySelectorAll(".menu [role^=menuitem]")].map((b) => (b.querySelector("span")?.textContent || b.textContent).trim()));
+  const nativeItems = inside(ns, menuBox).map((n) => n.text).filter(Boolean);
+  const sheetVar1 = await nativeSheetVar();
+  shot("15-frame-menu");
+  // outside the menu: the top bar's title, which isn't a control (a tap on the page could start a cover here)
+  sh(`input tap ${Math.round(screenW * 0.25)} ${doneBtn ? doneBtn.y : 200}`);
+  await sleep(1200);
+  const menuGone = !byId(uiNodes(), "frame-menu") && await c.eval(() => !document.querySelector(".menu"));
+  check("frame: 완료's menu drops from the native 완료", !!doneTap && !!menuBox && !!doneBtn && menuBox.t >= doneBtn.b - 4 * dpr
+    && pageItems.length > 0 && nativeItems.join("|") === pageItems.join("|") && menuGone,
+    JSON.stringify({ done: doneBtn && [doneBtn.t, doneBtn.b], menu: menuBox && [menuBox.t, menuBox.b], pageItems, nativeItems, menuGone }));
+  check("frame: a menu doesn't move the sheet", !!sheetVar0 && sheetVar0 !== "0px" && sheetVar1 === sheetVar0, JSON.stringify({ sheetVar0, sheetVar1 }));
+  // the page drops its menu (Escape is a Tab keydown to it, as overlays.js dismisses): the native one goes too
+  await tapIn("frame-topbar", (n) => n.text === doneText);
+  await sleep(1200);
+  const openedAgain = !!byId(uiNodes(), "frame-menu");
+  await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })); return true; });
+  let closedToo = false;
+  for (let i = 0; i < 3 && !closedToo; i++) { await sleep(500); closedToo = !byId(uiNodes(), "frame-menu"); }
+  check("frame: a menu the page closes, closes", openedAgain && closedToo, JSON.stringify({ openedAgain, closedToo }));
   await c.eval(() => { const P = window.__pdfe; P.closeSheet(); document.querySelector('#mode-bar [data-mode-btn="sign"]').click(); return true; });
   await sleep(600);
 
@@ -590,6 +633,16 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     !!back && atHome && !!libBar && libIn.some((n) => n.text === lib.lib || n.desc === lib.lib) && libIn.some((n) => n.text === lib.open) && libBar.b >= screenH - 1,
     JSON.stringify({ back: !!back, atHome, bar: libBar && [libBar.t, libBar.b], screenH, inBar: libIn.map((n) => n.text || n.desc), lib }));
   shot("12-frame-home");
+
+  // a native menu's item runs the page's: ⋮ → 정보 opens the page's about dialog
+  const more = await c.eval(() => ({ label: document.getElementById("btn-more").getAttribute("aria-label") || "", about: window.__pdfe.t("about.btn") }));
+  const moreTap = await tapIn("frame-topbar", (n) => n.desc === more.label);
+  await sleep(1200);
+  const aboutTap = await tapIn("frame-menu", (n) => n.text === more.about);
+  const aboutOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-about[open]"), 3000);
+  await c.eval(() => { document.getElementById("dlg-about").close(); return true; });
+  await sleep(900);
+  check("frame: a menu item runs the page's", !!moreTap && !!aboutTap && aboutOpen, JSON.stringify({ more, moreTap: !!moreTap, aboutTap: !!aboutTap, aboutOpen }));
 
   // the Library's sheet is native too, and opening it brings a tucked-away top bar back
   await c.eval(() => { const m = document.querySelector(".home-main"); m.scrollTop = 0; return true; });

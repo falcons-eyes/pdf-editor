@@ -40,6 +40,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.falconoon.sealworks.R
 
@@ -53,7 +55,7 @@ private fun modeIcon(id: String): Int = when (id) {
 /** The top bar (the page's titlebar): back, the document and 열기 / 완료 in the editor; "Sealworks" and ⋮ at home. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TopBar(state: FrameState, frame: Frame) {
+internal fun TopBar(state: FrameState, frame: Frame, menu: FrameMenu? = null) {
     val cs = MaterialTheme.colorScheme
     val editor = state.view == "editor"
     TopAppBar(
@@ -76,11 +78,16 @@ internal fun TopBar(state: FrameState, frame: Frame) {
             if (editor) {
                 IconButton(onClick = { frame.press("btn-open") }) { Icon(painterResource(R.drawable.ic_open), state.openLabel) }
                 // 완료 is one press of the page's #btn-done: the page opens what comes next itself
-                if (!state.doneHidden) Button(onClick = { frame.press("btn-done") }, enabled = !state.doneDisabled, modifier = Modifier.padding(end = 8.dp)) {
-                    Text(state.doneLabel, maxLines = 1)
+                // (the menu it opens drops from here)
+                if (!state.doneHidden) Box {
+                    Button(onClick = { frame.press("btn-done") }, enabled = !state.doneDisabled, modifier = Modifier.padding(end = 8.dp)) {
+                        Text(state.doneLabel, maxLines = 1)
+                    }
+                    if (menu?.anchor == "btn-done") FrameMenuPopup(menu, frame, DpOffset(0.dp, 4.dp))
                 }
-            } else {
+            } else Box {
                 IconButton(onClick = { frame.press("btn-more") }) { Icon(painterResource(R.drawable.ic_more), state.moreLabel) }
+                if (menu?.anchor == "btn-more") FrameMenuPopup(menu, frame)
             }
         },
     )
