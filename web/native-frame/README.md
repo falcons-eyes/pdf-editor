@@ -1,0 +1,55 @@
+# Native frame scripts
+
+The native frames (the macOS and Android spikes now, the Android app from phase 1, iOS later) draw the page's chrome
+with native controls. These three scripts are how they read the page and act on it. The page itself doesn't change:
+the scripts read its DOM and press its own hidden controls. Design: `docs/superpowers/specs/2026-12-07-android-native-frame-design.md`.
+
+## Load order
+
+1. **The frame's adapter**, written by each frame:
+   - `window.__nativePost(name, value)` (required): page → native. `value` is a string or an object; the adapter
+     picks the wire format.
+   - `window.__nativePick(options, open)` (optional): the page's file and folder pickers (`desktop.dialog.open`).
+     `options` carries the page's own word for the panel's button as `ok`, and `open` is the page's original
+     `dialog.open`. It answers what `dialog.open` answers. Without it, the pickers stay the page's own.
+   - `window.__frameConfig = { mirror: [...] }` (optional): the dialog ids drawn natively. Defaults to the 14 in
+     `overlays.js`.
+2. `core.js`: page state, scrolling, page errors.
+3. `panel.js`: the open side panel / bottom sheet.
+4. `overlays.js`: menus, dialogs, toasts, the signature pad, the page sorter's drop, the pickers.
+
+Each file runs once per document; a second injection returns at once. They can be injected at document start or end.
+
+## Page → native
+
+| Post | Value |
+|---|---|
+| `state` | JSON of the snapshot in `core.js` (title, modes, 완료, undo/redo, zoom, Library bar, status line, `dark`) |
+| `scroll` | `{y, dy}` from `.stage` / `.home-main` |
+| `log` | page errors and rejections |
+| `panel` | `{side, open, mode, title, nodes}`. `mode` is the sheet's own mode (`lib` = resting), not the editor mode |
+| `menu` | `{ref, label, items, x, y}` when the page opens a menu |
+| `dialog` | `{id, title, body, foot}` for the top mirrored dialog, or `"null"` |
+| `toast` | `[{id, text, err, actions: [{ref, label}]}]` |
+| `fileinput` | the `accept` of a file input about to open |
+
+## Native → page
+
+`__shellAct(ref, op, value)` (op: click, begin, input, commit, check, open), `__shellMenu(menuRef, itemRef | null)`,
+`__shellToast(ref, hold)`, `__shellPad(ref, phase, x, y)`, `__shellPageDrop(fromRef, toRef, before)`, and
+`__shellKit` (the node reader, for a frame's own mirrors). Refs are `data-nref` values the scripts put on the page's
+elements.
+
+## What stays with each frame
+
+The bridge itself, the CSS that hides the web chrome of the layout it hosts, and `--native-top` / `--native-bar` /
+`--native-bottom`.
+
+## Changing the page
+
+The scripts depend on the page's markup for sheets, menus, dialogs and toasts. Before changing any of those, run
+the contract test, which checks the scripts in the desktop, compact and Android layouts:
+
+```bash
+cd desktop && npm run test:native-frame
+```
