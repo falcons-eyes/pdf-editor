@@ -304,6 +304,14 @@ async function runAndroidAdapter(browser) {
     await page.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length === 6, null, { timeout: 10000 });
     const modeBar = await page.evaluate(`(${shown})("#mode-bar")`);
     check(`${L}: without native-chrome the page keeps its bars`, homeBar && modeBar, { bottombar: homeBar, modeBar });
+    // native not drawing still owns the window: the page's own bars clear the system bars the frame reports
+    const bare = await page.evaluate(() => {
+      const r = document.documentElement;
+      r.style.setProperty("--native-top", "24px"); r.style.setProperty("--native-bottom", "48px"); r.style.setProperty("--native-bar", "24px");
+      const probe = (v) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;top:0;width:1px;height:${v}`; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; };
+      return { sat: probe("var(--sat)"), sab: probe("var(--sab)"), chrome: r.classList.contains("native-chrome") };
+    });
+    check(`${L}: without native-chrome the page's safe areas are the system bars the frame reports`, !bare.chrome && bare.sat === 24 && bare.sab === 48, bare);
     const chrome = await page.evaluate(() => {
       const r = document.documentElement;
       r.classList.add("native-chrome");

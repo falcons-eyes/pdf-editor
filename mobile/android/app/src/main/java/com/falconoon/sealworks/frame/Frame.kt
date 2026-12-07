@@ -51,7 +51,8 @@ class Frame(
                 barsAway = away
                 onChange?.invoke()
             }
-            "frame" -> if (value == "ready") { chromeOn = null; insets = null }
+            // a fresh document: the class again from the next state, the insets again now
+            "frame" -> if (value == "ready") { chromeOn = null; insets?.let { sendInsets(it) } }
             "log" -> log(value)
             else -> {} // panel, menus, …: drawn natively in later phases
         }
@@ -68,21 +69,21 @@ class Frame(
     /** the page's mode button for [id]: false (and nothing run) outside the editor or for an unknown mode */
     fun setMode(id: String): Boolean {
         if (state.view != "editor" || state.modes.none { it.id == id }) return false
-        run("document.querySelector(${JSONObject.quote("#mode-bar [data-mode-btn=\"$id\"]")})?.click(); void 0")
+        run("$NO_DIALOG document.querySelector(${JSONObject.quote("#mode-bar [data-mode-btn=\"$id\"]")})?.click(); void 0")
         return true
     }
 
     /** clicks the page's own control [id]; only the ones the native bars stand in for */
     fun press(id: String): Boolean {
         if (id !in PRESSABLE) return false
-        run("document.getElementById(${JSONObject.quote(id)})?.click(); void 0")
+        run("$NO_DIALOG document.getElementById(${JSONObject.quote(id)})?.click(); void 0")
         return true
     }
 
-    /** the top bar's back: the editor goes to the Library */
+    /** the top bar's back, like the system Back: an open web dialog closes first, then the editor goes to the Library */
     fun goHome(): Boolean {
         if (state.view != "editor") return false
-        run("window.__pdfe?.showHome(); void 0")
+        run("(function(){var d=[...document.querySelectorAll(\"dialog[open]\")].pop();if(d){if(d.dispatchEvent(new Event(\"cancel\",{cancelable:true})))d.close();return}window.__pdfe?.showHome()})(); void 0")
         return true
     }
 
@@ -91,6 +92,11 @@ class Frame(
         val now = Triple(top, bottom, bar)
         if (now == insets) return
         insets = now
+        sendInsets(now)
+    }
+
+    private fun sendInsets(i: Triple<Int, Int, Int>) {
+        val (top, bottom, bar) = i
         run("(function(s){s.setProperty('--native-top','${top}px');s.setProperty('--native-bottom','${bottom}px');s.setProperty('--native-bar','${bar}px')})(document.documentElement.style); void 0")
     }
 
@@ -105,6 +111,8 @@ class Frame(
     companion object {
         /** the page controls the native bars press */
         val PRESSABLE = setOf("btn-done", "btn-more", "btn-open", "bb-lib", "bb-verify", "bb-open")
+        // the page's dialogs are modal: what the native bars press waits until none is open
+        private const val NO_DIALOG = "if(!document.querySelector(\"dialog[open]\"))"
         private const val TUCK_FROM = 48.0
         private const val RELAYOUT_MS = 1000L
     }

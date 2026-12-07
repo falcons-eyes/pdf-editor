@@ -168,7 +168,8 @@ Release builds carry the Compose code even with the frame off, since R8 is off; 
 for the plugins' reflection) is decided with these numbers.
 
 Phase 2a makes the top bar, the mode bar or rail, and the Library bar native. The page keeps its sheet, menus and
-dialogs until phases 2b and 2c.
+dialogs until phases 2b and 2c. In the page's wide layout (880px and wider, which has its own toolbar and side
+panels) native draws no bars yet, and the page's own bars clear the system bars the frame reports.
 
 With the frame on, `MainActivity` moves Capacitor's WebView into a `ComposeView` and makes the window edge to edge.
 The system bars are transparent and Capacitor's SystemBars no longer pads the window. The WebView runs from the top

@@ -33,6 +33,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -85,14 +86,23 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, webView: WebView, frame: F
     val bottomBar = (state.modeBarShown && !wide) || state.view == "home"
     val topShown = state.chromeShown && !barsAway
     LaunchedEffect(conf.screenWidthDp, conf.screenHeightDp, conf.densityDpi) { frame.showBars() }
+    // after a density change (display size) the WebView keeps its old viewport while its size in pixels stays the same,
+    // as it does with no native bars around it (the page's wide layout): a one-pixel resize makes it lay the page out
+    val lastDensity = remember { intArrayOf(conf.densityDpi) }
+    LaunchedEffect(conf.densityDpi) {
+        if (lastDensity[0] == conf.densityDpi) return@LaunchedEffect
+        lastDensity[0] = conf.densityDpi
+        webView.layout(webView.left, webView.top, webView.right, webView.bottom - 1)
+        webView.requestLayout()
+    }
 
     // what the bars cover, in dp (= CSS px): the top bar (status bar + 56dp), the status bar alone while it is away,
     // and the navigation bar where no bottom bar covers it
     val statusDp = with(density) { WindowInsets.statusBars.getTop(this).toDp().value.roundToInt() }
     val navDp = with(density) { WindowInsets.navigationBars.getBottom(this).toDp().value.roundToInt() }
-    val topDp = statusDp + TOP_BAR_DP
-    LaunchedEffect(state.chromeShown, topDp, navDp, bottomBar, topShown) {
-        if (state.chromeShown) frame.setInsets(topDp, if (bottomBar) 0 else navDp, if (topShown) topDp else statusDp)
+    LaunchedEffect(state.chromeShown, statusDp, navDp, bottomBar, topShown) {
+        val (top, bottom, bar) = coveredInsets(state.chromeShown, topShown, bottomBar, statusDp, navDp)
+        frame.setInsets(top, bottom, bar)
     }
 
     // a navigation bar or cutout at the side (landscape) stays clear of the page: the frame's surface shows there.
@@ -127,3 +137,14 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, webView: WebView, frame: F
 }
 
 internal const val TOP_BAR_DP = 56
+
+/**
+ * What the frame covers, in dp (top, bottom, bar): with the bars drawn, the top bar (status bar + 56dp), the navigation
+ * bar where no bottom bar covers it, and the status bar alone while the top bar is away. With nothing drawn (the page's
+ * own chrome) the system bars alone, so the page's bars still clear them in the edge-to-edge window.
+ */
+internal fun coveredInsets(chrome: Boolean, topShown: Boolean, bottomBar: Boolean, statusDp: Int, navDp: Int): Triple<Int, Int, Int> {
+    if (!chrome) return Triple(statusDp, navDp, statusDp)
+    val top = statusDp + TOP_BAR_DP
+    return Triple(top, if (bottomBar) 0 else navDp, if (topShown) top else statusDp)
+}

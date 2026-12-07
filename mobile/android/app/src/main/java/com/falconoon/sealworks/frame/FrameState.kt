@@ -30,11 +30,14 @@ data class FrameState(
 ) {
     data class Mode(val id: String, val label: String)
 
-    /** the native bars show in the editor and the Library; the page's own are hidden meanwhile (html.native-chrome) */
-    val chromeShown: Boolean get() = view == "editor" || view == "home"
+    /**
+     * the native bars show in the editor and the Library while the page is in its phone layout (compact); the page's
+     * own are hidden meanwhile (html.native-chrome). Its wide layout (880px and up) keeps its own toolbar and panels
+     */
+    val chromeShown: Boolean get() = (view == "editor" || view == "home") && compact
 
-    /** the editor's modes: a bar or, in wide windows, a rail (the window decides, not the page's compact layout) */
-    val modeBarShown: Boolean get() = view == "editor" && modes.isNotEmpty()
+    /** the editor's modes: a bar or, in windows 600dp and wider, a rail (FrameScreen decides from the window) */
+    val modeBarShown: Boolean get() = chromeShown && view == "editor" && modes.isNotEmpty()
 
     companion object {
         /** null for anything that isn't a JSON object; a missing key keeps its default */

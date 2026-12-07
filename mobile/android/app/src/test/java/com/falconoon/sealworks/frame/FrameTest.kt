@@ -54,7 +54,7 @@ class FrameTest {
         val f = frame()
         f.receive("state", snap())
         assertTrue(f.setMode("pages"))
-        assertEquals("document.querySelector(\"#mode-bar [data-mode-btn=\\\"pages\\\"]\")?.click(); void 0", ran.last())
+        assertTrue(ran.last(), ran.last().endsWith("document.querySelector(\"#mode-bar [data-mode-btn=\\\"pages\\\"]\")?.click(); void 0"))
     }
 
     @Test fun setModeRefusesUnknownIds() {
@@ -88,8 +88,8 @@ class FrameTest {
     }
 
     private val chrome = """"title":"계약서.pdf","subtitle":"3쪽","doneLabel":"완료","doneDisabled":true,"doneHidden":true,"openLabel":"열기","backLabel":"뒤로","moreLabel":"더 보기","libLabel":"서명·도장","libOpen":true,"verifyLabel":"봉인 확인","verifyShown":true,"sideOpen":true"""
-    private fun state(view: String, sideOpen: Boolean = false) =
-        """{"view":"$view","mode":"sign","modes":$modes,"compact":false,"sideOpen":$sideOpen}"""
+    private fun state(view: String, sideOpen: Boolean = false, compact: Boolean = true) =
+        """{"view":"$view","mode":"sign","modes":$modes,"compact":$compact,"sideOpen":$sideOpen}"""
 
     @Test fun parsesTheChromeKeys() {
         val s = FrameState.parse("""{"view":"editor",$chrome}""")!!
@@ -118,7 +118,7 @@ class FrameTest {
         assertTrue(FrameState.parse(state("editor"))!!.chromeShown)
         assertTrue(FrameState.parse(state("home"))!!.chromeShown)
         assertFalse(FrameState.parse(state("loading"))!!.chromeShown)
-        assertTrue(FrameState.parse(snap(compact = false))!!.modeBarShown)
+        assertTrue(FrameState.parse(snap(compact = true))!!.modeBarShown)
         assertFalse(FrameState.parse(state("home"))!!.modeBarShown)
     }
 
@@ -139,7 +139,7 @@ class FrameTest {
     @Test fun pressRunsOnlyKnownIds() {
         val f = frame()
         assertTrue(f.press("btn-done"))
-        assertEquals("document.getElementById(\"btn-done\")?.click(); void 0", ran.last())
+        assertTrue(ran.last(), ran.last().endsWith("document.getElementById(\"btn-done\")?.click(); void 0"))
         val before = ran.size
         assertFalse(f.press("btn-done\"); alert(1); (\""))
         assertFalse(f.press("bb-unknown"))
@@ -150,7 +150,7 @@ class FrameTest {
         val f = frame()
         f.receive("state", state("editor"))
         assertTrue(f.goHome())
-        assertEquals("window.__pdfe?.showHome(); void 0", ran.last())
+        assertTrue(ran.last(), ran.last().contains("window.__pdfe?.showHome()"))
         f.receive("state", state("home"))
         val before = ran.size
         assertFalse(f.goHome())
@@ -168,6 +168,7 @@ class FrameTest {
         f.setInsets(24, 0, 24)
         assertEquals(2, ran.size)
         f.receive("frame", "ready")
+        assertEquals(3, ran.size)
         f.setInsets(24, 0, 24)
         assertEquals(3, ran.size)
     }
@@ -223,6 +224,57 @@ class FrameTest {
         t += 600
         f.receive("scroll", """{"y":1600,"dy":30}""")
         assertTrue(f.barsAway)
+    }
+
+    // the page's wide layout (880px and up) keeps its own toolbar and panels: native draws nothing there yet
+    @Test fun chromeStaysThePagesInItsWideLayout() {
+        val wide = FrameState.parse(state("editor", compact = false))!!
+        assertFalse(wide.chromeShown)
+        assertFalse(wide.modeBarShown)
+        assertFalse(FrameState.parse(state("home", compact = false))!!.chromeShown)
+        val f = frame()
+        f.receive("state", state("editor", compact = false))
+        assertEquals(listOf(barOff), ran)
+    }
+
+    // a web dialog is modal: the native bars don't reach past it to the page behind
+    @Test fun pressesAndModesWaitWhileAWebDialogIsOpen() {
+        val f = frame()
+        f.receive("state", state("editor"))
+        ran.clear()
+        f.press("btn-done")
+        f.setMode("cover")
+        assertEquals(2, ran.size)
+        for (js in ran) assertTrue(js, js.startsWith("if(!document.querySelector(\"dialog[open]\"))"))
+    }
+
+    // the top bar's back does what the system Back does: an open web dialog closes first
+    @Test fun goHomeClosesAnOpenWebDialogFirst() {
+        val f = frame()
+        f.receive("state", state("editor"))
+        assertTrue(f.goHome())
+        val js = ran.last()
+        for (k in listOf("dialog[open]", "\"cancel\"", ".close()", "showHome()")) assertTrue(js, js.contains(k))
+        assertTrue(js, js.indexOf(".close()") < js.indexOf("showHome()"))
+    }
+
+    // a fresh document gets the insets again without waiting for the window to change
+    @Test fun insetsAreReplayedForAFreshDocument() {
+        val f = frame()
+        f.setInsets(80, 0, 80)
+        f.receive("frame", "ready")
+        assertEquals(2, ran.size)
+        assertEquals(ran[0], ran[1])
+        f.setInsets(80, 0, 80)
+        assertEquals(2, ran.size)
+    }
+
+    // what the frame reports covers the system bars even while it draws nothing
+    @Test fun coveredInsetsWithAndWithoutTheBars() {
+        assertEquals(Triple(80, 0, 80), coveredInsets(chrome = true, topShown = true, bottomBar = true, statusDp = 24, navDp = 48))
+        assertEquals(Triple(80, 0, 24), coveredInsets(chrome = true, topShown = false, bottomBar = true, statusDp = 24, navDp = 48))
+        assertEquals(Triple(80, 48, 80), coveredInsets(chrome = true, topShown = true, bottomBar = false, statusDp = 24, navDp = 48))
+        assertEquals(Triple(24, 48, 24), coveredInsets(chrome = false, topShown = false, bottomBar = true, statusDp = 24, navDp = 48))
     }
 
     @Test fun frameIsOffInRelease() {

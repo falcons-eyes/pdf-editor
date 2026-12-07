@@ -236,6 +236,26 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     sh("wm density reset");
   }
   await sleep(2000);
+  // the page's wide layout (880px and up) keeps its own toolbar and panels: native draws no bars there, and the page's
+  // own bars clear the system bars the frame reports (the window stays edge to edge)
+  try {
+    sh("wm density 160");
+    await sleep(2500);
+    ns = uiNodes();
+    const wideP = await c.eval(() => {
+      const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;width:1px;height:var(--sat)"; document.body.append(d);
+      const sat = d.getBoundingClientRect().height; d.remove();
+      return { chrome: document.documentElement.classList.contains("native-chrome"), titlebar: getComputedStyle(document.querySelector(".titlebar")).display, sat, dpr: devicePixelRatio, W: innerWidth };
+    });
+    const statusW = sysBars().statusPx;
+    shot("13b-frame-wide");
+    check("frame: the page's wide layout keeps its own bars (no native bars; its top safe area is the status bar)",
+      wideP.W >= 880 && !wideP.chrome && wideP.titlebar !== "none" && !byId(ns, "frame-topbar") && !byId(ns, "frame-moderail") && !byId(ns, "frame-modebar") && Math.abs(wideP.sat * wideP.dpr - statusW) <= 3,
+      JSON.stringify({ ...wideP, statusPx: statusW, top: !!byId(ns, "frame-topbar") }));
+  } finally {
+    sh("wm density reset");
+  }
+  await sleep(2500);
   await c.eval(() => { window.__pdfe.closeSheet(); return true; });
 
   // the language switch relabels the native bars
@@ -248,6 +268,25 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   await c.eval((l) => { window.__pdfe.setLang(l); return true; }, lang0);
   await sleep(800);
   check(`frame: switching the language (${other}) relabels the native bar`, shown2.join("|") === relabeled.join("|") && relabeled.join() !== labels.join(), JSON.stringify({ shown2, relabeled }));
+
+  // a web dialog is modal: a native mode tab waits behind it, and the native back closes it first, as Back does. The
+  // language switch relaid the page out, which can tuck the bars away: scrolling up brings them back, as a reader would
+  await c.eval(() => { document.querySelector(".stage").scrollTop = 0; return true; });
+  await sleep(1200);
+  const mode0 = await c.eval(() => window.__pdfe.S.mode);
+  await c.eval(() => { document.getElementById("dlg-verify").showModal(); return true; });
+  await sleep(600);
+  const otherTab = inBar(uiNodes()).find((n) => n.text === labels[mode0 === "pages" ? 1 : 2]);
+  if (otherTab) sh(`input tap ${otherTab.x} ${otherTab.y}`);
+  await sleep(900);
+  const held = await c.eval(() => ({ mode: window.__pdfe.S.mode, open: !!document.querySelector("dialog#dlg-verify[open]") }));
+  const backTap = await tapWhere((n) => n.desc === head.back, 5000);
+  const dlgClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-verify[open]"), 3000);
+  await sleep(600);
+  const stayed = await c.eval(() => window.__pdfe.S.view);
+  if (!dlgClosed) await c.eval(() => { document.getElementById("dlg-verify").close(); return true; });
+  check("frame: a web dialog is modal for the native bars (a mode tab waits; the native back closes the dialog, not the document)",
+    !!otherTab && held.mode === mode0 && held.open && !!backTap && dlgClosed && stayed === "editor", JSON.stringify({ tab: !!otherTab, mode0, held, back: !!backTap, dlgClosed, stayed }));
 
   // the native back goes to the Library, whose bar is native too. The language switch relaid the page out, which can
   // tuck the bars away: scrolling up brings them back, as a reader would
