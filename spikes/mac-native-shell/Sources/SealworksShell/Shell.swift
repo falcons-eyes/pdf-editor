@@ -136,6 +136,8 @@ final class Shell {
         }
     }
 
+    /// The frame's adapter for the shared mirror scripts (web/native-frame/README.md) and the CSS that hides the desktop
+    /// layout's own chrome. Runs before core.js, panel.js and overlays.js.
     func injectedScript() -> String {
         """
         (() => {
@@ -145,37 +147,27 @@ final class Shell {
           document.head.append(css);
           document.documentElement.classList.add("native-shell");
           document.documentElement.style.setProperty("--native-top", "\(Int(topInset))px");
-          let last = "";
-          const q = (s) => document.querySelector(s);
-          const snap = () => {
-            const P = window.__pdfe; if (!P || !P.S) return;
-            const S = P.S, t = P.t;
-            let done = [];
-            // mirrors the page's private doneItems(): 내보내기 / 서식으로 저장 / 여러 개 만들기
-            done = [["export.btn", false], ["form.saveAs", !(S.overlays || []).length], ["form.many", false]].map(([k, d]) => ({ label: t(k), disabled: d }));
-            const st = {
-              view: S.view || "home",
-              title: q("#doc-title")?.textContent || "Sealworks",
-              subtitle: q("#doc-sub")?.textContent || "",
-              mode: S.mode || "sign",
-              modes: ["sign", "cover", "pages", "check"].map((id) => ({ id, label: t("mode." + id) })),
-              doneLabel: t("done.btn"), doneDisabled: !!q("#btn-done")?.disabled, doneItems: done,
-              openLabel: t("open.new"), homeLabel: t("lib.name"), undoLabel: t("ed.undo"), redoLabel: t("ed.redo"),
-              canUndo: !q("#btn-undo")?.disabled, canRedo: !q("#btn-redo")?.disabled,
-              zoom: q("#zoom-val")?.textContent || "",
-              stPage: q("#st-page")?.textContent || "", stItems: q("#st-items")?.textContent || "",
-              stInstall: q("#st-install")?.hidden ? "" : (q("#st-install")?.textContent || ""),
-              langs: [...document.querySelectorAll("#lang-sw button")].map((b) => ({ id: b.lang, label: b.textContent, on: b.getAttribute("aria-pressed") === "true" })),
-              langLabel: q("#lang-sw")?.getAttribute("aria-label") || t("lang.label"),
-              aboutLabel: q("#btn-about")?.textContent || "", privateLabel: q(".status .private span")?.textContent || "",
-              privateTip: q(".status .private")?.title || "",
-            };
-            const j = JSON.stringify(st);
-            if (j !== last) { last = j; window.webkit.messageHandlers.shell.postMessage(j); }
-          };
-          setInterval(snap, 120);
+          // page → native: every handler but pick takes a string
+          window.__nativePost = (n, v) => window.webkit.messageHandlers[n]?.postMessage(typeof v === "string" ? v : JSON.stringify(v));
+          // the page's pickers: the system's open panel answers what desktop.dialog.open answers
+          window.__nativePick = async (x) => (await window.webkit.messageHandlers.pick.postMessage(x)) ?? null;
+          window.__frameConfig = { mirror: \(Self.mirroredDialogs) };
+          // spike log: what the dev shim's desktop/shell stand-ins were asked to do (openPath, showItemInFolder, …)
+          const shimLog = (window.__shimLog ||= []);
+          shimLog.push = (...a) => { for (const x of a) __nativePost("log", "shim: " + JSON.stringify(x)); return Array.prototype.push.apply(shimLog, a); };
         })();
         """
+    }
+
+    /// The shared mirror scripts, read from the checkout at launch (SwiftPM resources can't reach outside the package).
+    func frameScripts() -> [String] {
+        ["core.js", "panel.js", "overlays.js"].compactMap { name in
+            let url = server.repoRoot.appendingPathComponent("web/native-frame/\(name)")
+            do { return try String(contentsOf: url, encoding: .utf8) } catch {
+                self.error = "Can't read \(url.path): \(error.localizedDescription)"
+                return nil
+            }
+        }
     }
 
     /// Hide the page's own chrome (title bar, phone mode bar) and let the document start below the native toolbar
@@ -242,12 +234,12 @@ struct PageView: NSViewRepresentable {
         let lang = UserDefaults.standard.string(forKey: "lang") ?? "ko"
         ucc.addUserScript(WKUserScript(source: "Object.defineProperty(navigator, 'language', { get: () => '\(lang)' })", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         ucc.addUserScript(WKUserScript(source: shell.injectedScript(), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        ucc.addUserScript(WKUserScript(source: Shell.panelScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        ucc.addUserScript(WKUserScript(source: Shell.overlayScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        ucc.addUserScript(WKUserScript(source: "{ const s = document.createElement('style'); s.textContent = \(String(reflecting: Shell.overlayCSS)); document.head.append(s); }", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        // the shared mirror scripts (web/native-frame/), after the adapter above
+        for src in shell.frameScripts() { ucc.addUserScript(WKUserScript(source: src, injectionTime: .atDocumentEnd, forMainFrameOnly: true)) }
         // spike log: does this WebKit know the system color keywords the CSS above relies on?
         ucc.addUserScript(WKUserScript(source: "setTimeout(() => window.webkit.messageHandlers.log.postMessage('css: ' + ['-apple-system-label','-apple-system-secondary-label','-apple-system-separator','-apple-system-grid','-apple-system-control-accent','-apple-system-control-background','-apple-system-under-page-background','-apple-system-window-background'].map((k) => k + '=' + CSS.supports('color', k)).join(' ')), 1500)", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        ucc.add(context.coordinator, name: "shell")
+        ucc.add(context.coordinator, name: "state")
+        ucc.add(context.coordinator, name: "scroll")
         ucc.add(context.coordinator, name: "panel")
         ucc.add(context.coordinator, name: "log")
         ucc.add(context.coordinator, name: "menu")
@@ -293,6 +285,7 @@ struct PageView: NSViewRepresentable {
                 case "dialog": shell.receiveDialog(json)
                 case "fileinput": shell.fileAccept = (json, Date())
                 case "toast": shell.receiveToasts(json)
+                case "scroll": break // the desktop frame keeps its toolbar while scrolling
                 default: shell.receive(json)
                 }
             }

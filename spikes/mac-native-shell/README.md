@@ -11,7 +11,7 @@ spikes/mac-native-shell/run.sh
 ```
 
 - `swift build -c release`로 빌드한 뒤 `build/SealworksShellSpike.app`으로 감싸 실행합니다.
-- 앱이 직접 `web/dev_server.py`를 4561 포트에서 띄웁니다(포트가 차 있으면 다음 빈 포트를 쓰고 4321·4343·4386·4391은 건너뜁니다). 홈 폴더(`PDFE_DEV_HOME`)는 실행할 때마다 새 임시 폴더를 쓰고 종료하면 지웁니다. 실제 앱 데이터(`~/Library/Application Support/PDF Editor`)나 `web/.devhome/`은 건드리지 않습니다.
+- 앱이 직접 `web/dev_server.py`를 4561 포트에서 띄웁니다(포트가 차 있으면 다음 빈 포트를 쓰고 4321·4343·4386·4391은 건너뜁니다). 다른 세션이 4561을 쓰고 있으면 `SPIKE_PORT=4565 ./run.sh`처럼 포트를 정해 띄웁니다. 홈 폴더(`PDFE_DEV_HOME`)는 실행할 때마다 새 임시 폴더를 쓰고 종료하면 지웁니다. 실제 앱 데이터(`~/Library/Application Support/PDF Editor`)나 `web/.devhome/`은 건드리지 않습니다.
 - 웹 저장소도 비영속(`nonPersistent`)이라 실행 사이에 남는 것이 없습니다.
 - 번들에는 문서 유형(`CFBundleDocumentTypes`)을 넣지 않았으므로 PDF 처리기로 등록되지 않습니다. 종료할 때 `lsregister -u`로 LaunchServices 등록도 지웁니다. 기본 PDF 앱은 계속 `/Applications/Sealworks.app`입니다.
 - 옵션: `-appearance dark|light`(스크린샷용 외관 고정), `-lang en`(영어로 시작, 기본은 한국어)
@@ -41,7 +41,7 @@ spikes/mac-native-shell/run.sh
 
 ### 속성 검사기
 
-웹 옆 패널(`#ed-side`)은 화면 밖으로 밀어 두고 DOM은 그대로 살려 둡니다. 주입 스크립트(`Shell.panelScript`)가 그 패널을 훑어 머리, 입력칸, 슬라이더, 색 견본, 체크, 버튼, 보관함 타일 같은 노드 목록으로 바꾸고 바뀔 때마다(`MutationObserver` + 400ms 폴링) `webkit.messageHandlers.panel`로 보냅니다. SwiftUI는 그 목록을 `Form(.grouped)` 구역으로 그립니다. 사용자가 네이티브 컨트롤을 만지면 노드마다 붙인 번호로 `__shellAct(ref, op, value)`를 불러 원래 웹 요소에 클릭·`input`·`change`를 보냅니다. 페이지 로직은 그대로 돌고 네이티브는 그림만 바꾸는 셈입니다.
+웹 옆 패널(`#ed-side`)은 화면 밖으로 밀어 두고 DOM은 그대로 살려 둡니다. 공유 스크립트 `web/native-frame/panel.js`가 그 패널을 훑어 머리, 입력칸, 슬라이더, 색 견본, 체크, 버튼, 보관함 타일 같은 노드 목록으로 바꾸고 바뀔 때마다(`MutationObserver` + 400ms 폴링) `webkit.messageHandlers.panel`로 보냅니다. SwiftUI는 그 목록을 `Form(.grouped)` 구역으로 그립니다. 사용자가 네이티브 컨트롤을 만지면 노드마다 붙인 번호로 `__shellAct(ref, op, value)`를 불러 원래 웹 요소에 클릭·`input`·`change`를 보냅니다. 페이지 로직은 그대로 돌고 네이티브는 그림만 바꾸는 셈입니다.
 
 검사기 밖에 남은 웹 화면(썸네일 줄, 문서 바탕)은 주입 CSS로 시스템 글꼴과 WebKit 시스템 색(`-apple-system-label`, `-apple-system-separator`, `-apple-system-control-accent` 등)을 쓰게 바꿨습니다.
 
@@ -49,7 +49,7 @@ spikes/mac-native-shell/run.sh
 
 ### 메뉴, 대화상자, 알림
 
-검사기와 같은 방식입니다(`Overlays.swift`). 페이지의 `openMenu`는 메뉴를 `<div class="menu">`로 `body`에 붙입니다. 주입 스크립트가 그 순간을 `MutationObserver`로 잡아 항목(이름, 사용 불가, 체크, 빨간 항목, 구분선, 그룹 머리)과 위치(펼친 버튼 아래 또는 누른 자리)를 읽고 `webkit.messageHandlers.menu`로 보냅니다. 웹 메뉴는 CSS로 감추고 네이티브가 `NSMenu`를 띄웁니다. 항목을 고르면 숨은 웹 항목에 클릭 이벤트를 보내고 그냥 닫으면 웹 메뉴에 Esc를 보냅니다. 메뉴마다 따로 손댈 필요가 없어서 완료, 쪽 썸네일, 놓은 항목, 보관함 ⋮ 메뉴가 모두 이 길 하나로 갑니다.
+검사기와 같은 방식입니다(`Overlays.swift`). 페이지의 `openMenu`는 메뉴를 `<div class="menu">`로 `body`에 붙입니다. 주입 스크립트가 그 순간을 `MutationObserver`로 잡아 항목(이름, 사용 불가, 체크, 빨간 항목, 구분선, 그룹 머리)과 위치(펼친 버튼 아래 또는 누른 자리)를 읽고 `webkit.messageHandlers.menu`로 보냅니다. 웹 메뉴는 CSS로 감추고 네이티브가 `NSMenu`를 띄웁니다. 항목을 고르면 숨은 웹 항목에 클릭 이벤트를 보내고 그냥 닫으면 웹 메뉴에 Tab을 보냅니다(가리기에서 그리는 중이면 Esc는 페이지가 먼저 가로채 그리기만 멈추기 때문입니다). 메뉴마다 따로 손댈 필요가 없어서 완료, 쪽 썸네일, 놓은 항목, 보관함 ⋮ 메뉴가 모두 이 길 하나로 갑니다.
 
 대화상자는 `Shell.mirroredDialogs`에 적은 12개를 시트로 바꿉니다. 웹 `<dialog>`는 그대로 `showModal()`로 열리되 투명하게 둡니다. 그 안의 `.dlg-body`를 검사기와 같은 노드로 읽어 `Form(.grouped)` 시트로 그립니다. 바닥 버튼은 `.dlg-foot`에서 읽어 기본 버튼은 Return, 취소는 Esc에 겁니다. 페이지가 바닥에 빈 칸(`.grow`)을 둔 곳도 그대로 지켜서 봉인 확인에서는 '봉인하는 사람…'이 왼쪽, '닫기'가 오른쪽에 놓입니다. 시트에서 입력한 글자는 한 자씩 웹 칸으로 넘어가서 페이지의 이름 확인(같은 이름 경고 등)이 그대로 돕니다. 저장을 누르면 웹 폼이 제출돼 페이지의 저장 경로가 실행됩니다. 페이지가 대화상자를 닫으면 시트도 닫힙니다.
 
@@ -143,9 +143,10 @@ spikes/mac-native-shell/run.sh
 
 - `Sources/SealworksShell/App.swift`: 앱, 메뉴 막대, 종료·시그널 때 dev server 정리, `SPIKE_EVAL` 시험용 hook
 - `Sources/SealworksShell/ContentView.swift`: 툴바, 모드 세그먼트, 완료, 떠 있는 글래스 컨트롤, 아래쪽 상태 막대, 상단 흐림, 검사기 열, 사이드바 재질, 대화상자 시트
-- `Sources/SealworksShell/Shell.swift`: 페이지 상태 모델, JS 호출, 주입 스크립트·CSS, WKWebView, `<input type=file>`의 열기 패널
-- `Sources/SealworksShell/Panel.swift`: 웹 옆 패널과 대화상자 본문을 노드로 읽는 스크립트, 동작 전달(`__shellAct`), SwiftUI 속성 검사기
+- `Sources/SealworksShell/Shell.swift`: 페이지 상태 모델, JS 호출, 공유 스크립트용 어댑터(`__nativePost`, `__nativePick`)와 크롬을 감추는 CSS, 공유 스크립트 읽기, WKWebView, `<input type=file>`의 열기 패널
+- `Sources/SealworksShell/Panel.swift`: 패널 메시지(`PanelMessage`)와 노드 모델, 동작 전달(`__shellAct`), SwiftUI 속성 검사기
 - `Sources/SealworksShell/PadAndPages.swift`: 서명 그리기의 네이티브 서명 칸, 쪽 정리의 카드 격자와 끌어다 놓기
 - `Sources/SealworksShell/Overlays.swift`: 페이지 메뉴 → `NSMenu`, 대화상자 12개 → 시트, 알림 → 글래스 배너, 페이지의 폴더·파일 고르기 → 창에 붙는 `NSOpenPanel`
+- `../../web/native-frame/`: 페이지를 읽는 공유 스크립트 `core.js`·`panel.js`·`overlays.js`. 실행할 때 저장소에서 읽어 넣으며 Android 스파이크도 같은 파일을 씁니다(계약 테스트: `cd desktop && npm run test:native-frame`)
 - `Sources/SealworksShell/DevServer.swift`: 임시 홈으로 `web/dev_server.py` 띄우기
 - `run.sh`: 빌드 → `.app`으로 감싸기 → 실행 → 종료 시 LaunchServices 등록 해제
