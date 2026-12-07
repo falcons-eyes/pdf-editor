@@ -106,7 +106,7 @@ async function addAndroidLicenses() {
   const gradle = fs.readFileSync(path.join(MOBILE, "android", "variables.gradle"), "utf8");
   const v = (k) => gradle.match(new RegExp(`${k}\\s*=\\s*'([^']+)'`))?.[1] || fail(`${k} missing in android/variables.gradle`);
   const androidx = [["activity", "androidxActivityVersion"], ["appcompat", "androidxAppCompatVersion"], ["coordinatorlayout", "androidxCoordinatorLayoutVersion"],
-    ["core", "androidxCoreVersion"], ["core-splashscreen", "coreSplashScreenVersion"], ["fragment", "androidxFragmentVersion"], ["webkit", "androidxWebkitVersion"]]
+    ["core", "androidxCoreVersion"], ["core-splashscreen", "coreSplashScreenVersion"], ["compose", "androidxComposeBomVersion"], ["fragment", "androidxFragmentVersion"], ["webkit", "androidxWebkitVersion"]]
     .map(([lib, key]) => `androidx.${lib} ${v(key)}`).join(", ");
   const cordovaNotice = "Apache Cordova\nCopyright 2015-2020 The Apache Software Foundation\n\nThis product includes software developed at\nThe Apache Software Foundation (http://www.apache.org/).\n";
   const n = addLicenses({ out: path.join(WWW, "licenses"), require, entries: [

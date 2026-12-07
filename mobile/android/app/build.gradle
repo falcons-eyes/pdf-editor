@@ -1,5 +1,6 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
 // Release signing (upload key for Google Play; Play App Signing holds the app signing key).
 // Nothing secret lives in the repo: each value comes from a Gradle property (e.g. in
@@ -37,6 +38,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
+        compose = true
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
@@ -58,9 +60,13 @@ android {
         // never touches the copy someone actually uses
         debug {
             applicationIdSuffix ".dev"
+            // the native frame (Compose around the page) is on in debug builds unless -PsealworksFrame=false
+            buildConfigField "boolean", "NATIVE_FRAME", (project.findProperty('sealworksFrame')?.toString() == 'false') ? 'false' : 'true'
         }
         release {
             minifyEnabled false
+            // the store build stays today's app until the frame ships (2.0)
+            buildConfigField "boolean", "NATIVE_FRAME", 'false'
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (uploadStore) signingConfig signingConfigs.release
         }
@@ -97,7 +103,13 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation platform("androidx.compose:compose-bom:$androidxComposeBomVersion")
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation "androidx.activity:activity-compose:$androidxActivityVersion"
     testImplementation "junit:junit:$junitVersion"
+    testImplementation 'org.json:json:20250517' // the real org.json for JVM unit tests (android.jar has only stubs)
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')

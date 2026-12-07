@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import com.falconoon.sealworks.frame.Frame
 import com.falconoon.sealworks.plugins.SealKeys
 import com.falconoon.sealworks.plugins.SealworksFilesPlugin
 import com.falconoon.sealworks.plugins.SealworksOcrPlugin
@@ -15,6 +16,9 @@ import com.getcapacitor.BridgeActivity
 import com.getcapacitor.BridgeWebViewClient
 
 class MainActivity : BridgeActivity() {
+    /** the native frame around the page (debug builds, BuildConfig.NATIVE_FRAME); null while the page draws its own chrome */
+    var frame: Frame? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // splash until the page has loaded (at most 3 s)
         val started = SystemClock.uptimeMillis()

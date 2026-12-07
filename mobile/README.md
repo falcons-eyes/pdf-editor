@@ -149,6 +149,24 @@ Debug-only test hook (like `PDFE_TEST_NO_DIALOGS` on desktop): `window.__sealwor
 FileProvider, read and written through the ContentResolver), open-with records the URI, confirmations
 pass. `testHook` rejects in release builds, and `__sealworksTest` exists only in debug builds.
 
+## Native frame (debug builds)
+
+The page's chrome drawn natively with Jetpack Compose and Material 3, built in phases
+(`docs/superpowers/specs/2026-12-07-android-native-frame-design.md`; it ships as Sealworks 2.0, the same app).
+`BuildConfig.NATIVE_FRAME` is on in debug builds unless Gradle gets `-PsealworksFrame=false`, and always off in
+release builds, which stay today's app.
+
+APK size with Compose (BOM `2026.03.00`: `material3`, `ui`, `foundation`, `activity-compose`), measured on the
+unsigned `assembleRelease` without the OCR models, R8 still off:
+
+| | bytes |
+|---|---|
+| before Compose | 13,057,842 |
+| with Compose | 19,103,712 (+6,045,870, +46%) |
+
+Release builds carry the Compose code even with the frame off, since R8 is off; whether to turn R8 on (keep rules
+for the plugins' reflection) is decided with these numbers.
+
 ## Release (AAB for Google Play)
 
 1. Create the upload key once and keep it out of the repo (`*.jks`/`*.keystore` are gitignored):
