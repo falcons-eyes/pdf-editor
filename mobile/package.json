@@ -16,6 +16,7 @@
     "icons": "node scripts/make-icons.mjs",
     "test:seal": "node scripts/build-www.mjs --seal-only && node test/seal.mjs",
     "test:android": "node test/android.mjs",
+    "test:frame-www": "node scripts/build-www.mjs && node test/frame-www.mjs",
     "apk": "npm run build:ocr && npm run sync && cd android && ./gradlew assembleDebug",
     "aab": "npm run build:ocr && npm run sync && cd android && ./gradlew bundleRelease"
   },

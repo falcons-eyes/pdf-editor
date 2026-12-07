@@ -13,6 +13,7 @@ const Files = registerPlugin("SealworksFiles");
 const SealFiles = registerPlugin("SealworksSeal");
 const Sys = registerPlugin("SealworksSystem");
 const Ocr = registerPlugin("SealworksOcr");
+const Frame = registerPlugin("SealworksFrame"); // the native frame (debug builds; src/android-frame.js)
 
 const STORE = "~/Library/Application Support/PDF Editor";
 const CHUNK = 3 * 1024 * 1024; // multiple of 3: base64 chunks join without re-encoding
@@ -391,6 +392,10 @@ function build() {
       }
     },
     setLanguage,
+    // the native frame around the page (a debug build whose activity hosts it): src/android-frame.js starts the
+    // shared mirror scripts when this is set, and posts their messages through framePost
+    nativeFrame: !!info.nativeFrame,
+    framePost: info.nativeFrame ? (name, value) => Frame.post({ name: String(name), value: String(value) }) : undefined,
   };
 }
 

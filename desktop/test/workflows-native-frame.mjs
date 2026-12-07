@@ -160,9 +160,15 @@ async function run(layout, browser) {
       await page.evaluate(() => window.__pdfe.undo());
     }
 
-    // the side panel follows the mode; in the phone layouts it is a sheet that must be open
-    m0 = await mark(page);
+    // the side panel follows the mode; in the phone layouts it is a sheet that must be open. The editor may already be
+    // in 가리기 (cover), and a panel that doesn't change posts nothing: start from 서명 (sign) so the click changes it
     const bar = await page.evaluate(() => ["#mode-bar", "#mode-switch"].find((s) => { const e = document.querySelector(s); return e && e.getBoundingClientRect().width > 0; }));
+    if ((await page.evaluate(() => window.__pdfe.S.mode)) === "cover") {
+      await page.click(`${bar} [data-mode-btn=sign]`);
+      await page.waitForFunction(() => window.__pdfe.S.mode === "sign", null, { timeout: 3000 });
+      await sleep(300); // let the panel post the sign mode first
+    }
+    m0 = await mark(page);
     await page.click(`${bar} [data-mode-btn=cover]`);
     if (layout !== "desktop" && !(await page.evaluate(() => window.__pdfe.SHEET.side))) await page.evaluate(() => window.__pdfe.openSheet());
     const coverTitle = await page.evaluate(() => window.__pdfe.t("mode.cover"));
@@ -244,6 +250,53 @@ async function runPicker(layout, browser) {
   }
 }
 
+// the Android app's adapter (mobile/src/android-frame.js): it starts the shared mirror only when the shim reports a
+// native frame, and posts through desktop.framePost (the SealworksFrame plugin)
+async function androidAdapterPage(browser) {
+  const r = await newPage(browser, "android", false);
+  const serve = (file) => (route) => fs.existsSync(file(route)) ? route.fulfill({ path: file(route), contentType: "application/javascript" }) : route.fulfill({ status: 404, body: "" });
+  await r.page.route("**/android-frame.js", serve(() => path.join(ROOT, "mobile", "src", "android-frame.js")));
+  await r.page.route("**/native-frame/*.js", serve((route) => path.join(ROOT, "web", "native-frame", path.basename(new URL(route.request().url()).pathname))));
+  await r.page.evaluate(async () => { window.__devDesktop = await window.claude.use("desktop"); });
+  await r.page.addScriptTag({ url: "/android-frame.js" });
+  return r;
+}
+async function runAndroidAdapter(browser) {
+  console.log("\n== android, the app's adapter ==");
+  const L = "android adapter";
+  let { ctx, page, errors } = await androidAdapterPage(browser);
+  try {
+    check(`${L}: off — the dev desktop has no nativeFrame`, (await page.evaluate(() => window.__androidFrame(window.__devDesktop))) === false
+      && !(await page.evaluate(() => document.documentElement.classList.contains("native-shell") || !!window.__frameCore)));
+    await page.evaluate(() => { window.__fp = []; window.__fake = { nativeFrame: true, framePost: (n, v) => (window.__fp.push([n, v]), Promise.resolve()) }; });
+    check(`${L}: on — starts once`, (await page.evaluate(() => window.__androidFrame(window.__fake))) === true
+      && (await page.evaluate(() => window.__androidFrame(window.__fake))) === false);
+    await page.waitForFunction(() => window.__fp.some((p) => p[0] === "state"), null, { timeout: 3000 }).catch(() => {});
+    const posts = await page.evaluate(() => window.__fp.map(([n, v]) => [n, typeof v, n === "state" ? JSON.parse(v).modes?.length : v]));
+    check(`${L}: ready first, then a state with the four modes`, posts[0]?.[0] === "frame" && posts[0]?.[2] === "ready"
+      && posts.some(([n, t, m]) => n === "state" && t === "string" && m === 4), posts.slice(0, 4));
+    check(`${L}: core and panel loaded, overlays not`, await page.evaluate(() => !!window.__frameCore && !!window.__framePanel && !window.__frameOverlays));
+    await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/six.pdf"]; });
+    await page.click("#bb-open");
+    await page.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length === 6, null, { timeout: 10000 });
+    check(`${L}: the web mode bar is hidden`, await page.evaluate(() => getComputedStyle(document.getElementById("mode-bar")).display === "none"));
+    const sab = await page.evaluate(() => { document.documentElement.classList.add("native-modebar"); return getComputedStyle(document.documentElement).getPropertyValue("--sab").trim(); });
+    check(`${L}: native-modebar zeroes --sab`, sab === "0px", sab);
+    check(`${L}: no page errors`, errors.length === 0, errors);
+  } finally {
+    await ctx.close();
+  }
+  ({ ctx, page, errors } = await androidAdapterPage(browser));
+  try {
+    await page.evaluate(() => { window.__calls = 0; window.__androidFrame({ nativeFrame: true, framePost: () => (window.__calls++, Promise.reject(new Error("bridge gone"))) }); });
+    await sleep(1500);
+    const calls = await page.evaluate(() => window.__calls);
+    check(`${L}: a rejecting bridge doesn't loop`, calls > 0 && calls < 50 && errors.length === 0, { calls, errors });
+  } finally {
+    await ctx.close();
+  }
+}
+
 // the frame injects at document start: the scripts wait for the page instead of failing
 async function runAtStart(browser) {
   console.log("\n== desktop, injected at document start ==");
@@ -265,6 +318,7 @@ try {
   browser = await chromium.launch({ headless: !argv.includes("--headed"), executablePath: chromiumPath() });
   for (const l of LAYOUTS) await run(l, browser).catch((e) => check(`${l}: ran to the end`, false, String(e).split("\n")[0]));
   for (const l of LAYOUTS) await runPicker(l, browser).catch((e) => check(`${l}: picker ran to the end`, false, String(e).split("\n")[0]));
+  if (LAYOUTS.includes("android")) await runAndroidAdapter(browser).catch((e) => check("android adapter: ran to the end", false, String(e).split("\n")[0]));
   if (LAYOUTS.includes("desktop")) await runAtStart(browser).catch((e) => check("document start: ran to the end", false, String(e).split("\n")[0]));
 } finally {
   await browser?.close();
