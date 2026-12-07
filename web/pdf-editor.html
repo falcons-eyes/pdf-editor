@@ -557,6 +557,7 @@ dialog.fb-dlg { width: min(940px, calc(100vw - 32px)); }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.hid-wait { display: flex; align-items: center; gap: 8px; }
 
 /* panels that can be shown or hidden */
 .home.no-side { grid-template-columns: minmax(0, 1fr) 0; }
@@ -5686,24 +5687,40 @@ function verifyChecks(L) {
   return box;
 }
 // editor: look for hidden text in the PDF just opened, after it's on screen; say something only when there is some
-const HID = { token: 0, last: null };
+const HID = { token: 0, last: null, run: null, failed: false };
 function scheduleHiddenScan(bytes, { sample = false } = {}) {
-  const token = ++HID.token; HID.last = null;
+  const token = ++HID.token; HID.last = null; HID.run = null; HID.failed = false;
   if (sample || !pdfjsLib || !bytes) return;
-  const name = S.doc?.name || "";
   setTimeout(async () => {
     if (token !== HID.token) return;
-    let r; try { r = await scanHiddenText(bytes); } catch (e) { console.warn("hidden text check", e); return; }
-    if (token !== HID.token || S.doc?.bytes !== bytes) return;
-    HID.last = { ...r, name };
-    if (r.findings.some((f) => f.sev !== "maybe")) toast(t("hid.toast"), { ms: 12000, actions: [{ label: t("hid.see"), fn: openHiddenDialog }] });
+    const r = await runHiddenScan();
+    if (r && token === HID.token && r.findings.some((f) => f.sev !== "maybe")) toast(t("hid.toast"), { ms: 12000, actions: [{ label: t("hid.see"), fn: openHiddenDialog }] });
   }, 900);
+}
+// one scan per document, shared by the delayed check above and by the dialog when it's opened first (or on an example, which skips the delayed check)
+function runHiddenScan() {
+  if (HID.last) return Promise.resolve(HID.last);
+  if (HID.run) return HID.run;
+  const token = HID.token, bytes = S.doc?.bytes, name = S.doc?.name || "";
+  if (!pdfjsLib || !bytes) { HID.failed = true; return Promise.resolve(null); }
+  HID.failed = false;
+  const run = HID.run = (async () => {
+    let r = null; try { r = await scanHiddenText(bytes); } catch (e) { console.warn("hidden text check", e); }
+    if (token !== HID.token || S.doc?.bytes !== bytes) return null;
+    if (HID.run === run) HID.run = null;
+    if (r) HID.last = { ...r, name }; else HID.failed = true;
+    if ($("#dlg-hidden").open) renderHiddenDialog();
+    return HID.last;
+  })();
+  return run;
 }
 function renderHiddenDialog() {
   const box = $("#hidden-body"); box.textContent = "";
   if (HID.last) box.append(el("div", { class: "v-file" }, el("strong", { text: HID.last.name })), ...hiddenNodes(HID.last).filter(Boolean));
+  else if (HID.run) box.append(el("p", { class: "hid-wait", "aria-live": "polite" }, el("span", { class: "spinner" }), t("hid.checking")));
+  else box.append(el("p", { text: t("hid.fail") }));
 }
-function openHiddenDialog() { renderHiddenDialog(); if (!$("#dlg-hidden").open) $("#dlg-hidden").showModal(); }
+function openHiddenDialog() { if (!HID.last) runHiddenScan(); renderHiddenDialog(); if (!$("#dlg-hidden").open) $("#dlg-hidden").showModal(); }
 
 /* ---------- 믿는 사람 / People I trust: { fingerprint, label, addedAt } in prefs, only ever added by the person ---------- */
 const trustedList = () => (Array.isArray(S.prefs.trusted) ? S.prefs.trusted : (S.prefs.trusted = []));
