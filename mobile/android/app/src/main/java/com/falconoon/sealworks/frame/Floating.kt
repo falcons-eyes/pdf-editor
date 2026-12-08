@@ -1,10 +1,13 @@
 package com.falconoon.sealworks.frame
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,18 +65,30 @@ internal fun FloatingControls(state: FrameState, barsShown: Boolean, lift: Dp, r
                     contentColor = if (state.canRedo) cs.onSurface else cs.onSurface.copy(alpha = 0.38f)) { Icon(painterResource(R.drawable.ic_redo), state.redoLabel) }
             }
             if (state.pill.isNotEmpty() && state.selBar.isEmpty() && !narrow) Surface(Modifier.align(Alignment.Center), shape = RoundedCornerShape(50), color = cs.inverseSurface.copy(alpha = 0.8f)) {
-                Text(state.pill, color = cs.inverseOnSurface, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                Rolling(state.pill) { Text(it, color = cs.inverseOnSurface, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) }
             }
             Surface(Modifier.align(Alignment.BottomEnd), shape = RoundedCornerShape(50), color = cs.surfaceContainerHigh, shadowElevation = 3.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val zb = if (narrow) Modifier.size(40.dp) else Modifier
                     IconButton(onClick = { frame.press("btn-zoom-out") }, zb) { Icon(painterResource(R.drawable.ic_zoom_out), state.zoomOut) }
-                    TextButton(onClick = { frame.press("btn-fit-w") }, contentPadding = PaddingValues(horizontal = 2.dp)) { Text(state.zoom, style = MaterialTheme.typography.labelLarge) }
+                    TextButton(onClick = { frame.press("btn-fit-w") }, contentPadding = PaddingValues(horizontal = 2.dp)) { Rolling(state.zoom) { Text(it, style = MaterialTheme.typography.labelLarge) } }
                     IconButton(onClick = { frame.press("btn-zoom-in") }, zb) { Icon(painterResource(R.drawable.ic_zoom_in), state.zoomIn) }
                 }
             }
         }
     }
+}
+
+/** A number that rolls the way it changes (the zoom, the page number): up when it grows, down when it shrinks; other text fades. */
+@Composable
+private fun Rolling(text: String, content: @Composable (String) -> Unit) {
+    AnimatedContent(text, transitionSpec = {
+        val d = countDirection(initialState, targetState)
+        (if (d == 0) fadeIn(FrameMotion.effects()) togetherWith fadeOut(FrameMotion.fastEffects())
+        else (slideInVertically(FrameMotion.spatial()) { it * d } + fadeIn(FrameMotion.effects())) togetherWith
+            (slideOutVertically(FrameMotion.spatial()) { -it * d } + fadeOut(FrameMotion.fastEffects())))
+            .using(SizeTransform(clip = false))
+    }, label = "rolling number") { content(it) }
 }
 
 /** the selected item's quick actions: icons alone under 360dp, and for all but 조정 and 간인 when there are four or more */

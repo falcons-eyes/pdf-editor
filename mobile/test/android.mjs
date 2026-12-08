@@ -287,6 +287,8 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   if (seg?.was) await c.eval((l) => { const b = [...document.querySelectorAll("#ed-side .side-body button[aria-pressed]")].find((x) => (x.innerText || x.textContent || x.getAttribute("aria-label") || x.title || "").trim().replace(/\s+/g, " ") === l); b?.click(); return true; }, seg.was);
   await sleep(600);
 
+  // typing clears a field from both sides of the caret (backspaces and forward deletes): KEYCODE_MOVE_END is sometimes
+  // lost right after the field takes focus, leaving the caret where the tap put it
   // a field in the sheet: the selected item's X (the example's sheets have no text field; X is the page's
   // inputmode=decimal input). A new number typed natively reaches the page, and the field stays above the IME
   const xField = await c.eval(() => { const el = document.getElementById("f-x"); return el ? { old: el.value, want: String(Math.max(1, Math.round(parseFloat(el.value)) - 3)) } : null; });
@@ -295,7 +297,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     const fieldNode = await tapInSheet((n) => n.cls === "android.widget.EditText" && n.text === xField.old);
     let imeTop = null;
     for (let i = 0; i < 20 && imeTop == null; i++) { await sleep(300); imeTop = sysBars().imeTop; }
-    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(xField.old.length + 2)}`);
+    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(xField.old.length + 2)}${"112 ".repeat(xField.old.length + 2)}`);
     sh(`input text ${xField.want}`);
     await sleep(800);
     const typed = uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === xField.want);
@@ -319,7 +321,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     const old = await c.eval((i) => document.getElementById(i)?.value ?? null, id);
     const n = old != null && await tapInSheet((m) => m.cls === "android.widget.EditText" && m.text === old);
     for (let i = 0; i < 20 && sysBars().imeTop == null; i++) await sleep(300);
-    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat((old || "").length + 2)}`);
+    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat((old || "").length + 2)}${"112 ".repeat((old || "").length + 2)}`);
     sh(`input text ${want}`);
     await sleep(800);
     return !!n;
@@ -470,7 +472,11 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const probeTap = await tapIn("frame-toasts", (n) => n.text === "Probe");
   const probed = await c.waitFor(() => window.__probeClicked === "probe one", 3000);
   check("frame: a snackbar's action runs the page's", !!probeTap && probed, JSON.stringify({ tapped: !!probeTap, probed }));
+  // 3a: a snackbar fades out when the page takes its toast away, and then it is gone
   await dropToast();
+  let toastGone = false;
+  for (const end = Date.now() + 1500; Date.now() < end && !toastGone;) { toastGone = !byId(uiNodes(), "frame-toasts"); if (!toastGone) await sleep(200); }
+  check("frame: a snackbar leaves when the page's toast does", toastGone);
 
   // the selection bar presses the page's own buttons: 복제 adds an item, 삭제 takes it away again
   const selTap = async (id) => { const b = (await webSel()).find((x) => x.id === id); return b && await tapIn("frame-selbar", (n) => n.text === b.label || n.desc === b.label); };
@@ -640,7 +646,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const nameField = dn.ns.find((n) => n.cls === "android.widget.EditText" && n.text === name0 && n.r > n.l);
   if (nameField) sh(`input tap ${nameField.x} ${nameField.y}`);
   for (let i = 0; i < 20 && sysBars().imeTop == null; i++) await sleep(300);
-  sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(name0.length + 2)}`);
+  sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(name0.length + 2)}${"112 ".repeat(name0.length + 2)}`);
   sh("input text ab");
   const typed = await c.waitFor(() => document.getElementById("save-name").value === "ab", 4000);
   await sleep(600);
@@ -751,6 +757,16 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   check("frame: a web dialog is modal for the native bars (a mode tab waits; the native back closes the dialog, not the document)",
     !!otherTab && held.mode === mode0 && held.open && !!backTap && dlgClosed && stayed === "editor", JSON.stringify({ tab: !!otherTab, mode0, held, back: !!backTap, dlgClosed, stayed }));
 
+  // 3a: the floating controls slide away under a web dialog and come back when it closes
+  await c.eval(() => { document.getElementById("dlg-pages").showModal(); return true; });
+  let floatAway = false;
+  for (const end = Date.now() + 3000; Date.now() < end && !floatAway;) { floatAway = !byId(uiNodes(), "frame-floating"); if (!floatAway) await sleep(200); }
+  await c.eval(() => { document.getElementById("dlg-pages").close(); return true; });
+  const zoomOutLabel = await c.eval(() => window.__pdfe.t("ed.zoomOut"));
+  let floatBack = false;
+  for (const end = Date.now() + 1500; Date.now() < end && !floatBack;) { const ns2 = uiNodes(); floatBack = inside(ns2, byId(ns2, "frame-floating")).some((n) => n.desc === zoomOutLabel && n.b > n.t); if (!floatBack) await sleep(200); }
+  check("frame: the floating controls come back after a web dialog", floatAway && floatBack, JSON.stringify({ floatAway, floatBack }));
+
   // the native back goes to the Library, whose bar is native too. The language switch relaid the page out, which can
   // tuck the bars away: scrolling up brings them back, as a reader would
   await c.eval(() => { document.querySelector(".stage").scrollTop = 0; return true; });
@@ -860,9 +876,14 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   check("frame: the system back key from the editor goes to the Library", backHome);
 
   check("frame: no console errors in the frame section", !errorsIn("frame").length, errorsIn("frame"));
-  // the rest of the run expects the example document in the editor
+  // the rest of the run expects the example document in the editor. 3a: the Library bar (72dp) fades through to the
+  // mode bar (64dp) without a size animation, so the page sees at most two resizes, not one per frame
+  await c.eval(() => { window.__resizes = 0; if (!window.__resizeCount) { window.__resizeCount = true; addEventListener("resize", () => window.__resizes++); } return true; });
   await c.eval(() => window.__pdfe.loadSample());
   await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000);
+  await sleep(1500);
+  const resizes = await c.eval(() => window.__resizes);
+  check("frame: a bar swap resizes the page at most twice", resizes >= 1 && resizes <= 2, resizes);
   setPhase(before);
 }
 

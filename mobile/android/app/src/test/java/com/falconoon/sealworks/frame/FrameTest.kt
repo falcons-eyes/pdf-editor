@@ -588,4 +588,27 @@ class FrameTest {
         assertEquals(PanelMotion.Fade, panelMotion(s, PanelKey("home-side", "lib", "Library"), sm, sm, order))
         assertEquals(PanelMotion.Fade, panelMotion(s, PanelKey("ed-side", "lib", "other"), sm, "other", order))
     }
+
+    @Test fun numbersRollTheWayTheyChange() {
+        assertEquals(1, countDirection("100%", "125%"))
+        assertEquals(-1, countDirection("3 / 10", "2 / 10"))
+        assertEquals(0, countDirection("100%", "100%"))
+        assertEquals(0, countDirection("", "5"))
+        assertEquals(0, countDirection("맞춤", "100%"))
+    }
+
+    @Test fun aLeavingToastKeepsItsPlace() {
+        fun t(id: String) = FrameToast(id, id, false, emptyList())
+        val (a, b, c, d) = listOf(t("a"), t("b"), t("c"), t("d"))
+        val shown = listOf(a, b, c).map { ShownToast(it, false) }
+        val one = mergeLeaving(shown, listOf(a, c))
+        assertEquals(listOf(ShownToast(a, false), ShownToast(b, true), ShownToast(c, false)), one)
+        val two = mergeLeaving(one, listOf(a, c, d))
+        assertEquals(listOf(ShownToast(a, false), ShownToast(b, true), ShownToast(c, false), ShownToast(d, false)), two)
+        assertEquals(listOf(a, b, c).map { ShownToast(it, false) }, mergeLeaving(one, listOf(a, b, c)))
+        assertEquals(listOf(a, b, c).map { ShownToast(it, true) }, mergeLeaving(shown, emptyList()))
+        // a toast that stays takes the page's newest values
+        val a2 = a.copy(text = "a again")
+        assertEquals(ShownToast(a2, false), mergeLeaving(shown, listOf(a2, b, c))[0])
+    }
 }

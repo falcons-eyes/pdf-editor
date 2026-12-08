@@ -31,9 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,7 +71,7 @@ internal fun FrameSheet(panel: FramePanel, closeLabel: String, frame: Frame, min
             val scroll = rememberScrollState()
             // the panel the page has already replaced takes no tap and says nothing to TalkBack while it leaves
             val leaving = transition.targetState != EnterExitState.Visible
-            Box(if (leaving) Modifier.clearAndSetSemantics {} else Modifier) {
+            LeaveGuard(leaving) {
                 Column {
                     Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -89,9 +87,6 @@ internal fun FrameSheet(panel: FramePanel, closeLabel: String, frame: Frame, min
                         PanelNodes(frame, p.nodes, p.title)
                     }
                 }
-                if (leaving) Box(Modifier.matchParentSize().pointerInput(Unit) {
-                    awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
-                })
             }
         }
     }

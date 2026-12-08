@@ -2,6 +2,11 @@ package com.falconoon.sealworks.frame
 
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -49,4 +54,40 @@ internal fun panelMotion(from: PanelKey?, to: PanelKey, fromMode: String?, toMod
         from.mode == "insp" && to.mode == "lib" -> PanelMotion.Down
         else -> PanelMotion.Fade
     }
+}
+
+/**
+ * Content on its way out (a panel, a bar, a snackbar, the floating controls): what the page has already replaced takes
+ * no tap and says nothing to TalkBack while it leaves.
+ */
+@Composable
+internal fun LeaveGuard(leaving: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.then(if (leaving) Modifier.clearAndSetSemantics {} else Modifier)) {
+        content()
+        if (leaving) Box(Modifier.matchParentSize().pointerInput(Unit) {
+            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+        })
+    }
+}
+
+/** Which way a number rolls from [old] to [new] (the first whole number in each): 1 up, -1 down, 0 when equal or either has none. */
+internal fun countDirection(old: String, new: String): Int {
+    val first = Regex("\\d+")
+    val a = first.find(old)?.value?.toLongOrNull() ?: return 0
+    val b = first.find(new)?.value?.toLongOrNull() ?: return 0
+    return b.compareTo(a).coerceIn(-1, 1)
+}
+
+/** A snackbar on screen: one of the page's toasts, or one the page took away that is still fading out. */
+internal data class ShownToast(val toast: FrameToast, val leaving: Boolean)
+
+/**
+ * The snackbars to show for the page's [now] toasts, given what [shown] had: [now]'s in its order with its values, and
+ * each toast of [shown] that [now] lacks kept at its old place, leaving. A leaving toast that comes back isn't leaving.
+ */
+internal fun mergeLeaving(shown: List<ShownToast>, now: List<FrameToast>): List<ShownToast> {
+    val ids = now.mapTo(HashSet()) { it.id }
+    val out = now.mapTo(ArrayList()) { ShownToast(it, false) }
+    shown.forEachIndexed { i, s -> if (s.toast.id !in ids) out.add(minOf(i, out.size), ShownToast(s.toast, true)) }
+    return out
 }
