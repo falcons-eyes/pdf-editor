@@ -1,6 +1,8 @@
 // Native frame, core: the page's state for the frame's own bars (title, modes, 완료, undo/redo, zoom, the Library bar,
 // the status line), the document's scrolling, and the page's errors. Shared by the macOS and Android frames (and iOS
 // later); see README.md. Needs the frame's adapter first: window.__nativePost(name, value).
+// The state is read when the page changes (its DOM, the window's size, the colour scheme), at most once per 32ms, the
+// first change of a burst at once; a read once a second catches what no DOM change shows.
 (() => {
   if (window.__frameCore) return;
   window.__frameCore = true;
@@ -50,7 +52,26 @@
     const j = JSON.stringify(st);
     if (j !== last) { last = j; __nativePost("state", j); }
   };
-  setInterval(snap, 120);
+  // one read per 32ms at most: the first change of a burst reads at once, the rest wait for what is left of the 32ms
+  let lastRead = -1e9, timer = 0;
+  const soon = () => {
+    if (timer) return;
+    const wait = lastRead + 32 - performance.now();
+    if (wait <= 0) { lastRead = performance.now(); snap(); return; }
+    timer = setTimeout(() => { timer = 0; lastRead = performance.now(); snap(); }, wait);
+  };
+  // the document's pages and thumbnails render all the time, and toasts come and go (overlays.js mirrors them): none
+  // of them is in the state. panel.js's refs (data-nref) and the frame's insets (style on <html>) are the frames' own
+  const ours = (r) => (r.type === "attributes" && (r.attributeName === "data-nref" || (r.attributeName === "style" && r.target === document.documentElement)))
+    || (r.target.nodeType === 1 ? r.target : r.target.parentElement)?.closest?.(".pages, #thumbs, #toasts");
+  // the document itself, not <html>: injected at document start there may be no <html> yet
+  new MutationObserver((rs) => { if (rs.some((r) => !ours(r))) soon(); })
+    .observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  addEventListener("resize", soon);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", soon);
+  // injected at document start, the page isn't there yet: try every 50ms until it is, then read once
+  const boot = setInterval(() => { if (window.__pdfe?.S && window.__shellKit) { clearInterval(boot); soon(); } }, 50);
+  setInterval(snap, 1000);
   // the document's and the Library's scrolling (.stage, .home-main): a frame may tuck its bars away while reading
   // down and bring them back on the way up
   const lastY = new WeakMap(); let sent = 0;
