@@ -165,12 +165,19 @@ import UniformTypeIdentifiers
             // only folders and documents or images, never programs, bundles or scripts (desktop/src/main.js OPENABLE)
             let page = try a.string("path")
             let u = try places.readable(page)
-            let isDir = try wrap(page) { try places.withAccess(u) { try u.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey]) } }
-            let openable = ["pdf", "png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "tif", "tiff"].contains(u.pathExtension.lowercased())
-            guard (isDir.isDirectory == true && isDir.isPackage != true) || (isDir.isDirectory != true && openable) else {
-                throw BridgeError("EPERM", "not a document: \(page)")
+            // judge what a link points at, and open that same target: a "x.pdf" link to an app is not a document
+            let (target, v) = try wrap(page) {
+                try places.withAccess(u) {
+                    let t = u.resolvingSymlinksInPath()
+                    return (t, try t.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .contentTypeKey]))
+                }
             }
-            try await pickers.openPath(u)
+            let folder = v.isDirectory == true && v.isPackage != true
+            let document = v.isDirectory != true && v.isSymbolicLink != true
+                && ["pdf", "png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "tif", "tiff"].contains(target.pathExtension.lowercased())
+                && (v.contentType.map { $0.conforms(to: .pdf) || $0.conforms(to: .image) } ?? false)
+            guard folder || document else { throw BridgeError("EPERM", "not a document: \(page)") }
+            try await pickers.openPath(target)
             return nil
 
         case "showItemInFolder":
