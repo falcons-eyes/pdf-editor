@@ -31,7 +31,7 @@ import UIKit
         self.places = places
         self.pickers = pickers
         files = FilesPlugin(places: places, pickers: pickers)
-        seal = SealPlugin(store: places.store, pickers: pickers)
+        seal = SealPlugin(store: places.store, files: files)
         files.bridge = bridge
         bridge.register("Files", files)
         bridge.register("System", system)

@@ -248,7 +248,7 @@ const seal = {
     if (!a.password || !(await sealCall("identity"))) return sealCall("exportIdentity", { password: a.password });
     let name = String(a.defaultName || "sealer-backup.p12").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120);
     if (!/\.p12$/i.test(name)) name += ".p12";
-    const r = await Files.saveBackup({ name, start: a.start });
+    const r = await SealFiles.saveBackup({ name, start: a.start }); // Files.saveBackup + the key store's export ticket
     if (!r?.path) return null;
     try {
       const p12 = await sealCall("exportIdentity", { password: a.password });
