@@ -162,8 +162,15 @@ import UniformTypeIdentifiers
             return nil
 
         case "openPath":
+            // only folders and documents or images, never programs, bundles or scripts (desktop/src/main.js OPENABLE)
             let page = try a.string("path")
-            try await pickers.openPath(places.readable(page))
+            let u = try places.readable(page)
+            let isDir = try wrap(page) { try places.withAccess(u) { try u.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey]) } }
+            let openable = ["pdf", "png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "tif", "tiff"].contains(u.pathExtension.lowercased())
+            guard (isDir.isDirectory == true && isDir.isPackage != true) || (isDir.isDirectory != true && openable) else {
+                throw BridgeError("EPERM", "not a document: \(page)")
+            }
+            try await pickers.openPath(u)
             return nil
 
         case "showItemInFolder":
@@ -173,7 +180,9 @@ import UniformTypeIdentifiers
 
         case "trashItem":
             let page = try a.string("path")
-            let (u, _) = try places.writable(page, .remove, tree: false)
+            let (u, _) = try places.writable(page, .remove, tree: true)
+            let dir = try wrap(page) { try places.withAccess(u) { try u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true } }
+            if dir { throw BridgeError("EPERM", "refusing to trash a folder: \(page)") }
             try await pickers.trash(u)
             return nil
 

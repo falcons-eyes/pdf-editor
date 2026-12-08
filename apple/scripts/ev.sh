@@ -1,7 +1,7 @@
 #!/bin/bash
 # Debug builds: runs page JS (an async function body) in the running app and prints its "eval:" line.
 #   apple/scripts/ev.sh mac <log> 'return document.title'
-#   apple/scripts/ev.sh ios <log> 'return document.title'     (the booted simulator)
+#   apple/scripts/ev.sh ios <log> 'return document.title'     (the "${SIM:-booted}" simulator)
 set -euo pipefail
 target="$1"; log="$2"; js="$3"; wait="${4:-2}"
 id=com.falconoon.sealworks.dev
@@ -11,10 +11,10 @@ if [ "$target" = mac ]; then
   n=$(grep -c '^eval' "$log" 2>/dev/null || true)
   notifyutil -p "$id.eval"
 else
-  dir="$(xcrun simctl get_app_container booted "$id" data)/tmp"
+  dir="$(xcrun simctl get_app_container "${SIM:-booted}" "$id" data)/tmp"
   printf '%s' "$js" > "$dir/eval.js"
   n=$(grep -c '^eval' "$log" 2>/dev/null || true)
-  xcrun simctl spawn booted notifyutil -p "$id.eval"
+  xcrun simctl spawn "${SIM:-booted}" notifyutil -p "$id.eval"
 fi
 for _ in $(seq 1 $((wait * 10))); do
   m=$(grep -c '^eval' "$log" 2>/dev/null || true)
