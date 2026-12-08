@@ -64,9 +64,9 @@ const VIEW = {
 };
 const FILES = ["core.js", "panel.js", "overlays.js"];
 const frameSource = () => FILES.map((f) => fs.readFileSync(path.join(ROOT, "web", "native-frame", f), "utf8")).join("\n;\n");
-// the recording adapter: every post is kept as [name, raw string, sequence number]
+// the recording adapter: every post is kept as [name, raw string, sequence number, performance.now()]
 const ADAPTER = `window.__posts = []; window.__postSeq = 0;
-window.__nativePost = (n, v) => window.__posts.push([n, typeof v === "string" ? v : JSON.stringify(v), ++window.__postSeq]);`;
+window.__nativePost = (n, v) => window.__posts.push([n, typeof v === "string" ? v : JSON.stringify(v), ++window.__postSeq, performance.now()]);`;
 
 // every key a frame reads from the state post. The macOS frame's PageState is read from its source, because its
 // decoder used to drop the whole update for one missing key; the others are listed by hand.
@@ -178,6 +178,43 @@ async function run(layout, browser) {
     const dead = p ? await page.evaluate((rs) => rs.filter((r) => !document.querySelector(`[data-nref="${r}"]`)), refs(p.nodes)) : ["no panel"];
     check(tag("every panel ref is a live element"), dead.length === 0 && refs(p?.nodes).length > 0, dead);
     if (layout !== "desktop") await page.evaluate(() => window.__pdfe.closeSheet());
+
+    // the state is read when the page changes, not on a poll: a mode press shows within 50ms, an idle page reads about
+    // once a second, a busy one (scrolling renders pages) at most ~30 times a second, and a colour scheme change, which
+    // changes no DOM, still arrives
+    const lag = [];
+    for (let i = 0; i < 10; i++) {
+      const mode = i % 2 ? "cover" : "sign", a = await mark(page);
+      const t0 = await page.evaluate(([b, m]) => { const t = performance.now(); document.querySelector(`${b} [data-mode-btn=${m}]`).click(); return t; }, [bar, mode]);
+      let hit;
+      for (let k = 0; k < 40 && !hit; k++) {
+        hit = await page.evaluate(([a, m]) => window.__posts.find((x) => x[0] === "state" && x[2] > a && JSON.parse(x[1]).mode === m), [a, mode]);
+        if (!hit) await sleep(50);
+      }
+      lag.push(hit ? Math.round(hit[3] - t0) : null);
+    }
+    check(tag("state follows a mode press within 50ms"), lag.every((x) => x !== null) && Math.max(...lag) < 50, lag);
+    if (layout !== "desktop") await page.evaluate(() => window.__pdfe.closeSheet());
+    await page.evaluate(() => { const P = window.__pdfe, f = P.isCompact; window.__reads = 0; P.isCompact = (...a) => (window.__reads++, f(...a)); });
+    await sleep(300);
+    await page.evaluate(() => { window.__reads = 0; });
+    await sleep(2500);
+    const idle = await page.evaluate(() => window.__reads);
+    check(tag("an idle page reads its state at most once a second"), idle <= 3, idle);
+    const busy = await page.evaluate(async () => {
+      const st = document.querySelector(".stage"); window.__reads = 0;
+      for (const end = performance.now() + 2000; performance.now() < end;) { st.scrollTop += 40; await new Promise((r) => setTimeout(r, 16)); }
+      st.scrollTop = 0; return window.__reads;
+    });
+    check(tag("scrolling reads the state at most ~30 times a second"), busy <= 70, busy);
+    m0 = await mark(page);
+    const tDark = await page.evaluate(() => performance.now());
+    await page.emulateMedia({ colorScheme: "dark" });
+    await last(page, "state", m0, (x) => x.dark === true);
+    const darkAt = await page.evaluate((a) => window.__posts.find((x) => x[0] === "state" && x[2] > a && JSON.parse(x[1]).dark === true)?.[3], m0);
+    check(tag("a colour scheme change arrives without a DOM change"), darkAt !== undefined && darkAt - tDark < 300, darkAt === undefined ? "no dark state" : Math.round(darkAt - tDark));
+    await page.emulateMedia({ colorScheme: "light" });
+    await last(page, "state", m0, (x) => x.dark === false);
 
     // 완료: one press of #btn-done. The page opens what comes next and the scripts mirror it: its save dialog (the
     // save flow), or on pages before that flow its own menu. The state no longer lists what 완료 offers.
