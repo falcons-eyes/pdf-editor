@@ -81,6 +81,13 @@ common=(-project Sealworks.xcodeproj -scheme "$scheme" -configuration Release -d
         DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$BUILD")
 
 if [ "$platform" = mac ]; then
+  if [ -z "$profile" ]; then
+    # not in git: in a worktree it is in the main checkout's desktop/build/mas
+    main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
+    for p in "$REPO/desktop/build/mas/embedded.provisionprofile" "$main/desktop/build/mas/embedded.provisionprofile"; do
+      [ -f "$p" ] && { profile="$p"; break; }
+    done
+  fi
   uuid=$(install_profile "${profile:-$REPO/desktop/build/mas/embedded.provisionprofile}")
   xcodebuild archive "${common[@]}" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
     PROVISIONING_PROFILE_SPECIFIER="$uuid" -quiet
