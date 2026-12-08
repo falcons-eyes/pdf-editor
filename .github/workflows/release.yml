@@ -211,8 +211,66 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # ---- the native Apple apps (apple/, Sealworks 2.0 for macOS 26, iOS 26 and iPadOS 26) ----
+  # A native Mac DMG (ad-hoc signed, like the Electron DMG) and an unsigned iPhone/iPad .ipa for sideloading, built by
+  # apple/scripts/github-assets.sh. The App Store builds are made locally with apple/scripts/archive.sh.
+  # Skipped while the tree has no apple/ folder; if it fails, the desktop installers are still published.
+  apple:
+    name: Apple apps (macOS, iOS, iPadOS)
+    runs-on: macos-26
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - id: has
+        run: |
+          if [ -f apple/project.yml ]; then echo "apple=true" >> "$GITHUB_OUTPUT"; else echo "::notice::no apple/ folder, so no native Apple builds"; fi
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.has.outputs.apple == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      # the page is built with mobile/node_modules (apple/scripts/build-www.mjs); XcodeGen writes the project
+      - name: Tools
+        if: steps.has.outputs.apple == 'true'
+        run: |
+          (cd mobile && npm ci)
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcode="$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
+          xcodebuild -version
+
+      - name: Build the DMG and the .ipa
+        if: steps.has.outputs.apple == 'true'
+        env:
+          BUILD: ${{ github.run_number }}
+        run: VERSION="${GITHUB_REF_NAME#v}" apple/scripts/github-assets.sh
+
+      - name: No quarantine attributes
+        if: steps.has.outputs.apple == 'true'
+        run: |
+          if xattr -lr apple/build/github | grep -q com.apple.quarantine; then echo "::error::com.apple.quarantine in a download"; exit 1; fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.has.outputs.apple == 'true'
+        with:
+          name: release-apple
+          path: |
+            apple/build/github/Sealworks-*-macOS-native.dmg
+            apple/build/github/Sealworks-*-iOS-unsigned.ipa
+          if-no-files-found: error
+
   publish:
-    needs: build
+    needs: [build, apple]
+    # the desktop installers go out even when the Apple job fails; its files are attached when it built them
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     # the only job that writes: creates the GitHub release and uploads the installers
     permissions:

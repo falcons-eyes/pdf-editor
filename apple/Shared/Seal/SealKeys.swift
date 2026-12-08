@@ -93,10 +93,11 @@ final class SealKeys: @unchecked Sendable {
             q[kSecMatchLimit] = kSecMatchLimitOne
             var out: CFTypeRef?
             var st = SecItemCopyMatching(q as CFDictionary, &out)
-            #if os(macOS) && DEBUG
+            #if os(macOS)
             if st == errSecMissingEntitlement && dataProtection {
-                // an ad-hoc signed debug build has no application identifier, which the data-protection keychain
-                // needs: debug builds keep the key in the login keychain instead (Release is signed with the team)
+                // an ad-hoc signed build (debug builds, the GitHub DMG) has no application identifier, which the
+                // data-protection keychain needs: it keeps the key in the login keychain instead. The store build is
+                // signed with the team and uses the data-protection keychain.
                 dataProtection = false
                 q = baseQuery(); q[kSecReturnData] = true; q[kSecMatchLimit] = kSecMatchLimitOne
                 st = SecItemCopyMatching(q as CFDictionary, &out)
