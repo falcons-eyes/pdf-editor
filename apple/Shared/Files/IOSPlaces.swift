@@ -87,6 +87,10 @@ import Foundation
 
     func writable(_ page: String, _ op: WriteOp, tree: Bool) throws -> (url: URL, exclusive: Bool) {
         let p = try place(page)
+        // the store itself holds the sealer key folder: it may be made, never replaced, removed or renamed (as MacPlaces)
+        if case .store(let u) = p, u.standardizedFileURL.path == store.standardizedFileURL.path, op != .mkdir {
+            throw BridgeError("EPERM", "this folder holds the sealer key: \(page)")
+        }
         if case .doc(let id, let child) = p, child == nil, docs[id]?.folder == true, op != .mkdir {
             throw BridgeError("EPERM", "a folder you picked can't be replaced or removed: \(page)")
         }

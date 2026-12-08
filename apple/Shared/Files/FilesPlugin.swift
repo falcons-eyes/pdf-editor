@@ -19,6 +19,8 @@ import UniformTypeIdentifiers
     let pickers: Pickers
     weak var bridge: Bridge?
     private var opened: [String] = []
+    /// Files a save picker made this launch and nothing has written yet: the only ones `discard` may remove.
+    private var unwrittenSaves = Set<String>()
     private var pageReady = false
     private let fm = FileManager.default
 
@@ -61,6 +63,7 @@ import UniformTypeIdentifiers
                 }
             } catch { throw BridgeError.from(error, path: page) }
             places.grantWritten(u)
+            unwrittenSaves.remove(page)
             return nil
 
         case "readdir":
@@ -146,7 +149,9 @@ import UniformTypeIdentifiers
             let types: [UTType] = method == "saveBackup" ? [UTType(filenameExtension: "p12") ?? .data] : [.pdf]
             let start = a.optString("start").flatMap { try? places.readable($0) }
             guard let u = await pickers.save(name: name, types: types, start: start, title: a.optString("title")) else { return ["path": NSNull()] }
-            return ["path": try places.adoptFile(u, siblings: false)]
+            let page = try places.adoptFile(u, siblings: false)
+            unwrittenSaves.insert(page)
+            return ["path": page]
 
         case "access":
             let page = try a.string("path")
@@ -157,9 +162,13 @@ import UniformTypeIdentifiers
 
         case "discard":
             // the empty file a save picker made for a write that failed
+            // only the exact file a save picker returned this launch, only while it is still an empty regular file
             let page = try a.string("path")
-            if let u = try? places.readable(page) {
-                try? places.withAccess(u) { if (try? fm.attributesOfItem(atPath: u.path)[.size] as? Int) == 0 { try fm.removeItem(at: u) } }
+            guard unwrittenSaves.remove(page) != nil else { throw BridgeError("EPERM", "only an unwritten file from a save panel can be discarded: \(page)") }
+            let u = try places.writable(page, .remove, tree: false).url
+            try? places.withAccess(u) {
+                let at = try fm.attributesOfItem(atPath: u.path)
+                if at[.type] as? FileAttributeType == .typeRegular, (at[.size] as? Int) == 0 { try fm.removeItem(at: u) }
             }
             #if os(iOS)
             (places as? IOSPlaces)?.forget(page)
