@@ -10,7 +10,7 @@ enum WebHost {
     static let host = "sealworks"
     static let startURL = URL(string: "app://sealworks/index.html")!
 
-    static func isAppOrigin(_ origin: WKSecurityOrigin) -> Bool { origin.protocol == scheme && origin.host == host }
+    @MainActor static func isAppOrigin(_ origin: WKSecurityOrigin) -> Bool { origin.protocol == scheme && origin.host == host }
 
     /// The page and the app's bridge. The frame adds its own message handlers and user scripts to the result.
     @MainActor static func configuration(scheme handler: AppSchemeHandler, bridge: Bridge) -> WKWebViewConfiguration {
