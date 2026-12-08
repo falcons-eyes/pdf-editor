@@ -178,7 +178,7 @@ Phase 3a: the frame learns of the page's changes as they happen (`core.js` reads
 a colour scheme change, at most once per 32ms, with a read once a second as the fallback) instead of every 120ms, and
 its parts move with Material 3's standard springs. A mode's panel slides the way of the mode bar, the selection's
 rises over it and sinks back, and any other panel change fades through. The mode bar and the Library bar fade through
-each other, the floating controls and snackbars slide and fade, the zoom and the page number roll the way they change,
+each other, the floating controls slide and fade, a snackbar slides in and fades out in place, the zoom and the page number roll the way they change,
 and a dialog sheet shrinks under a back swipe and springs back if the swipe is cancelled. The bottom bar's size never
 animates, because each size change of it resizes the page. With "Remove animations" on, everything lands at once.
 
@@ -232,7 +232,7 @@ page's, a toast over one, one over another, one that refuses to close), the keyb
 of these change the AVD's density and night mode; the test resets both afterwards. The motion checks (3a): four fast
 mode taps settle on the last mode's panel, a panel lands at once with `animator_duration_scale` 0 (put back as it
 was), a snackbar leaves with the page's toast, the floating controls come back after a web dialog, a bar swap resizes
-the page at most twice, and a dialog sheet shrinks under a back swipe, stays open when the swipe is cancelled and runs
+the page at most twice and keeps the mode bar on the screen's bottom (animations slowed 20 times, put back), and a dialog sheet shrinks under a back swipe, stays open when the swipe is cancelled and runs
 the page's Back when it finishes.
 
 The emulator can't check the insets the way phones get them. A phone with WebView 140 or later also passes the

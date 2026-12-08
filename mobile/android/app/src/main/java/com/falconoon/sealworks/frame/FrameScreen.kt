@@ -251,10 +251,11 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                 }
             }
             // the mode bar and the Library bar fade through each other. Their heights differ (64 and 72dp) and the
-            // WebView sits above them: no size animation, so the page resizes at most twice, not once per frame
+            // WebView sits above them: no size animation, so the page resizes at most twice, not once per frame. Both
+            // keep to the screen's bottom while the taller one leaves
             val bottomWhich = when { state.modeBarShown && !wide -> "mode"; state.view == "home" -> "lib"; else -> "" }
             AnimatedContent(bottomWhich, transitionSpec = { fadeIn(FrameMotion.effects()) togetherWith fadeOut(FrameMotion.fastEffects()) using null },
-                label = "bottom bar") { which ->
+                contentAlignment = Alignment.BottomCenter, label = "bottom bar") { which ->
                 LeaveGuard(transition.targetState != EnterExitState.Visible) {
                     when (which) {
                         "mode" -> ModeBar(state) { frame.setMode(it) }

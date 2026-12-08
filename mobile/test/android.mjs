@@ -914,6 +914,25 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   await sleep(1500);
   const resizes = await c.eval(() => window.__resizes);
   check("frame: a bar swap resizes the page at most twice", resizes >= 1 && resizes <= 2, resizes);
+  // while the Library bar fades out the bars' box keeps its 72dp: the mode bar sits at the box's bottom from the start,
+  // not at its top and then 8dp lower once the Library bar is gone. Animations slowed 20 times catch it mid-swap
+  sh("input keyevent KEYCODE_BACK");
+  await c.waitFor(() => window.__pdfe.S.view === "home", 5000);
+  await sleep(1500);
+  const swapScale0 = sh("settings get global animator_duration_scale");
+  let midBar = null;
+  try {
+    sh("settings put global animator_duration_scale 20");
+    await c.eval(() => window.__pdfe.loadSample());
+    await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.modeBarShown !== false, 30_000);
+    midBar = byId(uiNodes(), "frame-modebar");
+  } finally {
+    sh(swapScale0 === "null" || swapScale0 === "" ? "settings delete global animator_duration_scale" : `settings put global animator_duration_scale ${swapScale0}`);
+  }
+  await sleep(2500);
+  const restBar = byId(uiNodes(), "frame-modebar");
+  check("frame: the mode bar keeps to the bottom while the Library bar leaves", !!midBar && !!restBar && midBar.b === restBar.b,
+    JSON.stringify({ mid: midBar && [midBar.t, midBar.b], rest: restBar && [restBar.t, restBar.b] }));
   setPhase(before);
 }
 
