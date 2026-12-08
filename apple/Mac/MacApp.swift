@@ -1,32 +1,36 @@
 import AppKit
 import SwiftUI
-import WebKit
 
-/// The Mac app's entry (a bare host until the native frame from spikes/mac-native-shell moves in).
+/// The Mac app: one document window with the native frame (ContentView) around the page, and the menu bar
+/// (ShellCommands). The page, its bridge and the documents are AppCore's (apple/Shared), owned by Shell.
 @main
 struct SealworksMacApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var delegate
+    private let shell = Shell.shared
 
     var body: some Scene {
+        // one window: the page is one document engine with one Library, as in the Electron app
         Window("Sealworks", id: "main") {
-            WebContainer(core: delegate.core)
-                .frame(minWidth: 880, minHeight: 600)
+            ContentView(shell: shell)
+                // the spike's minimum; the document column keeps the page's own minimum (ContentView.pageMinWidth)
+                .frame(minWidth: 1040, minHeight: 640)
         }
+        .defaultSize(width: 1320, height: 860)
+        .windowResizability(.contentMinSize)
+        .windowToolbarStyle(.unified)
+        .commands { ShellCommands(shell: shell) }
     }
 }
 
 @MainActor final class MacAppDelegate: NSObject, NSApplicationDelegate {
-    let core = AppCore()
-    func application(_ application: NSApplication, open urls: [URL]) { urls.forEach(core.open) }
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-}
-
-struct WebContainer: NSViewRepresentable {
-    let core: AppCore
-    func makeNSView(context: Context) -> WKWebView {
-        let web = WKWebView(frame: .zero, configuration: core.configuration)
-        core.attach(web)
-        return web
+    /// PDFs from Finder, the Dock or "Open With" (the Release build declares PDFs as an Alternate editor). Before the
+    /// page is ready they wait in FilesPlugin; the page takes them once it asks (Files.openReady).
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.isFileURL { Shell.shared.open(url) }
     }
-    func updateNSView(_ view: WKWebView, context: Context) {}
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    // the window's frame is restored by SwiftUI; the page restores its own state from its Library
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 }

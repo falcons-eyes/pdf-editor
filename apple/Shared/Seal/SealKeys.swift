@@ -49,7 +49,11 @@ final class SealKeys: @unchecked Sendable {
     func handle(_ url: URL) -> (status: Int, body: Data, type: String) {
         let type = "text/plain; charset=utf-8"
         do {
-            let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            // the worker's URLSearchParams: a space is "+" (form encoding), which URLComponents leaves as is
+            var c = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            let form = c?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%20")
+            c?.percentEncodedQuery = form
+            let q = c?.queryItems ?? []
             let param = { (k: String) in q.first(where: { $0.name == k })?.value }
             let op = url.path.hasPrefix("/_sealworks/") ? String(url.path.dropFirst("/_sealworks/".count)) : ""
             let body: String

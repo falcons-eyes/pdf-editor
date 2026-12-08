@@ -29,7 +29,12 @@ import UniformTypeIdentifiers
 
     /// The bytes of a file for the scheme handler's `/_files/read?path=` (apple-desktop.js's readFile).
     func readRoute(_ url: URL) async -> (status: Int, body: Data, type: String) {
-        let page = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value ?? ""
+        // the page builds the query with URLSearchParams (form encoding: a space is "+", a "+" is "%2B"), which
+        // URLComponents doesn't decode: "~/Library/Application+Support/…" would not be found
+        var c = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let query = c?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%20")
+        c?.percentEncodedQuery = query
+        let page = c?.queryItems?.first(where: { $0.name == "path" })?.value ?? ""
         do {
             let u = try places.readable(page)
             let data = try places.withAccess(u) { try Data(contentsOf: u, options: .mappedIfSafe) }
