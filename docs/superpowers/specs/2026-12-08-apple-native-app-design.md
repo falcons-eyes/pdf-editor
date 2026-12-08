@@ -104,8 +104,10 @@ picker or "Open in", never by path.
 
 ## App Store requirements
 
-- Mac: App Sandbox with `files.user-selected.read-write` and `files.bookmarks.app-scope`; no network entitlement
-  (nothing leaves the device). Hardened runtime on.
+- Mac: App Sandbox with `files.user-selected.read-write`, `files.bookmarks.app-scope` and `network.client`.
+  The last one is WebKit's, not the app's: a sandboxed WKWebView's web content process dies at launch without it,
+  even for a page served by the app's own scheme handler. The page still fetches nothing (its CSP allows only
+  `app:`), so nothing leaves the device. Hardened runtime on.
 - `PrivacyInfo.xcprivacy` for both apps (no tracking, no collected data; the required-reason APIs the code uses).
 - `ITSAppUsesNonExemptEncryption = NO`: the seal's cryptography is signing and verification (authentication), as
   in the Electron store build.
@@ -113,8 +115,13 @@ picker or "Open in", never by path.
   in-place opening.
 - Icons from `docs/brand/sealworks-icon.svg` (the iOS spike already renders the asset catalog).
 - iPad: all orientations, multitasking and resizable windows; iPhone: portrait and landscape.
-- Signing: automatic, team from the untracked `apple/Signing.xcconfig`. `scripts/archive.sh` makes the archive and
-  the export; uploading (Xcode Organizer or Transporter) and pressing "Submit for Review" stay the owner's.
+- Signing: the team is the keychain's Apple Distribution certificate's (its OU), written to the untracked
+  `apple/Signing.xcconfig` by `scripts/gen.sh`. `BUILD=<n> scripts/archive.sh mac|ios` archives and exports with
+  manual signing: Apple Distribution, plus the installer identity for the Mac `.pkg`. The Mac uses the Electron
+  store build's "Mac App Store Connect" profile (same app id); iOS needs an App Store profile for the same id,
+  either downloaded (`--profile`) or made by Xcode (`--allow-provisioning-updates`, a change to the team's account,
+  so only on the owner's word). `BUILD` (CFBundleVersion) must grow past every build uploaded to the record,
+  the Electron ones included. Uploading (Transporter or Xcode's Organizer) and "Submit for Review" stay the owner's.
 
 ## Phases
 
@@ -129,6 +136,7 @@ picker or "Open in", never by path.
 
 - The mirror reads the page's DOM, as on Android; the shared contract test (`npm run test:native-frame`) covers
   all three frames.
-- `web/native-frame/` is on the Android branches (PRs #1–#5), not on main yet, so this branch is based on the
-  newest of them (`claude/android-native-frame-phase2c`) and stacks on PR #5.
+- `web/native-frame/` is on the Android branches (PRs #1–#5), not on main yet. This branch is based on main and
+  carries a copy of `web/native-frame/` from `claude/android-native-frame-phase2c` (0e3a20d); whichever lands
+  second takes the other's version of those three files.
 - macOS 26 as the minimum (see the table).
