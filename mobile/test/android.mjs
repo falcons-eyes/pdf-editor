@@ -670,6 +670,36 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     && doneKey.saves === 0 && doneKey.open && doneKey.name === "ab",
     JSON.stringify({ saveOpen, doneKey, name0, field: !!nameField, typed, imeTop, abField: abField && [abField.t, abField.b], saveClosed }));
 
+  // 3a: a dialog sheet follows a back swipe from the screen's edge (predictive back): it shrinks while the finger moves,
+  // comes back whole when the swipe is cancelled (the page's Back doesn't run), and a finished swipe is the page's Back
+  await c.eval(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
+  const pbOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000);
+  await sleep(1500);
+  const dlgBox = () => byId(uiNodes(), "frame-dialog");
+  const pbRest = dlgBox(), pbY = pbRest ? pbRest.y : screenH >> 1;
+  const wid = (b) => b ? b.r - b.l : null;
+  await c.eval(() => { const P = window.__pdfe; window.__pbHandle = P.handleBack; window.__pbBacks = 0; P.handleBack = (...a) => { window.__pbBacks++; return window.__pbHandle(...a); }; return true; });
+  try {
+    sh(`input motionevent DOWN 5 ${pbY}; input motionevent MOVE 150 ${pbY}; input motionevent MOVE 300 ${pbY}`);
+    await sleep(300);
+    const pbSwiped = dlgBox();
+    check("frame: a dialog sheet shrinks under a back swipe", pbOpen && !!pbRest && !!pbSwiped && wid(pbRest) - wid(pbSwiped) >= 10,
+      JSON.stringify({ pbOpen, rest: wid(pbRest), swiped: wid(pbSwiped) }));
+    sh(`input motionevent MOVE 5 ${pbY}; input motionevent UP 5 ${pbY}`);
+    await sleep(1000);
+    const pbAfter = dlgBox(), pbStill = await c.eval(() => ({ open: !!document.querySelector("dialog#dlg-save[open]"), backs: window.__pbBacks }));
+    check("frame: a cancelled back swipe leaves the dialog", pbStill.open && pbStill.backs === 0 && !!pbAfter && !!pbRest && Math.abs(wid(pbAfter) - wid(pbRest)) <= 2,
+      JSON.stringify({ ...pbStill, rest: wid(pbRest), after: wid(pbAfter) }));
+    sh(`input motionevent DOWN 5 ${pbY}; input motionevent MOVE 150 ${pbY}; input motionevent MOVE 400 ${pbY}; input motionevent UP 400 ${pbY}`);
+    const pbClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-save[open]"), 3000);
+    const pbBacks = await c.eval(() => window.__pbBacks);
+    check("frame: a finished back swipe is the page's Back", pbClosed && pbBacks === 1, JSON.stringify({ pbClosed, pbBacks }));
+  } finally {
+    await c.eval(() => { if (window.__pbHandle) window.__pdfe.handleBack = window.__pbHandle; delete window.__pbHandle;
+      if (document.querySelector("dialog#dlg-save[open]")) document.getElementById("dlg-save").close(); return true; });
+    await sleep(900);
+  }
+
   // the native sheet and floating controls step aside under a dialog sheet, and come back after it
   await c.eval(() => { const P = window.__pdfe; P.select(null); if (!P.SHEET.side) P.openSheet(); document.querySelector(".stage").scrollTop = 0; return true; });
   await sleep(1500);

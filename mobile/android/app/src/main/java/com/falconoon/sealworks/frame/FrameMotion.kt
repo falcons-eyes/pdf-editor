@@ -91,3 +91,14 @@ internal fun mergeLeaving(shown: List<ShownToast>, now: List<FrameToast>): List<
     shown.forEachIndexed { i, s -> if (s.toast.id !in ids) out.add(minOf(i, out.size), ShownToast(s.toast, true)) }
     return out
 }
+
+/**
+ * How far a dialog sheet shrinks under a back swipe at [progress] (0..1): at most [maxXPx] off its width and [maxYPx]
+ * off its height (Material 3's bottom sheet: 48dp and 24dp), as scale factors (x, y). A side with no size stays 1.
+ */
+internal fun predictiveBackScale(progress: Float, widthPx: Float, heightPx: Float, maxXPx: Float, maxYPx: Float): Pair<Float, Float> {
+    val p = progress.coerceIn(0f, 1f)
+    val x = if (widthPx <= 0f) 1f else 1f - p * minOf(maxXPx, widthPx) / widthPx
+    val y = if (heightPx <= 0f) 1f else 1f - p * minOf(maxYPx, heightPx) / heightPx
+    return x to y
+}

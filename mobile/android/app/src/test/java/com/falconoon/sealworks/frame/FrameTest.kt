@@ -611,4 +611,14 @@ class FrameTest {
         val a2 = a.copy(text = "a again")
         assertEquals(ShownToast(a2, false), mergeLeaving(shown, listOf(a2, b, c))[0])
     }
+
+    @Test fun aBackSwipeShrinksTheSheet() {
+        assertEquals(1f to 1f, predictiveBackScale(0f, 960f, 1200f, 96f, 48f))
+        val (x1, y1) = predictiveBackScale(1f, 960f, 1200f, 96f, 48f)
+        assertEquals(0.9f, x1, 1e-5f); assertEquals(0.96f, y1, 1e-5f)
+        val (xh, yh) = predictiveBackScale(0.5f, 960f, 1200f, 96f, 48f)
+        assertEquals(0.95f, xh, 1e-5f); assertEquals(0.98f, yh, 1e-5f)
+        assertEquals(predictiveBackScale(1f, 960f, 1200f, 96f, 48f), predictiveBackScale(2f, 960f, 1200f, 96f, 48f))
+        assertEquals(1f, predictiveBackScale(1f, 0f, 1200f, 96f, 48f).first)
+    }
 }
