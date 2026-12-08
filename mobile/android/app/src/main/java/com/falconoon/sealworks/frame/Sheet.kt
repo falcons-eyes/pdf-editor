@@ -39,34 +39,30 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.falconoon.sealworks.R
 
-/** The sheet's content: the panel, and the page's mode when it showed (which way a mode's panel slides). */
-private data class SheetContent(val panel: FramePanel, val mode: String)
-
 /**
  * The page's open sheet, drawn natively (FrameScreen's bottom sheet): a handle, the title row with the page's close,
  * and the panel's nodes scrolling under it. At least [minHeight] (the resting height, so a short panel still meets the
  * bottom bar), at most [maxHeight]. Another panel moves in (Design 9): a mode's panel slides the way of the mode bar
- * ([mode] in [order]), the selection's rises and sinks back, anything else fades through.
+ * ([modes]), the selection's rises and sinks back, anything else fades through.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FrameSheet(panel: FramePanel, closeLabel: String, frame: Frame, minHeight: Dp, maxHeight: Dp,
-                        mode: String = "", order: List<String> = emptyList(), modifier: Modifier = Modifier) {
+                        modes: List<FrameState.Mode> = emptyList(), modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     val axis = with(LocalDensity.current) { FrameMotion.axis.roundToPx() }
     Column(modifier.testTag("frame-sheet").fillMaxWidth().heightIn(min = minHeight, max = maxHeight.coerceAtLeast(minHeight))) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { BottomSheetDefaults.DragHandle() }
         // the same panel (its key) updates in place: typing in a field moves nothing
         AnimatedContent(
-            targetState = SheetContent(panel, mode),
-            contentKey = { it.panel.key() },
+            targetState = panel,
+            contentKey = { it.key() },
             transitionSpec = {
-                val m = panelMotion(initialState.panel.key(), targetState.panel.key(), initialState.mode, targetState.mode, order)
+                val m = panelMotion(initialState.key(), targetState.key(), modes)
                 sheetMotion(m, axis) using SizeTransform { _, _ -> FrameMotion.spatial() }
             },
             label = "sheet content",
-        ) { content ->
-            val p = content.panel
+        ) { p ->
             // another panel starts at its top
             val scroll = rememberScrollState()
             // the panel the page has already replaced takes no tap and says nothing to TalkBack while it leaves

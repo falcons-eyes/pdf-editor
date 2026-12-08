@@ -34,16 +34,18 @@ internal fun FramePanel.key(): PanelKey = PanelKey(side, mode, title)
 internal enum class PanelMotion { None, Forward, Backward, Up, Down, Fade }
 
 /**
- * How the sheet's content moves from [from] to [to]: a mode's panel slides the way of the mode bar ([order], the page's
- * modes from [fromMode] to [toMode]), the selection's panel rises over it and sinks back, anything else fades through.
- * The same panel, or the sheet's first panel, doesn't move.
+ * How the sheet's content moves from [from] to [to]: a mode's panel slides the way of the mode bar ([modes], the page's
+ * modes in order), the selection's panel rises over it and sinks back, anything else fades through. The same panel, or
+ * the sheet's first panel, doesn't move. A mode's panel is known by its title, the mode's label (the page titles it so):
+ * the page's state and its panel reach the frame in separate posts, so the state's mode can't say which panel was which.
  */
-internal fun panelMotion(from: PanelKey?, to: PanelKey, fromMode: String?, toMode: String, order: List<String>): PanelMotion {
+internal fun panelMotion(from: PanelKey?, to: PanelKey, modes: List<FrameState.Mode>): PanelMotion {
     if (from == null || from == to) return PanelMotion.None
     if (from.side != to.side) return PanelMotion.Fade
     return when {
         from.mode == "lib" && to.mode == "lib" -> {
-            val a = order.indexOf(fromMode); val b = order.indexOf(toMode)
+            val a = modes.indexOfFirst { sameTitle(it.label, from.title) }
+            val b = modes.indexOfFirst { sameTitle(it.label, to.title) }
             when {
                 a < 0 || b < 0 || a == b -> PanelMotion.Fade
                 b > a -> PanelMotion.Forward
