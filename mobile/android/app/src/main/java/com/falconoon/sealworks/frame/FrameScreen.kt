@@ -176,6 +176,7 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                     containerColor = cs.surfaceContainer,
                     sheetContent = {
                         FrameSheet(panel, state.closeLabel, frame, minHeight = peek, maxHeight = areaH * 0.88f,
+                            mode = state.mode, order = state.modes.map { it.id },
                             // with no bottom bar under it (a rail), the sheet's end clears the navigation bar
                             modifier = if (bottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
                     },

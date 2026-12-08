@@ -556,4 +556,36 @@ class FrameTest {
         f.receive("frame", "ready")
         assertEquals(FrameOverlays(), f.overlays)
     }
+
+    // Motion (Design 9): which way a panel moves when the sheet's content changes
+    private val order = listOf("sign", "cover", "pages", "check")
+    private fun lib(mode: String, title: String = mode) = PanelKey("ed-side", "lib", title) to mode
+
+    @Test fun aPanelThatStaysPutDoesNotMove() {
+        val (k, m) = lib("sign")
+        assertEquals(PanelMotion.None, panelMotion(k, k, m, m, order))
+        assertEquals(PanelMotion.None, panelMotion(null, k, null, m, order))
+        assertEquals(k, FramePanel("ed-side", true, "lib", "sign").key())
+    }
+
+    @Test fun modePanelsSlideTheWayOfTheModeBar() {
+        val (s, sm) = lib("sign"); val (p, pm) = lib("pages"); val (c, cm) = lib("cover"); val (k, km) = lib("check")
+        assertEquals(PanelMotion.Forward, panelMotion(s, p, sm, pm, order))
+        assertEquals(PanelMotion.Backward, panelMotion(k, c, km, cm, order))
+    }
+
+    @Test fun theSelectionRisesAndSinks() {
+        val (s, sm) = lib("sign")
+        val sel = PanelKey("ed-side", "insp", "Text")
+        assertEquals(PanelMotion.Up, panelMotion(s, sel, sm, sm, order))
+        assertEquals(PanelMotion.Down, panelMotion(sel, s, sm, sm, order))
+    }
+
+    @Test fun anythingElseFadesThrough() {
+        val a = PanelKey("ed-side", "insp", "Text"); val b = PanelKey("ed-side", "insp", "Signature")
+        assertEquals(PanelMotion.Fade, panelMotion(a, b, "sign", "sign", order))
+        val (s, sm) = lib("sign")
+        assertEquals(PanelMotion.Fade, panelMotion(s, PanelKey("home-side", "lib", "Library"), sm, sm, order))
+        assertEquals(PanelMotion.Fade, panelMotion(s, PanelKey("ed-side", "lib", "other"), sm, "other", order))
+    }
 }

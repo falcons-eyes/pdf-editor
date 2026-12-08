@@ -236,6 +236,31 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     !!fs && inSheet(ns).some((n) => n.text === sheetTitle) && !!bar && Math.abs(fs.b - bar.t) <= 2 && edSide.right <= 0 && edSide.side === "ed-side",
     JSON.stringify({ sheet: fs && [fs.t, fs.b], bar: bar && [bar.t, bar.b], sheetTitle, inSheet: inSheet(ns).map((n) => n.text || n.desc).slice(0, 12), edSide }));
 
+  // 3a (…-phase3a-motion.md): a mode's panel slides in. Four mode taps faster than the motion settle on the last mode's
+  // panel alone; with "Remove animations" on, a panel lands at once. The leaving panel says nothing to TalkBack, so a
+  // dump lists the panel that stays
+  const titles = (ns) => { const f = sheetUp(ns); return f ? ns.filter((n) => n.id.endsWith("frame-sheet-title") && n.y >= f.t && n.y <= f.b).map((n) => n.text) : []; };
+  ns = uiNodes();
+  const fastTaps = [1, 2, 3, 0].map((i) => inBar(ns).find((n) => n.text === labels[i]));
+  if (fastTaps.every(Boolean)) sh(fastTaps.map((n) => `input tap ${n.x} ${n.y}`).join("; "));
+  const fastSign = await c.waitFor(() => window.__pdfe.S.mode === "sign", 5000);
+  await sleep(1500);
+  const fastTitles = titles(uiNodes()), signTitle = await c.eval(() => document.getElementById("ed-sheet-title").textContent.trim());
+  check("frame: fast mode switches settle on the last panel", fastTaps.every(Boolean) && fastSign && fastTitles.length === 1 && fastTitles[0] === signTitle,
+    JSON.stringify({ tapped: fastTaps.map((n) => !!n), fastSign, fastTitles, signTitle }));
+  const scale0 = sh("settings get global animator_duration_scale");
+  try {
+    sh("settings put global animator_duration_scale 0");
+    const coverTap = inBar(uiNodes()).find((n) => n.text === labels[1]);
+    if (coverTap) sh(`input tap ${coverTap.x} ${coverTap.y}`);
+    const coverOn = await c.waitFor(() => window.__pdfe.S.mode === "cover", 3000);
+    const atOnce = titles(uiNodes()), coverTitle = await c.eval(() => document.getElementById("ed-sheet-title").textContent.trim());
+    check("frame: with animations removed a panel lands at once", !!coverTap && coverOn && atOnce.length === 1 && atOnce[0] === coverTitle,
+      JSON.stringify({ tapped: !!coverTap, coverOn, atOnce, coverTitle }));
+  } finally {
+    sh(scale0 === "null" || scale0 === "" ? "settings delete global animator_duration_scale" : `settings put global animator_duration_scale ${scale0}`);
+  }
+
   // the selected item's sheet (조정: the page's inspector) has the choices and a text field the mode panels don't
   const openInspector = () => c.eval(async () => {
     const P = window.__pdfe, w = (ms) => new Promise((r) => setTimeout(r, ms));
