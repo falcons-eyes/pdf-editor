@@ -93,6 +93,17 @@ It ships as a major update of the existing one, Sealworks 2.0.
 8. **Accessibility.** The hidden web chrome must not reach TalkBack: the off-screen `#ed-side`, the
    transparent mirrored dialogs and the hidden bars get `inert` (or `aria-hidden`) while the frame is on.
    Native controls carry the page's labels as content descriptions.
+9. **Motion** (owner, 2026-12-08: phase 3 adds motion). Native parts move the way Material 3 parts do, with one
+   set of springs (Material 3's standard motion scheme) and nothing the page has to wait for:
+   - A mode's panel slides sideways, in the direction of the mode bar (shared axis X). The selection's panel
+     rises over a mode's panel and sinks back (shared axis Y). Any other panel change fades through.
+   - The Library bar and the mode bar fade through each other; floating controls and snackbars slide and fade in
+     and out; the zoom value and the page number roll in the direction they change.
+   - A dialog sheet shrinks under a back swipe (predictive back) and springs back if the swipe is cancelled.
+   - Nothing resizes the WebView frame by frame: a bar swap resizes the page at most twice, never once per
+     animation frame (each resize re-lays out the page).
+   - "Remove animations" in the system settings turns all of it off (Compose follows the system's animator
+     duration scale).
 
 ## Phases
 
@@ -101,7 +112,7 @@ It ships as a major update of the existing one, Sealworks 2.0.
 | 0. Decisions, shared script | Settle the questions below. Move `panel.js` / `overlays.js` / the core of `shell.js` into the shared source and point the macOS spike at it, so the three frames read the page the same way. | 2–3 days |
 | 1. Skeleton behind the switch | Compose and Material 3 in `mobile/android`, the WebView hosted in Compose, `SealworksFramePlugin`, the bundled script, the CSS that hides the web chrome. Debug (`.dev`) builds only. | 1 week |
 | 2. The frame | Everything in the spike: top bar, mode bar and rail, sheet, dialog sheets, menus, snackbars, selection bar, undo/redo and zoom, signature pad, page sorter, Library bar, back button, dark mode, window sizes. Files through `SealworksFiles`: 열기, save, VIEW/SEND intents on a running app and a cold start. | 2–3 weeks |
-| 3. Hardening | Keyboard and IME next to sheets (`adjustResize`), TalkBack, large fonts, rotation and folding on a real device, process death and restore, the one save that hung in the spike (never reproduced), replacing the 120ms state poll with change events. | 1–2 weeks |
+| 3. Hardening | Keyboard and IME next to sheets (`adjustResize`), TalkBack, large fonts, rotation and folding on a real device, process death and restore, the one save that hung in the spike (never reproduced), replacing the 120ms state poll with change events. Motion (Design 9). Split as 3a (change events and motion), 3b (IME, TalkBack, large fonts), 3c (rotation and folding on the Flip4, process death and restore, the hung save). | 1–2 weeks |
 | 4. Tests | `test/android.mjs` presses web controls that are now hidden: keep CDP for document checks and add a native layer (the spike's `uiautomator` label lookup) for the frame. Update `device-touch.mjs`; re-take the screenshot set (the spike's clean-state script). | 1 week, overlapping 2–3 |
 | 5. Release | Raise the version to 2.0.0 and `versionCode` above Play's highest, internal testing track, then closed testing on the Flip4 and at least one non-Samsung phone, then a staged production rollout. Managed publishing is on, so going live stays the owner's press. New store screenshots. | 3–5 days |
 
