@@ -51,7 +51,7 @@
   <true/>
   <key>UISupportsDocumentBrowser</key>
   <false/>
-  <!-- the store folder is visible in Files ("On My iPhone ▸ Sealworks") would expose the Library's files; keep it hidden -->
+  <!-- no "On My iPhone ▸ Sealworks" folder in Files: the app's own folders hold the Library's private files -->
   <key>UIFileSharingEnabled</key>
   <false/>
   <key>CFBundleDocumentTypes</key>

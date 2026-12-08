@@ -8,17 +8,17 @@ id=com.falconoon.sealworks.dev
 if [ "$target" = mac ]; then
   dir="$HOME/Library/Containers/$id/Data/tmp"
   mkdir -p "$dir"; printf '%s' "$js" > "$dir/eval.js"
-  n=$(grep -c '^eval' "$log" 2>/dev/null || true)
+  n=$(grep -ac '^eval' "$log" 2>/dev/null || true)
   notifyutil -p "$id.eval"
 else
   dir="$(xcrun simctl get_app_container "${SIM:-booted}" "$id" data)/tmp"
   printf '%s' "$js" > "$dir/eval.js"
-  n=$(grep -c '^eval' "$log" 2>/dev/null || true)
+  n=$(grep -ac '^eval' "$log" 2>/dev/null || true)
   xcrun simctl spawn "${SIM:-booted}" notifyutil -p "$id.eval"
 fi
 for _ in $(seq 1 $((wait * 10))); do
-  m=$(grep -c '^eval' "$log" 2>/dev/null || true)
+  m=$(grep -ac '^eval' "$log" 2>/dev/null || true)
   [ "$m" -gt "$n" ] && break
   sleep 0.1
 done
-grep '^eval' "$log" | tail -1
+grep -a '^eval' "$log" | tail -1

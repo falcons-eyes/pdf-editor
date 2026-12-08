@@ -2883,7 +2883,7 @@ const joinPath = (dir, name) => (dir === "/" ? "/" + name : `${dir}/${name}`);
 // the standard home folders show under the names Finder uses in the UI language (데스크탑, 문서 … in Korean)
 const HOME_DIRS = new Set(["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music"]);
 const homeDirName = (name) => (HOME_DIRS.has(name) ? t("folder." + name) : name);
-const prettyDir = (p) => p == null ? "" : /^\/android(\/|$)/.test(p) ? t("os.fmAndroid") : p === "~" ? t("folder.home") : /^\/[A-Za-z]:/.test(p) ? p.slice(1).replaceAll("/", "\\") : p.replace(/^~\/([^/]+)/, (_, top) => homeDirName(top));
+const prettyDir = (p) => p == null ? "" : /^\/(android|ios)(\/|$)/.test(p) ? t("os.fmAndroid") : p === "~" ? t("folder.home") : /^\/[A-Za-z]:/.test(p) ? p.slice(1).replaceAll("/", "\\") : p.replace(/^~\/([^/]+)/, (_, top) => homeDirName(top));
 async function mapLimit(items, n, fn) {
   const out = new Array(items.length); let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
