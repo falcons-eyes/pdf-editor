@@ -197,14 +197,18 @@ macOS, in light and dark. The Windows app has the same layout, with the window b
 
 | Your computer | File to download |
 | --- | --- |
-| Mac with Apple silicon (M1, M2, M3, M4…), macOS 13 or later | `Sealworks-2.0.0-arm64.dmg` |
-| Mac with an Intel processor, macOS 13 or later | `Sealworks-2.0.0-x64.dmg` |
-| Windows 10 or 11 (64-bit) | `Sealworks-2.0.0-setup-x64.exe` (installer) |
-| Windows, without installing | `Sealworks-2.0.0-portable-x64.exe` (runs as is) |
+| Mac with Apple silicon (M1, M2, M3, M4…), macOS 13 or later | `Sealworks-2.0.1-arm64.dmg` |
+| Mac with an Intel processor, macOS 13 or later | `Sealworks-2.0.1-x64.dmg` |
+| Windows 10 or 11 (64-bit) | `Sealworks-2.0.1-setup-x64.exe` (installer) |
+| Windows, without installing | `Sealworks-2.0.1-portable-x64.exe` (runs as is) |
+| Mac, the new native app, macOS 26 or later (Apple silicon and Intel) | `Sealworks-2.0.1-macOS-native.dmg` |
+| iPhone or iPad, iOS or iPadOS 26 or later, through a sideloading tool | `Sealworks-2.0.1-iOS-unsigned.ipa` |
 
 [Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks) (Android 8 or later): available now, version 1.2, which doesn't have the features from 1.3 on yet. Mac App Store and Microsoft Store: coming soon. Store versions install and update like any other app.
 
 > Not sure which Mac you have? Choose Apple menu › **About This Mac**. If it says `Chip  Apple M…`, you have Apple silicon. If it says `Processor  … Intel …`, you have an Intel Mac.
+
+The native Mac app is new in 2.0.1. It installs next to the Mac app above and keeps a Library of its own, so it doesn't list the documents you opened in the other one. The iPhone and iPad file is unsigned: it installs only through a sideloading tool, which signs it with your own Apple Account.
 
 Updating from 1.x: install 2.0 over it. Your Library, signatures, stamps, forms and seal key stay where they are.
 
