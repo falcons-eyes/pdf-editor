@@ -41,6 +41,20 @@ const CDP_PORT = 9333;
 const EXPECT_FRAME = !process.argv.includes("--no-frame");
 // the names of the files the run saves through the system's panels (in the folder DocumentsUI offers, Download)
 const SAVED = new Set();
+// the settings the checks change (each puts its own back in a finally), as they were when the device came up: Ctrl-C or
+// a kill skips those finally blocks, so the signal handler puts these back instead
+let BASELINE = null;
+const SETTINGS = [["system", "font_scale"], ["global", "animator_duration_scale"], ["system", "accelerometer_rotation"], ["system", "user_rotation"]];
+const takeBaseline = () => ({
+  size: /Override size: (\d+x\d+)/.exec(sh("wm size"))?.[1] || null,
+  night: sh("cmd uimode night").trim(),
+  settings: SETTINGS.map(([ns, k]) => [ns, k, sh(`settings get ${ns} ${k}`).trim()]),
+});
+const putBack = (b) => {
+  for (const cmd of [b.size ? `wm size ${b.size}` : "wm size reset", `cmd uimode night ${/yes/.test(b.night) ? "yes" : /auto/.test(b.night) ? "auto" : "no"}`,
+    ...b.settings.map(([ns, k, v]) => (!v || v === "null" ? `settings delete ${ns} ${k}` : `settings put ${ns} ${k} ${v}`))])
+    try { sh(cmd); } catch {}
+};
 const { PDFDocument } = require("pdf-lib");
 let deskSig = null;
 try { deskSig = require(path.join(DESKTOP, "src", "pdfsig.js")); } catch {}
@@ -1725,6 +1739,7 @@ async function main() {
   let booted = false;
   for (let i = 0; i < 240 && !booted; i++) { try { booted = sh("getprop sys.boot_completed") === "1"; } catch {} if (!booted) await sleep(1000); }
   if (!check("emulator booted", booted, `${AVD} ${SERIAL} API ${sh("getprop ro.build.version.sdk")}`)) return;
+  BASELINE = takeBaseline();
   // animations off on the emulator only: on a real phone they are the owner's settings
   if (startEmulator) sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0");
   sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard || true");
@@ -2392,9 +2407,10 @@ async function main() {
   c.close();
 }
 
-main()
-  .catch((e) => { console.error(e); check("test run", false, e.message); try { shot("failure"); } catch {} })
-  .finally(() => {
+// the end of every run, finished or not: Download cleaned, the emulator stopped if the run started it, the tally
+let finished = false;
+const finish = (code) => {
+    if (finished) return; finished = true;
     try { execFileSync(ADB, ["-s", SERIAL, "forward", "--remove", `tcp:${CDP_PORT}`], { stdio: "ignore" }); } catch {}
     // the files the run saved through the system's panels are its own: none stays behind
     try {
@@ -2409,5 +2425,16 @@ main()
     }
     const failed = results.filter((r) => !r.ok);
     console.log(`\n${results.length - failed.length}/${results.length} Android checks passed`);
-    process.exit(failed.length ? 1 : 0);
-  });
+    process.exit(code ?? (failed.length ? 1 : 0));
+};
+const onSignal = (sig) => {
+  console.error(`\n${sig}: putting the device's settings back`);
+  if (BASELINE) putBack(BASELINE);
+  check(`stopped by ${sig}`, false);
+  finish(130);
+};
+process.once("SIGINT", onSignal);
+process.once("SIGTERM", onSignal);
+main()
+  .catch((e) => { console.error(e); check("test run", false, e.message); try { shot("failure"); } catch {} })
+  .finally(() => finish());

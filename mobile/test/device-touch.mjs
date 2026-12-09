@@ -37,9 +37,12 @@ const shot = (name) => {
 };
 // the screen's own controls (the native frame's, in debug builds), from a uiautomator dump: [name] is a node's text or
 // content-desc, as TalkBack reads it; [id] the frame's test tag
+// the screen dump goes to the shell's own folder, not the phone's shared storage (removed at the end; before 4 it was
+// /sdcard/sw-touch-ui.xml, which the end removes too)
+const DUMP = "/data/local/tmp/sw-touch-ui.xml", OLD_DUMP = "/sdcard/sw-touch-ui.xml";
 const uiNodes = () => {
-  sh("uiautomator dump /sdcard/sw-touch-ui.xml >/dev/null 2>&1 || true");
-  const xml = adb("exec-out", "cat", "/sdcard/sw-touch-ui.xml");
+  sh(`uiautomator dump ${DUMP} >/dev/null 2>&1 || true`);
+  const xml = adb("exec-out", "cat", DUMP);
   return [...xml.matchAll(/<node [^>]*>/g)].map((m) => {
     const a = (k) => ((new RegExp(` ${k}="([^"]*)"`).exec(m[0]) || [])[1] || "")
       .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
@@ -229,6 +232,11 @@ main()
   .catch((e) => { console.error(e); check("run", false, e.message); try { shot("failure"); } catch {} })
   .finally(() => {
     try { execFileSync(ADB, ["-s", SERIAL, "forward", "--remove", `tcp:${CDP_PORT}`], { stdio: "ignore" }); } catch {}
+    try {
+      sh(`rm -f ${DUMP} ${OLD_DUMP}`);
+      const left = sh(`ls ${OLD_DUMP} ${DUMP} 2>/dev/null || true`).trim();
+      check("the run leaves no screen dump on the phone", !left, left || "none");
+    } catch (e) { check("the run leaves no screen dump on the phone", false, e.message); }
     const failed = results.filter((r) => !r).length;
     console.log(`\n${results.length - failed}/${results.length} device touch checks passed; screenshots in test/out/device/`);
     process.exit(failed ? 1 : 0);

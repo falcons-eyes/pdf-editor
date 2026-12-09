@@ -50,10 +50,12 @@ class Cdp {
   close() { try { this.ws.close(); } catch {} }
 }
 
+// the screen dump goes to the shell's own folder, not the shared storage
+const DUMP = "/data/local/tmp/sw-shots-ui.xml";
 // the screen's own controls: [name] is a node's text or content-desc (as TalkBack reads it), [id] the frame's test tag
 const uiNodes = () => {
-  sh("uiautomator dump /sdcard/sw-shots-ui.xml >/dev/null 2>&1 || true");
-  const xml = adb("exec-out", "cat", "/sdcard/sw-shots-ui.xml");
+  sh(`uiautomator dump ${DUMP} >/dev/null 2>&1 || true`);
+  const xml = adb("exec-out", "cat", DUMP);
   return [...xml.matchAll(/<node [^>]*>/g)].map((m) => {
     const a = (k) => ((new RegExp(` ${k}="([^"]*)"`).exec(m[0]) || [])[1] || "")
       .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
@@ -191,8 +193,23 @@ async function pass(pre, theme) {
   } finally { c.close(); }
 }
 
+// the night mode and the window size as they were, the port forward and the dump gone: once, from main's finally or
+// from Ctrl-C / a kill (Node skips finally blocks then)
+let restore = () => {};
+const onSignal = (sig) => { console.error(`\n${sig}: putting the emulator back`); restore(); process.exit(130); };
+process.once("SIGINT", onSignal);
+process.once("SIGTERM", onSignal);
+
 async function main() {
-  const night = sh("cmd uimode night");
+  const night = sh("cmd uimode night"), size0 = /Override size: (\d+x\d+)/.exec(sh("wm size"))?.[1];
+  let restored = false;
+  restore = () => {
+    if (restored) return; restored = true;
+    for (const cmd of [size0 ? `wm size ${size0}` : "wm size reset", `cmd uimode night ${/yes/.test(night) ? "yes" : /auto/.test(night) ? "auto" : "no"}`, `rm -f ${DUMP}`])
+      try { sh(cmd); } catch {}
+    try { execFileSync(ADB, ["-s", SERIAL, "forward", "--remove", `tcp:${CDP_PORT}`], { stdio: "ignore" }); } catch {}
+    fs.rmSync(TMP, { recursive: true, force: true });
+  };
   try {
     for (const [pre, size] of [["", null], ["cover-screen-", "683x1344"]]) {
       sh(size ? `wm size ${size}` : "wm size reset");
@@ -202,12 +219,7 @@ async function main() {
         await pass(pre, theme);
       }
     }
-  } finally {
-    sh("wm size reset");
-    sh(`cmd uimode night ${/yes/.test(night) ? "yes" : /auto/.test(night) ? "auto" : "no"}`);
-    try { execFileSync(ADB, ["-s", SERIAL, "forward", "--remove", `tcp:${CDP_PORT}`], { stdio: "ignore" }); } catch {}
-    fs.rmSync(TMP, { recursive: true, force: true });
-  }
+  } finally { restore(); }
   console.log(`${written} screenshots in ${path.relative(process.cwd(), OUT) || OUT}`);
   if (written !== 36) process.exit(1);
 }
