@@ -20,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,14 +78,23 @@ internal val LocalDialogTitle = compositionLocalOf { "" }
 internal fun padInk(color: String?): Color = cssColor(color) ?: Color(0xFF1A1A1A)
 
 /**
+ * The page sorter's columns in [width] (the sheet's content width): as many as leave each card (its share, 10dp gaps
+ * between, less a hair) room for its page's [buttons] at 36dp or more, at least one. The Flip4's cover screen (212dp of
+ * content) gets one, a 360dp phone (312dp) and a 411dp one (363dp) two.
+ */
+internal fun pageCols(width: Dp, buttons: Int): Int = maxOf(1, ((width + 9.dp) / (36.dp * buttons + 10.dp)).toInt())
+
+/** a page card's buttons: 40dp, or the card's width shared among them where that is less */
+internal fun pageButton(cardW: Dp, buttons: Int): Dp = if (buttons <= 0) 40.dp else minOf(40.dp, cardW / buttons)
+
+/** a page dropped [at] a [card] lands before it: above its middle in one column, left of it with columns side by side */
+internal fun dropBefore(cols: Int, at: Offset, card: Rect): Boolean = if (cols == 1) at.y < card.center.y else at.x < card.center.x
+
+/**
  * The page's picture of the pad has caught up with the native strokes: no stroke is being drawn and the last one ended
  * a while ago (the page posts its picture several times during a stroke, and one taken just before the "up" can arrive
  * after it), or nothing has been drawn yet
  */
-// the page sorter's columns in [width]: as many as leave each card (its share, 10dp gaps between, less a hair) room
-// for its page's [buttons] 40dp buttons, at least one. The Flip4's cover screen (260dp) gets one, a phone two.
-internal fun pageCols(width: Dp, buttons: Int): Int = maxOf(1, ((width + 9.dp) / (40.dp * buttons + 10.dp)).toInt())
-
 internal fun padCatchesUp(drawing: Boolean, now: Long, lastUp: Long): Boolean = !drawing && (lastUp == 0L || now - lastUp >= 120L)
 
 /** a node, or one inside it, is the signature pad */
@@ -198,15 +209,18 @@ internal fun PageGrid(frame: Frame, items: List<PanelNode>) {
     val hold = LocalSheetHold.current
     // drag state: which card, where the finger is (in the grid), and where it would land
     var dragFrom by remember { mutableStateOf<Int?>(null) }
+    // the columns the cards were last laid out in (the drop's before/after reads them)
+    var colsNow by remember { mutableIntStateOf(2) }
     var dragAt by remember { mutableStateOf(Offset.Zero) }
     val bounds = remember { mutableStateMapOf<Int, Rect>() }
     val target: Pair<Int, Boolean>? = dragFrom?.let { from ->
-        bounds.entries.firstOrNull { (i, r) -> i != from && r.contains(dragAt) }?.let { (i, r) -> i to (dragAt.x < r.center.x) }
+        bounds.entries.firstOrNull { (i, r) -> i != from && r.contains(dragAt) }?.let { (i, r) -> i to dropBefore(colsNow, dragAt, r) }
     }
     // the page draws its cards again (new refs) after every move: the gesture reads the latest
     val cur by rememberUpdatedState(items)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cols = pageCols(maxWidth, cur.maxOfOrNull { it.items?.size ?: 0 } ?: 4)
+        SideEffect { colsNow = cols }
         // a hair under the exact share: rounded to pixels, two exact halves can overflow the row and wrap
         // one column: a card no wider than a phone's, so a page and its buttons fit the cover screen's sheet together
         val cardW = if (cols == 1) minOf(maxWidth - 1.dp, 180.dp) else (maxWidth - 10.dp * (cols - 1) - 1.dp) / cols
@@ -237,7 +251,7 @@ internal fun PageGrid(frame: Frame, items: List<PanelNode>) {
                         val t = bounds.entries.firstOrNull { (i, r) -> i != start && r.contains(dragAt) }
                         val list = cur
                         if (t != null && start < list.size && t.key < list.size) {
-                            frame.pageDrop(list[start].ref ?: "", list[t.key].ref ?: "", dragAt.x < t.value.center.x)
+                            frame.pageDrop(list[start].ref ?: "", list[t.key].ref ?: "", dropBefore(colsNow, dragAt, t.value))
                         }
                     } finally {
                         dragFrom = null
@@ -262,13 +276,18 @@ internal fun PageGrid(frame: Frame, items: List<PanelNode>) {
                             if (p.on == true) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(10.dp).clip(CircleShape).background(cs.primary))
                         }
                         // where a dragged page would land
-                        if (landing) Box(Modifier.align(if (target!!.second) Alignment.CenterStart else Alignment.CenterEnd).width(3.dp).fillMaxHeight().background(cs.primary))
+                        if (landing) {
+                            // a bar on the side the page would land: top or bottom in one column, left or right otherwise
+                            val before = target!!.second
+                            if (cols == 1) Box(Modifier.align(if (before) Alignment.TopCenter else Alignment.BottomCenter).height(3.dp).fillMaxWidth().background(cs.primary))
+                            else Box(Modifier.align(if (before) Alignment.CenterStart else Alignment.CenterEnd).width(3.dp).fillMaxHeight().background(cs.primary))
+                        }
                     }
                     Text(p.label ?: "", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
                     Row {
                         for (b in p.items ?: emptyList()) {
                             val enabled = b.disabled != true && b.ref != null
-                            IconButton(onClick = { b.ref?.let { frame.act(it, "click") } }, enabled = enabled, modifier = Modifier.size(40.dp)) {
+                            IconButton(onClick = { b.ref?.let { frame.act(it, "click") } }, enabled = enabled, modifier = Modifier.size(pageButton(cardW, p.items?.size ?: 0))) {
                                 Icon(painterResource(pageIcon(b.key)), b.label, Modifier.size(20.dp),
                                     tint = if (b.danger == true && enabled) cs.error else LocalContentColor.current)
                             }
