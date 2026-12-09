@@ -835,7 +835,11 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     let ns = [], box = null;
     while (Date.now() < end && !(box && inside(ns, box).some((n) => n.text === text))) { await sleep(500); ns = uiNodes(); box = byId(ns, "frame-toasts"); }
     const f = byId(ns, "frame-floating");
-    return { hidden, toast: box && inside(ns, box).some((n) => n.text === text) ? [box.t, box.b] : null, floatTop: f ? f.t : null };
+    const toast = box && inside(ns, box).some((n) => n.text === text) ? [box.t, box.b] : null;
+    // not shown: what the page holds, and what the frame shows instead
+    const why = toast ? undefined : { page: await c.eval(() => [...document.querySelectorAll("#toasts .toast")].map((t) => [t.querySelector("span")?.textContent, t.parentElement.parentElement?.id || t.parentElement.parentElement?.tagName])),
+      native: box ? inside(ns, box).map((n) => n.text || n.desc).filter(Boolean) : "no frame-toasts" };
+    return { hidden, toast, floatTop: f ? f.t : null, why };
   };
   const dropToast = () => c.eval(() => { document.getElementById("t-probe")?.remove(); return true; });
   const tc1 = await nativeToast("probe one");
