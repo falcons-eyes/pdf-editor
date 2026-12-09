@@ -2,6 +2,7 @@ package com.falconoon.sealworks.frame
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.falconoon.sealworks.BuildConfig
 import com.falconoon.sealworks.textZoomFor
 import org.junit.Assert.assertEquals
@@ -715,5 +716,17 @@ class FrameTest {
         assertTrue(padCatchesUp(drawing = false, now = 1_200, lastUp = 1_000))
         // no stroke yet: the page's picture is all there is
         assertTrue(padCatchesUp(drawing = false, now = 10, lastUp = 0))
+    }
+
+    @Test
+    fun pageCardsHoldTheirButtons() {
+        // a card is a column's share of the width (10dp gaps, less a hair) and must hold its page's four 40dp buttons:
+        // the Flip4's cover screen (260dp) gets one column, a phone (411dp) keeps two
+        assertEquals(1, pageCols(260.dp, 4))
+        assertEquals(2, pageCols(411.dp, 4))
+        for (w in 200..1200) {
+            val c = pageCols(w.dp, 4)
+            assertTrue("$w dp: $c columns", c >= 1 && (c == 1 || (w - 10 * (c - 1) - 1) / c >= 160))
+        }
     }
 }

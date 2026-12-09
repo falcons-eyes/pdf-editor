@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +80,10 @@ internal fun padInk(color: String?): Color = cssColor(color) ?: Color(0xFF1A1A1A
  * a while ago (the page posts its picture several times during a stroke, and one taken just before the "up" can arrive
  * after it), or nothing has been drawn yet
  */
+// the page sorter's columns in [width]: as many as leave each card (its share, 10dp gaps between, less a hair) room
+// for its page's [buttons] 40dp buttons, at least one. The Flip4's cover screen (260dp) gets one, a phone two.
+internal fun pageCols(width: Dp, buttons: Int): Int = maxOf(1, ((width + 9.dp) / (40.dp * buttons + 10.dp)).toInt())
+
 internal fun padCatchesUp(drawing: Boolean, now: Long, lastUp: Long): Boolean = !drawing && (lastUp == 0L || now - lastUp >= 120L)
 
 /** a node, or one inside it, is the signature pad */
@@ -201,10 +206,11 @@ internal fun PageGrid(frame: Frame, items: List<PanelNode>) {
     // the page draws its cards again (new refs) after every move: the gesture reads the latest
     val cur by rememberUpdatedState(items)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cols = maxOf(2, (maxWidth / 150.dp).toInt())
+        val cols = pageCols(maxWidth, cur.maxOfOrNull { it.items?.size ?: 0 } ?: 4)
         // a hair under the exact share: rounded to pixels, two exact halves can overflow the row and wrap
-        val cardW = (maxWidth - 10.dp * (cols - 1) - 1.dp) / cols
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        // one column: a card no wider than a phone's, so a page and its buttons fit the cover screen's sheet together
+        val cardW = if (cols == 1) minOf(maxWidth - 1.dp, 180.dp) else (maxWidth - 10.dp * (cols - 1) - 1.dp) / cols
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
