@@ -28,7 +28,7 @@
 
 ## Facts
 - Price: free for everyone, including businesses. No payment screen.
-- Platforms: macOS 13+, Windows 10 and 11 (64-bit) from GitHub releases (version 2.0.2). The same releases also carry Sealworks Native, a native Mac app for macOS 26+ that installs beside the other Mac app with its own Library, and an unsigned iPhone and iPad .ipa (iOS and iPadOS 26+) that installs only through a sideloading tool. Android 8+ from Google Play (https://play.google.com/store/apps/details?id=com.falconoon.sealworks), version 1.2.0, without the 1.3 features such as Pages, Forms, Sign here mode and cover boxes; live since 2026-11-29. The Mac App Store version (1.2.0) is in review.
+- Platforms: macOS 13+, Windows 10 and 11 (64-bit) from GitHub releases (version 2.0.3). The same releases also carry Sealworks Native, a native Mac app for macOS 26+ that installs beside the other Mac app with its own Library, and an unsigned iPhone and iPad .ipa (iOS and iPadOS 26+) that installs only through a sideloading tool. Android 8+ from Google Play (https://play.google.com/store/apps/details?id=com.falconoon.sealworks), version 1.2.0, without the 1.3 features such as Pages, Forms, Sign here mode and cover boxes; live since 2026-11-29. The Mac App Store version (1.2.0) is in review.
 - Network: none, except the opt-in trusted time on the desktop. The Android app has no internet permission.
 - Languages: Korean and English.
 - Source: source-available (PolyForm Strict with additional permissions), not open source.
