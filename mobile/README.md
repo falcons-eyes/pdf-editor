@@ -30,6 +30,7 @@ Gradle needs **JDK 21** (Capacitor 8 compiles for Java 21). Android Studio's bun
 | `android/app/src/main/res/xml/` | `file_paths.xml` (FileProvider: the store only; debug adds `test-docs/`), `data_extraction_rules.xml`, `backup_rules.xml` |
 | `scripts/make-icons.mjs`, `store/play-icon-512.png` | icons (headless Chromium via playwright-core) and the 512 px Play listing icon |
 | `test/seal.mjs`, `test/android.mjs` | tests; screenshots and pulled PDFs go to `test/out/` (gitignored) |
+| `test/frame-shots.mjs`, `screenshots/frame/` | the native frame's screenshot set and the script that takes it |
 
 No third-party Capacitor plugins: three small Kotlin plugins do files, keys and system bits. JS
 dependencies bundled into the app: `@capacitor/core` (MIT), and for the seal `node-forge` (already the
@@ -146,6 +147,10 @@ With the native frame (debug builds) it reads the frame's own controls from a `u
 undo/redo and 완료 by the names TalkBack reads, the item's actions as a native menu, "Move to page…" as a native
 sheet, and the quick actions stepping aside as the state the page posts to the frame. The document itself is
 still read over CDP. Screenshots go to `test/out/device/` (on a foldable, of the main display).
+
+`node test/frame-shots.mjs --serial emulator-<port>` takes the native frame's screenshot set, checked in at
+`screenshots/frame/` (36 pictures: nine scenes, light and dark, at the phone's size and the cover screen's; see its
+README). It clears the debug app's data, so it runs on an emulator only.
 
 Debug-only test hook (like `PDFE_TEST_NO_DIALOGS` on desktop): `window.__sealworksTest.Files.testHook({ enable, pick? })`
 — while on, save/open/access panels answer themselves with files in `filesDir/test-docs/` (served by the
