@@ -108,12 +108,13 @@ struct NodeView: View {
             SwatchRow(shell: shell, items: node.items ?? [])
         case "swatches":
             LabeledContent(node.label ?? "") {
-                HStack(spacing: 6) {
+                // whole chips wrap to the next line; a squeezed HStack broke their words ("Origi-nal") in a narrow panel
+                FlowLayout(spacing: 6) {
                     ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, s in
                         Button { shell.act(s.ref, "click") } label: {
                             HStack(spacing: 4) {
                                 if let c = s.color.flatMap(Self.cssColor) { Circle().fill(c).frame(width: 9, height: 9) }
-                                Text(s.label ?? "")
+                                Text(s.label ?? "").lineLimit(1).fixedSize()
                             }
                         }
                         .buttonStyle(.bordered)
@@ -424,7 +425,9 @@ private struct SliderRow: View {
                     shell.act(node.ref, e ? "begin" : "commit", e ? nil : String(Int(v)))
                 }
                 .onChange(of: v) { _, nv in if editing { shell.act(node.ref, "input", String(Int(nv))) } }
-                Text(node.value ?? "").monospacedDigit().foregroundStyle(.secondary).frame(width: 44, alignment: .trailing)
+                // "100%" is wider than 44 pt in larger type: never narrower than its value, never wrapped
+                Text(node.value ?? "").monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                    .frame(minWidth: 44, alignment: .trailing)
             }
         }
         .onAppear { v = node.num ?? 0 }
@@ -532,12 +535,12 @@ private struct SwatchRow: View {
     let shell: Shell
     let items: [PanelNode]
     var body: some View {
-        HStack(spacing: 6) {
+        FlowLayout(spacing: 6, leading: true) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, s in
                 Button { shell.act(s.ref, "click") } label: {
                     HStack(spacing: 4) {
                         if let c = s.color.flatMap(NodeView.cssColor) { Circle().fill(c).frame(width: 9, height: 9) }
-                        if let l = s.label, !l.isEmpty { Text(l) }
+                        if let l = s.label, !l.isEmpty { Text(l).lineLimit(1).fixedSize() }
                     }
                 }
                 .buttonStyle(.bordered)
