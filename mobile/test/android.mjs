@@ -867,6 +867,9 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const xNode = xOld != null && await tapInSheet((n) => n.cls === "android.widget.EditText" && n.text === xOld);
   let kbTop = null;
   for (let i = 0; i < 20 && kbTop == null; i++) { await sleep(300); kbTop = sysBars().imeTop; }
+  // something is typed before Back: Back sends it (the field lets go with the keyboard, as done would)
+  const xWant = xNode ? String(Math.round(parseFloat(xOld)) + 3) : null;
+  const xTyped = !!xNode && await typeNative(xNode, xWant);
   await sleep(1200);
   const resUp = await c.eval(() => window.__resizes);
   ns = uiNodes();
@@ -884,6 +887,10 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     && imeGone && kbBack.modebar && kbBack.floating === kbBefore.floating && kbBack.sheet && kbBack.pageSheet,
     JSON.stringify({ tapped: !!xNode, kbTop, before: kbBefore, aside, imeGone, back: kbBack }));
   check("frame: the keyboard resizes the page at most twice", kbTop != null && resUp <= 2 && resDown <= 2, JSON.stringify({ up: resUp, down: resDown }));
+  const xSent = xTyped && await c.waitFor((v) => parseFloat(document.getElementById("f-x")?.value) === parseFloat(v), 4000, xWant);
+  const xFocused = !!uiNodes().find((n) => n.cls === "android.widget.EditText" && n.focused);
+  check("frame: Back with the keyboard up sends what was typed", xTyped && xSent && !xFocused,
+    JSON.stringify({ xOld, xWant, xTyped, page: await c.eval(() => document.getElementById("f-x")?.value ?? null), stillFocused: xFocused }));
   await c.eval(() => { window.__pdfe.select(null); window.__pdfe.closeSheet(); return true; });
   await sleep(800);
   // 쪽 이동 (the selection's sb-move) asks for a page number: its field gets a number keyboard (EditorInfo's class)

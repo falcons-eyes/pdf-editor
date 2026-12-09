@@ -136,4 +136,14 @@ class FrameA11yTest {
             .assert(hasText("PDF"))
             .assertIsSelected()
     }
+
+    // the page's password fields (봉인 key backup and import) are masked: TalkBack and the screen show dots
+    @Test fun passwordInputIsMasked() {
+        rule.setContent { MaterialTheme { PanelNodes(Frame(run = {}, log = {}),
+            listOf(PanelNode(t = "input", ref = "9", value = "hunter2", label = "Password", kb = "password")), "봉인") } }
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password)).assertCountEquals(1)
+        // what TalkBack reads and the screen shows (EditableText) is masked; InputText keeps the raw value, as Compose does
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+            .assert(SemanticsMatcher("shows no password") { n -> n.config.getOrNull(SemanticsProperties.EditableText)?.text?.contains("hunter2") == false })
+    }
 }

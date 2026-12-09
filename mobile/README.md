@@ -185,8 +185,8 @@ animates, because each size change of it resizes the page. With "Remove animatio
 Phase 3b: the keyboard, TalkBack and large text. While the keyboard is up, the bottom bar and the floating controls
 step aside, and a field asks for the keyboard its page field wants (`inputmode` or the input's type, so 쪽 이동's page
 number gets a number pad). The sheet's handle names what a tap does and offers expand, collapse and dismiss to
-TalkBack. Dimmed undo and redo read as disabled, titles are headings, a dialog sheet announces its title, and a toggle
-or radio row is one control. A font size change no longer recreates the activity (`fontScale` in `configChanges`), so
+TalkBack. Dimmed undo and redo read as disabled, titles are headings, a dialog sheet announces its title, a toggle
+or radio row is one control, and a password field shows dots and is kept from the keyboard's suggestions. A font size change no longer recreates the activity (`fontScale` in `configChanges`), so
 the open document stays open and the WebView's text zoom follows the new size. The mode bar and the Library bar grow
 with the text, and the top bar drops the subtitle from 130%.
 
@@ -252,7 +252,7 @@ mode taps settle on the last mode's panel, a panel lands at once with `animator_
 was), a snackbar leaves with the page's toast, the floating controls come back after a web dialog, a bar swap resizes
 the page at most twice and keeps the mode bar on the screen's bottom (animations slowed 20 times, put back), and a dialog sheet shrinks under a back swipe, stays open when the swipe is cancelled and runs
 the page's Back when it finishes. The 3b checks: the three typing scenarios five times over, the bars and floating controls stepping
-aside for the keyboard (the page resizing at most twice each way), a number keyboard for a number field, every native
+aside for the keyboard (the page resizing at most twice each way), Back with the keyboard up sending what was typed, a number keyboard for a number field, every native
 control having a name (swept in eight places), dimmed undo or redo saying so, the handle opening a panel and bringing
 it back, and at 200% text (`font_scale`, put back as it was) the document staying open, the page's text following,
 the bars holding their labels in en and ko, the page clearing the top bar and 저장's buttons within reach.

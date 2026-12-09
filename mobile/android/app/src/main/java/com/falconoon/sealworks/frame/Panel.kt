@@ -83,6 +83,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -293,6 +295,7 @@ internal fun keyboardFor(kb: String?, numeric: Boolean): KeyboardType = when (kb
     "email" -> KeyboardType.Email
     "url" -> KeyboardType.Uri
     "tel" -> KeyboardType.Phone
+    "password" -> KeyboardType.Password
     else -> if (numeric) KeyboardType.Decimal else KeyboardType.Text
 }
 
@@ -335,7 +338,9 @@ private fun CommitField(
         placeholder = prompt.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
         suffix = suffix?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
         singleLine = !multi, minLines = if (multi) 2 else 1, maxLines = if (multi) 5 else 1,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardFor(kb, numeric),
+        // a password (the 봉인 key's backup and import) shows as dots, and the keyboard neither suggests nor learns it
+        visualTransformation = if (kb == "password") PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardFor(kb, numeric), autoCorrectEnabled = kb != "password",
             imeAction = if (multi) ImeAction.Default else ImeAction.Done),
         // done commits the value and puts the keyboard away
         keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),

@@ -158,6 +158,10 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
     // chrome): letting go commits what was typed
     val focusManager = LocalFocusManager.current
     LaunchedEffect(sheetShown) { if (!sheetShown) focusManager.clearFocus() }
+    // and when the keyboard goes (Back): the field would keep the focus, its value unsent, while the bars come back
+    // and 완료 or undo act on the page's old value
+    val imeWasUp = remember { booleanArrayOf(false) }
+    LaunchedEffect(imeUp) { if (imeWasUp[0] && !imeUp) focusManager.clearFocus(); imeWasUp[0] = imeUp }
     LaunchedEffect(sheetShown, resting) {
         byFrame[0] = true
         try {

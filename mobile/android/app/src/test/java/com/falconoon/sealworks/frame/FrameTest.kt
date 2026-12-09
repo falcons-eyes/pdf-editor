@@ -635,6 +635,8 @@ class FrameTest {
         assertEquals(KeyboardType.Decimal, keyboardFor(null, numeric = true))
         assertEquals(KeyboardType.Text, keyboardFor(null, numeric = false))
         assertEquals(KeyboardType.Text, keyboardFor("search", numeric = false))
+        // a password field gets the password keyboard: no suggestions, nothing learned
+        assertEquals(KeyboardType.Password, keyboardFor("password", numeric = false))
     }
 
     @Test fun textZoomFollowsTheFontScale() {
