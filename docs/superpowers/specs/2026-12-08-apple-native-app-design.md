@@ -17,8 +17,8 @@ around the unchanged page, but both get their files, Library and seal from `web/
 | App Store record | the existing one, app 6839072222, bundle id `com.falconoon.sealworks` |
 | macOS | the native app replaces the Electron Mac App Store build as version 2.0.0. Same bundle id, so the same sandbox container: a Library made by the Electron store build is where the native app looks for it |
 | iPhone, iPad | added to the same record as an iOS platform (universal purchase): one purchase, one name, one set of reviews |
-| GitHub release | the Electron DMGs (macOS 13+) and Windows installers as before, plus the native apps built by the release workflow (`apple/scripts/github-assets.sh`): `Sealworks-<v>-macOS-native.dmg` (universal, ad-hoc signed, `com.falconoon.sealworks.direct`, macOS 26+) and `Sealworks-<v>-iOS-unsigned.ipa` (iPhone and iPad, for sideloading tools; most people use the App Store). The native DMG's Library is its sandbox container, not the Electron app's `~/Library/Application Support/PDF Editor`: whether it should replace the Electron DMG, and bring that Library along, is the owner's call |
-| Minimum OS | macOS 26, iOS/iPadOS 26 (Liquid Glass). The Electron store build ran on macOS 13+. People on older macOS keep the last version that runs there (the App Store offers it); this is the one call in this design the owner may want to revisit |
+| GitHub release | the Electron DMGs (macOS 13+) and Windows installers as before, plus the native apps built by the release workflow (`apple/scripts/github-assets.sh`): `Sealworks-<v>-macOS-native.dmg` (universal, ad-hoc signed, `com.falconoon.sealworks.direct`, macOS 26+) and `Sealworks-<v>-iOS-unsigned.ipa` (iPhone and iPad, for sideloading tools; most people use the App Store). The native DMG's Library is its sandbox container, not the Electron app's `~/Library/Application Support/PDF Editor`. The owner decided (2026-12-09) that the two DMGs sit side by side: the native one doesn't replace the Electron one, and nothing moves the Electron Library |
+| Minimum OS | macOS 26, iOS/iPadOS 26 (Liquid Glass). The Electron store build ran on macOS 13+. People on older macOS keep the last version that runs there (the App Store offers it). The owner confirmed 26 as the minimum (2026-12-09) |
 | Version | `MARKETING_VERSION` 2.0.0, `CURRENT_PROJECT_VERSION` above the highest build uploaded for the record |
 | Debug builds | bundle id `com.falconoon.sealworks.dev`, no PDF document types: a debug build can never become a PDF handler on the developer's Mac, and its sandbox container is its own |
 
@@ -137,6 +137,6 @@ picker or "Open in", never by path.
 - The mirror reads the page's DOM, as on Android; the shared contract test (`npm run test:native-frame`) covers
   all three frames.
 - `web/native-frame/` is on the Android branches (PRs #1–#5), not on main yet. This branch is based on main and
-  carries a copy of `web/native-frame/` from `claude/android-native-frame-phase2c` (0e3a20d); whichever lands
+  carries `web/native-frame/` as on `claude/android-native-frame-phase3a` (2bdd623, PR #6); whichever lands
   second takes the other's version of those three files.
-- macOS 26 as the minimum (see the table).
+- macOS 26 and iOS/iPadOS 26 as the minimum (see the table), confirmed by the owner.
