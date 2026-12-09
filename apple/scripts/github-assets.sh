@@ -10,7 +10,8 @@
 #   DMG does. Its sealer key is kept in the login keychain (no team, so no data-protection keychain).
 # - the .ipa is unsigned: an iPhone or iPad only installs it through a sideloading tool that signs it with the
 #   person's own Apple Account. Most people should use the App Store.
-# APP_ID sets the bundle id (default com.falconoon.sealworks.direct, the GitHub channel's id). Build with
+# APP_ID sets the bundle id (default com.falconoon.sealworks.native). Not the Electron DMG's .direct: the two Mac apps
+# install side by side, so the native one is "Sealworks Native.app" with an id of its own. Build with
 # APP_ID=com.falconoon.sealworks.dev on a Mac whose default PDF app is the GitHub Sealworks, so that this build can't
 # take over that app's identity in LaunchServices; the script unregisters what it built either way.
 set -euo pipefail
@@ -19,7 +20,7 @@ cd "$APPLE"
 [ -n "${VERSION:-}" ] && [ -n "${BUILD:-}" ] || { echo "usage: VERSION=<x.y.z> BUILD=<n> $0 [--no-gen]" >&2; exit 2; }
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION must be x.y.z: $VERSION" >&2; exit 2; }
 [[ "$BUILD" =~ ^[0-9]+$ ]] || { echo "BUILD must be a number: $BUILD" >&2; exit 2; }
-APP_ID="${APP_ID:-com.falconoon.sealworks.direct}"
+APP_ID="${APP_ID:-com.falconoon.sealworks.native}"
 [ "${1:-}" = "--no-gen" ] || ./scripts/gen.sh
 
 out="build/github"; dd="build/dd-github"
@@ -38,10 +39,11 @@ codesign --verify --strict --verbose=1 "$app"
 if codesign -d --entitlements - "$app" 2>/dev/null | grep -q get-task-allow; then echo "get-task-allow in the release app" >&2; exit 1; fi
 lipo -archs "$app/Contents/MacOS/Sealworks"
 stage="$(mktemp -d)"
-ditto "$app" "$stage/Sealworks.app"
+# its own name in Applications, next to the Electron DMG's Sealworks.app (the bundle's folder isn't signed)
+ditto "$app" "$stage/Sealworks Native.app"
 ln -s /Applications "$stage/Applications"
 dmg="$out/Sealworks-$VERSION-macOS-native.dmg"
-hdiutil create -quiet -volname "Sealworks $VERSION" -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg"
+hdiutil create -quiet -volname "Sealworks Native $VERSION" -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg"
 rm -rf "$stage"
 "$LSREGISTER" -u "$app" 2>/dev/null || true
 

@@ -208,7 +208,7 @@ macOS, in light and dark. The Windows app has the same layout, with the window b
 
 > Not sure which Mac you have? Choose Apple menu › **About This Mac**. If it says `Chip  Apple M…`, you have Apple silicon. If it says `Processor  … Intel …`, you have an Intel Mac.
 
-The native Mac app is new in 2.0.1. It installs next to the Mac app above and keeps a Library of its own, so it doesn't list the documents you opened in the other one. The iPhone and iPad file is unsigned: it installs only through a sideloading tool, which signs it with your own Apple Account.
+The native Mac app, **Sealworks Native**, is new in 2.0.1. It installs next to the Mac app above and keeps a Library of its own, so it doesn't list the documents you opened in the other one. The iPhone and iPad file is unsigned: it installs only through a sideloading tool, which signs it with your own Apple Account.
 
 Updating from 1.x: install 2.0 over it. Your Library, signatures, stamps, forms and seal key stay where they are.
 
