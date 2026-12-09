@@ -197,14 +197,18 @@ macOS의 밝은 화면과 어두운 화면입니다. Windows 앱도 배치가 �
 
 | 컴퓨터 | 받을 파일 |
 | --- | --- |
-| Mac (Apple Silicon: M1, M2, M3, M4…), macOS 13 이상 | `Sealworks-2.0.0-arm64.dmg` |
-| Mac (Intel), macOS 13 이상 | `Sealworks-2.0.0-x64.dmg` |
-| Windows 10 · 11 (64비트) | `Sealworks-2.0.0-setup-x64.exe` (설치형) |
-| Windows, 설치 없이 | `Sealworks-2.0.0-portable-x64.exe` (바로 실행) |
+| Mac (Apple Silicon: M1, M2, M3, M4…), macOS 13 이상 | `Sealworks-2.0.1-arm64.dmg` |
+| Mac (Intel), macOS 13 이상 | `Sealworks-2.0.1-x64.dmg` |
+| Windows 10 · 11 (64비트) | `Sealworks-2.0.1-setup-x64.exe` (설치형) |
+| Windows, 설치 없이 | `Sealworks-2.0.1-portable-x64.exe` (바로 실행) |
+| Mac 새 네이티브 앱, macOS 26 이상 (Apple Silicon과 Intel) | `Sealworks-2.0.1-macOS-native.dmg` |
+| iPhone·iPad, iOS·iPadOS 26 이상, 사이드로드 도구로 설치 | `Sealworks-2.0.1-iOS-unsigned.ipa` |
 
 [Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks)(Android 8 이상): 지금 받을 수 있습니다. 1.2 버전이라 1.3 이후 기능은 아직 없습니다. Mac App Store, Microsoft Store: 곧 나옵니다. 스토어 버전은 다른 앱처럼 설치하고 업데이트합니다.
 
 > 내 Mac이 어느 쪽인지 모르겠다면: 화면 왼쪽 위 사과 메뉴 › **이 Mac에 관하여**에서 `칩`이 Apple M…이면 Apple Silicon, `프로세서`가 Intel…이면 Intel입니다.
+
+네이티브 Mac 앱은 2.0.1에서 새로 나왔습니다. 위의 Mac 앱과 따로 설치되고 보관함도 따로 써서, 다른 앱에서 연 문서는 보이지 않습니다. iPhone·iPad 파일은 서명하지 않은 파일이라 사이드로드 도구로만 설치할 수 있고, 그 도구가 내 Apple 계정으로 서명합니다.
 
 1.x에서 업데이트할 때는 2.0을 그 위에 설치하면 됩니다. 보관함, 서명·도장, 서식, 봉인 키는 그대로 남습니다.
 
