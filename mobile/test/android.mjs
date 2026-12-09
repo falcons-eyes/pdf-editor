@@ -496,6 +496,8 @@ async function checkSaves(c) {
     const first = await c.eval(() => { const b = document.querySelector(".menu [role^=menuitem]"); return b ? (b.querySelector("span")?.textContent || b.textContent).trim() : null; });
     if (first) { const it = await findIn("frame-menu", first); if (!it) { await tidy(); return { ok: false, info: "no menu item " + first }; } sh(`input tap ${it.x} ${it.y}`); }
     if (!await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000)) { await tidy(); return { ok: false, info: "저장 did not open" }; }
+    // a seal remembered from earlier asks for the device credential, which this check doesn't answer: a plain save
+    info.sealOff = await c.eval(() => { const x = document.getElementById("save-seal"); if (x?.checked && !x.disabled) { x.click(); return true; } return false; });
     // 저장's label names what it will do, and the page can change it (and the sheet's height, so the button moves) just
     // after opening, as a seal left on turns off: read it once it has held for 700ms
     const label = () => c.eval(() => document.getElementById("save-ok").textContent.trim() + "|" + document.getElementById("dlg-save").getBoundingClientRect().height);
