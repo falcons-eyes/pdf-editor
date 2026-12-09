@@ -68,6 +68,19 @@ class MainActivity : BridgeActivity() {
             javaScriptCanOpenWindowsAutomatically = false
         }
         if (BuildConfig.NATIVE_FRAME) hostFrame()
+        // recreated after Android dropped the app with a document open: the page starts at the Library, the frame opens
+        // the document again in its mode (only those two come back, not the scroll, zoom or a dialog)
+        val doc = savedInstanceState?.getString(SAVED_DOC)
+        if (doc != null) frame?.restoreOnHome(doc, savedInstanceState.getString(SAVED_MODE) ?: "sign")
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val s = frame?.state ?: return
+        if (s.view == "editor" && s.doc != null) {
+            outState.putString(SAVED_DOC, s.doc)
+            outState.putString(SAVED_MODE, s.mode)
+        }
     }
 
     /**
@@ -116,6 +129,9 @@ class MainActivity : BridgeActivity() {
         ViewCompat.requestApplyInsets(window.decorView)
     }
 }
+
+private const val SAVED_DOC = "sealworks.frame.doc"
+private const val SAVED_MODE = "sealworks.frame.mode"
 
 /** The WebView's text zoom for the system's font scale, as it sets it itself when it is made (13px text at 2.0 is 26px). */
 internal fun textZoomFor(fontScale: Float): Int = (fontScale * 100).roundToInt()

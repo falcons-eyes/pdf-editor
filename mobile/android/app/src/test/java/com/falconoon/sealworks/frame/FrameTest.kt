@@ -645,4 +645,37 @@ class FrameTest {
         assertEquals(130, textZoomFor(1.3f))
         assertEquals(200, textZoomFor(2.0f))
     }
+
+    // 3c: the open document comes back after Android dropped the app
+    @Test fun stateParsesDoc() {
+        assertEquals("r1", FrameState.parse("""{"view":"editor","doc":"r1"}""")!!.doc)
+        assertNull(FrameState.parse("""{"view":"home","doc":null}""")!!.doc)
+        assertNull(FrameState.parse("""{"view":"home"}""")!!.doc)
+    }
+
+    private fun opens(script: String) = script.contains("__shellOpen(")
+
+    @Test fun restoreOpensTheDocumentOnTheFirstLibraryState() {
+        val f = frame()
+        f.restoreOnHome("r1", "pages")
+        f.receive("state", snap(view = "home"))
+        assertTrue(ran.any { it.contains("""__shellOpen("r1","pages")""") })
+        assertTrue(logged.contains("restore r1"))
+    }
+
+    @Test fun restoreRunsOnce() {
+        val f = frame()
+        f.restoreOnHome("r1", "pages")
+        f.receive("state", snap(view = "home"))
+        f.receive("state", snap(view = "home", mode = "cover"))
+        assertEquals(1, ran.count(::opens))
+    }
+
+    @Test fun restoreIsDroppedWhenTheEditorOpensFirst() {
+        val f = frame()
+        f.restoreOnHome("r1", "pages")
+        f.receive("state", snap(view = "editor"))
+        f.receive("state", snap(view = "home"))
+        assertEquals(0, ran.count(::opens))
+    }
 }

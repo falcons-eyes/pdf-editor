@@ -50,6 +50,9 @@
       langLabel: q("#lang-sw")?.getAttribute("aria-label") || t("lang.label"),
       aboutLabel: T(q("#btn-about")), privateLabel: T(q(".status .private span")), privateTip: q(".status .private")?.title || "",
       dark: matchMedia("(prefers-color-scheme: dark)").matches,
+      // the open document's Library record (the page keeps S.rec in the Library too, so only in the editor): a frame
+      // brings it back through __shellOpen after the app was dropped (Android, 3c)
+      doc: S.view === "editor" ? (S.rec?.id || null) : null,
     };
     const j = JSON.stringify(st);
     if (j !== last) { last = j; __nativePost("state", j); }
@@ -84,6 +87,22 @@
     const now = performance.now(); if (Math.abs(dy) < 6 || now - sent < 60) return;
     sent = now; __nativePost("scroll", { y: Math.round(y), dy: Math.round(dy) });
   }, { capture: true, passive: true });
+  // a Library record opened in a mode, as the frame brings a document back after the app was dropped: true once it is
+  // open; false, with nothing changed, when the Library holds no such record (it waits up to 5s for the Library to load)
+  window.__shellOpen = async (id, mode) => {
+    const P = window.__pdfe;
+    for (const end = Date.now() + 5000; ;) {
+      const rec = P?.S?.docs?.find((d) => d.id === id);
+      if (rec) {
+        await P.openRecord(rec);
+        if (P.S.view !== "editor" || P.S.rec?.id !== id) return false;
+        if (P.MODES?.includes(mode)) P.setMode(mode);
+        return true;
+      }
+      if (Date.now() > end) return false;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  };
   // the page's errors, for the frame's log
   addEventListener("error", (e) => __nativePost("log", "page error: " + e.message + " @" + e.lineno));
   addEventListener("unhandledrejection", (e) => __nativePost("log", "page rejection: " + (e.reason?.message || e.reason)));

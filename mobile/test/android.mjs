@@ -2100,6 +2100,48 @@ async function main() {
     picked = { tapped: !!tapped, ok, view: await c.eval(() => [window.__pdfe.S.view, window.__pdfe.S.rec?.source?.path || null]) };
   }
   check("files: a PDF picked after the process died opens", picked?.ok === true, JSON.stringify(picked || pickOk));
+  // 3c: the open document comes back after Android dropped the app (the native frame keeps its id and mode in the
+  // saved state, and opens it again from the Library). A document the Library keeps (a sent one; the example isn't
+  // kept), in 가리기, with a signature placed; the process dies with 저장 open, the activity goes with nothing open
+  if (frameOn) {
+    const comesBack = async (name, withSave, away) => {
+      try { c.close(); } catch {}
+      sh(`am force-stop ${PKG}`);
+      const uri = pushDoc(name);
+      sh(`am start -W -a android.intent.action.VIEW -d ${uri} -t application/pdf -n ${ACT}`);
+      ({ c } = await attach());
+      const opened = await c.waitFor((n) => window.__pdfe?.S.view === "editor" && (window.__pdfe.S.rec?.source?.path || "").endsWith("/" + n) && window.__pdfe.S.pages.length > 0, 40_000, name);
+      await c.eval(() => { const { S, placeAsset, setMode } = window.__pdfe; setMode("cover"); const a = [...S.assets.values()].find((x) => x.sample) || [...S.assets.values()][0]; if (a) placeAsset(a.id, 0); window.__pdfe.select(null); return true; });
+      await sleep(2500);
+      const before = await c.eval(() => ({ id: window.__pdfe.S.rec?.id, mode: window.__pdfe.S.mode, n: window.__pdfe.S.overlays.length }));
+      if (withSave) { await c.eval(() => { window.__pdfe.openSaveDialog(); return true; }); await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 5000); await sleep(1200); }
+      const saveUp = withSave ? await c.eval(() => !!document.querySelector("dialog#dlg-save[open]")) : null;
+      try { c.close(); } catch {}
+      await away();
+      c = await relaunch();
+      const t0 = Date.now();
+      const back = await c.waitFor((b) => window.__pdfe.S.view === "editor" && window.__pdfe.S.rec?.id === b.id && window.__pdfe.S.mode === b.mode && window.__pdfe.S.pages.length > 0, 8000, before);
+      const ms = Date.now() - t0;
+      await sleep(1500);
+      const after = await c.eval(() => ({ view: window.__pdfe.S.view, id: window.__pdfe.S.rec?.id || null, mode: window.__pdfe.S.mode, n: window.__pdfe.S.overlays.length, dialog: [...document.querySelectorAll("dialog[open]")].map((d) => d.id) }));
+      const coverLabel = await c.eval(() => window.__pdfe.t("mode.cover"));
+      const ns = uiNodes(), byId = (id) => ns.find((n) => n.id === id);
+      const bar = byId("frame-modebar") || byId("frame-moderail");
+      const item = bar && ns.find((n) => n.text === coverLabel && n.y >= bar.t && n.y <= bar.b && n.x >= bar.l && n.x <= bar.r);
+      const nativeCover = !!item && ns.some((n) => n.selected && n.l <= item.x && item.x <= n.r && n.t <= item.y && item.y <= n.b);
+      const nativeSheet = !!byId("frame-dialog");
+      return { opened, saveUp, before, back, ms, after, nativeCover, nativeSheet,
+        ok: opened && back && after.n === before.n && after.dialog.length === 0 && nativeCover && !nativeSheet };
+    };
+    const rDied = await comesBack(`restore_${Date.now() % 100000}.pdf`, true, killInBackground);
+    check("frame: after the process died, the open document comes back in its mode", rDied.ok && rDied.saveUp === true, JSON.stringify(rDied));
+    const dk = await dontKeepActivities(true);
+    const rDropped = await comesBack(`dropped_${Date.now() % 100000}.pdf`, false, async () => { sh("input keyevent KEYCODE_HOME"); await sleep(2000); });
+    try { c.close(); } catch {}
+    const dkOff = await dontKeepActivities(false);
+    c = await relaunch();
+    check("frame: after the activity was dropped, the open document comes back", dk && dkOff && rDropped.ok, JSON.stringify({ dk, dkOff, ...rDropped }));
+  }
   await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: true }); return true; });
   if (frameOn) c = await checkSaves(c);
   shot("08-final");

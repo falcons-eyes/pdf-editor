@@ -262,6 +262,16 @@ field, and an item's menu open: nothing is reloaded, the sheet comes back expand
 frame and the page agree on the menu. A wider window (`wm size 1768x2208`, reset after) stands in for a foldable
 opened: the rail shows and the document stays.
 
+They also let Android drop the app in the background and bring it back through Recents, as a person does. Two ways:
+the process is killed once the activity has saved its state (`run-as … kill -9`, the low-memory kill; emulator only),
+and Developer options' "Don't keep activities" is turned on through the Settings screen (the shell's
+`always_finish_activities` setting isn't read after boot). The switch is turned off again, but Developer options stay
+on: turning them off also turns off USB debugging, and adb loses the emulator. The test AVD runs `-read-only`, so a
+restart drops it. Checked: a PDF sent to the app doesn't open a second time, a save panel answered after the process
+died leaves no empty file, a PDF picked then still opens, and the open document comes back in its mode with its items
+(with 저장 open when the process died: the document comes back without the dialog). Only the document and its mode
+come back, not the scroll position, the zoom or an open dialog.
+
 The emulator can't check the insets the way phones get them. A phone with WebView 140 or later also passes the
 window insets to the page itself; the test AVD's WebView is older. After changing the frame, how the activity hosts
 the WebView, or anything about insets, also run the phone check on a phone with an up-to-date WebView, awake and

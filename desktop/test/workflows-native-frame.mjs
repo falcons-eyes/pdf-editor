@@ -313,6 +313,23 @@ async function run(layout, browser) {
       await page.evaluate(() => window.__pdfe.closeSheet());
     }
 
+    // 3c: the open document's id is in the state, and __shellOpen opens a Library record in a mode, which the Android
+    // frame uses to bring the document back after Android dropped the app. six.pdf, opened from the Library's folder
+    // above, is kept in the Library (the example isn't)
+    const rid = await page.evaluate(() => window.__pdfe.S.docs.find((d) => /six\.pdf$/.test(d.source?.path || ""))?.id || null);
+    m0 = await mark(page);
+    await page.evaluate(() => window.__pdfe.showHome());
+    const homeSt = await last(page, "state", m0, (s) => s.view === "home");
+    m0 = await mark(page);
+    const opened = await page.evaluate((id) => window.__shellOpen ? window.__shellOpen(id, "pages") : "no __shellOpen", rid);
+    const edSt = await last(page, "state", m0, (s) => s.view === "editor" && s.mode === "pages");
+    const now = await page.evaluate(() => ({ view: window.__pdfe.S.view, mode: window.__pdfe.S.mode, id: window.__pdfe.S.rec?.id || null }));
+    check(tag("state.doc is the open record's id, and null in the Library"), !!rid && homeSt?.doc === null && edSt?.doc === rid, { rid, home: homeSt?.doc, editor: edSt?.doc });
+    check(tag("__shellOpen opens a Library record in the given mode"), opened === true && now.view === "editor" && now.mode === "pages" && now.id === rid, { opened, now, rid });
+    await page.evaluate(() => window.__pdfe.showHome());
+    const unknown = await page.evaluate(async () => ({ r: window.__shellOpen ? await window.__shellOpen("no-such-record", "pages") : "no __shellOpen", view: window.__pdfe.S.view }));
+    check(tag("__shellOpen with an unknown id leaves the Library as it is"), unknown.r === false && unknown.view === "home", unknown);
+
     check(tag("no page errors"), errors.length === 0, errors);
   } finally {
     await ctx.close();
