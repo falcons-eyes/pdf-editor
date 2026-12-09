@@ -495,3 +495,20 @@ th { font-weight: 650; background: var(--bg-alt); }
 .also { max-width: 52em; margin: clamp(24px, 3vw, 36px) 0 0; padding: 0 0 0 1.2em; color: var(--muted); }
 .also li { margin: 8px 0; line-height: 1.55; }
 .also strong { color: var(--text); }
+
+/* 2.0 native apps: screenshots of the Mac, iPhone and iPad apps with the built-in example documents */
+.native { border-top: 1px solid var(--line); }
+.native h3.device { margin: 36px 0 14px; font-size: 1.2rem; }
+.shots { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.shots figure { margin: 0; }
+.shots img { display: block; width: 100%; height: auto; }
+.shots figcaption { margin-top: 10px; color: var(--muted); font-size: .95rem; line-height: 1.5; }
+.shots figcaption strong { color: var(--text); font-weight: 600; }
+/* the Mac shots are the window with its own rounded, see-through corners */
+.shots-mac img { filter: drop-shadow(0 10px 22px rgba(16, 22, 43, .16)); }
+.shots-phone { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 860px; }
+.shots-phone img { border-radius: 24px; border: 1px solid var(--line); box-shadow: var(--shot-shadow); }
+.shots-tablet img { border-radius: 16px; border: 1px solid var(--line); box-shadow: var(--shot-shadow); }
+@media (min-width: 640px) { .shots-phone { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 760px) { .shots-mac, .shots-tablet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .shots-tablet { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

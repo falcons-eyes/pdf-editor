@@ -191,6 +191,43 @@ macOS, in light and dark. The Windows app has the same layout, with the window b
   </tr>
 </table>
 
+### Mac, iPhone and iPad
+
+The native apps run the same editor inside each system's own windows, toolbars and sheets. These were taken with the example documents that come with the app.
+
+**Mac (Sealworks Native)**
+
+<table>
+  <tr>
+    <td width="50%"><img src="site/assets/native/mac-lease-en.webp" alt="A lease with both signatures placed, the tenant's signature selected and its size, rotation and ink color in the inspector"><br>Sign a lease, then fine-tune the selected signature in the inspector.</td>
+    <td width="50%"><img src="site/assets/native/mac-idcopy-en.webp" alt="A sample ID card copy with the number covered and a one-use pattern across the page"><br>Send an ID copy for one use: the number covered, a pattern saying who it's for.</td>
+  </tr>
+  <tr>
+    <td><img src="site/assets/native/mac-receipts-en.webp" alt="The Pages sheet over an expense claim, with a page of four receipt photos"><br>Add receipt photos as pages, four to a page.</td>
+    <td><img src="site/assets/native/mac-aiguard-en.webp" alt="The hidden text check listing white text written for AI tools on a job application"><br>The hidden text check finds white text written for AI tools.</td>
+  </tr>
+</table>
+
+**iPhone**
+
+<table>
+  <tr>
+    <td width="33%"><img src="site/assets/native/iphone-parttime-en.webp" alt="A signed part-time employment agreement on an iPhone"><br>Sign a job offer where it arrived.</td>
+    <td width="33%"><img src="site/assets/native/iphone-school-en.webp" alt="A field trip permission slip on an iPhone with boxes ticked and the parent's signature"><br>Tick and sign a school form.</td>
+    <td width="33%"><img src="site/assets/native/iphone-idcopy-en.webp" alt="An ID card copy on an iPhone with the number covered"><br>Cover your ID number before sending.</td>
+  </tr>
+</table>
+
+**iPad**
+
+<table>
+  <tr>
+    <td width="33%"><img src="site/assets/native/ipad-freelance-en.webp" alt="A signed and stamped contract on an iPad in landscape, with page thumbnails and tools beside it"><br>Sign and stamp a contract.</td>
+    <td width="33%"><img src="site/assets/native/ipad-inspection-en.webp" alt="A move-in condition report on an iPad with ticks, notes and both signatures"><br>Fill in a move-in report on the spot.</td>
+    <td width="33%"><img src="site/assets/native/ipad-receipts-en.webp" alt="The Pages sheet on an iPad with an expense claim and receipt photos"><br>Put receipt photos in order.</td>
+  </tr>
+</table>
+
 ## Download
 
 [**Get the latest version →**](https://github.com/falcons-eyes/pdf-editor/releases/latest)
