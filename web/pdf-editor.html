@@ -1818,15 +1818,15 @@ const STR = {
   "save.done": ["저장했습니다: {file}", "Saved: {file}"],
   "save.doneSealed": ["봉인해서 저장했습니다: {file}", "Sealed and saved: {file}"],
   "save.canceled": ["저장을 취소했습니다.", "Save canceled."],
-  "dflt.ask": ["다음부터 PDF를 열면 Sealworks로 바로 열리게 할까요?", "Open PDFs in Sealworks from now on?"],
+  "dflt.ask": ["다음부터 PDF를 열면 {app}{으로} 바로 열리게 할까요?", "Open PDFs in {app} from now on?"],
   "dflt.title": ["PDF 기본 앱으로 설정", "Make default PDF app"],
-  "dflt.done": ["이제 PDF가 Sealworks로 열립니다 ✓", "PDFs now open in Sealworks ✓"],
+  "dflt.done": ["이제 PDF가 {app}{으로} 열립니다 ✓", "PDFs now open in {app} ✓"],
   "dflt.menu": ["PDF 기본 앱으로 설정…", "Make default PDF app…"], "dflt.menuYes": ["✓ 기본 앱", "✓ Default app"],
-  "dflt.mac.btn": ["Sealworks를 기본 PDF 앱으로", "Make Sealworks the default PDF app"],
+  "dflt.mac.btn": ["{app}{을} 기본 PDF 앱으로", "Make {app} the default PDF app"],
   "dflt.mac.why": ["버튼으로 설정하지 못했습니다. Finder에서 직접 바꿔 주세요.", "That didn't work. Change it in Finder instead."],
   "dflt.mac.s1": ["Finder에서 PDF 파일을 하나 고릅니다.", "In Finder, pick any PDF."],
   "dflt.mac.s2": ["**파일 ▸ 정보 가져오기**(⌘I)를 누릅니다.", "Choose **File ▸ Get Info** (⌘I)."],
-  "dflt.mac.s3": ["**다음으로 열기**에서 Sealworks를 고릅니다.", "Under **Open with**, choose Sealworks."],
+  "dflt.mac.s3": ["**다음으로 열기**에서 {app}{을} 고릅니다.", "Under **Open with**, choose {app}."],
   "dflt.mac.s4": ["**모두 변경…**을 누릅니다.", "Click **Change All…**."],
   "dflt.win.btn": ["설정 열기", "Open Settings"],
   "dflt.win.s1": ["아래 버튼으로 Windows 설정의 기본 앱을 엽니다.", "The button below opens Default apps in Windows Settings."],
@@ -2736,6 +2736,8 @@ function finalSound(word) { // 0 open syllable, 1 closed, 2 closed with ㄹ (tak
   return { l: 2, r: 2, m: 1, n: 1 }[c.toLowerCase()] ?? 0;                  // read as letter names: 엘 알 엠 엔
 }
 // templates are app phrases, so OS wording and key glyphs apply to them; params (user data) go in afterwards untouched
+// the app's own name: the native Mac app from GitHub is "Sealworks Native", beside the Electron Sealworks
+function appName() { try { const n = S.desktop?.appName; if (typeof n === "string" && n) return n; } catch {} return "Sealworks"; } // S is declared further down
 function t(key, p = {}) {
   const e = (OS.ios && STR[key + "@i"]) || ((OS.android || OS.ios) && STR[key + "@a"]) || STR[key];
   if (!e) { console.warn("i18n: missing", key); return key; }
@@ -2745,6 +2747,7 @@ function t(key, p = {}) {
   return kbd(s).replace(/\{([^{}]+)\}/g, (m, k) => {
     if (k === "fm") return (last = OS.android || OS.ios ? t("os.fmAndroid") : OS.win ? t("os.fmWin") : "Finder");
     if (k === "pc") return (last = OS.android || OS.ios ? t("os.device") : OS.win ? "PC" : "Mac");
+    if (k === "app") return (last = appName());
     if (PARTICLES[k]) { const f = finalSound(last), [a, b] = PARTICLES[k]; return k === "으로" ? (f === 1 ? a : b) : f ? a : b; }
     if (k in p) return (last = String(p[k] ?? ""));
     return m;
