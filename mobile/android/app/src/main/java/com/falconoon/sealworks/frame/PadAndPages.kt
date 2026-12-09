@@ -64,6 +64,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.painterResource
 import com.falconoon.sealworks.R
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.hypot
 
@@ -73,14 +74,21 @@ internal val LocalDialogTitle = compositionLocalOf { "" }
 /** the pad's ink: the page's colour for it, or near-black (the pad is white in dark mode too, as the page's canvas is) */
 internal fun padInk(color: String?): Color = cssColor(color) ?: Color(0xFF1A1A1A)
 
+/**
+ * The page's picture of the pad has caught up with the native strokes: no stroke is being drawn and the last one ended
+ * a while ago (the page posts its picture several times during a stroke, and one taken just before the "up" can arrive
+ * after it), or nothing has been drawn yet
+ */
+internal fun padCatchesUp(drawing: Boolean, now: Long, lastUp: Long): Boolean = !drawing && (lastUp == 0L || now - lastUp >= 120L)
+
 /** a node, or one inside it, is the signature pad */
 internal fun hasPad(nodes: List<PanelNode>?): Boolean = nodes?.any { it.t == "pad" || hasPad(it.items) } == true
 
 /**
  * Drawing a signature (the spike's SignaturePad): the finger's points go to the page's hidden canvas as pointer events
  * (Frame.pad, overlays.js __shellPad), so the page smooths, keeps and saves the strokes as always. Waiting for a point's
- * round trip would make the line lag, so the stroke being drawn is painted natively with the page's strokePath formula
- * (faster is thinner); the page's picture (the node's src) replaces it when it arrives.
+ * round trip would make the line lag, so the strokes are painted natively with the page's strokePath formula (faster is
+ * thinner) until the page's picture (the node's src) has caught up with them (padCatchesUp).
  */
 @Composable
 internal fun SignaturePad(frame: Frame, node: PanelNode) {
@@ -92,10 +100,15 @@ internal fun SignaturePad(frame: Frame, node: PanelNode) {
     val title = LocalDialogTitle.current
     val cs = MaterialTheme.colorScheme
     val density = LocalDensity.current
-    val live = remember { mutableStateListOf<PadPoint>() }
+    // the strokes drawn natively since the page's picture last caught up: finished ones, then the one being drawn
+    val live = remember { mutableStateListOf<List<PadPoint>>() }
+    var drawing by remember { mutableStateOf(false) }
+    var lastUp by remember { mutableStateOf(0L) }
     var size by remember { mutableStateOf(IntSize.Zero) }
-    // the page's new picture arrived: the native stroke has done its job
-    LaunchedEffect(node.src) { live.clear() }
+    // the page's new picture arrived: once it has every stroke, the native ones have done their job
+    LaunchedEffect(node.src) { if (padCatchesUp(drawing, android.os.SystemClock.uptimeMillis(), lastUp)) live.clear() }
+    // ... and by 600ms after the last stroke the page has posted its picture of it (it posts within 300ms of a change)
+    LaunchedEffect(lastUp) { if (lastUp != 0L) { delay(600); if (!drawing) live.clear() } }
     val shape = RoundedCornerShape(10.dp)
     Box(Modifier.fillMaxWidth().aspectRatio(cssW / cssH).clip(shape).background(Color.White)
         .border(1.dp, cs.outlineVariant, shape)
@@ -106,21 +119,26 @@ internal fun SignaturePad(frame: Frame, node: PanelNode) {
                 val down = awaitFirstDown()
                 down.consume()
                 fun css(o: Offset) = Offset(o.x / size.width * cssW, o.y / size.height * cssH)
-                live.clear()
                 var c = css(down.position)
-                live.add(PadPoint(c.x, c.y, down.uptimeMillis))
+                var pts = listOf(PadPoint(c.x, c.y, down.uptimeMillis))
+                drawing = true
+                live.add(pts)
+                val k = live.lastIndex
                 frame.pad(ref, "down", c.x, c.y)
                 while (true) {
                     val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (!ch.pressed) { ch.consume(); break }
                     if (ch.positionChange() != Offset.Zero) {
                         c = css(ch.position)
-                        live.add(PadPoint(c.x, c.y, ch.uptimeMillis))
+                        pts = pts + PadPoint(c.x, c.y, ch.uptimeMillis)
+                        if (k < live.size) live[k] = pts
                         frame.pad(ref, "move", c.x, c.y)
                     }
                     ch.consume()
                 }
                 frame.pad(ref, "up", c.x, c.y)
+                drawing = false
+                lastUp = android.os.SystemClock.uptimeMillis()
             }
         }) {
         // the page's dashed baseline, where a signature sits
@@ -133,7 +151,7 @@ internal fun SignaturePad(frame: Frame, node: PanelNode) {
         Thumb(node.src, Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) {
             val k = this.size.width / cssW
-            val pts = live.toList()
+            for (pts in live) {
             if (pts.size == 1) drawCircle(ink, base * k * 0.6f, Offset(pts[0].x * k, pts[0].y * k))
             for (i in 1 until pts.size) {
                 val a = pts[i - 1]
@@ -144,6 +162,7 @@ internal fun SignaturePad(frame: Frame, node: PanelNode) {
                 val m1 = Offset((a.x + b.x) / 2, (a.y + b.y) / 2)
                 val path = Path().apply { moveTo(m0.x * k, m0.y * k); quadraticTo(a.x * k, a.y * k, m1.x * k, m1.y * k) }
                 drawPath(path, ink, style = Stroke(w * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
             }
         }
         // the page's hint, where the page puts it (over a blank pad: the page hides it once there are strokes)

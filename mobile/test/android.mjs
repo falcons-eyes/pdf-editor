@@ -975,6 +975,35 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
       await sleep(1500);
     }
     check("frame: the signature pad is white in dark mode", dark?.pad && dark.lum > 0.9, JSON.stringify({ night, ...dark }));
+    // a wider window (as unfolding gives) keeps the activity and the open pad, and widens the page's canvas: a stroke
+    // across the whole native pad reaches the canvas's far side (the pad maps points with the canvas's new size)
+    let wide = null;
+    try {
+      await c.eval(() => { if (!window.__pdfe.SHEET.side) window.__pdfe.openSheet(); return true; });
+      await sleep(800);
+      await c.eval(() => { document.querySelector("#ed-side [data-add=draw]").click(); return true; });
+      await c.waitFor(() => !!document.querySelector("dialog#dlg-draw[open]"), 3000);
+      await sleep(1500);
+      const cw0 = await c.eval(() => document.getElementById("pad").getBoundingClientRect().width);
+      sh("wm size 1768x2208");
+      await sleep(2500);
+      const p3 = uiNodes().find((n) => n.id === "frame-pad");
+      const cw1 = await c.eval(() => document.getElementById("pad").getBoundingClientRect().width);
+      if (p3) sh(`input swipe ${p3.l + 30} ${p3.y} ${p3.r - 30} ${p3.y + 10} 700`);
+      await sleep(1500);
+      const reach = await c.eval(() => { const cv = document.getElementById("pad"); if (!cv.width) return null;
+        const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data; let r = -1;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && d[i] + d[i + 1] + d[i + 2] < 480) r = Math.max(r, (i / 4) % cv.width);
+        return r < 0 ? 0 : r / cv.width; });
+      wide = { pad: !!p3, cw0, cw1, reach };
+    } finally {
+      sh("wm size reset");
+      await sleep(1500);
+      if (await c.eval(() => !!document.querySelector("dialog#dlg-draw[open]"))) await c.eval(() => { document.getElementById("dlg-draw").close(); return true; });
+      await sleep(1000);
+    }
+    check("frame: a stroke on the pad in a wider window reaches the canvas's far side", wide?.pad && wide.cw1 > wide.cw0 + 50 && wide.reach > 0.85,
+      JSON.stringify(wide));
   }
 
   // under 360dp: short button rows go two to a row

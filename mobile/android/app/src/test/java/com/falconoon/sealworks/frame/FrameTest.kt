@@ -707,4 +707,13 @@ class FrameTest {
         frame().pageDrop("a", "b", true)
         assertTrue(ran.toString(), ran.any { it.contains("__shellPageDrop(\"a\",\"b\",true)") })
     }
+
+    /** 2d review: the page's picture arrives several times during a stroke; the native stroke stays until well after the "up" */
+    @Test fun padKeepsItsStrokesUntilThePageCatchesUp() {
+        assertFalse(padCatchesUp(drawing = true, now = 5_000, lastUp = 1_000))
+        assertFalse(padCatchesUp(drawing = false, now = 1_050, lastUp = 1_000))
+        assertTrue(padCatchesUp(drawing = false, now = 1_200, lastUp = 1_000))
+        // no stroke yet: the page's picture is all there is
+        assertTrue(padCatchesUp(drawing = false, now = 10, lastUp = 0))
+    }
 }
