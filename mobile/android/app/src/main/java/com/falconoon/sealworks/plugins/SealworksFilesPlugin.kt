@@ -468,6 +468,7 @@ class SealworksFilesPlugin : Plugin() {
     fun onPicked(call: PluginCall?, result: ActivityResult) {
         panelOpen = false
         call ?: return
+        if (call.callbackId == PluginCall.CALLBACK_ID_DANGLING) { pickedLate(call, result); return }
         run(call) {
             val docs = JSArray()
             val data = result.data
@@ -501,10 +502,36 @@ class SealworksFilesPlugin : Plugin() {
     fun onCreated(call: PluginCall?, result: ActivityResult) {
         panelOpen = false
         call ?: return
+        if (call.callbackId == PluginCall.CALLBACK_ID_DANGLING) {
+            // answered after the app was recreated (its process died while the panel was up): the page that asked is
+            // gone and nobody will write the new document, so it goes rather than stay empty
+            val uri = result.data?.data
+            if (result.resultCode == Activity.RESULT_OK && uri != null) io.execute { try { DocumentsContract.deleteDocument(cr, uri) } catch (_: Exception) {} }
+            return
+        }
         run(call) {
             val uri = result.data?.data
             if (result.resultCode != Activity.RESULT_OK || uri == null) JSObject()
             else createdDoc(call, adopt(uri, result.data!!.flags, false))
+        }
+    }
+
+    /**
+     * A pick answered after the app was recreated. The page that asked is gone: PDFs open, as one sent to the app does;
+     * other kinds (images, folders, a .p12) belonged to what the page was doing then, so they are dropped.
+     */
+    private fun pickedLate(call: PluginCall, result: ActivityResult) {
+        val data = result.data
+        if (result.resultCode != Activity.RESULT_OK || data == null || (call.getString("kind") ?: "pdf") != "pdf") return
+        val uris = ArrayList<Uri>()
+        data.clipData?.let { c -> for (i in 0 until c.itemCount) c.getItemAt(i).uri?.let { uris.add(it) } }
+        if (uris.isEmpty()) data.data?.let { uris.add(it) }
+        val flags = data.flags
+        io.execute {
+            for (u in uris) {
+                try { notifyListeners("openFile", docJson(adopt(u, flags, false)), true) }
+                catch (_: Exception) { notifyListeners("openFileError", JSObject().put("uri", u.toString()), true) }
+            }
         }
     }
 
@@ -584,6 +611,9 @@ class SealworksFilesPlugin : Plugin() {
     private fun handleIncoming(intent: Intent?) {
         intent ?: return
         if (intent.getBooleanExtra(HANDLED, false)) return
+        // brought back from Recents: the task's intent, handled when it first came (a recreate that saved no state
+        // has no HANDLED mark, so this flag is what tells)
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val uris = ArrayList<Uri>()
         when (intent.action) {
             Intent.ACTION_VIEW -> intent.data?.let { uris.add(it) }
@@ -653,7 +683,8 @@ class SealworksFilesPlugin : Plugin() {
 
     companion object {
         const val CHUNK = 3 * 1024 * 1024
-        private const val HANDLED = "com.falconoon.sealworks.HANDLED"
+        /** On an intent already handled: a recreated activity's intent is marked by MainActivity, so it isn't opened twice. */
+        internal const val HANDLED = "com.falconoon.sealworks.HANDLED"
     }
 }
 

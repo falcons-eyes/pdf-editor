@@ -188,6 +188,59 @@ async function tapWhere(pred, ms = 15_000) {
   return null;
 }
 
+/* ---------------- the activity and the process going away (3c) ---------------- */
+// the low-memory kill: the app goes to the background (HOME, then 1.5s so onSaveInstanceState has run) and its process
+// is killed, as Android does to a background app it needs the memory of. The task and its saved state stay
+const savedState = () => /mHaveState=true/.test(sh(`dumpsys activity activities | grep -A40 'Hist .*${PKG}/' | grep -m1 mHaveState || true`));
+async function killInBackground() {
+  sh("input keyevent KEYCODE_HOME");
+  await sleep(1500);
+  // a loaded machine can be slow to stop the activity: kill only once it has saved its state
+  for (let i = 0; i < 20 && !savedState(); i++) await sleep(250);
+  const pid = sh(`pidof ${PKG}`).trim();
+  if (pid) sh(`run-as ${PKG} kill -9 ${pid}`);
+  for (let i = 0; i < 40 && sh(`pidof ${PKG} || true`).trim(); i++) await sleep(250);
+}
+// back to the task through Recents (app switch, the top card), as a person does: the activity is recreated from its
+// saved state with the intent it was created with (a launcher-style \`am start -n\` after the process died starts it from
+// a plain intent instead). Then a new CDP client
+const onTop = () => sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -1").includes(PKG);
+async function relaunch() {
+  if (!onTop()) {
+    const [w, h] = (/(\d+)x(\d+)/.exec(sh("wm size")) || [0, 1080, 2400]).slice(1).map(Number);
+    sh("input keyevent KEYCODE_APP_SWITCH");
+    await sleep(2000);
+    sh(`input tap ${w >> 1} ${h >> 1}`);
+    for (let i = 0; i < 20 && !onTop(); i++) await sleep(300);
+    if (!onTop()) sh(`am start -W -n ${PKG}/com.falconoon.sealworks.MainActivity`);
+  }
+  const { c } = await attach();
+  await c.waitFor(() => !!window.__pdfe?.S && !!window.__sealworksTest, 30_000);
+  return c;
+}
+
+// "Don't keep activities" (Developer options): every activity is destroyed when it leaves the screen, keeping its saved
+// state and the process. Setting always_finish_activities from the shell isn't read after boot; Developer options
+// sets it through the activity manager, so the switch is flipped there. Developer options are turned on for it if they
+// were off, and stay on: turning them off turns off USB debugging too, and adb loses the device. The test emulator runs
+// read-only (-read-only), so a restart drops it. Never run on a phone (android.mjs is emulator-only)
+async function dontKeepActivities(on) {
+  if (on) sh("settings put global development_settings_enabled 1");
+  sh("am start -W -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS");
+  await sleep(1500);
+  let row = null;
+  for (let i = 0; i < 30 && !row; i++) {
+    row = uiNodes().find((n) => /^Don.t keep activities$/.test(n.text));
+    if (!row) { sh("input swipe 540 1700 540 1000 300"); await sleep(600); }
+  }
+  const want = on ? "1" : "0";
+  if (row && sh("settings get global always_finish_activities").trim() !== want) { sh(`input tap ${row.x} ${row.y}`); await sleep(1200); }
+  const done = sh("settings get global always_finish_activities").trim() === want;
+  sh("input keyevent KEYCODE_HOME");
+  await sleep(800);
+  return done;
+}
+
 /* ---------------- the native frame ---------------- */
 // Phase 2a (docs/superpowers/plans/2026-12-07-android-native-frame-phase2a-chrome.md): the page in Compose, edge to
 // edge, with the top bar, the editor's mode bar (a rail at 600dp and wider) and the Library bar drawn natively. Phase
@@ -1963,12 +2016,91 @@ async function main() {
     // a second panel the app launched shows now: put it away, so the run goes on
     const extra = panelUp();
     if (extra) { sh("input keyevent KEYCODE_BACK"); await sleep(1500); }
+    sh(`rm -f /sdcard/Download/${nm} /sdcard/Download/second_${nm}`); // the empty file Save made: nobody writes it here
     return { finish, second, tapped, first, extra };
   };
   await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: false }); return true; });
   const ts = await twoPanels("save"), tb = await twoPanels("back");
   check("files: a second panel while one is open answers as cancelled", ts.second === null && typeof ts.first === "string" && !ts.first.startsWith("ERR") && !ts.extra
     && tb.second === null && tb.first === null && !tb.extra, JSON.stringify({ save: ts, back: tb }));
+
+  // 3c: the activity or the process went away in the background and came back. A PDF sent to the app opens once: the
+  // recreated activity holds the intent it was created with, which was handled before. A save panel answered meanwhile
+  // leaves no empty file (nobody is left to write it), and a PDF picked meanwhile opens
+  const sentOnce = async (name, away) => {
+    try { c.close(); } catch {}
+    sh(`am force-stop ${PKG}`);
+    const uri = pushDoc(name);
+    sh(`am start -W -a android.intent.action.VIEW -d ${uri} -t application/pdf -n ${ACT}`);
+    ({ c } = await attach());
+    const re = new RegExp(`/${name.replace(".", "\\.")}$`);
+    const opened = await c.waitFor((r) => window.__pdfe?.S.view === "editor" && new RegExp(r).test(window.__pdfe.S.rec?.source?.path || "") && window.__pdfe.S.pages.length > 0, 40_000, re.source);
+    await sleep(2500); // the page keeps the document (autosave) before it goes to the background
+    // then the Library: a sent PDF handled again after the recreate would open it in the editor
+    const before = await c.eval(() => ({ n: window.__pdfe.S.docs.length, id: window.__pdfe.S.rec?.id }));
+    await c.eval(() => { window.__pdfe.showHome(); return true; });
+    await c.waitFor(() => window.__pdfe.S.view === "home", 8000);
+    await sleep(1000);
+    try { c.close(); } catch {}
+    await away();
+    c = await relaunch();
+    await sleep(4000);
+    const after = await c.eval(() => ({ n: window.__pdfe.S.docs.length, view: window.__pdfe.S.view, id: window.__pdfe.S.rec?.id || null }));
+    return { opened, before, after, ok: opened && after.n === before.n && after.view === "home" };
+  };
+  const dkOn = await dontKeepActivities(true);
+  const dropped = await sentOnce(`recreate_${Date.now() % 100000}.pdf`, async () => { sh("input keyevent KEYCODE_HOME"); await sleep(2000); });
+  try { c.close(); } catch {}
+  const dkOff = await dontKeepActivities(false);
+  c = await relaunch();
+  check("files: a sent PDF opens once, after the activity was dropped", dkOn && dkOff && dropped.ok, JSON.stringify({ dkOn, dkOff, ...dropped }));
+  const died = await sentOnce(`killed_${Date.now() % 100000}.pdf`, killInBackground);
+  check("files: a sent PDF opens once, after the process died", died.ok, JSON.stringify(died));
+  // the save panel: started, the process killed under it, then Save
+  await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: false }); return true; });
+  const lateName = `late_${Date.now() % 100000}.pdf`;
+  await c.eval((n) => { window.claude.use("desktop").then((d) => d.dialog.save({ name: n })); return true; }, lateName);
+  await sleep(2500);
+  try { c.close(); } catch {}
+  for (let i = 0; i < 20 && !savedState(); i++) await sleep(250);
+  const pidBefore = sh(`pidof ${PKG}`).trim();
+  if (pidBefore) sh(`run-as ${PKG} kill -9 ${pidBefore}`);
+  for (let i = 0; i < 40 && sh(`pidof ${PKG} || true`).trim(); i++) await sleep(250);
+  const lateTapped = await tapPanelSave();
+  await sleep(1500);
+  c = await relaunch().catch(async () => { sh(`am start -W -n ${ACT}`); return relaunch(); });
+  await sleep(2500);
+  const leftOver = sh(`find /sdcard/ -name ${lateName} 2>/dev/null || true`).trim();
+  check("files: a save panel answered after the process died leaves no empty file", lateTapped && !leftOver, JSON.stringify({ lateTapped, pidBefore: !!pidBefore, leftOver }));
+  if (leftOver) sh(`rm -f ${leftOver.split("\n").join(" ")}`);
+  // the open panel: started from the Library, the process killed under it, then the file picked (the real-panel file,
+  // given a whole PDF first: the saved one's bytes)
+  const pickOk = realPath && !String(realPath).startsWith("ERR") && saved.path ? await c.eval(async (from, to) => {
+    const d = await window.claude.use("desktop");
+    await d.fs.writeFile(to, await d.fs.readFile(from));
+    await window.__sealworksTest.Files.testHook({ enable: false });
+    if (window.__pdfe.S.view !== "home") window.__pdfe.showHome();
+    return true;
+  }, saved.path, realPath).catch((e) => e.message) : "no real file";
+  let picked = null;
+  if (pickOk === true) {
+    await c.waitFor(() => window.__pdfe.S.view === "home", 8000);
+    await c.eval(() => { window.claude.use("desktop").then((d) => d.dialog.open({ kind: "pdf" })); return true; });
+    await sleep(2500);
+    try { c.close(); } catch {}
+    for (let i = 0; i < 20 && !savedState(); i++) await sleep(250);
+    const pid = sh(`pidof ${PKG}`).trim();
+    if (pid) sh(`run-as ${PKG} kill -9 ${pid}`);
+    for (let i = 0; i < 40 && sh(`pidof ${PKG} || true`).trim(); i++) await sleep(250);
+    const tapped = await tapWhere((n) => n.pkg.includes("documentsui") && n.text === realName, 20_000);
+    await sleep(1500);
+    if (!/sealworks/.test(sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -1"))) sh(`am start -W -n ${ACT}`);
+    c = await relaunch();
+    const ok = await c.waitFor((n) => window.__pdfe.S.view === "editor" && (window.__pdfe.S.rec?.source?.path || "").endsWith("/" + n) && window.__pdfe.S.pages.length > 0, 20_000, realName);
+    picked = { tapped: !!tapped, ok, view: await c.eval(() => [window.__pdfe.S.view, window.__pdfe.S.rec?.source?.path || null]) };
+  }
+  check("files: a PDF picked after the process died opens", picked?.ok === true, JSON.stringify(picked || pickOk));
+  await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: true }); return true; });
   if (frameOn) c = await checkSaves(c);
   shot("08-final");
   c.close();

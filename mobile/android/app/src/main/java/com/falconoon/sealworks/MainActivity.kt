@@ -46,6 +46,9 @@ class MainActivity : BridgeActivity() {
         registerPlugin(SealworksSystemPlugin::class.java)
         registerPlugin(SealworksOcrPlugin::class.java)
         if (BuildConfig.NATIVE_FRAME) registerPlugin(SealworksFramePlugin::class.java)
+        // recreated (the activity or its process was dropped in the background): the intent it was created with was
+        // handled then, so a PDF sent to the app doesn't open again; a new one comes through onNewIntent
+        if (savedInstanceState != null) intent?.putExtra(SealworksFilesPlugin.HANDLED, true)
         super.onCreate(savedInstanceState)
         // remote debugging (chrome://inspect, the CDP test) only in debug builds
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
