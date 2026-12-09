@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
@@ -86,8 +87,8 @@ internal fun DialogSheet(dialog: FrameDialog, overlays: FrameOverlays, frame: Fr
             }
         }
         CompositionLocalProvider(LocalInDialog provides true) {
-            Column(Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }.testTag("frame-dialog")) {
-                Text(dialog.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
+            Column(Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }.testTag("frame-dialog").dialogPane(dialog.title)) {
+                PanelTitle(dialog.title, MaterialTheme.typography.titleLarge, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
                 // a menu the page opens from inside its dialog drops from the top of the body
                 overlays.menu?.let { m -> Box(Modifier.padding(start = 24.dp).size(1.dp)) { FrameMenuPopup(m, frame) } }
                 PanelNodes(frame, dialog.body, dialog.title,
@@ -118,3 +119,6 @@ internal fun DialogSheet(dialog: FrameDialog, overlays: FrameOverlays, frame: Fr
 
 // gestures closer together than this are one ask
 private const val ASK_AGAIN_MS = 400L
+
+/** The dialog sheet's pane (3b): TalkBack announces its title when it opens. */
+internal fun Modifier.dialogPane(title: String): Modifier = semantics { paneTitle = title }

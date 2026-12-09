@@ -281,6 +281,12 @@ async function run(layout, browser) {
     const koSign = await page.evaluate(() => window.__pdfe.t("mode.sign"));
     const st3 = await last(page, "state", m0, (s) => s.modes?.[0]?.label === koSign);
     check(tag("labels follow setLang"), !!st3 && koSign !== st.modes[0].label, { koSign, en: st.modes[0].label });
+    // 3b: the sheet handle's words for TalkBack, in ko (st3) and en (st)
+    const hl = await page.evaluate(() => { const t = window.__pdfe.t; return { expand: t("sheet.expand"), shrink: t("sheet.shrink") }; });
+    const hlOk = (s, l) => !!s && !!s.expandLabel && !!s.shrinkLabel && s.expandLabel === l.expand && s.shrinkLabel === l.shrink;
+    const enHl = { expand: "Expand panel", shrink: "Shrink panel" };
+    check(tag("the state carries the handle's labels"), hlOk(st3, hl) && hlOk(st, enHl),
+      { ko: st3 && [st3.expandLabel, st3.shrinkLabel], koWant: hl, en: st && [st.expandLabel, st.shrinkLabel] });
 
     // injected a second time into the same document: observers must not double
     await page.evaluate(frameSource());

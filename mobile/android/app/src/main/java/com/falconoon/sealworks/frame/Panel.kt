@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -58,10 +60,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +76,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -151,13 +154,14 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
                 )
             }
         }
-        "toggle" -> Row(Modifier.fillMaxWidth().clickable(enabled = node.disabled != true) { frame.on(node.ref, "check", node.on != true) }.padding(vertical = 4.dp),
+        // the row is the one control TalkBack reads, as a switch with its state (3b); the switch itself takes no tap
+        "toggle" -> Row(Modifier.fillMaxWidth().toggleable(value = node.on == true, enabled = node.disabled != true, role = Role.Switch) { frame.on(node.ref, "check", it) }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(node.label?.takeIf { it.isNotEmpty() } ?: node.text ?: "", style = MaterialTheme.typography.bodyLarge)
                 if (!node.hint.isNullOrEmpty()) Text(node.hint, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
-            Switch(checked = node.on == true, enabled = node.disabled != true, onCheckedChange = { frame.on(node.ref, "check", it) })
+            Switch(checked = node.on == true, enabled = node.disabled != true, onCheckedChange = null)
         }
         "group" -> Column {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { frame.on(node.ref, "open", node.on != true) }.padding(vertical = 10.dp),
@@ -233,9 +237,10 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
         }
         "link" -> TextButton(onClick = { frame.on(node.ref, "click") }) { Text(node.label ?: "") }
         "subhead" -> Text(node.text ?: "", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
-        "radio" -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = node.disabled != true) { frame.on(node.ref, "check", true) }.padding(vertical = 4.dp),
+        "radio" -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .selectable(selected = node.on == true, enabled = node.disabled != true, role = Role.RadioButton) { frame.on(node.ref, "check", true) }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = node.on == true, enabled = node.disabled != true, onClick = { frame.on(node.ref, "check", true) })
+            RadioButton(selected = node.on == true, enabled = node.disabled != true, onClick = null)
             Column(Modifier.weight(1f)) {
                 Text(node.label ?: node.text ?: "")
                 if (!node.hint.isNullOrEmpty()) Text(node.hint, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)

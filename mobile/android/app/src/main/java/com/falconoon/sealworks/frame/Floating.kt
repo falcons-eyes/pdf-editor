@@ -28,6 +28,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -58,11 +60,9 @@ internal fun FloatingControls(state: FrameState, barsShown: Boolean, lift: Dp, r
             SelBar(state.selBar, narrow, frame)
         }
         if (barsShown && roomy) Box(Modifier.fillMaxWidth()) {
-            if (state.canUndo || state.canRedo) Row(Modifier.align(Alignment.BottomStart), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallFloatingActionButton(onClick = { if (state.canUndo) frame.press("btn-undo") }, containerColor = cs.surfaceContainerHigh,
-                    contentColor = if (state.canUndo) cs.onSurface else cs.onSurface.copy(alpha = 0.38f)) { Icon(painterResource(R.drawable.ic_undo), state.undoLabel) }
-                SmallFloatingActionButton(onClick = { if (state.canRedo) frame.press("btn-redo") }, containerColor = cs.surfaceContainerHigh,
-                    contentColor = if (state.canRedo) cs.onSurface else cs.onSurface.copy(alpha = 0.38f)) { Icon(painterResource(R.drawable.ic_redo), state.redoLabel) }
+            if (state.canUndo || state.canRedo) Box(Modifier.align(Alignment.BottomStart)) {
+                HistoryButtons(state.canUndo, state.canRedo, state.undoLabel, state.redoLabel,
+                    onUndo = { frame.press("btn-undo") }, onRedo = { frame.press("btn-redo") })
             }
             if (state.pill.isNotEmpty() && state.selBar.isEmpty() && !narrow) Surface(Modifier.align(Alignment.Center), shape = RoundedCornerShape(50), color = cs.inverseSurface.copy(alpha = 0.8f)) {
                 Rolling(state.pill) { Text(it, color = cs.inverseOnSurface, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) }
@@ -112,3 +112,21 @@ private fun SelBar(items: List<FrameState.Button>, narrow: Boolean, frame: Frame
         }
     }
 }
+
+/**
+ * Undo and redo (#fab-hist): dimmed when there is nothing to undo or redo, and then disabled for TalkBack too (3b); a tap
+ * on a dimmed one does nothing.
+ */
+@Composable
+internal fun HistoryButtons(canUndo: Boolean, canRedo: Boolean, undoLabel: String, redoLabel: String, onUndo: () -> Unit, onRedo: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((can, label, icon, on) in listOf(Quad(canUndo, undoLabel, R.drawable.ic_undo, onUndo), Quad(canRedo, redoLabel, R.drawable.ic_redo, onRedo))) {
+            SmallFloatingActionButton(onClick = { if (can) on() }, containerColor = cs.surfaceContainerHigh,
+                contentColor = if (can) cs.onSurface else cs.onSurface.copy(alpha = 0.38f),
+                modifier = Modifier.semantics { if (!can) disabled() }) { Icon(painterResource(icon), label) }
+        }
+    }
+}
+
+private data class Quad(val can: Boolean, val label: String, val icon: Int, val on: () -> Unit)

@@ -38,6 +38,9 @@ data class FrameState(
     val pill: String = "",
     val sideTitle: String = "",
     val closeLabel: String = "",
+    /** the sheet handle's words for TalkBack (3b): a tap opens the sheet all the way, or brings it back to rest */
+    val expandLabel: String = "",
+    val shrinkLabel: String = "",
     val selBar: List<Button> = emptyList(),
 ) {
     data class Mode(val id: String, val label: String)
@@ -91,6 +94,8 @@ data class FrameState(
                 pill = o.optString("pill", d.pill),
                 sideTitle = o.optString("sideTitle", d.sideTitle),
                 closeLabel = o.optString("closeLabel", d.closeLabel),
+                expandLabel = o.optString("expandLabel", d.expandLabel),
+                shrinkLabel = o.optString("shrinkLabel", d.shrinkLabel),
                 selBar = o.optJSONArray("selBar").objs().mapNotNull { b ->
                     b.optString("id").takeIf { it.isNotEmpty() }?.let { Button(it, b.optString("label"), b.optBoolean("disabled"), b.optBoolean("danger")) }
                 },

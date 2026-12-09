@@ -135,6 +135,31 @@ function uiNodes() {
       l: b ? +b[1] : 0, t: b ? +b[2] : 0, r: b ? +b[3] : 0, b: b ? +b[4] : 0, x: b ? (+b[1] + +b[3]) >> 1 : 0, y: b ? (+b[2] + +b[4]) >> 1 : 0 };
   });
 }
+// the app's own controls in the uiautomator dump (3b): clickable, checkable or a text field, outside the WebView's
+// subtree (the page's DOM is the page's own a11y), with their name (text or content-desc)
+function frameControls() {
+  sh("uiautomator dump /sdcard/sw-ui.xml >/dev/null 2>&1 || true");
+  const xml = adb("exec-out", "cat", "/sdcard/sw-ui.xml");
+  // a control's name may come from inside it, as TalkBack reads it (an icon button's label sits on its icon): [name]
+  // is the control's own text or content-desc, else the first one in its subtree
+  const out = [], stack = [{ web: false, ctl: null }];
+  for (const m of xml.matchAll(/<node [^>]*?(\/?)>|<\/node>/g)) {
+    if (m[0] === "</node>") { stack.pop(); continue; }
+    const a = (k) => ((new RegExp(` ${k}="([^"]*)"`).exec(m[0]) || [])[1] || "");
+    const up = stack[stack.length - 1];
+    const inWeb = up.web || a("class") === "android.webkit.WebView";
+    const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(a("bounds"));
+    const sized = b && +b[3] > +b[1] && +b[4] > +b[2];
+    let ctl = up.ctl;
+    if (!inWeb && sized && a("package") === PKG && (a("clickable") === "true" || a("checkable") === "true" || a("class") === "android.widget.EditText")) {
+      ctl = { cls: a("class"), id: a("resource-id"), text: a("text"), desc: a("content-desc"), bounds: a("bounds"), enabled: a("enabled") !== "false",
+        name: a("text") || a("content-desc") };
+      out.push(ctl);
+    } else if (ctl && !ctl.name) ctl.name = a("text") || a("content-desc");
+    if (!m[1]) stack.push({ web: inWeb, ctl });
+  }
+  return out;
+}
 // types [want] into the field a tap ([node]) just focused, as a keyboard would: it waits for the field to take focus,
 // selects all (CTRL+A) and types over it, until the field shows [want] (up to four tries). Keys injected in a burst are
 // sometimes dropped (3b: a run of deletes lost one by one), which a person typing doesn't do
@@ -190,6 +215,11 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const labels = await c.eval(() => ["sign", "cover", "pages", "check"].map((m) => window.__pdfe.t("mode." + m)));
   const webBar = await c.eval(() => getComputedStyle(document.getElementById("mode-bar")).display);
   const byId = (ns, id) => ns.find((n) => n.id === id);
+  // 3b: every native control has a name, read in several places along the way
+  const unnamed = [], swept = [];
+  // a control cut off by a scrolling edge (under 40dp of it showing) shows no words: TalkBack scrolls it in first
+  const sweep = (where) => { const cs = frameControls(); swept.push([where, cs.length]);
+    for (const n of cs) { const [, , t, , bt] = (/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(n.bounds) || []).map(Number); if (!n.name && bt - t >= 40 * dpr) unnamed.push({ where, ...n }); } };
   const inside = (ns, box) => box ? ns.filter((n) => (n.text || n.desc) && n.y >= box.t && n.y <= box.b && n.x >= box.l && n.x <= box.r) : [];
   const inBar = (ns) => inside(ns, byId(ns, "frame-modebar")).filter((n) => n.text);
   const screenH = +(/Physical size: \d+x(\d+)/.exec(sh("wm size"))?.[1] || 0);
@@ -558,6 +588,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const nativeItems = inside(ns, menuBox).map((n) => n.text).filter(Boolean);
   const sheetVar1 = await nativeSheetVar();
   shot("15-frame-menu");
+  sweep("완료 menu");
   // outside the menu: the top bar's title, which isn't a control (a tap on the page could start a cover here)
   sh(`input tap ${Math.round(screenW * 0.25)} ${doneBtn ? doneBtn.y : 200}`);
   await sleep(1200);
@@ -775,6 +806,68 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   check("frame: a number field gets a number keyboard", mvOpen && !!mvField && mvIme != null && mvType != null && (mvType & 0xf) === 2,
     JSON.stringify({ mvOpen, field: !!mvField, mvIme, mvType: mvType == null ? null : "0x" + mvType.toString(16) }));
 
+  // 3b: TalkBack. Each mode's panel at rest, the selection's sheet and the 저장 dialog sheet are swept for unnamed
+  // controls; a dimmed undo or redo says so; the sheet's handle names what a tap does, and does it
+  for (const m of ["sign", "cover", "pages", "check"]) {
+    await c.eval((id) => { document.querySelector(`#mode-bar [data-mode-btn="${id}"]`)?.click(); return true; }, m);
+    await sleep(1400);
+    sweep(`mode ${m}`);
+  }
+  await openInspector();
+  await sleep(1200);
+  sweep("selection sheet");
+  await c.eval(() => { window.__pdfe.select(null); window.__pdfe.closeSheet(); return true; });
+  await sleep(900);
+  await c.eval(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
+  if (await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000)) {
+    await dialogNodes(); await sleep(900);
+    sweep("저장 dialog");
+  }
+  await c.eval(() => { document.getElementById("dlg-save")?.close(); return true; });
+  await sleep(900);
+
+  // one change: undo is live, redo dimmed (and says so)
+  const hist0 = await c.eval(async () => { const P = window.__pdfe; P.closeSheet(); const h = P.S.history.length;
+    await P.placeAsset([...P.S.assets.keys()][0], 0); await new Promise((r) => setTimeout(r, 300)); P.select(null);
+    return { h, undo: P.t("ed.undo"), redo: P.t("ed.redo") }; });
+  await sleep(1500);
+  const fl0 = frameControls();
+  const undoDim = fl0.find((n) => n.name === hist0.undo), redoDim = fl0.find((n) => n.name === hist0.redo);
+  const dimmed = { undo: undoDim ? undoDim.enabled : null, redo: redoDim ? redoDim.enabled : null };
+  await c.eval((h) => { const P = window.__pdfe; while (P.S.history.length > h) P.undo(); return true; }, hist0.h);
+  await sleep(600);
+  check("frame: dimmed undo or redo says so", dimmed.undo === true && dimmed.redo === false, JSON.stringify(dimmed));
+
+  // the handle: a mode's panel at rest that is taller than its rest opens all the way and back (a shorter one has
+  // nothing to open: its handle offers only to close)
+  const hLabels = await c.eval(() => ({ expand: window.__pdfe.t("sheet.expand"), shrink: window.__pdfe.t("sheet.shrink") }));
+  // the handle's words, as TalkBack reads them (Compose puts a merged node's description on a child)
+  const handleState = () => { const ns2 = uiNodes(); const h = byId(ns2, "frame-sheet-handle"), sh2 = byId(ns2, "frame-sheet");
+    return { desc: h ? frameControls().find((n) => n.id === "frame-sheet-handle")?.name ?? "" : null, h, top: sh2?.t ?? null }; };
+  const pageOpen = () => c.eval(() => document.getElementById("ed-side").classList.contains("open"));
+  let hMode = null, hs0 = null;
+  for (const m of ["sign", "cover", "pages", "check"]) {
+    await c.eval((id) => { document.querySelector(`#mode-bar [data-mode-btn="${id}"]`)?.click(); return true; }, m);
+    await sleep(600);
+    await c.eval(() => { if (!window.__pdfe.SHEET.side) window.__pdfe.openSheet(); return true; });
+    await sleep(1400);
+    const st = handleState();
+    if (st.desc === hLabels.expand) { hMode = m; hs0 = st; break; }
+  }
+  hs0 = hs0 || handleState();
+  const open0 = await pageOpen();
+  if (hs0.h) sh(`input tap ${hs0.h.x} ${hs0.h.y}`);
+  await sleep(1400);
+  const hs1 = handleState(), open1 = await pageOpen();
+  if (hs1.h) sh(`input tap ${hs1.h.x} ${hs1.h.y}`);
+  await sleep(1400);
+  const hs2 = handleState(), open2 = await pageOpen();
+  check("frame: the handle expands and shrinks the sheet", hs0.desc === hLabels.expand && hs1.desc === hLabels.shrink && hs2.desc === hLabels.expand
+    && hs0.top != null && hs1.top != null && hs1.top < hs0.top - 40 && Math.abs(hs2.top - hs0.top) <= 4 && open0 && open1 && open2,
+    JSON.stringify({ mode: hMode, labels: hLabels, rest: [hs0.desc, hs0.top], open: [hs1.desc, hs1.top], back: [hs2.desc, hs2.top], page: [open0, open1, open2] }));
+  await c.eval(() => { window.__pdfe.closeSheet(); return true; });
+  await sleep(800);
+
   // 3a: a dialog sheet follows a back swipe from the screen's edge (predictive back): it shrinks while the finger moves,
   // comes back whole when the swipe is cancelled (the page's Back doesn't run), and a finished swipe is the page's Back
   await c.eval(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
@@ -910,6 +1003,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const atHome = await c.waitFor(() => window.__pdfe.S.view === "home", 5000);
   await sleep(900);
   ns = uiNodes();
+  sweep("Library");
   const lib = await c.eval(() => { return { lib: document.querySelector("#bb-lib span")?.textContent || "", open: window.__pdfe.t("open.new") }; });
   const libBar = byId(ns, "frame-librarybar");
   const libIn = inside(ns, libBar);
@@ -1010,6 +1104,8 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const backHome = await c.waitFor(() => window.__pdfe.S.view === "home", 5000);
   check("frame: the system back key from the editor goes to the Library", backHome);
 
+  check("frame: every native control has a name", unnamed.length === 0 && swept.length >= 8 && swept.every(([, n]) => n > 0),
+    JSON.stringify({ swept, unnamed: unnamed.slice(0, 12) }));
   check("frame: no console errors in the frame section", !errorsIn("frame").length, errorsIn("frame"));
   // the rest of the run expects the example document in the editor. 3a: the Library bar (72dp) fades through to the
   // mode bar (64dp) without a size animation, so the page sees at most two resizes, not one per frame
