@@ -191,6 +191,43 @@ macOS의 밝은 화면과 어두운 화면입니다. Windows 앱도 배치가 �
   </tr>
 </table>
 
+### Mac, iPhone, iPad
+
+네이티브 앱은 같은 편집기를 각 기기의 창, 도구 막대, 시트에 담았습니다. 아래 화면은 앱에 들어 있는 예시 문서로 찍었습니다.
+
+**Mac (Sealworks Native)**
+
+<table>
+  <tr>
+    <td width="50%"><img src="site/assets/native/mac-lease-ko.webp" alt="두 사람의 서명과 도장이 들어간 월세 계약서. 임차인 서명을 골라 속성 창에서 크기, 회전, 잉크 색을 다듬는 중"><br>월세 계약서에 서명하고, 고른 서명은 속성 창에서 다듬습니다.</td>
+    <td width="50%"><img src="site/assets/native/mac-idcopy-ko.webp" alt="번호를 가리고 제출용 무늬를 넣은 신분증 견본 사본"><br>신분증 사본은 번호를 가리고, 누구에게 내는지 무늬로 남깁니다.</td>
+  </tr>
+  <tr>
+    <td><img src="site/assets/native/mac-receipts-ko.webp" alt="지출결의서 위에 열린 쪽 정리 시트. 영수증 사진 네 장이 든 쪽"><br>영수증 사진을 한 쪽에 네 장씩 넣습니다.</td>
+    <td><img src="site/assets/native/mac-aiguard-ko.webp" alt="입사 지원서에서 AI 도구용 흰색 글자를 찾은 숨은 글자 검사 결과"><br>숨은 글자 검사가 AI 도구에게 몰래 넣은 흰 글자를 찾습니다.</td>
+  </tr>
+</table>
+
+**iPhone**
+
+<table>
+  <tr>
+    <td width="33%"><img src="site/assets/native/iphone-parttime-ko.webp" alt="iPhone에서 서명한 단시간근로자 표준근로계약서"><br>받은 근로계약서에 바로 서명합니다.</td>
+    <td width="33%"><img src="site/assets/native/iphone-school-ko.webp" alt="iPhone에서 체크하고 보호자 서명을 넣은 현장체험학습 동의서"><br>가정통신문 동의서를 출력 없이 냅니다.</td>
+    <td width="33%"><img src="site/assets/native/iphone-idcopy-ko.webp" alt="iPhone에서 번호를 가린 신분증 사본"><br>사본을 보내기 전에 번호를 가립니다.</td>
+  </tr>
+</table>
+
+**iPad**
+
+<table>
+  <tr>
+    <td width="33%"><img src="site/assets/native/ipad-freelance-ko.webp" alt="가로로 놓은 iPad에서 서명과 도장을 넣은 계약서. 옆에 쪽 미리보기와 도구"><br>계약서에 서명하고 도장을 찍습니다.</td>
+    <td width="33%"><img src="site/assets/native/ipad-inspection-ko.webp" alt="iPad에서 체크와 메모, 두 사람의 서명을 넣은 입주 상태 확인서"><br>입주 상태 확인서를 그 자리에서 씁니다.</td>
+    <td width="33%"><img src="site/assets/native/ipad-receipts-ko.webp" alt="iPad의 쪽 정리 시트. 지출결의서와 영수증 사진"><br>영수증 사진 순서를 맞춥니다.</td>
+  </tr>
+</table>
+
 ## 다운로드
 
 [**최신 버전 받기 →**](https://github.com/falcons-eyes/pdf-editor/releases/latest)
