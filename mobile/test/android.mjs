@@ -207,6 +207,109 @@ const luminanceAt = (x, y) => {
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   return 0.2126 * lin(buf[o]) + 0.7152 * lin(buf[o + 1]) + 0.0722 * lin(buf[o + 2]);
 };
+// 3b: runs [fn] with the system's text size at [scale] (Settings › Display › Font size), then puts back what was set
+// (deleting the setting when there was none)
+async function withFontScale(scale, fn) {
+  const old = sh("settings get system font_scale").trim();
+  sh(`settings put system font_scale ${scale}`);
+  await sleep(1500);
+  try { return await fn(); } finally {
+    if (!old || old === "null") sh("settings delete system font_scale"); else sh(`settings put system font_scale ${old}`);
+    await sleep(1500);
+  }
+}
+
+// 3b: text at 200%. The document stays open through the change; the bars keep their labels inside them in en and ko;
+// the page still clears the top bar; a dialog's buttons can be reached. Returns the CDP connection (a new one if the
+// page's target changed)
+async function checkLargeFonts(c) {
+  const byId = (ns, id) => ns.find((n) => n.id === id);
+  const screenW = +(/Physical size: (\d+)x\d+/.exec(sh("wm size"))?.[1] || 0);
+  const screenH = +(/Physical size: \d+x(\d+)/.exec(sh("wm size"))?.[1] || 0);
+  // the page's global, or null when the connection is gone (a recreated activity has a new target)
+  const peek = (conn) => Promise.race([conn.eval(() => ({ keep: window.__keep ?? null, view: window.__pdfe?.S?.view ?? null })).catch(() => null), sleep(4000).then(() => null)]);
+  const reconnect = async () => { let p = await peek(c); if (p && p.view) return p; try { c.close(); } catch {} ({ c } = await attach());
+    await c.waitFor(() => !!window.__pdfe?.S, 30_000); return peek(c); };
+  const toEditor = async () => { if (await c.eval(() => window.__pdfe.S.view) !== "editor") { await c.eval(() => window.__pdfe.loadSample()); }
+    await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000); await sleep(900); };
+  await toEditor();
+  await c.eval(() => { window.__keep = 1; document.querySelector(".stage").scrollTop = 0; return true; });
+  const bodyPx = () => c.eval(() => parseFloat(getComputedStyle(document.body).fontSize));
+  const px1 = await bodyPx();
+  await withFontScale(2.0, async () => {
+    await sleep(3000);
+    const kept = await reconnect();
+    check("frame: a font size change keeps the open document", !!kept && kept.keep === 1 && kept.view === "editor", JSON.stringify(kept));
+    // the page's text follows the size, as it does when the app starts at it (the WebView's text zoom)
+    const px2 = await bodyPx();
+    check("frame: the page's text follows the font size", Math.abs(px2 - px1 * 2) <= 1, JSON.stringify({ px1, px2 }));
+    await toEditor();
+    const fit = (n, box) => n.l >= box.l - 1 && n.r <= box.r + 1 && n.t >= box.t - 1 && n.b <= box.b + 1 && n.r <= screenW;
+    const bars = {};
+    for (const lang of ["en", "ko"]) {
+      // at the document's top, where the top bar shows: the example document opens with an item selected and scrolled
+      // into view, so nothing selected first
+      const want = await c.eval((l) => { window.__pdfe.setLang(l); window.__pdfe.select(null); const t = window.__pdfe.t;
+        return { open: t("open.new"), modes: ["sign", "cover", "pages", "check"].map((m) => t("mode." + m)) }; }, lang);
+      for (let i = 0; i < 3; i++) {
+        await c.eval(() => { document.querySelector(".stage").scrollTop = 0; return true; });
+        await sleep(1200);
+        if (await c.eval(() => document.querySelector(".stage").scrollTop < 2)) break;
+      }
+      await sleep(600);
+      let ns = uiNodes();
+      const out = [];
+      for (const id of ["frame-topbar", "frame-modebar"]) { const box = byId(ns, id); if (!box) { out.push(`${id} missing`); continue; }
+        for (const n of ns) if ((n.text || n.desc) && n.x >= box.l && n.x <= box.r && n.y >= box.t && n.y <= box.b && n !== box && !fit(n, box)) out.push(`${id}: ${n.text || n.desc} [${n.t},${n.b}] in [${box.t},${box.b}]`); }
+      const mb = byId(ns, "frame-modebar");
+      const modeTexts = mb ? ns.filter((n) => n.text && n.x >= mb.l && n.x <= mb.r && n.y >= mb.t && n.y <= mb.b).map((n) => n.text) : [];
+      if (!want.modes.every((m) => modeTexts.includes(m))) out.push(`mode labels ${JSON.stringify(modeTexts)}`);
+      // the Library bar: Back from the editor, then the example document again
+      sh("input keyevent KEYCODE_BACK");
+      await c.waitFor(() => window.__pdfe.S.view === "home", 5000);
+      await sleep(1500);
+      ns = uiNodes();
+      const lb = byId(ns, "frame-librarybar");
+      if (!lb) out.push("frame-librarybar missing");
+      else {
+        for (const n of ns) if ((n.text || n.desc) && n.x >= lb.l && n.x <= lb.r && n.y >= lb.t && n.y <= lb.b && n !== lb && !fit(n, lb)) out.push(`librarybar: ${n.text || n.desc} [${n.t},${n.b}] in [${lb.t},${lb.b}]`);
+        if (!ns.some((n) => (n.text === want.open || n.desc === want.open) && n.x >= lb.l && n.x <= lb.r && n.y >= lb.t && n.y <= lb.b)) out.push(`no ${want.open} in the Library bar`);
+      }
+      await toEditor();
+      bars[lang] = out;
+    }
+    await c.eval(() => { window.__pdfe.setLang("en"); return true; });
+    await sleep(900);
+    check("frame: at 200% text the bars hold their labels", bars.en.length === 0 && bars.ko.length === 0, JSON.stringify(bars));
+    // the page clears the top bar (as the edge-to-edge check)
+    await c.eval(() => { document.querySelector(".stage").scrollTop = 0; return true; });
+    await sleep(1200);
+    let ns = uiNodes();
+    const dpr = await c.eval(() => devicePixelRatio);
+    const web = ns.find((n) => n.cls === "android.webkit.WebView"), top = byId(ns, "frame-topbar");
+    const firstPage = await c.eval(() => document.querySelector(".pages .page").getBoundingClientRect().top);
+    check("frame: at 200% text the page still clears the top bar", !!web && !!top && web.t + firstPage * dpr >= top.b - 1,
+      JSON.stringify({ web: web && web.t, firstPage, dpr, top: top && top.b }));
+    // 저장's primary button can be reached (one swipe up inside the sheet if needed)
+    await c.eval(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
+    await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000);
+    await sleep(1800);
+    const okLabel = await c.eval(() => document.getElementById("save-ok")?.textContent.trim() || "");
+    const reach = () => { const ns2 = uiNodes(); return ns2.find((n) => n.text === okLabel && n.t >= 0 && n.b <= screenH && n.r > n.l); };
+    let ok = reach(), swiped = false;
+    if (!ok) { const box = byId(uiNodes(), "frame-dialog"); if (box) { sh(`input swipe ${box.x} ${Math.round(box.t + (box.b - box.t) * 0.7)} ${box.x} ${Math.round(box.t + (box.b - box.t) * 0.3)} 400`); swiped = true; await sleep(1200); ok = reach(); } }
+    sh("input keyevent KEYCODE_BACK");
+    await sleep(900);
+    if (await c.eval(() => !!document.querySelector("dialog#dlg-save[open]"))) await c.eval(() => { document.getElementById("dlg-save").close(); return true; });
+    check("frame: at 200% text a dialog's buttons can be reached", !!okLabel && !!ok, JSON.stringify({ okLabel, ok: ok && [ok.t, ok.b], swiped, screenH }));
+  });
+  // back at the usual size: the run goes on with the example document in the editor
+  await sleep(2000);
+  await reconnect();
+  await toEditor();
+  return c;
+}
+
 async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const before = getPhase();
   setPhase("frame");
@@ -1355,6 +1458,7 @@ async function main() {
   const frameOn = await c.eval(() => document.documentElement.classList.contains("native-shell"));
   check(`native frame ${EXPECT_FRAME ? "on (debug build)" : "off (--no-frame: built with -PsealworksFrame=false)"}`, frameOn === EXPECT_FRAME, `frame ${frameOn ? "on" : "off"}`);
   if (frameOn) await checkFrame(c, () => phase, (p) => { phase = p; }, errorsIn);
+  if (frameOn) c = await checkLargeFonts(c);
   const modes = frameOn ? null : await c.eval(() => { const b = document.getElementById("mode-bar"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", ids: [...b.querySelectorAll("[data-mode-btn]")].map((x) => x.dataset.modeBtn), h: Math.round(r.height), bottom: Math.round(r.bottom), H: innerHeight, more: !!document.querySelector("#btn-more")?.offsetParent }; });
   if (!frameOn) check("editor: the mode bar replaces the ⋮ menu (four modes, reachable, no ⋮)", modes.shown && modes.ids.join() === "sign,cover,pages,check" && modes.h >= 44 && modes.bottom <= modes.H && !modes.more, JSON.stringify(modes));
   const saved = await c.eval(async () => {

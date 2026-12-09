@@ -2,6 +2,7 @@ package com.falconoon.sealworks.frame
 
 import androidx.compose.ui.text.input.KeyboardType
 import com.falconoon.sealworks.BuildConfig
+import com.falconoon.sealworks.textZoomFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -634,5 +635,12 @@ class FrameTest {
         assertEquals(KeyboardType.Decimal, keyboardFor(null, numeric = true))
         assertEquals(KeyboardType.Text, keyboardFor(null, numeric = false))
         assertEquals(KeyboardType.Text, keyboardFor("search", numeric = false))
+    }
+
+    @Test fun textZoomFollowsTheFontScale() {
+        assertEquals(100, textZoomFor(1.0f))
+        assertEquals(85, textZoomFor(0.85f))
+        assertEquals(130, textZoomFor(1.3f))
+        assertEquals(200, textZoomFor(2.0f))
     }
 }

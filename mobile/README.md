@@ -182,6 +182,14 @@ each other, the floating controls slide and fade, a snackbar slides in and fades
 and a dialog sheet shrinks under a back swipe and springs back if the swipe is cancelled. The bottom bar's size never
 animates, because each size change of it resizes the page. With "Remove animations" on, everything lands at once.
 
+Phase 3b: the keyboard, TalkBack and large text. While the keyboard is up, the bottom bar and the floating controls
+step aside, and a field asks for the keyboard its page field wants (`inputmode` or the input's type, so 쪽 이동's page
+number gets a number pad). The sheet's handle names what a tap does and offers expand, collapse and dismiss to
+TalkBack. Dimmed undo and redo read as disabled, titles are headings, a dialog sheet announces its title, and a toggle
+or radio row is one control. A font size change no longer recreates the activity (`fontScale` in `configChanges`), so
+the open document stays open and the WebView's text zoom follows the new size. The mode bar and the Library bar grow
+with the text, and the top bar drops the subtitle from 130%.
+
 With the frame on, `MainActivity` moves Capacitor's WebView into a `ComposeView` and makes the window edge to edge.
 The system bars are transparent and Capacitor's SystemBars no longer pads the window. The WebView runs from the top
 of the screen under a 56dp top bar, which slides away while you read down. Below the page sits the editor's 64dp mode
@@ -214,6 +222,16 @@ Where things live (paths from `mobile/`; Kotlin under `android/app/src/main/java
 | `…/plugins/SealworksFramePlugin.kt` | page → native (`window.__nativePost`), registered only with the frame on |
 | `src/android-frame.js` | the page side: starts the mirror only when the shim reports `nativeFrame`; under `html.native-chrome` hides the page's bars and maps its safe areas onto the native ones |
 
+The frame's TalkBack semantics have Compose UI tests (`FrameA11yTest`). Run them on the emulator only, since
+`connectedAndroidTest` would use every attached device:
+
+```sh
+cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb -s emulator-5584 install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5584 install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s emulator-5584 shell am instrument -w -e class com.falconoon.sealworks.frame.FrameA11yTest com.falconoon.sealworks.dev.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 To build and test without the frame:
 
 ```sh
@@ -233,7 +251,11 @@ of these change the AVD's density and night mode; the test resets both afterward
 mode taps settle on the last mode's panel, a panel lands at once with `animator_duration_scale` 0 (put back as it
 was), a snackbar leaves with the page's toast, the floating controls come back after a web dialog, a bar swap resizes
 the page at most twice and keeps the mode bar on the screen's bottom (animations slowed 20 times, put back), and a dialog sheet shrinks under a back swipe, stays open when the swipe is cancelled and runs
-the page's Back when it finishes.
+the page's Back when it finishes. The 3b checks: the three typing scenarios five times over, the bars and floating controls stepping
+aside for the keyboard (the page resizing at most twice each way), a number keyboard for a number field, every native
+control having a name (swept in eight places), dimmed undo or redo saying so, the handle opening a panel and bringing
+it back, and at 200% text (`font_scale`, put back as it was) the document staying open, the page's text following,
+the bars holding their labels in en and ko, the page clearing the top bar and 저장's buttons within reach.
 
 The emulator can't check the insets the way phones get them. A phone with WebView 140 or later also passes the
 window insets to the page itself; the test AVD's WebView is older. After changing the frame, how the activity hosts

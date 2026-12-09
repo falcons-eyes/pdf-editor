@@ -1,5 +1,6 @@
 package com.falconoon.sealworks
 
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -28,6 +29,7 @@ import com.falconoon.sealworks.plugins.SealworksSystemPlugin
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.BridgeWebViewClient
+import kotlin.math.roundToInt
 
 class MainActivity : BridgeActivity() {
     /** the native frame around the page (debug builds, BuildConfig.NATIVE_FRAME); null while the page draws its own chrome */
@@ -63,6 +65,15 @@ class MainActivity : BridgeActivity() {
             javaScriptCanOpenWindowsAutomatically = false
         }
         if (BuildConfig.NATIVE_FRAME) hostFrame()
+    }
+
+    /**
+     * A font size change is handled in place (configChanges has fontScale): recreating the activity reloaded the page and
+     * closed the open document. The WebView takes the text size only when it is made, so it gets the new one here.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        bridge?.webView?.settings?.textZoom = textZoomFor(newConfig.fontScale)
     }
 
     /**
@@ -102,3 +113,6 @@ class MainActivity : BridgeActivity() {
         ViewCompat.requestApplyInsets(window.decorView)
     }
 }
+
+/** The WebView's text zoom for the system's font scale, as it sets it itself when it is made (13px text at 2.0 is 26px). */
+internal fun textZoomFor(fontScale: Float): Int = (fontScale * 100).roundToInt()
