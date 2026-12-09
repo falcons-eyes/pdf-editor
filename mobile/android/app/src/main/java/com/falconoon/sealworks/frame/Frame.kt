@@ -2,6 +2,7 @@ package com.falconoon.sealworks.frame
 
 import org.json.JSONException
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /**
  * The native frame's side of the shared mirror (web/native-frame/README.md): it keeps the page's
@@ -52,6 +53,15 @@ class Frame(
      */
     fun restoreOnHome(doc: String, mode: String) {
         restore = doc to mode
+    }
+
+    /**
+     * A point of a stroke on the native signature pad, in the page canvas's CSS pixels (phase down, move or up): the
+     * page's canvas gets it as a pointer event (overlays.js __shellPad), so it smooths, keeps and saves the strokes.
+     */
+    fun pad(ref: String, phase: String, x: Float, y: Float) {
+        val r = { v: Float -> (v * 100).roundToInt() / 100f }
+        run("window.__shellPad && window.__shellPad(${JSONObject.quote(ref)},${JSONObject.quote(phase)},${r(x)},${r(y)}); void 0")
     }
 
     /** A file sent to the app (or picked in a panel answered late) is on its way: it wins, the document isn't restored. */

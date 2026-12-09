@@ -798,8 +798,8 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const after = { up: !!sheetUp(uiNodes()), side: await c.eval(() => window.__pdfe.SHEET.side?.id || null) };
   check("frame: closing from either side", !!titleNode && dragged && reopened && !after.up && after.side === null, JSON.stringify({ title: !!titleNode, dragged, reopened, after }));
 
-  // a web dialog opened from the sheet (직접 서명 → #dlg-draw) shows over the page: the native sheet steps aside and
-  // comes back when it closes, with the page's sheet still open
+  // a web dialog over the sheet (the sealer, still the page's own) shows over the page: the native sheet steps aside
+  // and comes back when it closes, with the page's sheet still open
   await c.eval(() => { document.querySelector('#mode-bar [data-mode-btn="sign"]').click(); return true; });
   await sleep(500);
   await c.eval(() => { if (!window.__pdfe.SHEET.side) window.__pdfe.openSheet(); return true; });
@@ -808,17 +808,78 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   // the page's own (off-screen) sheet is inert: only the native sheet's controls reach accessibility (Design 8)
   const a11y = uiNodes().filter((n) => n.text === drawLabel || n.desc === drawLabel);
   check("frame: the page's hidden sheet is out of the accessibility tree", a11y.length === 1 && a11y[0].r > a11y[0].l, JSON.stringify(a11y.map((n) => [n.cls, n.l, n.t, n.r, n.b])));
-  const drawTap = drawLabel && await tapInSheet((n) => n.text === drawLabel);
-  const drawOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-draw[open]"), 3000);
+  await c.eval(() => { document.getElementById("dlg-sealer").showModal(); return true; });
+  const webOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-sealer[open]"), 3000);
   await sleep(900);
   const during = { up: !!sheetUp(uiNodes()), side: await c.eval(() => window.__pdfe.SHEET.side?.id || null) };
-  sh("input keyevent KEYCODE_BACK");
-  const drawClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-draw[open]"), 3000);
-  if (!drawClosed) await c.eval(() => { document.getElementById("dlg-draw").close(); return true; });
+  await c.eval(() => { document.getElementById("dlg-sealer").close(); return true; });
+  const webClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-sealer[open]"), 3000);
   await sleep(1200);
   const back2 = !!sheetUp(uiNodes());
-  check("frame: a web dialog from the sheet", !!drawTap && drawOpen && !during.up && during.side === "ed-side" && drawClosed && back2,
-    JSON.stringify({ drawLabel, tapped: !!drawTap, drawOpen, during, drawClosed, back: back2 }));
+  check("frame: a web dialog over the sheet", webOpen && !during.up && during.side === "ed-side" && webClosed && back2,
+    JSON.stringify({ webOpen, during, webClosed, back: back2 }));
+
+  // 2d: 직접 서명 is a native sheet with a native pad. A stroke on it is the page's (its canvas gets the points), a
+  // downward one leaves the sheet where it is, 실행 취소 takes it back, and the foot's primary button adds the signature
+  {
+    const L = await c.eval(() => ({ title: window.__pdfe.t("draw.title"), undo: window.__pdfe.t("draw.undo"), add: window.__pdfe.t("lib.add") }));
+    const ink = () => c.eval(() => { const cv = document.getElementById("pad"); if (!cv.width) return -1;
+      const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data; let k = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && d[i] + d[i + 1] + d[i + 2] < 480) k++; return k; });
+    const drawTap = drawLabel && await tapInSheet((n) => n.text === drawLabel);
+    const drawOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-draw[open]"), 3000);
+    await sleep(1200);
+    let ns = uiNodes();
+    const dlg = ns.find((n) => n.id === "frame-dialog"), pad = ns.find((n) => n.id === "frame-pad");
+    const inert = await c.eval(() => document.getElementById("dlg-draw").inert);
+    const native = { sheet: !!dlg, title: ns.some((n) => n.text === L.title), pad: !!pad, inert, desc: pad?.desc || null };
+    let stroke = null, undone = null, added = null;
+    if (pad && dlg) {
+      const before = await ink(), top = dlg.t;
+      sh(`input swipe ${pad.x - 40} ${pad.t + 20} ${pad.x + 40} ${pad.b - 20} 700`);
+      await sleep(1200);
+      ns = uiNodes();
+      stroke = { before, after: await ink(), topBefore: top, topAfter: ns.find((n) => n.id === "frame-dialog")?.t ?? null };
+      const u = ns.find((n) => n.text === L.undo);
+      if (u) sh(`input tap ${u.x} ${u.y}`);
+      await sleep(1000);
+      undone = { tapped: !!u, ink: await ink() };
+      sh(`input swipe ${pad.l + 40} ${pad.y} ${pad.r - 40} ${pad.y + 10} 600`);
+      await sleep(1200);
+      const n0 = await c.eval(() => window.__pdfe.S.overlays.length);
+      const d2 = uiNodes().find((n) => n.id === "frame-dialog");
+      const a = d2 && uiNodes().find((n) => n.text === L.add && n.y >= d2.t && n.y <= d2.b);
+      if (a) sh(`input tap ${a.x} ${a.y}`);
+      await c.waitFor(() => !document.querySelector("dialog#dlg-draw[open]"), 5000);
+      await sleep(1200);
+      added = { tapped: !!a, n0, n1: await c.eval(() => window.__pdfe.S.overlays.length), sheetGone: !uiNodes().some((n) => n.id === "frame-dialog") };
+    }
+    if (await c.eval(() => !!document.querySelector("dialog#dlg-draw[open]"))) await c.eval(() => { document.getElementById("dlg-draw").close(); return true; });
+    check("frame: the signature pad is a native sheet, and a stroke on it is the page's",
+      !!drawTap && drawOpen && native.sheet && native.title && native.pad && native.inert === true && native.desc === L.title
+      && stroke && stroke.before === 0 && stroke.after > 0 && stroke.topAfter !== null && Math.abs(stroke.topAfter - stroke.topBefore) <= 8
+      && undone?.tapped && undone.ink === 0 && added?.tapped && added.n1 === added.n0 + 1 && added.sheetGone,
+      JSON.stringify({ drawLabel, tapped: !!drawTap, drawOpen, native, stroke, undone, added }));
+    // in dark mode the pad stays white (a signature is ink on white, as the page's canvas is)
+    const night = sh("cmd uimode night").trim();
+    let dark = null;
+    try {
+      sh("cmd uimode night yes");
+      await sleep(2000);
+      await c.eval(() => { if (!window.__pdfe.SHEET.side) window.__pdfe.openSheet(); return true; });
+      await sleep(800);
+      await c.eval(() => { document.querySelector("#ed-side [data-add=draw]").click(); return true; });
+      await c.waitFor(() => !!document.querySelector("dialog#dlg-draw[open]"), 3000);
+      await sleep(1500);
+      const p2 = uiNodes().find((n) => n.id === "frame-pad");
+      dark = { pad: !!p2, lum: p2 ? luminanceAt(p2.l + 40, p2.t + 40) : null };
+    } finally {
+      await c.eval(() => { document.getElementById("dlg-draw").close(); return true; });
+      sh(`cmd uimode night ${/yes/.test(night) ? "yes" : /auto/.test(night) ? "auto" : "no"}`);
+      await sleep(1500);
+    }
+    check("frame: the signature pad is white in dark mode", dark?.pad && dark.lum > 0.9, JSON.stringify({ night, ...dark }));
+  }
 
   // under 360dp: short button rows go two to a row
   try {
@@ -1352,25 +1413,25 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   await c.eval(() => { document.querySelector(".stage").scrollTop = 0; return true; });
   await sleep(1200);
   const mode0 = await c.eval(() => window.__pdfe.S.mode);
-  await c.eval(() => { document.getElementById("dlg-pages").showModal(); return true; });
+  await c.eval(() => { document.getElementById("dlg-sealer").showModal(); return true; });
   await sleep(600);
   const otherTab = inBar(uiNodes()).find((n) => n.text === labels[mode0 === "pages" ? 1 : 2]);
   if (otherTab) sh(`input tap ${otherTab.x} ${otherTab.y}`);
   await sleep(900);
-  const held = await c.eval(() => ({ mode: window.__pdfe.S.mode, open: !!document.querySelector("dialog#dlg-pages[open]") }));
+  const held = await c.eval(() => ({ mode: window.__pdfe.S.mode, open: !!document.querySelector("dialog#dlg-sealer[open]") }));
   const backTap = await tapWhere((n) => n.desc === head.back, 5000);
-  const dlgClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-pages[open]"), 3000);
+  const dlgClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-sealer[open]"), 3000);
   await sleep(600);
   const stayed = await c.eval(() => window.__pdfe.S.view);
-  if (!dlgClosed) await c.eval(() => { document.getElementById("dlg-pages").close(); return true; });
+  if (!dlgClosed) await c.eval(() => { document.getElementById("dlg-sealer").close(); return true; });
   check("frame: a web dialog is modal for the native bars (a mode tab waits; the native back closes the dialog, not the document)",
     !!otherTab && held.mode === mode0 && held.open && !!backTap && dlgClosed && stayed === "editor", JSON.stringify({ tab: !!otherTab, mode0, held, back: !!backTap, dlgClosed, stayed }));
 
   // 3a: the floating controls slide away under a web dialog and come back when it closes
-  await c.eval(() => { document.getElementById("dlg-pages").showModal(); return true; });
+  await c.eval(() => { document.getElementById("dlg-sealer").showModal(); return true; });
   let floatAway = false;
   for (const end = Date.now() + 3000; Date.now() < end && !floatAway;) { floatAway = !byId(uiNodes(), "frame-floating"); if (!floatAway) await sleep(200); }
-  await c.eval(() => { document.getElementById("dlg-pages").close(); return true; });
+  await c.eval(() => { document.getElementById("dlg-sealer").close(); return true; });
   const zoomOutLabel = await c.eval(() => window.__pdfe.t("ed.zoomOut"));
   let floatBack = false;
   for (const end = Date.now() + 1500; Date.now() < end && !floatBack;) { const ns2 = uiNodes(); floatBack = inside(ns2, byId(ns2, "frame-floating")).some((n) => n.desc === zoomOutLabel && n.b > n.t); if (!floatBack) await sleep(200); }
@@ -1417,17 +1478,17 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   await c.eval(() => { window.__pdfe.closeSheet(); document.querySelector(".home-main").scrollTop = 0; return true; });
   await sleep(1200);
 
-  // a web dialog's header clears the native top bar (the page pads it by --sat, now --native-top). 쪽 정리 stays a
-  // web dialog until 2d; the others are native sheets from 2c
-  await c.eval(() => { document.getElementById("dlg-pages").showModal(); return true; });
-  await c.waitFor(() => !!document.querySelector("dialog#dlg-pages[open]"), 3000);
+  // a web dialog's header clears the native top bar (the page pads it by --sat, now --native-top). The sealer stays a
+  // web dialog (its passwords); the others are native sheets from 2c and 2d
+  await c.eval(() => { document.getElementById("dlg-sealer").showModal(); return true; });
+  await c.waitFor(() => !!document.querySelector("dialog#dlg-sealer[open]"), 3000);
   await sleep(500);
   const topHome = byId(uiNodes(), "frame-topbar");
-  const dlgTop = await c.eval(() => { const h = document.querySelector("dialog#dlg-pages[open] .dlg-head"); return h ? h.getBoundingClientRect().top + parseFloat(getComputedStyle(h).paddingTop) : null; });
+  const dlgTop = await c.eval(() => { const h = document.querySelector("dialog#dlg-sealer[open] .dlg-head"); return h ? h.getBoundingClientRect().top + parseFloat(getComputedStyle(h).paddingTop) : null; });
   shot("14-frame-dialog");
   sh("input keyevent KEYCODE_BACK");
-  const closed = await c.waitFor(() => !document.querySelector("dialog#dlg-pages[open]"), 3000);
-  if (!closed) await c.eval(() => { document.getElementById("dlg-pages").close(); return true; });
+  const closed = await c.waitFor(() => !document.querySelector("dialog#dlg-sealer[open]"), 3000);
+  if (!closed) await c.eval(() => { document.getElementById("dlg-sealer").close(); return true; });
   check("frame: a web dialog clears the top bar (its header's content starts below the native bar; Back closes it)",
     dlgTop != null && !!topHome && dlgTop * dpr >= topHome.b - 1 && closed, JSON.stringify({ dlgTop: dlgTop && dlgTop * dpr, topBottom: topHome && topHome.b, closed }));
 

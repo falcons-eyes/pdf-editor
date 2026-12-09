@@ -68,7 +68,10 @@ internal fun DialogSheet(dialog: FrameDialog, overlays: FrameOverlays, frame: Fr
     val back = remember { Animatable(0f) }
     // the sheet leaves when the page's dialog does (this composable goes); a dialog that refused gets its sheet back
     // Back is the page's Back (handleBack), not the dialog's cancel: the sheet doesn't take it itself
+    // a stroke on the signature pad is a drag the sheet must not take (a downward one would pull it down)
+    val drawing = remember(dialog.body) { hasPad(dialog.body) }
     ModalBottomSheet(onDismissRequest = { ask(); scope.launch { state.show() } }, sheetState = state, containerColor = cs.surfaceContainerLow,
+        sheetGesturesEnabled = !drawing,
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
         modifier = Modifier.graphicsLayer {
             val (sx, sy) = predictiveBackScale(back.value, size.width, size.height, 48.dp.toPx(), 24.dp.toPx())
@@ -86,7 +89,7 @@ internal fun DialogSheet(dialog: FrameDialog, overlays: FrameOverlays, frame: Fr
                 throw e
             }
         }
-        CompositionLocalProvider(LocalInDialog provides true) {
+        CompositionLocalProvider(LocalInDialog provides true, LocalDialogTitle provides dialog.title) {
             Column(Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }.testTag("frame-dialog").dialogPane(dialog.title)) {
                 PanelTitle(dialog.title, MaterialTheme.typography.titleLarge, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
                 // a menu the page opens from inside its dialog drops from the top of the body

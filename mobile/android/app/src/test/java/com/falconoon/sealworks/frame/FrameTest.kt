@@ -1,5 +1,6 @@
 package com.falconoon.sealworks.frame
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import com.falconoon.sealworks.BuildConfig
 import com.falconoon.sealworks.textZoomFor
@@ -686,5 +687,18 @@ class FrameTest {
         f.dropRestore()
         f.receive("state", snap(view = "home"))
         assertEquals(0, ran.count(::opens))
+    }
+
+    /** 2d: a point on the native pad goes to the page's canvas as a pointer event (overlays.js __shellPad) */
+    @Test fun padSendsPointsToThePage() {
+        frame().pad("r7", "move", 10.5f, 20f)
+        assertTrue(ran.toString(), ran.any { it.contains("__shellPad(\"r7\",\"move\",10.5,20") })
+    }
+
+    /** the pad draws with the page's ink; without one, near-black (the pad is white in dark mode too) */
+    @Test fun padInkFollowsThePage() {
+        assertEquals(Color(20, 40, 160), padInk("rgb(20, 40, 160)"))
+        assertEquals(Color(0xFF1A1A1A), padInk(null))
+        assertEquals(Color(0xFF1A1A1A), padInk("rgba(0, 0, 0, 0)"))
     }
 }

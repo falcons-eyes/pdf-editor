@@ -198,8 +198,9 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        // the signature pad and the page grid are 2d's; keyboard shortcuts aren't for a phone
-        "pad", "pages", "keys", "spacer" -> Unit
+        "pad" -> SignaturePad(frame, node)
+        // the page grid is 2d's Task 2; keyboard shortcuts aren't for a phone
+        "pages", "keys", "spacer" -> Unit
         "input" -> CommitField(frame, node.ref, node.value ?: "", node.text ?: "", label = node.label?.takeIf { it.isNotEmpty() }, suffix = node.unit,
             multi = node.multi == true, kb = node.kb, modifier = Modifier.fillMaxWidth())
         "row" -> {
@@ -424,7 +425,7 @@ internal fun decodeDataUrl(src: String?): ImageBitmap? {
 }
 
 @Composable
-private fun Thumb(src: String?, modifier: Modifier = Modifier) {
+internal fun Thumb(src: String?, modifier: Modifier = Modifier) {
     val img = remember(src) { decodeDataUrl(src) }
     if (img != null) Image(img, null, modifier, contentScale = ContentScale.Fit)
     else Box(modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
