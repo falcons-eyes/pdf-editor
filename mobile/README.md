@@ -142,7 +142,10 @@ settings alone; the real save-panel step leaves one small `real_saf_*.pdf` in th
 (`adb shell input motionevent`): place a stamp, tap to select, drag it into the next page (it lands under the
 finger) and, held at the screen's bottom edge, to a far page (the view scrolls; one undo step), touch and hold
 for the item's actions, "Move to page…", and the sizes a finger has to hit (handles, bottom bar, menu rows).
-Screenshots go to `test/out/device/` (on a foldable, of the main display).
+With the native frame (debug builds) it reads the frame's own controls from a `uiautomator` dump: the mode bar,
+undo/redo and 완료 by the names TalkBack reads, the item's actions as a native menu, "Move to page…" as a native
+sheet, and the quick actions stepping aside as the state the page posts to the frame. The document itself is
+still read over CDP. Screenshots go to `test/out/device/` (on a foldable, of the main display).
 
 Debug-only test hook (like `PDFE_TEST_NO_DIALOGS` on desktop): `window.__sealworksTest.Files.testHook({ enable, pick? })`
 — while on, save/open/access panels answer themselves with files in `filesDir/test-docs/` (served by the
