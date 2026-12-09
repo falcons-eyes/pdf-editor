@@ -207,17 +207,19 @@ const luminanceAt = (x, y) => {
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   return 0.2126 * lin(buf[o]) + 0.7152 * lin(buf[o + 1]) + 0.0722 * lin(buf[o + 2]);
 };
-// 3b: runs [fn] with the system's text size at [scale] (Settings › Display › Font size), then puts back what was set
-// (deleting the setting when there was none)
-async function withFontScale(scale, fn) {
-  const old = sh("settings get system font_scale").trim();
-  sh(`settings put system font_scale ${scale}`);
-  await sleep(1500);
+// 3c: runs [fn] with the setting [ns] [key] at [value], then puts back what was set (deleting the setting when there was
+// none). [settle] ms after each change, for one the app takes as a configuration change
+async function withSetting(ns, key, value, fn, settle = 0) {
+  const old = sh(`settings get ${ns} ${key}`).trim();
+  sh(`settings put ${ns} ${key} ${value}`);
+  if (settle) await sleep(settle);
   try { return await fn(); } finally {
-    if (!old || old === "null") sh("settings delete system font_scale"); else sh(`settings put system font_scale ${old}`);
-    await sleep(1500);
+    if (!old || old === "null") sh(`settings delete ${ns} ${key}`); else sh(`settings put ${ns} ${key} ${old}`);
+    if (settle) await sleep(settle);
   }
 }
+// 3b: runs [fn] with the system's text size at [scale] (Settings › Display › Font size)
+const withFontScale = (scale, fn) => withSetting("system", "font_scale", scale, fn, 1500);
 
 // 3b: text at 200%. The document stays open through the change; the bars keep their labels inside them in en and ko;
 // the page still clears the top bar; a dialog's buttons can be reached. Returns the CDP connection (a new one if the
@@ -307,6 +309,155 @@ async function checkLargeFonts(c) {
   await sleep(2000);
   await reconnect();
   await toEditor();
+  return c;
+}
+
+// 3c: turns the screen to [rot] (0 portrait, 1 landscape; the caller holds accelerometer_rotation at 0) and waits until
+// the page has the new shape and the frame has drawn again, up to 4s
+async function turnTo(c, rot) {
+  sh(`settings put system user_rotation ${rot}`);
+  const land = rot % 2 === 1, end = Date.now() + 4000;
+  while (Date.now() < end) {
+    const shaped = await c.eval((l) => (innerWidth > innerHeight) === l, land).catch(() => false);
+    if (shaped && uiNodes().some((n) => n.id.startsWith("frame-"))) { await sleep(900); return true; }
+    await sleep(300);
+  }
+  return false;
+}
+
+// 3c: turning the screen, and a wider window (as unfolding gives), keep what is open. The activity stays through both
+// (configChanges), so the page is never reloaded (window.__keep), and what the frame holds itself (the sheet's snap, a
+// field's text, a menu) is kept or fitted to the new window. Starts and ends in the editor with the example document,
+// in portrait
+async function checkTurns(c) {
+  const byId = (ns, id) => ns.find((n) => n.id === id);
+  const keep = () => c.eval(() => window.__keep ?? null).catch(() => null);
+  const P = (fn, ...a) => c.eval(fn, ...a);
+  await withSetting("system", "accelerometer_rotation", "0", async () => {
+    const oldRot = sh("settings get system user_rotation").trim();
+    sh("settings put system user_rotation 0");
+    await sleep(1500);
+    try {
+      // [probe] after a turn to landscape and after the turn back; each entry also says whether the turn landed and
+      // whether the page is the same page
+      const turnRound = async (probe) => {
+        await P(() => { window.__keep = 1; return true; });
+        const out = [];
+        for (const rot of [1, 0]) { const turned = await turnTo(c, rot); out.push({ rot, turned, keep: await keep(), ...(await probe()) }); }
+        return out;
+      };
+      const same = (r) => r.every((x) => x.turned && x.keep === 1);
+      const dialogEdit = (want) => uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === want);
+
+      // an expanded sheet: a mode's panel that is taller than its rest, opened all the way with the handle
+      const hLabels = await P(() => ({ expand: window.__pdfe.t("sheet.expand"), shrink: window.__pdfe.t("sheet.shrink") }));
+      const handle = () => { const h = byId(uiNodes(), "frame-sheet-handle"); return { h, desc: h ? frameControls().find((n) => n.id === "frame-sheet-handle")?.name ?? "" : null }; };
+      let hMode = null;
+      for (const m of ["sign", "cover", "pages", "check"]) {
+        await P((id) => { window.__pdfe.select(null); document.querySelector(`#mode-bar [data-mode-btn="${id}"]`)?.click(); return true; }, m);
+        await sleep(600);
+        await P(() => { if (!window.__pdfe.SHEET.side) window.__pdfe.openSheet(); return true; });
+        await sleep(1400);
+        if (handle().desc === hLabels.expand) { hMode = m; break; }
+      }
+      const h0 = handle();
+      if (hMode && h0.h) sh(`input tap ${h0.h.x} ${h0.h.y}`);
+      await sleep(1400);
+      const expanded = handle().desc === hLabels.shrink;
+      const sheetRound = await turnRound(async () => ({ open: await P(() => document.getElementById("ed-side").classList.contains("open")), desc: handle().desc }));
+      // landscape may fit the whole panel (nothing to expand: the handle offers only to close); it must not fall back to
+      // its rest, and portrait must be expanded again
+      check("frame: turning keeps an expanded sheet expanded", !!hMode && expanded && same(sheetRound) && sheetRound.every((x) => x.open && x.desc !== hLabels.expand)
+        && sheetRound[1].desc === hLabels.shrink, JSON.stringify({ mode: hMode, expanded, sheetRound }));
+      await P(() => { window.__pdfe.closeSheet(); window.__pdfe.setMode("sign"); return true; });
+      await sleep(900);
+
+      // 저장 open, with a name typed in its field
+      const openSave = async (wait) => { await P(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
+        const opened = await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000); await sleep(wait); return opened; };
+      // Back only while 저장 is open (the first may only put the keyboard away): one Back too many leaves the editor
+      const closeSave = async () => {
+        for (let i = 0; i < 3 && await P(() => !!document.querySelector("dialog#dlg-save[open]")); i++) { sh("input keyevent KEYCODE_BACK"); await sleep(900); }
+        if (await P(() => !!document.querySelector("dialog#dlg-save[open]"))) await P(() => { document.getElementById("dlg-save").close(); return true; });
+        await sleep(600);
+      };
+      await openSave(1800);
+      const name0 = await P(() => document.getElementById("save-name").value);
+      const nameNode = dialogEdit(name0);
+      if (nameNode) sh(`input tap ${nameNode.x} ${nameNode.y}`);
+      const typed = await typeNative(nameNode, "turn");
+      const saveRound = await turnRound(async () => ({ open: await P(() => !!document.querySelector("dialog#dlg-save[open]")),
+        page: await P(() => document.getElementById("save-name").value), native: !!dialogEdit("turn") }));
+      check("frame: turning keeps 저장 open with what was typed", typed && same(saveRound) && saveRound.every((x) => x.open && x.page === "turn" && x.native),
+        JSON.stringify({ typed, saveRound }));
+      await closeSave();
+      // turned right as it opens, before the sheet has settled: it settles open, on screen
+      const fastOpened = await openSave(100);
+      const fastRound = await turnRound(async () => { const d = byId(uiNodes(), "frame-dialog");
+        return { open: await P(() => !!document.querySelector("dialog#dlg-save[open]")), sheet: d ? [d.t, d.b] : null }; });
+      check("frame: turning right as 저장 opens settles it open", fastOpened && same(fastRound) && fastRound.every((x) => x.open && x.sheet && x.sheet[1] - x.sheet[0] > 100 && x.sheet[0] >= 0),
+        JSON.stringify({ fastOpened, fastRound }));
+      await closeSave();
+
+      // the keyboard up in 쪽 이동's number field, with a number typed
+      await P(async () => { const Q = window.__pdfe; Q.select(Q.S.overlays[0].id); await new Promise((r) => setTimeout(r, 500)); document.getElementById("sb-move").click(); return true; });
+      await c.waitFor(() => !!document.getElementById("move-page")?.closest("dialog")?.open, 4000);
+      await sleep(1500);
+      const mv0 = await P(() => document.getElementById("move-page")?.value ?? "");
+      const mvWant = mv0 === "7" ? "8" : "7";
+      const mvNode = uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === mv0) || uiNodes().find((n) => n.cls === "android.widget.EditText");
+      if (mvNode) sh(`input tap ${mvNode.x} ${mvNode.y}`);
+      const mvTyped = await typeNative(mvNode, mvWant);
+      const imeRound = await turnRound(async () => ({ ime: sysBars().imeTop != null, native: !!dialogEdit(mvWant), page: await P(() => document.getElementById("move-page")?.value ?? null) }));
+      // what was typed reaches the page: now, or when the keyboard goes
+      if (sysBars().imeTop != null) sh("input keyevent KEYCODE_BACK");
+      const mvSent = await c.waitFor((w) => document.getElementById("move-page")?.value === w, 4000, mvWant);
+      check("frame: turning with the keyboard up keeps what was typed", mvTyped && same(imeRound) && imeRound.every((x) => x.native || x.page === mvWant) && mvSent,
+        JSON.stringify({ mv0, mvWant, mvTyped, imeRound, mvSent }));
+      if (await P(() => !!document.getElementById("move-page")?.closest("dialog")?.open)) sh("input keyevent KEYCODE_BACK");
+      if (!await c.waitFor(() => !document.getElementById("move-page")?.closest("dialog")?.open, 3000)) await P(() => { document.getElementById("move-page").closest("dialog").close(); return true; });
+      await P(() => { window.__pdfe.select(null); return true; });
+      await sleep(800);
+
+      // an item's menu: after a turn the frame and the page agree on whether a menu is open
+      await P(() => { const Q = window.__pdfe; Q.openItemMenu(Q.S.overlays[0], { x: 120, y: 320 }); return true; });
+      await sleep(1500);
+      const menuBefore = !!byId(uiNodes(), "frame-menu") && await P(() => !!document.querySelector(".menu"));
+      const menuRound = await turnRound(async () => ({ native: !!byId(uiNodes(), "frame-menu"), page: await P(() => !!document.querySelector(".menu")) }));
+      check("frame: turning with a page menu open leaves the frame and the page agreeing", menuBefore && same(menuRound) && menuRound.every((x) => x.native === x.page),
+        JSON.stringify({ menuBefore, menuRound }));
+      await P(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); window.__pdfe.select(null); return true; });
+      await sleep(900);
+      if (byId(uiNodes(), "frame-menu")) { sh("input keyevent KEYCODE_BACK"); await sleep(900); }
+    } finally {
+      if (!oldRot || oldRot === "null") sh("settings delete system user_rotation"); else sh(`settings put system user_rotation ${oldRot}`);
+      await sleep(1500);
+    }
+  });
+
+  // a wider window, as a foldable gives open: about 670dp wide on the Pixel 7 (the rail is at 600dp), the page still in
+  // its phone layout (under 880px)
+  if (await c.eval(() => window.__pdfe.S.view) !== "editor") await c.eval(() => { window.__pdfe.loadSample(); return true; });
+  await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000);
+  await sleep(1200);
+  await c.eval(() => { window.__keep = 1; return true; });
+  const doc0 = await c.eval(() => ({ id: window.__pdfe.S.rec?.id ?? null, pages: window.__pdfe.S.pages.length, title: document.getElementById("doc-title")?.textContent }));
+  let wide = null, narrow = null;
+  try {
+    sh("wm size 1768x2208");
+    await sleep(2500);
+    const ns = uiNodes();
+    wide = { rail: !!byId(ns, "frame-moderail"), bar: !!byId(ns, "frame-modebar"), keep: await keep(),
+      doc: await c.eval(() => ({ view: window.__pdfe.S.view, id: window.__pdfe.S.rec?.id ?? null, pages: window.__pdfe.S.pages.length, title: document.getElementById("doc-title")?.textContent })) };
+  } finally {
+    sh("wm size reset");
+    await sleep(2500);
+  }
+  const ns2 = uiNodes();
+  narrow = { rail: !!byId(ns2, "frame-moderail"), bar: !!byId(ns2, "frame-modebar"), keep: await keep() };
+  check("frame: a wider window (unfolded) brings the rail and keeps the document", !!wide && wide.rail && !wide.bar && wide.keep === 1 && wide.doc.view === "editor"
+    && wide.doc.id === doc0.id && wide.doc.pages === doc0.pages && wide.doc.title === doc0.title && narrow.bar && !narrow.rail && narrow.keep === 1,
+    JSON.stringify({ doc0, wide, narrow }));
   return c;
 }
 
@@ -1466,6 +1617,7 @@ async function main() {
   check(`native frame ${EXPECT_FRAME ? "on (debug build)" : "off (--no-frame: built with -PsealworksFrame=false)"}`, frameOn === EXPECT_FRAME, `frame ${frameOn ? "on" : "off"}`);
   if (frameOn) await checkFrame(c, () => phase, (p) => { phase = p; }, errorsIn);
   if (frameOn) c = await checkLargeFonts(c);
+  if (frameOn) c = await checkTurns(c);
   const modes = frameOn ? null : await c.eval(() => { const b = document.getElementById("mode-bar"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", ids: [...b.querySelectorAll("[data-mode-btn]")].map((x) => x.dataset.modeBtn), h: Math.round(r.height), bottom: Math.round(r.bottom), H: innerHeight, more: !!document.querySelector("#btn-more")?.offsetParent }; });
   if (!frameOn) check("editor: the mode bar replaces the ⋮ menu (four modes, reachable, no ⋮)", modes.shown && modes.ids.join() === "sign,cover,pages,check" && modes.h >= 44 && modes.bottom <= modes.H && !modes.more, JSON.stringify(modes));
   const saved = await c.eval(async () => {
