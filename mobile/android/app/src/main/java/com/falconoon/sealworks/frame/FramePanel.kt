@@ -18,6 +18,8 @@ data class PanelNode(
     val on: Boolean? = null, val disabled: Boolean? = null, val danger: Boolean? = null, val primary: Boolean? = null,
     val sample: Boolean? = null, val cancel: Boolean? = null, val multi: Boolean? = null,
     val src: String? = null, val color: String? = null, val key: String? = null,
+    /** the keyboard a field wants (panel.js: its inputmode, or an input type other than text) */
+    val kb: String? = null,
     /** an asset tile's remove button: its ref and the page's label for it */
     val alt: String? = null, val altLabel: String? = null,
     val items: List<PanelNode>? = null,
@@ -31,7 +33,7 @@ data class PanelNode(
             min = o.dbl("min"), max = o.dbl("max"), step = o.dbl("step"), num = o.dbl("num"),
             on = o.bool("on"), disabled = o.bool("disabled"), danger = o.bool("danger"), primary = o.bool("primary"),
             sample = o.bool("sample"), cancel = o.bool("cancel"), multi = o.bool("multi"),
-            src = o.str("src"), color = o.str("color"), key = o.str("key"), alt = o.str("alt"), altLabel = o.str("altLabel"),
+            src = o.str("src"), color = o.str("color"), key = o.str("key"), kb = o.str("kb"), alt = o.str("alt"), altLabel = o.str("altLabel"),
             items = o.optJSONArray("items")?.let(::list),
             options = o.optJSONArray("options")?.let(::list),
         )

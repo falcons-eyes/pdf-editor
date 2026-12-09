@@ -668,9 +668,20 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     await c.eval(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
     const saveOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000);
     const name0 = await c.eval(() => document.getElementById("save-name").value);
-    const dn = await dialogNodes();
-    const nameField = dn.ns.find((n) => n.cls === "android.widget.EditText" && n.text === name0 && n.r > n.l);
-    if (nameField) sh(`input tap ${nameField.x} ${nameField.y}`);
+    // the sheet's box shows before it has settled: wait for the field itself
+    let nameField = null;
+    for (let i = 0; i < 10 && !nameField; i++) {
+      const dn = await dialogNodes();
+      nameField = dn.ns.find((n) => n.cls === "android.widget.EditText" && n.text === name0 && n.r > n.l);
+      if (!nameField) await sleep(400);
+    }
+    if (!nameField) {
+      // no keys without the field: Enter and Back would reach the editor (Back leaves the document)
+      await c.eval(() => { document.getElementById("dlg-save")?.close(); return true; });
+      await sleep(900);
+      return { ok: false, info: { saveOpen, name0, field: false } };
+    }
+    sh(`input tap ${nameField.x} ${nameField.y}`);
     for (let i = 0; i < 20 && sysBars().imeTop == null; i++) await sleep(300);
     await typeNative(nameField, "ab");
     const typed = await c.waitFor(() => document.getElementById("save-name").value === "ab", 4000);
@@ -707,6 +718,62 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     }
   }
   check("frame: typing reaches the page, five times over", typingRuns.length === 0, JSON.stringify({ failed: typingRuns.length, of: 15, runs: typingRuns }));
+
+  // 3b: the keyboard next to the sheet. While it is up the bottom bar and what floats step aside (the sheet gets the
+  // room); Back puts only the keyboard away and brings them back, the sheets stay open. The page resizes at most twice
+  // each way, and a number field gets a number keyboard
+  await c.eval(() => { window.__resizes = 0; if (!window.__resizeCount) { window.__resizeCount = true; addEventListener("resize", () => window.__resizes++); } return true; });
+  await openInspector();
+  await sleep(1200);
+  const xOld = await c.eval(() => document.getElementById("f-x")?.value ?? null);
+  ns = uiNodes();
+  // in the selection's sheet nothing floats (the sheet covers that room): the floating controls come back as they were
+  const kbBefore = { modebar: !!byId(ns, "frame-modebar"), floating: !!byId(ns, "frame-floating") };
+  await c.eval(() => { window.__resizes = 0; return true; });
+  const xNode = xOld != null && await tapInSheet((n) => n.cls === "android.widget.EditText" && n.text === xOld);
+  let kbTop = null;
+  for (let i = 0; i < 20 && kbTop == null; i++) { await sleep(300); kbTop = sysBars().imeTop; }
+  await sleep(1200);
+  const resUp = await c.eval(() => window.__resizes);
+  ns = uiNodes();
+  const aside = { modebar: !!byId(ns, "frame-modebar"), floating: !!byId(ns, "frame-floating") };
+  await c.eval(() => { window.__resizes = 0; return true; });
+  sh("input keyevent KEYCODE_BACK");
+  let imeGone = false;
+  for (let i = 0; i < 7 && !imeGone; i++) { await sleep(300); imeGone = sysBars().imeTop == null; }
+  await sleep(1200);
+  const resDown = await c.eval(() => window.__resizes);
+  ns = uiNodes();
+  const kbBack = { modebar: !!byId(ns, "frame-modebar"), floating: !!byId(ns, "frame-floating"), sheet: !!sheetUp(ns),
+    pageSheet: await c.eval(() => document.getElementById("ed-side").classList.contains("open")) };
+  check("frame: the bars and floating controls step aside for the keyboard", !!xNode && kbTop != null && kbBefore.modebar && !aside.modebar && !aside.floating
+    && imeGone && kbBack.modebar && kbBack.floating === kbBefore.floating && kbBack.sheet && kbBack.pageSheet,
+    JSON.stringify({ tapped: !!xNode, kbTop, before: kbBefore, aside, imeGone, back: kbBack }));
+  check("frame: the keyboard resizes the page at most twice", kbTop != null && resUp <= 2 && resDown <= 2, JSON.stringify({ up: resUp, down: resDown }));
+  await c.eval(() => { window.__pdfe.select(null); window.__pdfe.closeSheet(); return true; });
+  await sleep(800);
+  // 쪽 이동 (the selection's sb-move) asks for a page number: its field gets a number keyboard (EditorInfo's class)
+  await c.eval(async () => { const P = window.__pdfe; P.select(P.S.overlays[0].id); await new Promise((r) => setTimeout(r, 500)); document.getElementById("sb-move").click(); return true; });
+  const mvOpen = await c.waitFor(() => !!document.getElementById("move-page")?.closest("dialog")?.open, 4000);
+  const mvVal = await c.eval(() => document.getElementById("move-page")?.value ?? "");
+  const mvDn = await dialogNodes();
+  const mvField = mvDn.in.find((n) => n.cls === "android.widget.EditText" && n.text === mvVal) || mvDn.in.find((n) => n.cls === "android.widget.EditText");
+  if (mvField) sh(`input tap ${mvField.x} ${mvField.y}`);
+  let mvIme = null;
+  for (let i = 0; i < 20 && mvIme == null; i++) { await sleep(300); mvIme = sysBars().imeTop; }
+  await sleep(500);
+  // the EditorInfo the keyboard is serving now (curEditorInfo), not the history after it
+  const served = /curEditorInfo:\s*inputType=0x([0-9a-f]+)/i.exec(sh("dumpsys input_method"));
+  const mvType = served ? parseInt(served[1], 16) : null;
+  if (mvIme != null) sh("input keyevent KEYCODE_BACK");
+  await sleep(600);
+  if (await c.eval(() => !!document.getElementById("move-page")?.closest("dialog")?.open)) sh("input keyevent KEYCODE_BACK");
+  const mvClosed = await c.waitFor(() => !document.getElementById("move-page")?.closest("dialog")?.open, 3000);
+  if (!mvClosed) await c.eval(() => { document.getElementById("move-page").closest("dialog").close(); return true; });
+  await c.eval(() => { window.__pdfe.select(null); return true; });
+  await sleep(800);
+  check("frame: a number field gets a number keyboard", mvOpen && !!mvField && mvIme != null && mvType != null && (mvType & 0xf) === 2,
+    JSON.stringify({ mvOpen, field: !!mvField, mvIme, mvType: mvType == null ? null : "0x" + mvType.toString(16) }));
 
   // 3a: a dialog sheet follows a back swipe from the screen's edge (predictive back): it shrinks while the finger moves,
   // comes back whole when the swipe is cancelled (the page's Back doesn't run), and a finished swipe is the page's Back

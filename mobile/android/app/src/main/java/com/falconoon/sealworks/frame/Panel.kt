@@ -136,7 +136,7 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
         }
         "fields" -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (row in (node.items ?: emptyList()).chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (f in row) CommitField(frame, f.ref, f.value ?: "", "", label = f.label, suffix = f.unit, numeric = true, modifier = Modifier.weight(1f))
+                for (f in row) CommitField(frame, f.ref, f.value ?: "", "", label = f.label, suffix = f.unit, numeric = true, kb = f.kb, modifier = Modifier.weight(1f))
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
@@ -195,7 +195,7 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
         // the signature pad and the page grid are 2d's; keyboard shortcuts aren't for a phone
         "pad", "pages", "keys", "spacer" -> Unit
         "input" -> CommitField(frame, node.ref, node.value ?: "", node.text ?: "", label = node.label?.takeIf { it.isNotEmpty() }, suffix = node.unit,
-            multi = node.multi == true, modifier = Modifier.fillMaxWidth())
+            multi = node.multi == true, kb = node.kb, modifier = Modifier.fillMaxWidth())
         "row" -> {
             val items = node.items ?: emptyList()
             Column {
@@ -244,7 +244,7 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
         "table" -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (tr in node.items ?: emptyList()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 for (c in tr.items ?: emptyList()) when (c.t) {
-                    "input" -> CommitField(frame, c.ref, c.value ?: "", c.text ?: "", modifier = Modifier.weight(1f), dense = true)
+                    "input" -> CommitField(frame, c.ref, c.value ?: "", c.text ?: "", modifier = Modifier.weight(1f), dense = true, kb = c.kb)
                     "button" -> TextButton(onClick = { frame.on(c.ref, "click") }, enabled = c.disabled != true) { Text(c.label ?: "") }
                     else -> Text(c.text ?: "", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.widthIn(min = 20.dp))
                 }
@@ -278,6 +278,19 @@ private fun SelectField(frame: Frame, node: PanelNode) {
     }
 }
 
+/**
+ * The keyboard for a field (3b): the page's inputmode or input type ([kb], panel.js), else decimal for the frame's own
+ * number fields ([numeric]: X, Y, W…), else text.
+ */
+internal fun keyboardFor(kb: String?, numeric: Boolean): KeyboardType = when (kb) {
+    "numeric", "number" -> KeyboardType.Number
+    "decimal" -> KeyboardType.Decimal
+    "email" -> KeyboardType.Email
+    "url" -> KeyboardType.Uri
+    "tel" -> KeyboardType.Phone
+    else -> if (numeric) KeyboardType.Decimal else KeyboardType.Text
+}
+
 /** true inside a dialog sheet: its fields send each keystroke to the page's */
 val LocalInDialog = compositionLocalOf { false }
 
@@ -290,7 +303,7 @@ val LocalInDialog = compositionLocalOf { false }
 private fun CommitField(
     frame: Frame, ref: String?, value: String, prompt: String,
     modifier: Modifier = Modifier, label: String? = null, suffix: String? = null,
-    multi: Boolean = false, numeric: Boolean = false, dense: Boolean = false,
+    multi: Boolean = false, numeric: Boolean = false, dense: Boolean = false, kb: String? = null,
     textStyle: TextStyle = LocalTextStyle.current,
 ) {
     val focus = LocalFocusManager.current
@@ -317,7 +330,7 @@ private fun CommitField(
         placeholder = prompt.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
         suffix = suffix?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
         singleLine = !multi, minLines = if (multi) 2 else 1, maxLines = if (multi) 5 else 1,
-        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardFor(kb, numeric),
             imeAction = if (multi) ImeAction.Default else ImeAction.Done),
         // done commits the value and puts the keyboard away
         keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),

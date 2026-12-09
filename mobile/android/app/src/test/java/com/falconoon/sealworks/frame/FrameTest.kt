@@ -1,5 +1,6 @@
 package com.falconoon.sealworks.frame
 
+import androidx.compose.ui.text.input.KeyboardType
 import com.falconoon.sealworks.BuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -621,5 +622,17 @@ class FrameTest {
         assertEquals(0.95f, xh, 1e-5f); assertEquals(0.98f, yh, 1e-5f)
         assertEquals(predictiveBackScale(1f, 960f, 1200f, 96f, 48f), predictiveBackScale(2f, 960f, 1200f, 96f, 48f))
         assertEquals(1f, predictiveBackScale(1f, 0f, 1200f, 96f, 48f).first)
+    }
+
+    @Test fun keyboardForMapsThePagesInputmodeAndType() {
+        assertEquals(KeyboardType.Number, keyboardFor("numeric", numeric = false))
+        assertEquals(KeyboardType.Number, keyboardFor("number", numeric = false))
+        assertEquals(KeyboardType.Decimal, keyboardFor("decimal", numeric = false))
+        assertEquals(KeyboardType.Email, keyboardFor("email", numeric = false))
+        assertEquals(KeyboardType.Uri, keyboardFor("url", numeric = false))
+        assertEquals(KeyboardType.Phone, keyboardFor("tel", numeric = false))
+        assertEquals(KeyboardType.Decimal, keyboardFor(null, numeric = true))
+        assertEquals(KeyboardType.Text, keyboardFor(null, numeric = false))
+        assertEquals(KeyboardType.Text, keyboardFor("search", numeric = false))
     }
 }

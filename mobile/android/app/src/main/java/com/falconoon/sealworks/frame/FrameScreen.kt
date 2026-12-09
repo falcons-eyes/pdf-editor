@@ -14,6 +14,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -97,7 +99,7 @@ fun FrameTheme(content: @Composable () -> Unit) {
  * modes (a bar, or a rail at the side of a wide window) or the Library's bar, painting behind the navigation bar.
  * The page pads its content and its own layers by what the bars cover (Frame.setInsets → android-frame.js).
  */
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLayer: Boolean, overlays: FrameOverlays, webView: WebView, frame: Frame) {
     val cs = MaterialTheme.colorScheme
@@ -106,7 +108,12 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
     val wide = conf.screenWidthDp >= 600
     val editor = state.view == "editor"
     val rail = state.modeBarShown && wide
-    val bottomBar = (state.modeBarShown && !wide) || state.view == "home"
+    // the keyboard (3b) takes the bottom bar's place and what floats: they go and come back with no transition, since
+    // the keyboard covers that spot anyway; the rail stays. The page pads nothing for the bar meanwhile (the keyboard
+    // is under it), so the insets don't change and the page resizes only for the keyboard
+    val imeUp = WindowInsets.isImeVisible
+    val barWanted = (state.modeBarShown && !wide) || state.view == "home"
+    val bottomBar = barWanted && !imeUp
     val topShown = state.chromeShown && !barsAway
     LaunchedEffect(conf.screenWidthDp, conf.screenHeightDp, conf.densityDpi) { frame.showBars() }
     // after a density change (display size) the WebView keeps its old viewport while its size in pixels stays the same,
@@ -123,8 +130,8 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
     // and the navigation bar where no bottom bar covers it
     val statusDp = with(density) { WindowInsets.statusBars.getTop(this).toDp().value.roundToInt() }
     val navDp = with(density) { WindowInsets.navigationBars.getBottom(this).toDp().value.roundToInt() }
-    LaunchedEffect(state.chromeShown, statusDp, navDp, bottomBar, topShown) {
-        val (top, bottom, bar) = coveredInsets(state.chromeShown, topShown, bottomBar, statusDp, navDp)
+    LaunchedEffect(state.chromeShown, statusDp, navDp, barWanted || imeUp, topShown) {
+        val (top, bottom, bar) = coveredInsets(state.chromeShown, topShown, barWanted || imeUp, statusDp, navDp)
         frame.setInsets(top, bottom, bar)
     }
 
@@ -133,7 +140,7 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
     // draws its own chrome. Only a drag the reader makes closes the page's sheet
     val sheetShown = panel.open && state.chromeShown && !webLayer
     val resting = panel.side == "ed-side" && panel.mode == "lib"
-    val floating = editor && state.chromeShown && !webLayer
+    val floating = editor && state.chromeShown && !webLayer && !imeUp
     val floatingNow by rememberUpdatedState(floating)
     var floatDp by remember { mutableIntStateOf(0) }
     val byFrame = remember { booleanArrayOf(false) }
@@ -208,7 +215,7 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                         val lift = if (off == null) 0.dp else (areaH - with(density) { off.toDp() }).coerceAtLeast(0.dp)
                         val shownLift = lift.coerceAtMost(areaH * 0.6f)
                         // they slide and fade in and out (a web dialog or menu takes them away for a while)
-                        androidx.compose.animation.AnimatedVisibility(floating, Modifier.align(Alignment.BottomCenter),
+                        if (!imeUp) androidx.compose.animation.AnimatedVisibility(floating, Modifier.align(Alignment.BottomCenter),
                             enter = fadeIn(FrameMotion.effects()) + slideInVertically(FrameMotion.spatial()) { it / 3 },
                             exit = fadeOut(FrameMotion.fastEffects()) + slideOutVertically(FrameMotion.fastSpatial()) { it / 3 }) {
                             LeaveGuard(transition.targetState != EnterExitState.Visible) {
@@ -254,7 +261,7 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
             // WebView sits above them: no size animation, so the page resizes at most twice, not once per frame. Both
             // keep to the screen's bottom while the taller one leaves
             val bottomWhich = when { state.modeBarShown && !wide -> "mode"; state.view == "home" -> "lib"; else -> "" }
-            AnimatedContent(bottomWhich, transitionSpec = { fadeIn(FrameMotion.effects()) togetherWith fadeOut(FrameMotion.fastEffects()) using null },
+            if (!imeUp) AnimatedContent(bottomWhich, transitionSpec = { fadeIn(FrameMotion.effects()) togetherWith fadeOut(FrameMotion.fastEffects()) using null },
                 contentAlignment = Alignment.BottomCenter, label = "bottom bar") { which ->
                 LeaveGuard(transition.targetState != EnterExitState.Visible) {
                     when (which) {
