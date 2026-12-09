@@ -54,6 +54,11 @@ class Frame(
         restore = doc to mode
     }
 
+    /** A file sent to the app (or picked in a panel answered late) is on its way: it wins, the document isn't restored. */
+    fun dropRestore() {
+        restore = null
+    }
+
     private fun restoreIfDue() {
         val (doc, mode) = restore ?: return
         when (state.view) {

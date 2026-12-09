@@ -7,6 +7,7 @@ import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Base64
@@ -14,6 +15,7 @@ import android.webkit.MimeTypeMap
 import androidx.activity.result.ActivityResult
 import androidx.core.content.FileProvider
 import com.falconoon.sealworks.BuildConfig
+import com.falconoon.sealworks.MainActivity
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -504,9 +506,12 @@ class SealworksFilesPlugin : Plugin() {
         call ?: return
         if (call.callbackId == PluginCall.CALLBACK_ID_DANGLING) {
             // answered after the app was recreated (its process died while the panel was up): the page that asked is
-            // gone and nobody will write the new document, so it goes rather than stay empty
+            // gone and nobody will write the new document, so it goes rather than stay empty. Only an empty one: the
+            // panel answers with an existing file when the user picked it and confirmed "Overwrite …?"
             val uri = result.data?.data
-            if (result.resultCode == Activity.RESULT_OK && uri != null) io.execute { try { DocumentsContract.deleteDocument(cr, uri) } catch (_: Exception) {} }
+            if (result.resultCode == Activity.RESULT_OK && uri != null) io.execute {
+                try { if (reportsEmpty(uri)) DocumentsContract.deleteDocument(cr, uri) } catch (_: Exception) {}
+            }
             return
         }
         run(call) {
@@ -520,6 +525,12 @@ class SealworksFilesPlugin : Plugin() {
      * A pick answered after the app was recreated. The page that asked is gone: PDFs open, as one sent to the app does;
      * other kinds (images, folders, a .p12) belonged to what the page was doing then, so they are dropped.
      */
+    /** The provider says the document has 0 bytes (a size it doesn't report counts as not empty). */
+    private fun reportsEmpty(uri: Uri): Boolean = cr.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+        val i = c.getColumnIndex(OpenableColumns.SIZE)
+        c.moveToFirst() && i >= 0 && !c.isNull(i) && c.getLong(i) == 0L
+    } ?: false
+
     private fun pickedLate(call: PluginCall, result: ActivityResult) {
         val data = result.data
         if (result.resultCode != Activity.RESULT_OK || data == null || (call.getString("kind") ?: "pdf") != "pdf") return
@@ -527,6 +538,7 @@ class SealworksFilesPlugin : Plugin() {
         data.clipData?.let { c -> for (i in 0 until c.itemCount) c.getItemAt(i).uri?.let { uris.add(it) } }
         if (uris.isEmpty()) data.data?.let { uris.add(it) }
         val flags = data.flags
+        if (uris.isNotEmpty()) (activity as? MainActivity)?.fileOnItsWay()
         io.execute {
             for (u in uris) {
                 try { notifyListeners("openFile", docJson(adopt(u, flags, false)), true) }
@@ -612,8 +624,8 @@ class SealworksFilesPlugin : Plugin() {
         intent ?: return
         if (intent.getBooleanExtra(HANDLED, false)) return
         // brought back from Recents: the task's intent, handled when it first came (a recreate that saved no state
-        // has no HANDLED mark, so this flag is what tells)
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        // has no HANDLED mark, so this flag is what tells). Only with the frame, which brings back what was open
+        if (BuildConfig.NATIVE_FRAME && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val uris = ArrayList<Uri>()
         when (intent.action) {
             Intent.ACTION_VIEW -> intent.data?.let { uris.add(it) }
@@ -622,6 +634,7 @@ class SealworksFilesPlugin : Plugin() {
             else -> return
         }
         intent.putExtra(HANDLED, true)
+        if (uris.any { it.scheme == ContentResolver.SCHEME_CONTENT }) (activity as? MainActivity)?.fileOnItsWay()
         val flags = intent.flags
         io.execute {
             for (u in uris) {
@@ -685,6 +698,12 @@ class SealworksFilesPlugin : Plugin() {
         const val CHUNK = 3 * 1024 * 1024
         /** On an intent already handled: a recreated activity's intent is marked by MainActivity, so it isn't opened twice. */
         internal const val HANDLED = "com.falconoon.sealworks.HANDLED"
+
+        /**
+         * The activity's saved state holds one of this plugin's panel calls: Capacitor (Bridge.saveInstanceState) keeps
+         * the plugin id of a call still waiting for its activity result under this key, and drops it once answered.
+         */
+        internal fun panelWasUp(saved: Bundle): Boolean = saved.getString("capacitorLastActivityPluginId") == "SealworksFiles"
     }
 }
 

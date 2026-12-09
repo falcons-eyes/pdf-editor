@@ -317,15 +317,19 @@ async function run(layout, browser) {
     // frame uses to bring the document back after Android dropped the app. six.pdf, opened from the Library's folder
     // above, is kept in the Library (the example isn't)
     const rid = await page.evaluate(() => window.__pdfe.S.docs.find((d) => /six\.pdf$/.test(d.source?.path || ""))?.id || null);
-    m0 = await mark(page);
     await page.evaluate(() => window.__pdfe.showHome());
-    const homeSt = await last(page, "state", m0, (s) => s.view === "home");
+    // the latest Library state, from any time: the compact layouts are often in the Library already (from the asset
+    // check above), and an unchanged state isn't posted again
+    const homeSt = await last(page, "state", 0, (s) => s.view === "home");
     m0 = await mark(page);
     const opened = await page.evaluate((id) => window.__shellOpen ? window.__shellOpen(id, "pages") : "no __shellOpen", rid);
     const edSt = await last(page, "state", m0, (s) => s.view === "editor" && s.mode === "pages");
     const now = await page.evaluate(() => ({ view: window.__pdfe.S.view, mode: window.__pdfe.S.mode, id: window.__pdfe.S.rec?.id || null }));
     check(tag("state.doc is the open record's id, and null in the Library"), !!rid && homeSt?.doc === null && edSt?.doc === rid, { rid, home: homeSt?.doc, editor: edSt?.doc });
     check(tag("__shellOpen opens a Library record in the given mode"), opened === true && now.view === "editor" && now.mode === "pages" && now.id === rid, { opened, now, rid });
+    // the user got somewhere first (opened a document while the Library loaded): __shellOpen leaves it be
+    const ahead = await page.evaluate(async (id) => ({ r: window.__shellOpen ? await window.__shellOpen(id, "sign") : "no __shellOpen", view: window.__pdfe.S.view, mode: window.__pdfe.S.mode }), rid);
+    check(tag("__shellOpen does nothing once something is open"), ahead.r === false && ahead.view === "editor" && ahead.mode === "pages", ahead);
     await page.evaluate(() => window.__pdfe.showHome());
     const unknown = await page.evaluate(async () => ({ r: window.__shellOpen ? await window.__shellOpen("no-such-record", "pages") : "no __shellOpen", view: window.__pdfe.S.view }));
     check(tag("__shellOpen with an unknown id leaves the Library as it is"), unknown.r === false && unknown.view === "home", unknown);

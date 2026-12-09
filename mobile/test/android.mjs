@@ -2044,9 +2044,15 @@ async function main() {
     try { c.close(); } catch {}
     await away();
     c = await relaunch();
+    // without the frame the intent is handled again: wait for it (under load, reading the PDF takes a while)
+    if (!frameOn) await c.waitFor((id) => window.__pdfe.S.view === "editor" && window.__pdfe.S.rec?.id === id, 20_000, before.id);
     await sleep(4000);
     const after = await c.eval(() => ({ n: window.__pdfe.S.docs.length, view: window.__pdfe.S.view, id: window.__pdfe.S.rec?.id || null }));
-    return { opened, before, after, ok: opened && after.n === before.n && after.view === "home" };
+    // with the frame, the Library (the frame brings back what was open, the intent isn't handled again); without it
+    // (release builds), today's app: the intent is handled again, which is how the page gets the document back, the
+    // same Library record in the editor
+    const back = frameOn ? after.view === "home" : after.view === "editor" && after.id === before.id;
+    return { opened, before, after, ok: opened && after.n === before.n && back };
   };
   const dkOn = await dontKeepActivities(true);
   const dropped = await sentOnce(`recreate_${Date.now() % 100000}.pdf`, async () => { sh("input keyevent KEYCODE_HOME"); await sleep(2000); });
@@ -2073,6 +2079,30 @@ async function main() {
   const leftOver = sh(`find /sdcard/ -name ${lateName} 2>/dev/null || true`).trim();
   check("files: a save panel answered after the process died leaves no empty file", lateTapped && !leftOver, JSON.stringify({ lateTapped, pidBefore: !!pidBefore, leftOver }));
   if (leftOver) sh(`rm -f ${leftOver.split("\n").join(" ")}`);
+  // the same, with the user picking a file they already had and confirming DocumentsUI's "Overwrite …?": the panel
+  // answers with that file, which must stay as it was (only an empty document the panel just made goes)
+  const keepName = `keep_${Date.now() % 100000}.pdf`, keepPath = `/sdcard/Download/${keepName}`;
+  sh(`printf '%%PDF-1.4 the user keeps this' > ${keepPath}`);
+  const keepSize = sh(`stat -c %s ${keepPath}`).trim();
+  await c.eval((n) => { window.claude.use("desktop").then((d) => d.dialog.save({ name: n })); return true; }, keepName);
+  await sleep(2500);
+  try { c.close(); } catch {}
+  for (let i = 0; i < 20 && !savedState(); i++) await sleep(250);
+  const kPid = sh(`pidof ${PKG}`).trim();
+  if (kPid) sh(`run-as ${PKG} kill -9 ${kPid}`);
+  for (let i = 0; i < 40 && sh(`pidof ${PKG} || true`).trim(); i++) await sleep(250);
+  // tapped in the list (a typed name that exists gets a new "(1)" document; only a tapped file asks to overwrite)
+  const kPicked = await tapWhere((n) => n.pkg.includes("documentsui") && n.id === "android:id/title" && n.text === keepName, 15_000);
+  await sleep(800);
+  const kSaved = !!kPicked && await tapPanelSave();
+  const kOver = await tapWhere((n) => n.pkg.includes("documentsui") && n.id === "android:id/button1" && /^(ok|확인|덮어쓰기)$/i.test(n.text), 8000);
+  await sleep(1500);
+  c = await relaunch().catch(async () => { sh(`am start -W -n ${ACT}`); return relaunch(); });
+  await sleep(2500);
+  const keptSize = sh(`stat -c %s ${keepPath} 2>/dev/null || echo gone`).trim();
+  check("files: a save panel answered after the process died leaves a file the user chose to overwrite", kSaved && !!kOver && keptSize === keepSize,
+    JSON.stringify({ kPicked: !!kPicked, kSaved, kOver: !!kOver, keepSize, keptSize }));
+  sh(`rm -f ${keepPath}`);
   // the open panel: started from the Library, the process killed under it, then the file picked (the real-panel file,
   // given a whole PDF first: the saved one's bytes)
   const pickOk = realPath && !String(realPath).startsWith("ERR") && saved.path ? await c.eval(async (from, to) => {
@@ -2141,6 +2171,29 @@ async function main() {
     const dkOff = await dontKeepActivities(false);
     c = await relaunch();
     check("frame: after the activity was dropped, the open document comes back", dk && dkOff && rDropped.ok, JSON.stringify({ dk, dkOff, ...rDropped }));
+    // a PDF sent to the app after the process died with a document open: the sent one opens, and the frame doesn't
+    // also bring the old one back (the two would race: whichever opened last would win)
+    {
+      try { c.close(); } catch {}
+      sh(`am force-stop ${PKG}`);
+      const first = `kept_${Date.now() % 100000}.pdf`, sent = `sentlate_${Date.now() % 100000}.pdf`;
+      sh(`am start -W -a android.intent.action.VIEW -d ${pushDoc(first)} -t application/pdf -n ${ACT}`);
+      ({ c } = await attach());
+      const opened = await c.waitFor((n) => window.__pdfe?.S.view === "editor" && (window.__pdfe.S.rec?.source?.path || "").endsWith("/" + n) && window.__pdfe.S.pages.length > 0, 40_000, first);
+      await c.eval(() => { window.__pdfe.setMode("cover"); return true; });
+      await sleep(2500);
+      try { c.close(); } catch {}
+      await killInBackground();
+      sh("logcat -c");
+      sh(`am start -W -a android.intent.action.VIEW -d ${pushDoc(sent)} -t application/pdf -n ${ACT}`);
+      ({ c } = await attach());
+      const sentOpen = await c.waitFor((n) => window.__pdfe?.S.view === "editor" && (window.__pdfe.S.rec?.source?.path || "").endsWith("/" + n) && window.__pdfe.S.pages.length > 0, 40_000, sent);
+      await sleep(4000); // a restore, if one ran, has landed by now
+      const now = await c.eval(() => ({ view: window.__pdfe.S.view, path: window.__pdfe.S.rec?.source?.path || null }));
+      const restored = sh("logcat -d -s SealworksFrame:I").split("\n").filter((l) => / restore /.test(l));
+      check("frame: a PDF sent after the process died opens, and the old document isn't brought back over it",
+        opened && sentOpen && now.view === "editor" && (now.path || "").endsWith("/" + sent) && restored.length === 0, JSON.stringify({ opened, sentOpen, now, restored }));
+    }
   }
   await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: true }); return true; });
   if (frameOn) c = await checkSaves(c);

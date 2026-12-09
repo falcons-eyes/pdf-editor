@@ -47,8 +47,11 @@ class MainActivity : BridgeActivity() {
         registerPlugin(SealworksOcrPlugin::class.java)
         if (BuildConfig.NATIVE_FRAME) registerPlugin(SealworksFramePlugin::class.java)
         // recreated (the activity or its process was dropped in the background): the intent it was created with was
-        // handled then, so a PDF sent to the app doesn't open again; a new one comes through onNewIntent
-        if (savedInstanceState != null) intent?.putExtra(SealworksFilesPlugin.HANDLED, true)
+        // handled then, so a PDF sent to the app doesn't open again; a new one comes through onNewIntent. With the
+        // frame, always: it brings back what was open. Without it (release builds), handling the intent again is how
+        // the page gets a sent document back, unless a file panel was up: its answer, arriving now, is what the user did
+        if (savedInstanceState != null && (BuildConfig.NATIVE_FRAME || SealworksFilesPlugin.panelWasUp(savedInstanceState)))
+            intent?.putExtra(SealworksFilesPlugin.HANDLED, true)
         super.onCreate(savedInstanceState)
         // remote debugging (chrome://inspect, the CDP test) only in debug builds
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
@@ -71,7 +74,16 @@ class MainActivity : BridgeActivity() {
         // recreated after Android dropped the app with a document open: the page starts at the Library, the frame opens
         // the document again in its mode (only those two come back, not the scroll, zoom or a dialog)
         val doc = savedInstanceState?.getString(SAVED_DOC)
-        if (doc != null) frame?.restoreOnHome(doc, savedInstanceState.getString(SAVED_MODE) ?: "sign")
+        if (doc != null && !fileComing) frame?.restoreOnHome(doc, savedInstanceState.getString(SAVED_MODE) ?: "sign")
+    }
+
+    // a file sent to the app, or picked in a panel answered after the process died, is opening: it wins over a restore
+    private var fileComing = false
+
+    /** SealworksFiles, as it opens a file the page didn't ask for (a sent PDF, a late pick); on the main thread. */
+    internal fun fileOnItsWay() {
+        fileComing = true
+        frame?.dropRestore()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

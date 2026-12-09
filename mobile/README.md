@@ -267,10 +267,14 @@ the process is killed once the activity has saved its state (`run-as … kill -9
 and Developer options' "Don't keep activities" is turned on through the Settings screen (the shell's
 `always_finish_activities` setting isn't read after boot). The switch is turned off again, but Developer options stay
 on: turning them off also turns off USB debugging, and adb loses the emulator. The test AVD runs `-read-only`, so a
-restart drops it. Checked: a PDF sent to the app doesn't open a second time, a save panel answered after the process
-died leaves no empty file, a PDF picked then still opens, and the open document comes back in its mode with its items
-(with 저장 open when the process died: the document comes back without the dialog). Only the document and its mode
-come back, not the scroll position, the zoom or an open dialog.
+restart drops it. Checked: with the frame, a PDF sent to the app doesn't open a second time (without it, as in release
+builds, the sent PDF comes back in the editor: handling the intent again is how today's app gets it back, unless a
+file panel was up when Android dropped the app, whose answer wins); a save panel
+answered after the process died leaves no empty file, and leaves alone an existing file the user picked and confirmed
+"Overwrite …?" for; a PDF picked then still opens; the open document comes back in its mode with its items (with 저장
+open when the process died: the document comes back without the dialog); and a PDF sent to the app after the process
+died opens without the old document being brought back over it. Only the document and its mode come back, not the
+scroll position, the zoom or an open dialog.
 
 The emulator can't check the insets the way phones get them. A phone with WebView 140 or later also passes the
 window insets to the page itself; the test AVD's WebView is older. After changing the frame, how the activity hosts

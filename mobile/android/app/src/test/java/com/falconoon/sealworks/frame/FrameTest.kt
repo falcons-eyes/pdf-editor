@@ -678,4 +678,13 @@ class FrameTest {
         f.receive("state", snap(view = "home"))
         assertEquals(0, ran.count(::opens))
     }
+
+    /** a file sent (or picked) after the process died is on its way: the page's first Library state must not restore */
+    @Test fun restoreIsDroppedWhenAFileIsOnItsWay() {
+        val f = frame()
+        f.restoreOnHome("r1", "pages")
+        f.dropRestore()
+        f.receive("state", snap(view = "home"))
+        assertEquals(0, ran.count(::opens))
+    }
 }

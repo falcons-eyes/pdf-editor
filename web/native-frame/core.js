@@ -89,9 +89,11 @@
   }, { capture: true, passive: true });
   // a Library record opened in a mode, as the frame brings a document back after the app was dropped: true once it is
   // open; false, with nothing changed, when the Library holds no such record (it waits up to 5s for the Library to load)
+  // or the page has left the Library meanwhile (the user, or a file sent to the app, got somewhere first)
   window.__shellOpen = async (id, mode) => {
     const P = window.__pdfe;
     for (const end = Date.now() + 5000; ;) {
+      if (P?.S && P.S.view !== "home") return false;
       const rec = P?.S?.docs?.find((d) => d.id === id);
       if (rec) {
         await P.openRecord(rec);
