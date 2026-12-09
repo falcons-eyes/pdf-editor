@@ -40,6 +40,8 @@ targets:
     settings:
       base:
         PRODUCT_NAME: Sealworks
+        # the name in the menu bar, the Dock and the page's default-app offer (Mac-Info.plist, System.info)
+        SW_APP_NAME: Sealworks
         INFOPLIST_FILE: Resources/Mac-Info.plist
         CODE_SIGN_ENTITLEMENTS: Resources/Mac.entitlements
         ENABLE_HARDENED_RUNTIME: YES

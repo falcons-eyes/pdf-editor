@@ -29,6 +29,8 @@ import UIKit
             var info: [String: Any] = [
                 "platform": Self.platform,
                 "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
+                // "Sealworks", or "Sealworks Native" for the GitHub DMG (beside the Electron app): the page names the app with it
+                "appName": Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Sealworks",
                 "lang": Self.language,
                 "links": Self.links,
                 "debug": Self.debug,

@@ -6,10 +6,12 @@
   <string>en</string>
   <key>CFBundleLocalizations</key>
   <array><string>en</string><string>ko</string></array>
+  <!-- SW_APP_NAME: "Sealworks"; the GitHub DMG's build (scripts/github-assets.sh) is "Sealworks Native", beside the
+       Electron DMG's Sealworks -->
   <key>CFBundleDisplayName</key>
-  <string>Sealworks</string>
+  <string>$(SW_APP_NAME)</string>
   <key>CFBundleName</key>
-  <string>Sealworks</string>
+  <string>$(SW_APP_NAME)</string>
   <key>CFBundleExecutable</key>
   <string>$(EXECUTABLE_NAME)</string>
   <key>CFBundleIdentifier</key>

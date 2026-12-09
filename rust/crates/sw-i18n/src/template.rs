@@ -314,6 +314,10 @@ pub(crate) fn render(nodes: &[Node<'_>], cx: &mut Ctx<'_>, out: &mut String) {
                         Platform::Mac => "Mac".into(),
                     };
                     out.push_str(&cx.last);
+                } else if name == "app" {
+                    // the app's own name: an `app` argument ("Sealworks Native" for the GitHub DMG's native Mac app), else Sealworks
+                    cx.last = cx.arg("app").map(|v| v.to_string()).unwrap_or_else(|| "Sealworks".into());
+                    out.push_str(&cx.last);
                 } else if let Some((k, a, b)) = PARTICLES.iter().find(|(k, _, _)| *k == name) {
                     let f = final_sound(&cx.last);
                     let pick = if *k == "으로" { f == 1 } else { f != 0 };

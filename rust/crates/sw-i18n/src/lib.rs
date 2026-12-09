@@ -241,14 +241,14 @@ pub fn format_on(platform: Platform, lang: Lang, tpl: &str, args: &[(&str, Arg)]
 }
 
 /// Argument names a template reads (simple placeholders and plural/select variables), without the reserved ones
-/// ({fm}, {pc}, the Korean particles). Sorted, no duplicates.
+/// ({fm}, {pc}, {app}, the Korean particles). Sorted, no duplicates.
 pub fn arg_names(tpl: &str) -> Result<Vec<String>, ParseError> {
     let nodes = template::parse(tpl)?;
     let mut v = Vec::new();
     template::names(&nodes, &mut v);
     let mut v: Vec<String> = v
         .into_iter()
-        .filter(|n| *n != "fm" && *n != "pc" && !template::PARTICLES.iter().any(|(p, _, _)| p == n))
+        .filter(|n| *n != "fm" && *n != "pc" && *n != "app" && !template::PARTICLES.iter().any(|(p, _, _)| p == n))
         .map(str::to_string)
         .collect();
     v.sort();
@@ -332,6 +332,16 @@ mod tests {
         assert_eq!(f(Platform::Windows, "⇧⌘S 또는 ⌘Z, ⌫", &[]), "Ctrl+Shift+S 또는 Ctrl+Z, Delete");
         // user data is never rewritten
         assert_eq!(f(Platform::Windows, "{name}", &args![name = "⌘.pdf"]), "⌘.pdf");
+    }
+
+    #[test]
+    fn app_name() {
+        // {app} is Sealworks unless the shell passes its own name (the GitHub DMG's native Mac app)
+        assert_eq!(t_on(Platform::Mac, Lang::En, "dflt.ask", &[]), "Open PDFs in Sealworks from now on?");
+        assert_eq!(t_on(Platform::Mac, Lang::Ko, "dflt.ask", &[]), "다음부터 PDF를 열면 Sealworks로 바로 열리게 할까요?");
+        assert_eq!(t_on(Platform::Mac, Lang::En, "dflt.mac.btn", &args![app = "Sealworks Native"]), "Make Sealworks Native the default PDF app");
+        assert_eq!(t_on(Platform::Mac, Lang::Ko, "dflt.mac.btn", &args![app = "Sealworks Native"]), "Sealworks Native를 기본 PDF 앱으로");
+        assert!(arg_names("{app}{을} {name}").unwrap() == vec!["name".to_string()]);
     }
 
     #[test]

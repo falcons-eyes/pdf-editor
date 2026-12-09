@@ -31,7 +31,8 @@ common=(-project Sealworks.xcodeproj -configuration Release -derivedDataPath "$d
 
 # ---- Mac: universal, ad-hoc signed with the app's entitlements (sandbox included), in a DMG
 xcodebuild build "${common[@]}" -scheme SealworksMac -destination "generic/platform=macOS" ARCHS="arm64 x86_64" \
-  ONLY_ACTIVE_ARCH=NO CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
+  ONLY_ACTIVE_ARCH=NO CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+  SW_APP_NAME="Sealworks Native"
 app="$dd/Build/Products/Release/Sealworks.app"
 "$LSREGISTER" -u "$app" 2>/dev/null || true
 codesign --verify --strict --verbose=1 "$app"

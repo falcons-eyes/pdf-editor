@@ -273,7 +273,7 @@ const seal = {
 };
 
 /* ---------------- the desktop object ---------------- */
-let info = { platform: "darwin", version: "", lang: "en", debug: false, defaultApp: null, links: {} };
+let info = { platform: "darwin", version: "", appName: "Sealworks", lang: "en", debug: false, defaultApp: null, links: {} };
 
 async function setLanguage(l) {
   if (l !== "ko" && l !== "en") throw fsError("EINVAL", `unsupported language: ${String(l)}`);
@@ -291,6 +291,8 @@ function build() {
     mobile: ios,
     sandboxed: true,
     version: info.version,
+    // the app's own name ("Sealworks Native" for the GitHub DMG, which sits beside the Electron app)
+    appName: String(info.appName || "Sealworks"),
     links,
     fs,
     shell: {
