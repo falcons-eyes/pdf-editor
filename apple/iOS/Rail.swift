@@ -122,6 +122,8 @@ extension Shell {
     html.native-rail #rail, html.native-rail .main.no-rail #rail { display: block !important; position: fixed !important; left: -12000px !important;
       top: 0 !important; width: 156px !important; height: auto !important; max-height: none !important; overflow: visible !important;
       visibility: visible !important; padding-top: 0 !important; }
+    /* a fixed rail leaves the grid, and auto placement would put the stage in the rail's 0-wide column */
+    html.native-rail #main > #stage { grid-column: 2; }
     """
 }
 
