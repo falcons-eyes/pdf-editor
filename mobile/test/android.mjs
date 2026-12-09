@@ -39,6 +39,8 @@ const startEmulator = !arg("--serial");
 const CDP_PORT = 9333;
 // debug builds draw the native frame unless built with -PsealworksFrame=false: pass --no-frame for such a build
 const EXPECT_FRAME = !process.argv.includes("--no-frame");
+// the names of the files the run saves through the system's panels (in the folder DocumentsUI offers, Download)
+const SAVED = new Set();
 const { PDFDocument } = require("pdf-lib");
 let deskSig = null;
 try { deskSig = require(path.join(DESKTOP, "src", "pdfsig.js")); } catch {}
@@ -2139,6 +2141,7 @@ async function main() {
   // ---- the real system panels (no test hook): save panel creates a document, open panel picks it ----
   await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: false }); return true; });
   const realName = `real_saf_${Date.now() % 100000}.pdf`;
+  SAVED.add(realName);
   await c.eval((n) => { window.__realSave = window.claude.use("desktop").then((d) => d.dialog.save({ name: n })).then((p) => (window.__realSaved = p), (e) => (window.__realSaved = "ERR " + e.message)); return true; }, realName);
   await sleep(2500);
   shot("06-system-save-panel");
@@ -2268,6 +2271,7 @@ async function main() {
   // the same, with the user picking a file they already had and confirming DocumentsUI's "Overwrite …?": the panel
   // answers with that file, which must stay as it was (only an empty document the panel just made goes)
   const keepName = `keep_${Date.now() % 100000}.pdf`, keepPath = `/sdcard/Download/${keepName}`;
+  SAVED.add(keepName);
   sh(`printf '%%PDF-1.4 the user keeps this' > ${keepPath}`);
   const keepSize = sh(`stat -c %s ${keepPath}`).trim();
   await c.eval((n) => { window.claude.use("desktop").then((d) => d.dialog.save({ name: n })); return true; }, keepName);
@@ -2392,6 +2396,14 @@ main()
   .catch((e) => { console.error(e); check("test run", false, e.message); try { shot("failure"); } catch {} })
   .finally(() => {
     try { execFileSync(ADB, ["-s", SERIAL, "forward", "--remove", `tcp:${CDP_PORT}`], { stdio: "ignore" }); } catch {}
+    // the files the run saved through the system's panels are its own: none stays behind
+    try {
+      // an emulator's earlier runs left theirs too (before 4); on a phone only this run's own names are touched
+      const old = SERIAL.startsWith("emulator-") ? sh("ls /sdcard/Download/ 2>/dev/null || true").split(/\s+/).filter((n) => /^(real_saf|keep)_\d+\.pdf$/.test(n)) : [];
+      for (const n of new Set([...SAVED, ...old])) sh(`rm -f '/sdcard/Download/${n}'`);
+      const left = sh("ls /sdcard/Download/ 2>/dev/null || true").split(/\s+/).filter((n) => SAVED.has(n) || (SERIAL.startsWith("emulator-") && /^(real_saf|keep)_\d+\.pdf$/.test(n)));
+      check("files: the run leaves nothing in Download", left.length === 0, JSON.stringify(left));
+    } catch (e) { check("files: the run leaves nothing in Download", false, e.message); }
     if (startEmulator && !process.argv.includes("--keep-emulator")) {
       try { execFileSync(ADB, ["-s", SERIAL, "emu", "kill"], { stdio: "ignore" }); console.log("emulator stopped"); } catch {}
     }
