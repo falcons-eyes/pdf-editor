@@ -64,6 +64,11 @@ class Frame(
         run("window.__shellPad && window.__shellPad(${JSONObject.quote(ref)},${JSONObject.quote(phase)},${r(x)},${r(y)}); void 0")
     }
 
+    /** 쪽 정리: a page card dropped on another, before or after it, as the page's own drag and drop (__shellPageDrop) */
+    fun pageDrop(from: String, to: String, before: Boolean) {
+        run("window.__shellPageDrop && window.__shellPageDrop(${JSONObject.quote(from)},${JSONObject.quote(to)},$before); void 0")
+    }
+
     /** A file sent to the app (or picked in a panel answered late) is on its way: it wins, the document isn't restored. */
     fun dropRestore() {
         restore = null

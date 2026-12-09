@@ -701,4 +701,10 @@ class FrameTest {
         assertEquals(Color(0xFF1A1A1A), padInk(null))
         assertEquals(Color(0xFF1A1A1A), padInk("rgba(0, 0, 0, 0)"))
     }
+
+    /** 2d: a page card dropped on another is the page's own drag and drop (overlays.js __shellPageDrop) */
+    @Test fun pageDropRunsThePageDrop() {
+        frame().pageDrop("a", "b", true)
+        assertTrue(ran.toString(), ran.any { it.contains("__shellPageDrop(\"a\",\"b\",true)") })
+    }
 }

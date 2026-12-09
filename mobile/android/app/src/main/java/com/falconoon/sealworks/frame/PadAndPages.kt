@@ -40,6 +40,31 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.res.painterResource
+import com.falconoon.sealworks.R
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.hypot
 
 /** the open dialog sheet's title, for controls the page posts without a label of their own (the pad) */
@@ -133,3 +158,107 @@ internal fun SignaturePad(frame: Frame, node: PanelNode) {
 }
 
 internal data class PadPoint(val x: Float, val y: Float, val t: Long)
+
+/** set while a page card is lifted in 쪽 정리: the dialog sheet doesn't take the drag meanwhile */
+internal val LocalSheetHold = compositionLocalOf<MutableState<Boolean>?> { null }
+
+/**
+ * 쪽 정리 (the spike's PageGrid): one card per page with the page's own thumbnail, its number and a dot for a page with
+ * items, and its move / rotate / delete buttons, named by the page. A tap on a thumbnail is the page's (it goes to that
+ * page); a long press then drag moves a page: the drop is the page's own drag and drop (Frame.pageDrop).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PageGrid(frame: Frame, items: List<PanelNode>) {
+    val cs = MaterialTheme.colorScheme
+    val hold = LocalSheetHold.current
+    // drag state: which card, where the finger is (in the grid), and where it would land
+    var dragFrom by remember { mutableStateOf<Int?>(null) }
+    var dragAt by remember { mutableStateOf(Offset.Zero) }
+    val bounds = remember { mutableStateMapOf<Int, Rect>() }
+    val target: Pair<Int, Boolean>? = dragFrom?.let { from ->
+        bounds.entries.firstOrNull { (i, r) -> i != from && r.contains(dragAt) }?.let { (i, r) -> i to (dragAt.x < r.center.x) }
+    }
+    // the page draws its cards again (new refs) after every move: the gesture reads the latest
+    val cur by rememberUpdatedState(items)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cols = maxOf(2, (maxWidth / 150.dp).toInt())
+        // a hair under the exact share: rounded to pixels, two exact halves can overflow the row and wrap
+        val cardW = (maxWidth - 10.dp * (cols - 1) - 1.dp) / cols
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val start = bounds.entries.firstOrNull { it.value.contains(down.position) }?.key ?: return@awaitEachGesture
+                    // a long press picks the card up; lifting or moving first is a tap or a scroll, left to the others
+                    val gaveUp = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        while (true) {
+                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull true
+                            if (!c.pressed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@withTimeoutOrNull true
+                        }
+                        @Suppress("UNREACHABLE_CODE") false
+                    }
+                    if (gaveUp == true) return@awaitEachGesture
+                    dragFrom = start
+                    dragAt = down.position
+                    hold?.value = true
+                    try {
+                        while (true) {
+                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!c.pressed) { c.consume(); break }
+                            dragAt = c.position
+                            c.consume()
+                        }
+                        val t = bounds.entries.firstOrNull { (i, r) -> i != start && r.contains(dragAt) }
+                        val list = cur
+                        if (t != null && start < list.size && t.key < list.size) {
+                            frame.pageDrop(list[start].ref ?: "", list[t.key].ref ?: "", dragAt.x < t.value.center.x)
+                        }
+                    } finally {
+                        dragFrom = null
+                        hold?.value = false
+                    }
+                }
+            }) {
+            items.forEachIndexed { i, p ->
+                val ar = (p.num ?: 0.707).toFloat().coerceIn(0.3f, 3f)
+                val lifted = dragFrom == i
+                val landing = target?.first == i
+                Column(Modifier.width(cardW)
+                    .onPlaced { c -> val o = c.positionInParent(); bounds[i] = Rect(o, Size(c.size.width.toFloat(), c.size.height.toFloat())) }
+                    .then(if (lifted) Modifier.background(cs.primaryContainer.copy(alpha = 0.4f), RoundedCornerShape(12.dp)) else Modifier),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().height(cardW * 1.2f), contentAlignment = Alignment.Center) {
+                        Box(Modifier.aspectRatio(ar).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color.White)
+                            .border(if (landing) 2.dp else 1.dp, if (landing) cs.primary else cs.outlineVariant, RoundedCornerShape(6.dp))
+                            .clickable(onClickLabel = null) { p.ref?.let { frame.act(it, "click") } }
+                            .semantics { p.alt?.let { contentDescription = it } }) {
+                            Thumb(p.src, Modifier.fillMaxSize())
+                            if (p.on == true) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(10.dp).clip(CircleShape).background(cs.primary))
+                        }
+                        // where a dragged page would land
+                        if (landing) Box(Modifier.align(if (target!!.second) Alignment.CenterStart else Alignment.CenterEnd).width(3.dp).fillMaxHeight().background(cs.primary))
+                    }
+                    Text(p.label ?: "", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+                    Row {
+                        for (b in p.items ?: emptyList()) {
+                            val enabled = b.disabled != true && b.ref != null
+                            IconButton(onClick = { b.ref?.let { frame.act(it, "click") } }, enabled = enabled, modifier = Modifier.size(40.dp)) {
+                                Icon(painterResource(pageIcon(b.key)), b.label, Modifier.size(20.dp),
+                                    tint = if (b.danger == true && enabled) cs.error else LocalContentColor.current)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** a page card's button: its icon by the page's data-act */
+internal fun pageIcon(key: String?): Int = when (key) {
+    "up" -> R.drawable.ic_pg_up
+    "down" -> R.drawable.ic_pg_down
+    "rot" -> R.drawable.ic_pg_rot
+    else -> R.drawable.ic_pg_del
+}

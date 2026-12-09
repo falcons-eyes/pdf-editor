@@ -199,8 +199,9 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
             }
         }
         "pad" -> SignaturePad(frame, node)
-        // the page grid is 2d's Task 2; keyboard shortcuts aren't for a phone
-        "pages", "keys", "spacer" -> Unit
+        "pages" -> PageGrid(frame, node.items ?: emptyList())
+        // keyboard shortcuts aren't for a phone
+        "keys", "spacer" -> Unit
         "input" -> CommitField(frame, node.ref, node.value ?: "", node.text ?: "", label = node.label?.takeIf { it.isNotEmpty() }, suffix = node.unit,
             multi = node.multi == true, kb = node.kb, modifier = Modifier.fillMaxWidth())
         "row" -> {

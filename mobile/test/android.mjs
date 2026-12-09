@@ -517,6 +517,102 @@ async function checkTurns(c) {
 // 3c: the save that hung in the spike (완료 stayed dimmed and the next save never started). Ten saves in a row through
 // the frame's 완료 and 저장, the first right after a cold start, then a double press of 저장: each settles within 10s, with
 // both 완료 buttons bright again and no error. The test hook answers the save panel. Returns the new CDP connection
+// 2d: 쪽 정리 (#dlg-pages) is a native sheet: one card per page with its number and four buttons named by the page (the
+// first can't move up, the last can't move down), a card's buttons act on the page, and a long press then drag moves a
+// page through the page's own drag and drop. A fresh start with the example document, made three pages long (page 1
+// again at the end), with a signature placed on page 1 so the page that moves can be followed (an item goes with its
+// page). Three cards are taller than the sheet: the checks scroll it as a person would
+async function checkPageSorter(c) {
+  const byId = (ns, id) => ns.find((n) => n.id === id);
+  const centre = (n) => { const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(n.bounds); return { x: (+b[1] + +b[3]) >> 1, y: (+b[2] + +b[4]) >> 1 }; };
+  try { c.close(); } catch {}
+  sh(`am force-stop ${PKG}`);
+  sh(`am start -W -n ${PKG}/com.falconoon.sealworks.MainActivity`);
+  ({ c } = await attach());
+  await c.waitFor(() => !!window.__pdfe?.S && !!window.__sealworksTest, 30_000);
+  await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: true }); window.__pdfe.setLang("en"); await window.__pdfe.loadSample(); return true; });
+  await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000);
+  await sleep(1500);
+  const mine = await c.eval(async () => { const P = window.__pdfe, n = P.S.pages.length;
+    if (n < 3) await P.applyPagePlan([...Array(n).keys()].map((i) => ({ from: i })).concat(Array.from({ length: 3 - n }, () => ({ from: 0 }))), {});
+    const a = [...P.S.assets.values()].find((x) => x.sample) || [...P.S.assets.values()][0];
+    const ids = new Set(P.S.overlays.map((o) => o.id)); await P.placeAsset(a.id, 0); P.select(null);
+    return P.S.overlays.find((o) => !ids.has(o.id))?.id || null; });
+  await c.waitFor(() => window.__pdfe.S.pages.length === 3, 10_000);
+  await sleep(1000);
+  const pageOf = () => c.eval((id) => window.__pdfe.S.overlays.find((o) => o.id === id)?.page ?? null, mine);
+  const L = await c.eval(() => { const t = window.__pdfe.t, ns = [1, 2, 3];
+    return { title: t("pages.title"), up: ns.map((n) => t("pages.up", { n })), down: ns.map((n) => t("pages.down", { n })),
+      rot: ns.map((n) => t("pages.rot", { n })), del: ns.map((n) => t("pages.del", { n })), card: ns.map((n) => t("pages.card", { n })),
+      go: ns.map((n) => [t("pages.card.go", { n }), t("pages.card.go.has", { n })]) }; });
+  const isOpen = () => c.eval(() => !!document.querySelector("dialog#dlg-pages[open]"));
+  // opens 쪽 정리 afresh (at the top of its list), as 쪽's button does
+  const openSorter = async () => {
+    if (await isOpen()) { await c.eval(() => { document.getElementById("dlg-pages").close(); return true; }); await sleep(900); }
+    await c.eval(() => { window.__pdfe.openPagesDlg(); return true; });
+    await c.waitFor(() => !!document.querySelector("dialog#dlg-pages[open]") && document.querySelectorAll("#pg-list .pg-card").length > 0, 5000);
+    await sleep(1500);
+  };
+  // the sheet's list scrolled up by a swipe on the cards' column gap (a quick swipe, so no card is picked up)
+  const scrollSheet = () => { const ns = uiNodes(), d = byId(ns, "frame-dialog"); if (!d) return;
+    const x = (d.l + d.r) >> 1; sh(`input swipe ${x} ${d.b - 300} ${x} ${d.b - 1000} 400`); };
+  await openSorter();
+  const seen = { nums: [false, false, false], ctl: new Map(), title: false, sheet: false };
+  const look = () => { const ns = uiNodes(); seen.sheet ||= !!byId(ns, "frame-dialog"); seen.title ||= ns.some((n) => n.text === L.title);
+    L.card.forEach((t, i) => { seen.nums[i] ||= ns.some((n) => n.text === t); });
+    for (const k of frameControls()) if (k.name) seen.ctl.set(k.name, k); };
+  look(); scrollSheet(); await sleep(900); look();
+  const inert = await c.eval(() => document.getElementById("dlg-pages").inert);
+  const named = [0, 1, 2].every((i) => [L.up[i], L.down[i], L.rot[i], L.del[i]].every((l) => seen.ctl.has(l)));
+  const firstUp = seen.ctl.get(L.up[0]), lastDown = seen.ctl.get(L.down[2]);
+  const shown = { sheet: seen.sheet, title: seen.title, inert, nums: seen.nums, named,
+    firstUpOff: firstUp ? firstUp.enabled === false : null, lastDownOff: lastDown ? lastDown.enabled === false : null };
+  check("frame: the page sorter's cards", shown.sheet && shown.title && shown.inert === true && shown.nums.every(Boolean) && named && shown.firstUpOff === true && shown.lastDownOff === true,
+    JSON.stringify(shown));
+  // a card's buttons: rotate turns the second page (its width and height swap), delete takes the last page away (then
+  // undone through the page)
+  const size = () => c.eval(() => window.__pdfe.S.pages.map((p) => [Math.round(p.w), Math.round(p.h)]));
+  const tapCtl = async (label) => { for (let k = 0; k < 2; k++) { const n = frameControls().find((m) => m.name === label);
+    if (n && n.enabled) { const p = centre(n); sh(`input tap ${p.x} ${p.y}`); return true; } scrollSheet(); await sleep(900); } return false; };
+  await openSorter();
+  const s0 = await size();
+  const r = await tapCtl(L.rot[1]);
+  await c.waitFor((w) => Math.round(window.__pdfe.S.pages[1].w) === w, 8000, s0[1][1]);
+  await sleep(1200);
+  const s1 = await size();
+  const dl = await tapCtl(L.del[2]);
+  const gone = await c.waitFor(() => window.__pdfe.S.pages.length === 2, 8000);
+  await sleep(1200);
+  const cardsAfter = await c.eval(() => document.querySelectorAll("#pg-list .pg-card").length);
+  await c.eval(async () => { await window.__pdfe.undo(); return true; });
+  await c.waitFor(() => window.__pdfe.S.pages.length === 3, 8000);
+  await sleep(1500);
+  check("frame: a card's buttons act on the page", r && s1[1][0] === s0[1][1] && s1[1][1] === s0[1][0] && dl && gone && cardsAfter === 2,
+    JSON.stringify({ rot: r, s0, s1, del: dl, gone, cardsAfter }));
+  // a long press (held past the long-press time, as a finger is), then a drag to the last card's right half: the first
+  // page goes to the end. Done twice: the signature's page goes 0 → 2 (it was first), then 2 → 1 (the first page,
+  // another one, goes behind it)
+  const drag = async () => {
+    await openSorter();
+    const ns = uiNodes(), thumb = (i) => ns.find((n) => L.go[i].includes(n.desc));
+    const a = thumb(0), b = thumb(2);
+    if (!a || !b) return { first: !!a, last: !!b };
+    const before = await pageOf(), tx = b.x + Math.round((b.r - b.l) / 3);
+    sh(`input motionevent DOWN ${a.x} ${a.y}`);
+    await sleep(900);
+    for (let k = 1; k <= 8; k++) sh(`input motionevent MOVE ${Math.round(a.x + (tx - a.x) * k / 8)} ${Math.round(a.y + (b.y - a.y) * k / 8)}`);
+    await sleep(300);
+    sh(`input motionevent UP ${tx} ${b.y}`);
+    await c.waitFor((p) => window.__pdfe.S.overlays.find((o) => o.id === p.id)?.page !== p.before, 8000, { id: mine, before });
+    await sleep(1500);
+    return { before, after: await pageOf() };
+  };
+  const d1 = await drag(), d2 = await drag();
+  if (await isOpen()) await c.eval(() => { document.getElementById("dlg-pages").close(); return true; });
+  check("frame: a long press and drag moves a page", !!mine && d1.before === 0 && d1.after === 2 && d2.after === 1, JSON.stringify({ mine: !!mine, d1, d2 }));
+  return c;
+}
+
 async function checkSaves(c) {
   const byId = (ns, id) => ns.find((n) => n.id === id);
   const inside = (ns, box) => box ? ns.filter((n) => (n.text || n.desc) && n.y >= box.t && n.y <= box.b && n.x >= box.l && n.x <= box.r) : [];
@@ -2258,6 +2354,7 @@ async function main() {
   }
   await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: true }); return true; });
   if (frameOn) c = await checkSaves(c);
+  if (frameOn) c = await checkPageSorter(c);
   shot("08-final");
   c.close();
 }
