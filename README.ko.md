@@ -197,12 +197,12 @@ macOS의 밝은 화면과 어두운 화면입니다. Windows 앱도 배치가 �
 
 | 컴퓨터 | 받을 파일 |
 | --- | --- |
-| Mac (Apple Silicon: M1, M2, M3, M4…), macOS 13 이상 | `Sealworks-2.0.1-arm64.dmg` |
-| Mac (Intel), macOS 13 이상 | `Sealworks-2.0.1-x64.dmg` |
-| Windows 10 · 11 (64비트) | `Sealworks-2.0.1-setup-x64.exe` (설치형) |
-| Windows, 설치 없이 | `Sealworks-2.0.1-portable-x64.exe` (바로 실행) |
-| Mac 새 네이티브 앱, macOS 26 이상 (Apple Silicon과 Intel) | `Sealworks-2.0.1-macOS-native.dmg` |
-| iPhone·iPad, iOS·iPadOS 26 이상, 사이드로드 도구로 설치 | `Sealworks-2.0.1-iOS-unsigned.ipa` |
+| Mac (Apple Silicon: M1, M2, M3, M4…), macOS 13 이상 | `Sealworks-2.0.2-arm64.dmg` |
+| Mac (Intel), macOS 13 이상 | `Sealworks-2.0.2-x64.dmg` |
+| Windows 10 · 11 (64비트) | `Sealworks-2.0.2-setup-x64.exe` (설치형) |
+| Windows, 설치 없이 | `Sealworks-2.0.2-portable-x64.exe` (바로 실행) |
+| Mac 새 네이티브 앱, macOS 26 이상 (Apple Silicon과 Intel) | `Sealworks-2.0.2-macOS-native.dmg` |
+| iPhone·iPad, iOS·iPadOS 26 이상, 사이드로드 도구로 설치 | `Sealworks-2.0.2-iOS-unsigned.ipa` |
 
 [Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks)(Android 8 이상): 지금 받을 수 있습니다. 1.2 버전이라 1.3 이후 기능은 아직 없습니다. Mac App Store, Microsoft Store: 곧 나옵니다. 스토어 버전은 다른 앱처럼 설치하고 업데이트합니다.
 
