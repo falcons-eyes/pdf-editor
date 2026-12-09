@@ -56,6 +56,14 @@ class SealworksFilesPlugin : Plugin() {
     /** documents the save panel made in this run (an empty one may be discarded if writing fails) */
     private val created = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
+    /**
+     * A system panel (open, save, access) is up. Capacitor keeps one pending panel call per plugin, so a second launch
+     * before the first returned left the first unanswered for good, and a save waiting on it kept 완료 dimmed (the save
+     * that hung in the spike). A request while one is up is answered as cancelled. Cleared by each panel's callback, and
+     * on resume: a panel's result is delivered before the activity resumes, so that can't drop one.
+     */
+    @Volatile private var panelOpen = false
+
     private class ReadSession(val input: InputStream)
     private class WriteSession(val target: Target, val tmp: File, val out: OutputStream)
 
@@ -74,6 +82,11 @@ class SealworksFilesPlugin : Plugin() {
     override fun handleOnNewIntent(intent: Intent) {
         super.handleOnNewIntent(intent)
         handleIncoming(intent)
+    }
+
+    override fun handleOnResume() {
+        super.handleOnResume()
+        panelOpen = false
     }
 
     override fun handleOnDestroy() {
@@ -427,9 +440,12 @@ class SealworksFilesPlugin : Plugin() {
         return if (e.tree) treeDocUri(e.uri) else e.uri
     }
 
-    private fun launch(call: PluginCall, intent: Intent, callback: String) {
+    /** Starts a system panel, or answers [call] with [cancelled] (what its callback resolves on a cancel) while one is up. */
+    private fun launch(call: PluginCall, intent: Intent, callback: String, cancelled: () -> JSObject) {
+        if (panelOpen) { call.resolve(cancelled()); return }
+        panelOpen = true
         try { startActivityForResult(call, intent, callback) }
-        catch (e: ActivityNotFoundException) { call.reject("EIO: no document picker on this device", "EIO") }
+        catch (e: ActivityNotFoundException) { panelOpen = false; call.reject("EIO: no document picker on this device", "EIO") }
     }
 
     @PluginMethod
@@ -445,11 +461,12 @@ class SealworksFilesPlugin : Plugin() {
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         initialUri(call)?.let { if (Build.VERSION.SDK_INT >= 26) intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
-        launch(call, intent, "onPicked")
+        launch(call, intent, "onPicked") { JSObject().put("docs", JSArray()) }
     }
 
     @ActivityCallback
     fun onPicked(call: PluginCall?, result: ActivityResult) {
+        panelOpen = false
         call ?: return
         run(call) {
             val docs = JSArray()
@@ -477,11 +494,12 @@ class SealworksFilesPlugin : Plugin() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             initialUri(call)?.let { if (Build.VERSION.SDK_INT >= 26) putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
         }
-        launch(call, intent, "onCreated")
+        launch(call, intent, "onCreated") { JSObject() }
     }
 
     @ActivityCallback
     fun onCreated(call: PluginCall?, result: ActivityResult) {
+        panelOpen = false
         call ?: return
         run(call) {
             val uri = result.data?.data
@@ -522,11 +540,12 @@ class SealworksFilesPlugin : Plugin() {
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         initialUri(call)?.let { if (Build.VERSION.SDK_INT >= 26) intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
-        launch(call, intent, "onAccess")
+        launch(call, intent, "onAccess") { JSObject() }
     }
 
     @ActivityCallback
     fun onAccess(call: PluginCall?, result: ActivityResult) {
+        panelOpen = false
         call ?: return
         run(call) {
             val uri = result.data?.data

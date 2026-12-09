@@ -461,6 +461,67 @@ async function checkTurns(c) {
   return c;
 }
 
+// 3c: the save that hung in the spike (완료 stayed dimmed and the next save never started). Ten saves in a row through
+// the frame's 완료 and 저장, the first right after a cold start, then a double press of 저장: each settles within 10s, with
+// both 완료 buttons bright again and no error. The test hook answers the save panel. Returns the new CDP connection
+async function checkSaves(c) {
+  const byId = (ns, id) => ns.find((n) => n.id === id);
+  const inside = (ns, box) => box ? ns.filter((n) => (n.text || n.desc) && n.y >= box.t && n.y <= box.b && n.x >= box.l && n.x <= box.r) : [];
+  try { c.close(); } catch {}
+  sh(`am force-stop ${PKG}`);
+  sh(`am start -W -n ${PKG}/com.falconoon.sealworks.MainActivity`);
+  ({ c } = await attach());
+  await c.waitFor(() => !!window.__pdfe?.S && !!window.__sealworksTest, 30_000);
+  await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: true }); window.__pdfe.setLang("en"); await window.__pdfe.loadSample(); return true; });
+  await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000);
+  await sleep(1500);
+  await c.eval(() => { const { S, placeAsset } = window.__pdfe; const a = [...S.assets.values()].find((x) => x.sample) || [...S.assets.values()][0]; placeAsset(a.id, 0); window.__pdfe.select(null);
+    window.__errToasts = 0; new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains("toast") && n.classList.contains("err")) window.__errToasts++; })
+      .observe(document.body, { subtree: true, childList: true }); return true; });
+  await sleep(800);
+  const doneLabel = await c.eval(() => document.getElementById("btn-done").textContent.trim());
+  // a native control: inside the frame's box [id], named [text], looked for up to 3s (a menu or sheet still arriving)
+  const findIn = async (id, text) => { for (let i = 0; i < 6; i++) { const ns = uiNodes(); const n = inside(ns, byId(ns, id)).find((m) => m.text === text); if (n) return n; await sleep(500); } return null; };
+  // after a run that didn't settle: the page's menu and 저장 closed, so the next run starts clean
+  const tidy = async () => { await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); document.querySelector("dialog#dlg-save[open]")?.close(); return true; }); await sleep(1200); };
+  // one save: the native 완료, the menu's first item (save as file), then the native 저장 ([double]: pressed twice at once)
+  const once = async (double) => {
+    await c.eval(() => { window.__pdfeLastExport = null; document.querySelector(".stage").scrollTop = 0; return true; });
+    await sleep(900);
+    const t0 = Date.now(), info = {};
+    const done = await findIn("frame-topbar", doneLabel);
+    if (!done) return { ok: false, info: "no native 완료" };
+    sh(`input tap ${done.x} ${done.y}`);
+    await sleep(800);
+    const first = await c.eval(() => { const b = document.querySelector(".menu [role^=menuitem]"); return b ? (b.querySelector("span")?.textContent || b.textContent).trim() : null; });
+    if (first) { const it = await findIn("frame-menu", first); if (!it) { await tidy(); return { ok: false, info: "no menu item " + first }; } sh(`input tap ${it.x} ${it.y}`); }
+    if (!await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000)) { await tidy(); return { ok: false, info: "저장 did not open" }; }
+    // 저장's label names what it will do, and the page can change it (and the sheet's height, so the button moves) just
+    // after opening, as a seal left on turns off: read it once it has held for 700ms
+    const label = () => c.eval(() => document.getElementById("save-ok").textContent.trim() + "|" + document.getElementById("dlg-save").getBoundingClientRect().height);
+    let held = await label();
+    for (let i = 0; i < 8; i++) { await sleep(700); const now = await label(); if (now === held) break; held = now; }
+    await sleep(500);
+    const saveLabel = held.split("|")[0];
+    const ok = await findIn("frame-dialog", saveLabel);
+    if (!ok) { await tidy(); return { ok: false, info: "no native 저장 " + saveLabel }; }
+    sh(double ? `input tap ${ok.x} ${ok.y}; input tap ${ok.x} ${ok.y}` : `input tap ${ok.x} ${ok.y}`);
+    const settled = await c.waitFor(() => !document.querySelector("dialog#dlg-save[open]") && !document.getElementById("btn-done").disabled && (window.__pdfeLastExport?.length || 0) > 0, 10_000);
+    await sleep(700);
+    const nativeDone = frameControls().find((n) => n.name === doneLabel);
+    info.ms = Date.now() - t0; info.nativeDone = nativeDone ? nativeDone.enabled : null; info.err = await c.eval(() => window.__errToasts);
+    if (!settled) { info.page = await c.eval(() => ({ open: !!document.querySelector("dialog#dlg-save[open]"), done: !document.getElementById("btn-done").disabled, wrote: window.__pdfeLastExport?.length || 0,
+      msg: document.getElementById("save-msg")?.textContent.trim() || "", seal: !!document.getElementById("save-seal")?.checked, label: document.getElementById("save-ok")?.textContent.trim(), okOff: !!document.getElementById("save-ok")?.disabled })); info.saveLabel = saveLabel; await tidy(); }
+    return { ok: settled && nativeDone?.enabled === true && info.err === 0, info };
+  };
+  const runs = [];
+  for (let i = 0; i < 10; i++) runs.push(await once(false));
+  check("frame: ten saves in a row, the first right after a cold start", runs.every((r) => r.ok), JSON.stringify(runs.map((r, i) => r.ok ? null : [i, r.info]).filter(Boolean).concat([runs.map((r) => r.info?.ms)])));
+  const dbl = await once(true);
+  check("frame: a double press of 저장 settles", dbl.ok, JSON.stringify(dbl));
+  return c;
+}
+
 async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const before = getPhase();
   setPhase("frame");
@@ -1868,6 +1929,41 @@ async function main() {
     const grants = sh(`dumpsys activity permissions | grep -A3 "${PKG}" | head -20 || true`);
     console.log(`     persisted grants: ${grants.split("\n").filter((l) => /content:\/\//.test(l)).length || "(dumpsys format unknown)"}`);
   }
+  // 3c: a second panel asked for while one is open is answered as cancelled. Capacitor keeps one pending panel call per
+  // plugin, so a second launch left the first unanswered for good, and a save waiting on it kept 완료 dimmed (the save
+  // that hung in the spike). Ended once with Save in the one panel, once with Back
+  const tapPanelSave = async () => {
+    let b = await tapWhere((n) => n.pkg.includes("documentsui") && /^(save|저장)$/i.test(n.text), 15_000);
+    if (!b && /documentsui/.test(sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -1"))) {
+      const [w, h] = (/(\d+)x(\d+)/.exec(sh("wm size")) || [0, 1080, 2400]).slice(1).map(Number);
+      sh(`input tap ${Math.round(w * 0.86)} ${Math.round(h * 0.948)}`);
+      b = { fallback: true };
+    }
+    return !!b;
+  };
+  const panelUp = () => /documentsui/.test(sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -1"));
+  const twoPanels = async (finish) => {
+    const nm = `two_${finish}_${Date.now() % 100000}.pdf`;
+    await c.eval((n) => { window.__p1 = undefined; window.__p2 = undefined; const d = window.claude.use("desktop");
+      d.then((x) => x.dialog.save({ name: n })).then((p) => (window.__p1 = p), (e) => (window.__p1 = "ERR " + e.message));
+      d.then((x) => x.dialog.save({ name: "second_" + n })).then((p) => (window.__p2 = p), (e) => (window.__p2 = "ERR " + e.message)); return true; }, nm);
+    const secondSettled = await c.waitFor(() => window.__p2 !== undefined, 2500);
+    const second = secondSettled ? await c.eval(() => window.__p2) : "unsettled";
+    await sleep(1500);
+    const tapped = finish === "save" ? await tapPanelSave() : (sh("input keyevent KEYCODE_BACK"), true);
+    const firstSettled = await c.waitFor(() => window.__p1 !== undefined, 15_000);
+    const first = firstSettled ? await c.eval(() => window.__p1) : "unsettled";
+    await sleep(1500);
+    // a second panel the app launched shows now: put it away, so the run goes on
+    const extra = panelUp();
+    if (extra) { sh("input keyevent KEYCODE_BACK"); await sleep(1500); }
+    return { finish, second, tapped, first, extra };
+  };
+  await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: false }); return true; });
+  const ts = await twoPanels("save"), tb = await twoPanels("back");
+  check("files: a second panel while one is open answers as cancelled", ts.second === null && typeof ts.first === "string" && !ts.first.startsWith("ERR") && !ts.extra
+    && tb.second === null && tb.first === null && !tb.extra, JSON.stringify({ save: ts, back: tb }));
+  if (frameOn) c = await checkSaves(c);
   shot("08-final");
   c.close();
 }
