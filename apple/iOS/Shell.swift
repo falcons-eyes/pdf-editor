@@ -34,6 +34,8 @@ struct PageState: Codable, Equatable {
     var sideOpen = false
     var sideTitle = ""
     var closeLabel = ""
+    /// sign here mode (`html.ks-on`): the page's own full screen, with none of the frame's bars, rail or inspector
+    var kiosk = false
     /// the phone's quick actions for the selected item (`#sel-bar`), and the page pill (`#page-pill`)
     var selBar: [Btn] = []
     var pill = ""

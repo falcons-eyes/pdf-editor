@@ -57,7 +57,7 @@ struct PageView: UIViewRepresentable {
     @objc func edgeSwipe(_ g: UIScreenEdgePanGestureRecognizer) {
         guard g.state == .ended, let v = g.view else { return }
         let far = g.translation(in: v).x > min(120, v.bounds.width / 4), quick = g.velocity(in: v).x > 500
-        guard shell.inEditor, far || quick, shell.dialog == nil else { return }
+        guard shell.inEditor, !shell.state.kiosk, far || quick, shell.dialog == nil else { return }
         shell.log("edge swipe: back to the library")
         shell.goHome()
     }

@@ -296,7 +296,9 @@ struct ToastStack: View {
     var body: some View {
         GlassEffectContainer(spacing: 8) {
             VStack(spacing: 8) {
-                ForEach(shell.toasts) { t in
+                // sign here mode covers the page's toasts (they sit under its screen), so the mirror leaves them too:
+                // a customer must not reach an editor toast's buttons
+                ForEach(shell.state.kiosk ? [] : shell.toasts) { t in
                     ToastBanner(shell: shell, toast: t)
                         .glassEffectID(t.id, in: ns)
                         .transition(.move(edge: .top).combined(with: .opacity))
