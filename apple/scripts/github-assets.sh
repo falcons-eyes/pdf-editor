@@ -30,10 +30,12 @@ common=(-project Sealworks.xcodeproj -configuration Release -derivedDataPath "$d
 
 # ---- Mac: universal, ad-hoc signed with the app's entitlements (sandbox included), in a DMG
 xcodebuild build "${common[@]}" -scheme SealworksMac -destination "generic/platform=macOS" ARCHS="arm64 x86_64" \
-  ONLY_ACTIVE_ARCH=NO CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
+  ONLY_ACTIVE_ARCH=NO CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
 app="$dd/Build/Products/Release/Sealworks.app"
 "$LSREGISTER" -u "$app" 2>/dev/null || true
 codesign --verify --strict --verbose=1 "$app"
+# signing ad hoc ("to run locally") would add get-task-allow, which lets other processes attach to the app: not in a download
+if codesign -d --entitlements - "$app" 2>/dev/null | grep -q get-task-allow; then echo "get-task-allow in the release app" >&2; exit 1; fi
 lipo -archs "$app/Contents/MacOS/Sealworks"
 stage="$(mktemp -d)"
 ditto "$app" "$stage/Sealworks.app"
