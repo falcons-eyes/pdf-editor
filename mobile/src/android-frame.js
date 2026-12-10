@@ -1,6 +1,7 @@
 // Sealworks for Android: the native frame's adapter for the shared mirror scripts (web/native-frame/README.md).
 // Loaded right after android-desktop.js. It starts the mirror only when the shim reports a native frame
-// (desktop.nativeFrame: a debug build whose activity hosts the page in Compose); otherwise the page keeps its own
+// (desktop.nativeFrame: the activity hosts the page in Compose, as every 2.0 build does unless built with
+// -PsealworksFrame=false); otherwise the page keeps its own
 // chrome and nothing here runs. The frame draws the page's bars (phase 2a), its sheet and floating controls (2b), and
 // its menus, dialogs and toasts (2c), with the signature pad and the page sorter (2d). It loads core.js, panel.js (which
 // gives the others their refs) and overlays.js. The sealer (#dlg-sealer) stays the page's own dialog: the mirror can't

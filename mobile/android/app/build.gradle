@@ -17,6 +17,10 @@ def keychainPassword = { ->
 }
 def uploadPassword = { -> secret('SEALWORKS_UPLOAD_STORE_PASSWORD') ?: keychainPassword() }
 
+// The native frame (Compose around the page) ships with 2.0 in every build type. -PsealworksFrame=false builds
+// today's app instead: the off switch stays for one release (design decision 6).
+def frameOn = project.findProperty('sealworksFrame')?.toString() != 'false'
+
 android {
     namespace = "com.falconoon.sealworks"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -24,8 +28,8 @@ android {
         applicationId "com.falconoon.sealworks"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
-        versionName "1.4.0"
+        versionCode 6
+        versionName "2.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -60,16 +64,18 @@ android {
         // never touches the copy someone actually uses
         debug {
             applicationIdSuffix ".dev"
-            // the native frame (Compose around the page) is on in debug builds unless -PsealworksFrame=false
-            buildConfigField "boolean", "NATIVE_FRAME", (project.findProperty('sealworksFrame')?.toString() == 'false') ? 'false' : 'true'
+            buildConfigField "boolean", "NATIVE_FRAME", frameOn ? 'true' : 'false'
         }
         release {
             minifyEnabled false
-            // the store build stays today's app until the frame ships (2.0)
-            buildConfigField "boolean", "NATIVE_FRAME", 'false'
+            buildConfigField "boolean", "NATIVE_FRAME", frameOn ? 'true' : 'false'
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (uploadStore) signingConfig signingConfigs.release
         }
+    }
+    testOptions {
+        // FrameTest checks NATIVE_FRAME against the same switch the build read
+        unitTests.all { systemProperty 'sealworksFrame', frameOn ? 'true' : 'false' }
     }
     bundle {
         language {

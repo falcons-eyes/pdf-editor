@@ -32,7 +32,7 @@ import com.getcapacitor.BridgeWebViewClient
 import kotlin.math.roundToInt
 
 class MainActivity : BridgeActivity() {
-    /** the native frame around the page (debug builds, BuildConfig.NATIVE_FRAME); null while the page draws its own chrome */
+    /** the native frame around the page (BuildConfig.NATIVE_FRAME, on unless built with -PsealworksFrame=false); null while the page draws its own chrome */
     var frame: Frame? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
