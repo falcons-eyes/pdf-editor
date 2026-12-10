@@ -124,6 +124,12 @@ extension Shell {
       visibility: visible !important; padding-top: 0 !important; }
     /* a fixed rail leaves the grid, and auto placement would put the stage in the rail's 0-wide column */
     html.native-rail #main > #stage { grid-column: 2; }
+    /* the page's one-column layout (an iPad in portrait, beside the inspector) has no column 2: the stage would get an
+       implicit auto one, as wide as the pages in it. Fitting the zoom to that width (a rotation, a zoom out) then keeps
+       the small pages and pushes them aside. Give it the room left of nothing instead. */
+    @media (max-width: 879px), (pointer: coarse) and (max-height: 520px) {
+      html.native-rail .main, html.native-rail .main.no-side, html.native-rail .main.no-rail { grid-template-columns: 0 minmax(0, 1fr) !important; }
+    }
     """
 }
 

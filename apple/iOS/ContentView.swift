@@ -10,12 +10,15 @@ struct ContentView: View {
     /// iPhone (and iPad in a narrow split): the panel is a sheet with detents and the modes are a bottom bar.
     /// iPad full width: the panel is an inspector column and the modes a segmented control in the navigation bar.
     private var phone: Bool { hsc != .regular }
-    private var sideSheet: Bool { phone && shell.inEditor && shell.state.sideOpen }
+    /// sign here mode: the page's own screen takes the whole display (as the desktop apps go full screen), so the
+    /// frame puts away everything of its own: bars, rail, inspector, panel sheet and status line
+    private var kiosk: Bool { shell.state.kiosk }
+    private var sideSheet: Bool { phone && shell.inEditor && shell.state.sideOpen && !kiosk }
     private var homeSheet: Bool { phone && shell.state.view == "home" && shell.home.open }
     /// the page shows its status line only in its wide layout (iPad with room); so does the frame
-    private var statusBar: Bool { !phone && !shell.state.compact && shell.state.view != "loading" }
+    private var statusBar: Bool { !phone && !shell.state.compact && shell.state.view != "loading" && !kiosk }
     /// iPad: the page's thumbnail rail as a floating glass sidebar (Rail.swift); the document moves over for it
-    private var rail: Bool { !phone && shell.railShown }
+    private var rail: Bool { !phone && shell.railShown && !kiosk }
     private var homeBar: Bool { shell.state.view == "home" && !shell.state.bottom.isEmpty }
 
     var body: some View {
@@ -25,16 +28,18 @@ struct ContentView: View {
                 PageView(shell: shell)
                     .padding(.leading, rail ? RailView.width + 20 : 0)
                     // not the trailing edge: on iPad the inspector column is there, and the document must stay clear of it
-                    .ignoresSafeArea(edges: phone ? .all : [.top, .bottom, .leading])
+                    .ignoresSafeArea(edges: phone || kiosk ? .all : [.top, .bottom, .leading])
                     // a WKWebView's pages scroll inside the page (not the web view's UIScrollView), so the bar's scroll
                     // edge effect never kicks in: a material fading out under the bar stands in for it
                     .overlay(alignment: .top) {
-                        Rectangle().fill(.ultraThinMaterial)
-                            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.5),
-                                                         .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-                            .frame(height: geo.safeAreaInsets.top + 16)
-                            .ignoresSafeArea()
-                            .allowsHitTesting(false)
+                        if !kiosk {
+                            Rectangle().fill(.ultraThinMaterial)
+                                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.5),
+                                                             .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                                .frame(height: geo.safeAreaInsets.top + 16)
+                                .ignoresSafeArea()
+                                .allowsHitTesting(false)
+                        }
                     }
                     // iPad, wide layout: the page's status line as a native status strip along the bottom
                     .overlay(alignment: .bottom) {
@@ -46,7 +51,7 @@ struct ContentView: View {
                         if homeBar { HomeBottom(shell: shell).padding(.bottom, statusBar ? 30 : 0) }
                     }
                     .overlay(alignment: .bottom) {
-                        if shell.inEditor {
+                        if shell.inEditor, !kiosk {
                             EditorBottom(shell: shell, phone: phone)
                                 .padding(.bottom, statusBar ? 30 : 0)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -92,6 +97,7 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+            .toolbar(kiosk ? .hidden : .automatic, for: .navigationBar)
         }
         // the editor's side panel: a sheet with detents on the phone (the page's bottom sheet), mirrored from the page
         .sheet(isPresented: Binding(get: { sideSheet }, set: { if !$0, shell.state.sideOpen { shell.closeSide() } })) {
@@ -112,7 +118,8 @@ struct ContentView: View {
             .modifier(MenuFallback(shell: shell))
         }
         // iPad: an inspector column
-        .inspector(isPresented: Binding(get: { !phone && shell.inEditor && shell.inspectorShown }, set: { if !phone, shell.inEditor { shell.inspectorShown = $0 } })) {
+        // (put away in sign here mode without forgetting whether it was shown)
+        .inspector(isPresented: Binding(get: { !phone && shell.inEditor && shell.inspectorShown && !kiosk }, set: { if !phone, shell.inEditor, !kiosk { shell.inspectorShown = $0 } })) {
             InspectorView(shell: shell)
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 440)
         }
@@ -129,6 +136,9 @@ struct ContentView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if !sideSheet, !homeSheet, shell.dialog?.id == id { rootDialog = id } }
         }
         .modifier(MenuFallback(shell: shell))
+        // sign here mode: the home indicator fades away too (iPadOS keeps the status bar of a resizable app; the
+        // page pads its screen below it)
+        .persistentSystemOverlays(kiosk ? .hidden : .automatic)
         .onChange(of: shell.inEditor) { was, now in
             guard phone, now, !was else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
