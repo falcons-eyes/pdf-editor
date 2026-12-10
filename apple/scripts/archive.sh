@@ -9,14 +9,17 @@
 #   apple/scripts/archive.sh mac|ios --unsigned         a Release build for devices, unsigned (a compile check)
 #
 # BUILD is CFBundleVersion and must grow with every upload of the app record (the Electron MAS builds count
-# too: see desktop/electron-builder.mas.cjs). Options:
+# too: see desktop/electron-builder.mas.cjs). VERSION=<x.y.z> sets CFBundleShortVersionString, as
+# github-assets.sh does; without it the build keeps MARKETING_VERSION from project.yml. Options:
 #   --no-gen         use the page in build/www and the project as they are (skip apple/scripts/gen.sh)
 #   --profile <p>    the distribution profile to sign with. Mac default: the Electron store build's
 #                    desktop/build/mas/embedded.provisionprofile ("Mac App Store Connect" type, same app id).
-#                    iOS has no default: download an "App Store Connect" profile for com.falconoon.sealworks.
+#                    It must be a manually managed one. iOS default (no --profile): Xcode's automatic signing
+#                    with the profiles already on this Mac, such as the Xcode-managed "iOS Team Store
+#                    Provisioning Profile: com.falconoon.sealworks" (manual signing refuses that one).
 #   --allow-provisioning-updates
-#                    iOS only, instead of --profile: Xcode's automatic signing, which may create the App Store
-#                    profile in the team's developer account. A change to the account: only when its owner says so.
+#                    iOS only: automatic signing that may also create or renew the App Store profile in the
+#                    team's developer account. A change to the account: only when its owner says so.
 # Signing uses the keychain's "Apple Distribution" identity (and, for the Mac .pkg, "3rd Party Mac Developer
 # Installer"), with the team taken from that certificate (TEAM=<id> overrides).
 set -euo pipefail
@@ -50,6 +53,7 @@ fi
 
 [ -n "${BUILD:-}" ] || { echo "BUILD=<n> is required: CFBundleVersion, larger than every build already uploaded" >&2; exit 2; }
 [[ "$BUILD" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "BUILD must be numbers and dots: $BUILD" >&2; exit 2; }
+[ -z "${VERSION:-}" ] || [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION must be x.y.z: $VERSION" >&2; exit 2; }
 TEAM="${TEAM:-$(security find-certificate -c "Apple Distribution" -p 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | sed -nE 's/.*OU ?= ?([A-Z0-9]{10}).*/\1/p' | head -1)}"
 [ -n "$TEAM" ] || { echo "no Apple Distribution identity in the keychain" >&2; exit 1; }
 BUNDLE=com.falconoon.sealworks
@@ -79,6 +83,7 @@ opts="$(mktemp -t exportoptions).plist"
 common=(-project Sealworks.xcodeproj -scheme "$scheme" -configuration Release -destination "$dest"
         -derivedDataPath "build/dd-release-$platform" -archivePath "$archive"
         DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$BUILD")
+[ -n "${VERSION:-}" ] && common+=(MARKETING_VERSION="$VERSION")
 
 if [ "$platform" = mac ]; then
   if [ -z "$profile" ]; then
@@ -115,8 +120,10 @@ else
   if [ $auto = 1 ]; then
     xcodebuild archive "${common[@]}" CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates -quiet
     style=automatic; profiles=""
+  elif [ -z "$profile" ]; then
+    xcodebuild archive "${common[@]}" CODE_SIGN_STYLE=Automatic -quiet
+    style=automatic; profiles=""
   else
-    [ -n "$profile" ] || { echo "iOS needs --profile <App Store Connect profile for $BUNDLE> or --allow-provisioning-updates" >&2; exit 2; }
     uuid=$(install_profile "$profile")
     xcodebuild archive "${common[@]}" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
       PROVISIONING_PROFILE_SPECIFIER="$uuid" -quiet
