@@ -30,6 +30,7 @@
     "test": "node test/seal.mjs && node test/seal-tsa.mjs && node test/unit.mjs && node test/smoke.mjs && node test/seal-tsa-app.mjs",
     "test:seal": "node test/seal.mjs",
     "test:unit": "node test/unit.mjs",
+    "test:native-frame": "node test/workflows-native-frame.mjs",
     "test:ocr": "node test/ocr.mjs",
     "test:sandbox": "node scripts/sandbox-local.mjs"
   },
