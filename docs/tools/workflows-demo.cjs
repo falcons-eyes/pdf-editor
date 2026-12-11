@@ -94,7 +94,7 @@ async function record(browser, id) {
     await P(() => window.__pdfe.select(null));
     await glide(VW * 0.32, VH * 0.72, 700); await sleep(1400); posterWall = Date.now() / 1000;
     await caption(c[3], { top: true });
-    await clickSel("#btn-done", 650); await sleep(450); await clickSel('.menu [role="menuitem"]', 450); await sleep(1700);
+    await clickSel("#btn-done", 650); await sleep(450); await sleep(1700);
     await clickSel("#save-ok", 600); await sleep(1900);
   } else if (id === "receipts") {
     await zoomTo(0.8, 0, 0.18, 500);
@@ -143,7 +143,7 @@ async function record(browser, id) {
     await glide(VW * 0.7, VH * 0.86, 600); await sleep(2600);
   } else if (id === "noai") {
     await P(() => document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()));
-    await clickSel("#btn-done", 650); await sleep(450); await clickSel('.menu [role="menuitem"]', 450); await sleep(700);
+    await clickSel("#btn-done", 650); await sleep(450); await sleep(700);
     await clickSel("#save-more > summary", 600); await sleep(500);
     await P(() => document.querySelector("#save-ai")?.scrollIntoView({ block: "center", behavior: "smooth" })); await sleep(700);
     await caption(c[1], { top: true });
@@ -206,7 +206,7 @@ async function record(browser, id) {
     await caption(c[1]);
     await smooth("#stage", await stageTo(1, 0.5), 1100); await sleep(1200); posterWall = Date.now() / 1000;
     await caption(c[2], { top: true });
-    await clickSel("#btn-done", 650); await sleep(450); await clickSel('.menu [role="menuitem"]', 450); await sleep(700);
+    await clickSel("#btn-done", 650); await sleep(450); await sleep(700);
     await clickSel("#save-seal", 600); await sleep(800);
     await clickSel("#save-ok", 600); await sleep(2000);
   }

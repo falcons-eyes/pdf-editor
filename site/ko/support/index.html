@@ -60,7 +60,7 @@
   <aside class="doc-side">
     <nav class="toc" aria-labelledby="toc-title">
       <h2 id="toc-title">이 페이지의 질문</h2>
-      <ol><li><a href="#first-launch">처음 열 때 경고가 떠요. 어떻게 여나요?</a></li><li><a href="#data">내 데이터는 어디에 저장되나요?</a></li><li><a href="#backup">봉인 키(.p12)는 어떻게 백업하고 되살리나요?</a></li><li><a href="#verify">봉인은 어떻게 확인하나요? Acrobat에서는 왜 서명자를 확인할 수 없다고 나오나요?</a></li><li><a href="#preview">macOS 미리보기에서 다시 저장했더니 봉인이 깨졌어요.</a></li><li><a href="#legal">봉인은 법적으로 인정된 전자서명인가요?</a></li><li><a href="#cover">가리기로 가린 내용은 정말 지워지나요?</a></li><li><a href="#ai">AI가 내 문서를 읽지 못하게 할 수 있나요?</a></li><li><a href="#sign-here">매장 태블릿에서 손님마다 서명을 받으려면 어떻게 하나요?</a></li><li><a href="#language">언어는 어떻게 바꾸나요?</a></li><li><a href="#bug">버그는 어떻게 알리나요?</a></li></ol>
+      <ol><li><a href="#first-launch">처음 열 때 경고가 떠요. 어떻게 여나요?</a></li><li><a href="#data">내 데이터는 어디에 저장되나요?</a></li><li><a href="#backup">봉인 키(.p12)는 어떻게 백업하고 되살리나요?</a></li><li><a href="#verify">봉인은 어떻게 확인하나요? Acrobat에서는 왜 서명자를 확인할 수 없다고 나오나요?</a></li><li><a href="#preview">macOS 미리보기에서 다시 저장했더니 봉인이 깨졌어요.</a></li><li><a href="#legal">봉인은 법적으로 인정된 전자서명인가요?</a></li><li><a href="#cover">가리기로 가린 내용은 정말 지워지나요?</a></li><li><a href="#ai">AI가 내 문서를 읽지 못하게 할 수 있나요?</a></li><li><a href="#sign-here">매장 태블릿에서 손님마다 서명을 받으려면 어떻게 하나요?</a></li><li><a href="#default-app">PDF를 Sealworks로 바로 열려면 어떻게 하나요?</a></li><li><a href="#language">언어는 어떻게 바꾸나요?</a></li><li><a href="#bug">버그는 어떻게 알리나요?</a></li></ol>
     </nav>
   </aside>
   <div class="doc support">
@@ -109,7 +109,8 @@
 <p>내 백업을 되살리면 지문은 전과 같습니다. <strong>가져오기…</strong>로 이미 가진 <code>.p12</code>·<code>.pfx</code> 인증서를 쓸 수도 있습니다.</p>
 <p class="note">GitHub에서 받은 판과 Mac App Store판(출시 후)을 오가나요? 봉인 키는 저절로 옮겨지지 않습니다. 한쪽에서 백업하고 다른 쪽에서 가져오세요.</p></div><div class="faq-item"><h3 id="verify">봉인은 어떻게 확인하나요? Acrobat에서는 왜 서명자를 확인할 수 없다고 나오나요?</h3>
 <h4>Sealworks에서</h4>
-<p>제목 막대(또는 보관함 화면)의 <strong>봉인 확인</strong>을 누르고, PDF를 창에 끌어다 놓거나 <strong>파일 고르기…</strong>를 누릅니다. 확인만 하고 보관함에는 넣지 않습니다. 결과는 <strong>봉인 그대로</strong>, <strong>봉인 뒤 수정됨</strong>, <strong>봉인이 올바르지 않음</strong>, <strong>봉인 없음</strong> 중 하나이고, 누가 언제 봉인했는지와 인증서 지문도 나옵니다.</p>
+<p>편집 화면에서는 <strong>점검</strong> 모드로 바꾸고 <strong>봉인 확인…</strong>을, 보관함 화면에서는 <strong>새 PDF 열기</strong> 옆의 <strong>봉인 확인</strong>을 누릅니다. 그다음 PDF를 창에 끌어다 놓거나 <strong>파일 고르기…</strong>를 누릅니다. 확인만 하고 보관함에는 넣지 않습니다. 결과는 <strong>봉인 그대로</strong>, <strong>봉인 뒤 수정됨</strong>, <strong>봉인이 올바르지 않음</strong>, <strong>봉인 없음</strong> 중 하나이고, 누가 언제 봉인했는지와 인증서 지문도 나옵니다.</p>
+<p>2.0부터는 봉인에 <strong>믿을 수 있는 시각</strong>도 넣을 수 있습니다. <strong>봉인하는 사람…</strong>에서 <strong>믿을 수 있는 시각 추가</strong>를 켜면 봉인마다 DigiCert 시간 인증 서버(RFC 3161)의 시각 도장이 들어가서, 봉인한 시각이 보낸 사람의 컴퓨터 시계에 기대지 않습니다. 보내는 건 봉인의 해시값뿐이고 문서와 이름은 보내지 않습니다. 봉인 확인에는 <strong>믿을 수 있는 시각</strong> 줄이 함께 나옵니다. 처음에는 꺼져 있습니다.</p>
 <h4>Adobe Acrobat·Acrobat Reader에서</h4>
 <p>PDF를 열고 서명 패널을 엽니다. 서명한 뒤에 문서가 바뀌었는지 보여 줍니다.</p>
 <p>서명자 신원은 확인할 수 없다고도 나오는데, <strong>정상입니다.</strong> 인증서를 인증기관에서 받은 것이 아니라 보낸 사람의 컴퓨터에서 Sealworks가 만들었기 때문에, Acrobat이 이름을 보증해 줄 외부 기관이 없습니다. 위·변조를 확인할 때는 문서가 바뀌었는지가 중요합니다.</p>
@@ -130,13 +131,19 @@
 <p>문서 안에 AI를 속이는 숨은 지시를 넣는 기능은 없습니다. 받는 사람의 도구를 공격하는 일이고, 화면 낭독기를 쓰는 사람에게는 그 문장이 그대로 읽히며, 메일 보안 검사에서 악성 파일로 걸릴 수 있기 때문입니다.</p></div><div class="faq-item"><h3 id="sign-here">매장 태블릿에서 손님마다 서명을 받으려면 어떻게 하나요?</h3>
 <p><strong>서명 받기 모드</strong>를 씁니다. 문서를 한 사람씩 전체 화면으로 보여 주고 서명을 받아 사람마다 새 파일로 저장합니다.</p>
 <ol>
-  <li>받을 문서를 열고 <strong>서식</strong> 메뉴에서 <strong>서명 칸 넣기</strong>, <strong>체크 칸 넣기</strong>, <strong>사진 칸 넣기</strong>로 손님이 채울 칸을 놓습니다. 이름이나 연락처처럼 손님이 적을 내용은 글자 도장에 <code>{이름}</code>처럼 칸 이름을 넣어 둡니다.</li>
-  <li><strong>서식</strong> 메뉴에서 <strong>서명 받기 시작…</strong>을 고릅니다. 저장할 폴더와 파일 이름 규칙, 손님이 적을 칸과 미리 정해 둘 칸, 봉인 여부를 정합니다.</li>
+  <li>받을 문서를 열고 <strong>서명·도장</strong> 모드의 패널에서 <strong>서명 칸 넣기</strong>, <strong>체크 칸 넣기</strong>, <strong>사진 칸 넣기</strong>로 손님이 채울 칸을 놓습니다. 이름이나 연락처처럼 손님이 적을 내용은 글자 도장에 <code>{이름}</code>처럼 칸 이름을 넣어 둡니다.</li>
+  <li>같은 패널에서 <strong>서명 받기 시작…</strong>을 누릅니다. 저장할 폴더와 파일 이름 규칙, 손님이 적을 칸과 미리 정해 둘 칸, 봉인 여부를 정합니다.</li>
   <li><strong>끝낼 때 물어볼 번호</strong>로 숫자 네 자리를 정해 두면, 손님이 모드를 나가거나 다른 폴더를 고를 수 없습니다. 사진 칸이 있으면 이 번호를 꼭 정해야 합니다. 사진을 고르는 창에서는 파일을 둘러볼 수 있어서 직원이 번호를 넣은 뒤에만 열리기 때문입니다.</li>
   <li>손님이 내용을 적고, 체크하고, 서명한 뒤 <strong>완료</strong>를 누르면 그 사람 파일이 저장되고 처음 화면으로 돌아갑니다. 앞사람이 적은 내용은 화면에 남지 않고 손님의 서명과 사진은 보관함에도 남지 않습니다.</li>
 </ol>
 <p>모드를 끝내려면 화면 오른쪽 위의 작은 단추를 2초 동안 누르고 있다가, 정해 둔 번호를 넣습니다.</p>
-<p>따라 하기: <a href="/ko/guide/tablet-dongui-seomyeong/">매장 태블릿으로 손님 동의서 서명 받기</a></p></div><div class="faq-item"><h3 id="language">언어는 어떻게 바꾸나요?</h3>
+<p>따라 하기: <a href="/ko/guide/tablet-dongui-seomyeong/">매장 태블릿으로 손님 동의서 서명 받기</a></p></div><div class="faq-item"><h3 id="default-app">PDF를 Sealworks로 바로 열려면 어떻게 하나요?</h3>
+<p>처음 저장한 뒤 Sealworks를 기본 PDF 앱으로 쓸지 한 번 묻습니다. <strong>알려주세요 →</strong>를 누르고 안내대로 하면 됩니다. 메뉴의 <strong>PDF 기본 앱으로 설정…</strong>에서도 언제든 열 수 있습니다.</p>
+<ul>
+  <li><strong>Mac</strong>: <strong>Sealworks를 기본 PDF 앱으로</strong>를 누릅니다. 안 되면 Finder에서 PDF 파일을 하나 고르고 <strong>파일 › 정보 가져오기</strong>(⌘I)에서 <strong>다음으로 열기</strong>를 Sealworks로 바꾼 뒤 <strong>모두 변경…</strong>을 누릅니다.</li>
+  <li><strong>Windows</strong>: <strong>설정 열기</strong>를 누르면 기본 앱 설정이 열립니다. Windows 11은 위쪽의 <strong>기본값 설정</strong>을 누르거나 <strong>.pdf</strong> 항목에서 Sealworks를 고릅니다. Windows 10은 <strong>파일 형식별 기본 앱 선택</strong>에서 .pdf를 찾아 Sealworks를 고릅니다.</li>
+</ul>
+<p>다시 묻지 않게 하려면 <strong>다시 묻지 않기</strong>를 누릅니다.</p></div><div class="faq-item"><h3 id="language">언어는 어떻게 바꾸나요?</h3>
 <p>Sealworks는 한국어와 영어를 지원합니다. 처음 열 때는 컴퓨터의 언어를 따릅니다. 바꾸려면 창 오른쪽 아래 상태 막대의 <strong>한국어</strong> 또는 <strong lang="en">English</strong>를 누르거나, <strong>보기 › 언어</strong>를 고릅니다. 다시 열지 않고 그 자리에서 바뀌며 하던 작업도 그대로입니다. 고른 언어는 기억합니다.</p>
 <p>이 웹사이트도 두 언어로 볼 수 있습니다. 페이지 위쪽의 <span lang="en">English</span> 링크를 누르면 영어로 바뀝니다.</p></div><div class="faq-item"><h3 id="bug">버그는 어떻게 알리나요?</h3>
 <p><a href="https://github.com/falcons-eyes/pdf-editor/issues">GitHub Issues</a>에 이슈를 올려 주세요. 이런 내용이 있으면 도움이 됩니다.</p>

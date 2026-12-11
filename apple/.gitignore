@@ -1,0 +1,4 @@
+build/
+Sealworks.xcodeproj/
+Signing.xcconfig
+*.xcarchive
