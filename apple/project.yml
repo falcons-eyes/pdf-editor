@@ -1,0 +1,102 @@
+# Sealworks 2.0 for Mac, iPhone and iPad (docs/superpowers/specs/2026-12-08-apple-native-app-design.md).
+# `apple/scripts/gen.sh` writes Sealworks.xcodeproj from this file (not committed) after building the page into
+# build/www (apple/scripts/build-www.mjs). Signing settings live in the untracked Signing.xcconfig (see
+# Signing.xcconfig.example), like the Electron store build keeps its identities out of git.
+name: Sealworks
+options:
+  bundleIdPrefix: com.falconoon
+  deploymentTarget:
+    macOS: "26.0"
+    iOS: "26.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    DEAD_CODE_STRIPPING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+targets:
+  SealworksMac:
+    type: application
+    platform: macOS
+    sources:
+      - Shared
+      - Mac
+      - path: Resources/Mac.xcassets
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: build/www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: Sealworks
+        # the name in the menu bar, the Dock and the page's default-app offer (Mac-Info.plist, System.info)
+        SW_APP_NAME: Sealworks
+        INFOPLIST_FILE: Resources/Mac-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Resources/Mac.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+      configs:
+        Debug:
+          # its own id and container: a development copy never shares the store build's data or identity
+          PRODUCT_BUNDLE_IDENTIFIER: com.falconoon.sealworks.dev
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "-"
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: com.falconoon.sealworks
+          CODE_SIGN_STYLE: Automatic
+          CODE_SIGN_IDENTITY: "Apple Development"
+    postBuildScripts:
+      - name: "Debug: no PDF document types"
+        script: |
+          if [ "$CONFIGURATION" = "Debug" ]; then
+            /usr/libexec/PlistBuddy -c "Delete :CFBundleDocumentTypes" "$TARGET_BUILD_DIR/$INFOPLIST_PATH" 2>/dev/null || true
+          fi
+        basedOnDependencyAnalysis: false
+  Sealworks:
+    type: application
+    platform: iOS
+    sources:
+      - Shared
+      - iOS
+      - path: Resources/iOS.xcassets
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: build/www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: Sealworks
+        INFOPLIST_FILE: Resources/iOS-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Resources/iOS.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.falconoon.sealworks.dev
+          CODE_SIGN_STYLE: Automatic
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: com.falconoon.sealworks
+          CODE_SIGN_STYLE: Automatic
+    postBuildScripts:
+      - name: "Debug: no PDF document types"
+        script: |
+          if [ "$CONFIGURATION" = "Debug" ]; then
+            /usr/libexec/PlistBuddy -c "Delete :CFBundleDocumentTypes" "$TARGET_BUILD_DIR/$INFOPLIST_PATH" 2>/dev/null || true
+          fi
+        basedOnDependencyAnalysis: false

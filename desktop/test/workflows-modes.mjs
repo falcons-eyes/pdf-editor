@@ -80,6 +80,8 @@ async function openPage(browser, mode) {
 }
 
 
+// the buttons of the save toast ("Saved: …", "Sealed and saved: …", "저장했습니다: …"), not of the toasts beside it
+const saveToast = (page) => page.$$eval(".toasts .toast", (ts) => { const s = ts.find((x) => /saved:|저장했습니다:/i.test(x.querySelector("span")?.textContent || "")); return s ? [...s.querySelectorAll("button")].map((b) => b.textContent) : null; });
 const modeAttr = (page, sel) => page.$$eval(`${sel} [data-mode-btn]`, (bs) => bs.map((b) => b.dataset.modeBtn));
 const visible = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0; }, sel);
 const current = (page, m) => page.evaluate((m) => [...document.querySelectorAll(`[data-mode-btn="${m}"]`)].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.getAttribute("aria-current")), m);
@@ -88,6 +90,9 @@ async function run(mode, browser) {
   console.log(`\n== ${mode} ==`);
   const android = mode === "android", tag = (s) => `${mode}: ${s}`;
   const { page, errors } = await openPage(browser, mode);
+  // the storage note follows the store the moment it moves to disk (the rest of the home waits for the stored state)
+  const note = await page.evaluate(() => { const { t, S } = window.__pdfe; return { fs: !!S.fs, text: document.getElementById("store-info").textContent, want: t(window.__pdfe.S.desktop?.platform === "android" ? "store.mobile" : "store.disk") }; });
+  check(tag("storage note: on disk as soon as the store is"), note.fs && note.text.includes(note.want.slice(0, 24)), note);
   const open = async (file) => {
     await page.evaluate((f) => { window.__shimDialogNext = [f]; }, `~/Documents/${file}`);
     await page.click(android ? "#bb-open" : "#btn-open");
@@ -134,7 +139,7 @@ async function run(mode, browser) {
   const goMode = async (m) => { await page.click(`${live} [data-mode-btn=${m}]`); await sleep(120); }; // android: this opens the sheet at its peek
   const closeDlg = async () => { await page.keyboard.press("Escape"); await sleep(120); };
   const sheetOpen = () => page.evaluate(() => !!window.__pdfe.SHEET.side);
-  const idsPerMode = { sign: ["mp-slot-sign", "mp-slot-check", "mp-slot-photo", "mp-kiosk"], cover: ["mp-cover-box", "mp-find", "mp-kit"], pages: ["mp-pages-add-pdf", "mp-pages-add-img", "mp-pages-open"], check: ["mp-presend", "mp-hidden"] };
+  const idsPerMode = { sign: ["mp-slot-sign", "mp-slot-check", "mp-slot-photo", "mp-kiosk", "mp-form-save", "mp-many"], cover: ["mp-cover-box", "mp-find", "mp-kit"], pages: ["mp-pages-add-pdf", "mp-pages-add-img", "mp-pages-open"], check: ["mp-presend", "mp-hidden"] };
   const hasSeal = await page.evaluate(() => !!window.__pdfe.S.seal);
   if (hasSeal) idsPerMode.check.push("mp-verify");
   const own = {}, homes = {};
@@ -251,7 +256,8 @@ async function run(mode, browser) {
     check(tag("choosing a mode with the keyboard moves focus into its panel"), await page.evaluate(() => document.activeElement?.closest("#mp-check")?.id === "mp-check"), await page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName));
     await page.click(`${live} [data-mode-btn=sign]`); await sleep(150);
     check(tag("a mouse click leaves focus on the mode button"), await page.evaluate(() => !!document.activeElement?.closest("#mode-switch")));
-    check(tag("#btn-done's tooltip names its menu"), await page.evaluate(() => (document.getElementById("btn-done").getAttribute("data-tip") || "") === window.__pdfe.t("done.label")), await page.evaluate(() => document.getElementById("btn-done").getAttribute("data-tip")));
+    // 완료's tooltip says what it does, or why it is off (re-pointed: it named the 완료 menu, which is gone)
+    check(tag("#btn-done's tooltip matches its state"), await page.evaluate(() => { const b = document.getElementById("btn-done"), t = window.__pdfe.t; return (b.getAttribute("data-tip") || "") === t(b.disabled ? (b.dataset.state === "saved" ? "done.saved" : "done.nothing") : "done.label"); }), await page.evaluate(() => document.getElementById("btn-done").getAttribute("data-tip")));
   }
 
   if (android) {
@@ -324,7 +330,8 @@ async function run(mode, browser) {
     check(tag("closing a dialog outside 가리기 does not start drawing"), await notDrawing(), await drawing());
     await goMode("cover"); await page.click(`${live} [data-mode-btn=check]`); await sleep(120);
     check(tag("switching to 점검 stops drawing"), await notDrawing());
-    await goMode("cover"); await page.keyboard.press("Escape"); await sleep(100);
+    // (re-pointed: with a box selected the first Esc now only lets go of it; nothing selected here, so Esc puts the pen away)
+    await goMode("cover"); await page.evaluate(() => window.__pdfe.select(null)); await page.keyboard.press("Escape"); await sleep(100);
     check(tag("Escape stops drawing"), await notDrawing());
     await page.click("#mp-find"); await sleep(250); await closeDlg();
     check(tag("a dialog opened after Escape does not bring drawing back"), await notDrawing());
@@ -370,12 +377,14 @@ async function run(mode, browser) {
   check(tag("#btn-done is shown, primary"), (await visible(page, "#btn-done")) && (await page.evaluate(() => document.getElementById("btn-done").classList.contains("primary"))));
   const doneText = await page.evaluate(() => [document.getElementById("btn-done").textContent.trim(), window.__pdfe.t("done.btn")]);
   check(tag("#btn-done reads done.btn"), doneText[0] === doneText[1] && !!doneText[0], doneText);
-  await page.click("#btn-done"); await sleep(250);
-  const items = await page.$$eval(".menu [role^=menuitem]", (xs) => xs.map((x) => x.textContent.trim()));
-  const want = await page.evaluate(() => ["export.btn", "form.saveAs", "form.many"].map((k) => window.__pdfe.t(k)));
-  check(tag("완료 offers save, save as form, make many"), JSON.stringify(items) === JSON.stringify(want), { items, want });
-  check(tag("save as form is disabled with nothing placed"), await page.$eval(".menu [role^=menuitem]:nth-child(2)", (x) => x.getAttribute("aria-disabled") === "true"));
-  await page.keyboard.press("Escape"); await sleep(150);
+  // 완료 has one meaning, save as a file (no menu); with nothing placed there is nothing to save, so it is off and says why
+  const doneSt = () => page.evaluate(() => { const b = document.getElementById("btn-done"); return { disabled: b.disabled, tip: b.getAttribute("data-tip"), state: b.dataset.state, popup: b.getAttribute("aria-haspopup") }; });
+  const tr = (k) => page.evaluate((k) => window.__pdfe.t(k), k);
+  let ds = await doneSt();
+  check(tag("완료 is no menu button"), ds.popup === null, ds);
+  check(tag("완료 is off with nothing placed, and says why"), ds.disabled && ds.state === "nothing" && ds.tip === (await tr("done.nothing")), ds);
+  // the less common ways to finish live with the saved forms, in 서명·도장
+  check(tag("save as form (서명·도장) is off with nothing placed"), await page.evaluate(() => document.getElementById("mp-form-save")?.disabled === true));
   const placed = () => page.evaluate(() => { document.getElementById("stage").scrollTop = 0; const { S, placeAsset } = window.__pdfe; placeAsset(S.samples[0], 0); return S.overlays.length; });
   const rect = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, w: r.width, h: r.height }; }, sel);
   if (android) {
@@ -383,7 +392,7 @@ async function run(mode, browser) {
     check(tag("phone: no undo button while there is nothing to undo"), !(await visible(page, "#fab-undo")));
     const fixedAtBottom = () => page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => {
       const cs = getComputedStyle(e), r = e.getBoundingClientRect();
-      return (cs.position === "fixed" || e.matches("#mode-bar, #bottombar, #sel-bar, #page-pill, #fab-undo, #fab-redo")) && cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0 && r.bottom > innerHeight - 140 && !e.closest("dialog, .toasts") && e.id !== "tip";
+      return (cs.position === "fixed" || e.matches("#mode-bar, #bottombar, #sel-bar, #page-pill, #fab-undo, #fab-redo")) && cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0 && r.bottom > innerHeight - 140 && !e.closest("dialog, .toasts") && !(e.classList.contains("tip") && !e.classList.contains("show")); // the tooltip (class tip, no id) while hidden
     }).map((e) => e.id || e.className));
     const before = await fixedAtBottom();
     check(tag("phone: one bar of chrome"), before.includes("mode-bar") && before.every((x) => ["mode-bar", "page-pill"].includes(x)), before);
@@ -414,16 +423,60 @@ async function run(mode, browser) {
     await placed(); await sleep(200);
     check(tag("desktop: no floating undo"), !(await visible(page, "#fab-undo")) && !(await visible(page, "#fab-redo")));
   }
-  // with something placed (nothing to save otherwise), 완료's first item and ⌘S open the save dialog
+  // with something placed, 완료 turns on and opens the save dialog directly; ⌘S does the same
   await page.evaluate(() => window.__pdfe.select(null));
-  await page.click("#btn-done"); await sleep(250);
-  await page.click(".menu [role^=menuitem]:nth-child(1)"); await sleep(300);
-  check(tag("the first item opens the save dialog"), await page.evaluate(() => document.getElementById("dlg-save").open));
+  ds = await doneSt();
+  check(tag("완료 turns on after a change"), !ds.disabled && ds.state === "ready" && ds.tip === (await tr("done.label")), ds);
+  check(tag("save as form (서명·도장) turns on with something placed"), await page.evaluate(() => document.getElementById("mp-form-save")?.disabled === false));
+  await page.click("#btn-done"); await sleep(300);
+  check(tag("완료 opens the save dialog, no menu"), await page.evaluate(() => document.getElementById("dlg-save").open && !document.querySelector(".menu")));
   await closeDlg();
   if (!android) {
     await page.evaluate(() => document.getElementById("stage").focus());
     await page.keyboard.press("Meta+s"); await sleep(300);
     check(tag("⌘S still saves"), await page.evaluate(() => document.getElementById("dlg-save").open));
+    await closeDlg();
+  }
+  // 서식으로 저장 and 여러 개 만들기 from the 서명·도장 panel (phone: from a closed sheet, as a tap on the active mode closes it)
+  const openSign = async () => { if (android) { await page.evaluate(() => window.__pdfe.closeSheet(false)); await sleep(300); } await goMode("sign"); await sleep(250); };
+  await openSign();
+  await page.evaluate(() => document.getElementById("mp-form-save").scrollIntoView({ block: "nearest" }));
+  await page.click("#mp-form-save"); await sleep(300);
+  check(tag("#mp-form-save opens save as form"), await page.evaluate(() => document.getElementById("dlg-form").open)); await closeDlg();
+  await openSign();
+  await page.evaluate(() => document.getElementById("mp-many").scrollIntoView({ block: "nearest" }));
+  await page.click("#mp-many"); await sleep(300);
+  check(tag("#mp-many opens make many"), await page.evaluate(() => document.getElementById("dlg-many").open)); await closeDlg();
+  if (android) await page.evaluate(() => window.__pdfe.closeSheet(false));
+  // save: 완료 goes off and says it's saved; the title says so too (on the phone as well, in one short line)
+  await page.click("#btn-done"); await sleep(300);
+  await page.click("#save-ok");
+  await page.waitForFunction(() => !document.querySelector("#btn-done .spinner") && window.__pdfe.S.rec?.export, null, { timeout: 20000 });
+  await sleep(300);
+  // the save toast: open, and show in Finder on the desktop; Android has no folder to show (the offer to become the
+  // default PDF app, once after a save, is a toast of its own)
+  const toastBtns = await saveToast(page);
+  check(tag("save toast: open" + (android ? ", no show-in-folder" : " and show in Finder")), JSON.stringify(toastBtns) === JSON.stringify(android ? [await tr("open")] : [await tr("open"), "Show in Finder"]), toastBtns);
+  ds = await doneSt();
+  check(tag("after saving 완료 is off and says it's saved"), ds.disabled && ds.state === "saved" && ds.tip === (await tr("done.saved")), ds);
+  const sub = await page.evaluate(() => { const s = document.getElementById("doc-sub"), st = s.querySelector(".fstate"), r = st?.getBoundingClientRect(); return { shown: getComputedStyle(s).display !== "none" && !!r && r.width > 0, state: st?.textContent || "", h: s.getBoundingClientRect().height, tb: document.querySelector(".titlebar").getBoundingClientRect().height }; });
+  check(tag("the title shows the file state after saving"), sub.shown && sub.state === (await tr("title.same")), sub);
+  if (android) {
+    const vis = await page.evaluate(() => { const s = document.getElementById("doc-sub"); return [...s.childNodes].filter((n) => n.nodeType === 3 ? n.textContent.trim() : false).map((n) => { const r = document.createRange(); r.selectNode(n); return r.getBoundingClientRect().width; }); });
+    check(tag("phone: the title's second line is the file state alone"), vis.every((w) => w === 0), vis);
+  }
+  // a change turns 완료 back on; undoing it, back to what was saved, turns it off again
+  await page.evaluate(() => { const { S, act } = window.__pdfe; act(() => { S.overlays[0].x += 12; }); }); await sleep(350);
+  ds = await doneSt();
+  check(tag("a change after saving turns 완료 on"), !ds.disabled && ds.state === "ready", ds);
+  check(tag("the title says edited since saving"), (await page.evaluate(() => document.querySelector("#doc-sub .fstate")?.textContent)) === (await tr("file.behind")));
+  await page.evaluate(() => window.__pdfe.undo()); await sleep(350);
+  ds = await doneSt();
+  check(tag("undo back to the saved state turns 완료 off"), ds.disabled && ds.state === "saved", ds);
+  if (!android) {
+    await page.evaluate(() => document.getElementById("stage").focus());
+    await page.keyboard.press("Meta+s"); await sleep(300);
+    check(tag("⌘S still opens save when the file matches (another copy)"), await page.evaluate(() => document.getElementById("dlg-save").open));
     await closeDlg();
   }
   // 880 and 1100 px wide windows, both languages: nothing in the title bar is clipped, 완료 is whole
@@ -451,6 +504,60 @@ async function run(mode, browser) {
     const h = await page.evaluate(() => { const e = document.querySelector("#mp-sign .sec-lib .sec-title"), r = e?.getBoundingClientRect(), tt = document.getElementById("ed-sheet-title")?.textContent.trim(); return { text: e?.textContent.trim() || "", shown: !!r && r.width > 0 && r.height > 0, title: tt }; });
     check(tag("sign sheet: the library heading is shown and isn't the sheet title"), h.shown && h.text.length > 0 && h.text !== h.title, h);
   }
+  // ---- flow review fixes ----
+  await page.evaluate(() => { window.__pdfe.closeSheet(false); window.__pdfe.showHome(); });
+  await open("six.pdf");
+  await page.evaluate(() => { const { S, act } = window.__pdfe; act(() => { S.overlays = []; }); window.__pdfe.select(null); });
+  await page.evaluate(() => window.__pdfe.setMode("sign")); await sleep(150);
+  // 서명 받기 시작: while it is off, the panel says why
+  const why = () => page.evaluate(() => { const b = document.getElementById("mp-kiosk"), w = document.getElementById("mp-kiosk-why"); return { off: b.disabled, why: !w.hidden && w.textContent === window.__pdfe.t("ks.needSlots"), describedBy: b.getAttribute("aria-describedby") }; });
+  let w1 = await why();
+  check(tag("서명 받기 off: the panel says why"), w1.off && w1.why && w1.describedBy === "mp-kiosk-why", w1);
+  await page.evaluate(() => document.getElementById("mp-slot-sign").click()); await sleep(200);
+  w1 = await why();
+  check(tag("서명 받기 on once a box is in: the reason goes"), !w1.off && !w1.why, w1);
+  // a saved form used from the panel when its items are already in place adds nothing twice
+  await page.evaluate(() => window.__pdfeForms.saveFormFromDoc("flow-form")); await sleep(200);
+  await page.evaluate(() => { window.__pdfe.setMode("pages"); window.__pdfe.setMode("sign"); }); await sleep(200); // the panel lists it
+  const nBefore = await page.evaluate(() => window.__pdfe.S.overlays.length);
+  await page.evaluate(() => [...document.querySelectorAll("#mp-forms-list button")].find((b) => b.title === "flow-form").click()); await sleep(250);
+  check(tag("using a form already in place adds nothing, and says so"), (await page.evaluate(() => window.__pdfe.S.overlays.length)) === nBefore && (await page.evaluate(() => [...document.querySelectorAll(".toast span")].some((x) => x.textContent === window.__pdfe.t("form.already", { name: "flow-form" })))));
+  await page.evaluate(() => { const { S, act } = window.__pdfe; act(() => { S.overlays = []; }); });
+  await page.evaluate(() => [...document.querySelectorAll("#mp-forms-list button")].find((b) => b.title === "flow-form").click()); await sleep(250);
+  check(tag("…and places it when it isn't"), (await page.evaluate(() => window.__pdfe.S.overlays.length)) === nBefore);
+  // the text dialog's button says the item is also placed (editor) — not "Add to Library"
+  await page.evaluate(() => document.querySelector("#mp-sign [data-add=text]").click()); await sleep(250);
+  check(tag("text dialog in the editor: the button says add and place"), await page.evaluate(() => document.getElementById("dlg-text").open && document.getElementById("txt-save").textContent === window.__pdfe.t("lib.addPlace")));
+  await closeDlg();
+  // put on every page: the toast has an undo button, not a shortcut in words
+  await page.evaluate(() => { const { S, placeAsset, select } = window.__pdfe; placeAsset(S.samples[0], 0); select(S.overlays.at(-1).id); }); await sleep(200);
+  const nAll = await page.evaluate(() => window.__pdfe.S.overlays.length);
+  await page.evaluate(() => [...document.querySelectorAll("#inspector button")].find((b) => b.textContent.trim() === window.__pdfe.t("insp.all")).click()); await sleep(250);
+  const undoLabel = await page.evaluate(() => window.__pdfe.t("undo"));
+  const allToast = await page.evaluate((u) => [...document.querySelectorAll(".toast")].map((x) => ({ text: x.querySelector("span").textContent, undo: [...x.querySelectorAll("button")].some((b) => b.textContent === u) })).find((x) => x.text === window.__pdfe.t("insp.allDone", { n: 5 })), undoLabel);
+  check(tag("every page: the toast offers undo as a button, no ⌘Z in words"), !!allToast?.undo && !/⌘Z/.test(allToast.text), allToast);
+  await page.evaluate((u) => [...document.querySelectorAll(".toast button")].find((b) => b.textContent === u).click(), undoLabel); await sleep(200);
+  check(tag("…and its undo takes the copies back"), (await page.evaluate(() => window.__pdfe.S.overlays.length)) === nAll);
+  if (!android) {
+    // 가리기: Esc first lets go of the box just drawn (the pen stays on), then puts the pen away; the hint offers it back
+    await page.evaluate(() => window.__pdfe.select(null));
+    await goMode("cover"); await sleep(200);
+    const pr = await page.evaluate(() => { const p = window.__pdfe.S.pages[0].el.getBoundingClientRect(); return { x: p.left + p.width * 0.3, y: p.top + Math.min(p.height, innerHeight - p.top) * 0.4 }; });
+    await page.mouse.move(pr.x, pr.y); await page.mouse.down(); await page.mouse.move(pr.x + 120, pr.y + 40, { steps: 6 }); await page.mouse.up(); await sleep(200);
+    const cv = () => page.evaluate(() => { const h = document.getElementById("mp-cover-hint"); return { drawing: window.__pdfe.COVER.drawing, sel: !!window.__pdfe.S.sel, hint: h.firstChild.textContent, pen: !document.getElementById("mp-cover-pen").hidden }; });
+    const c0 = await cv();
+    await page.keyboard.press("Escape"); await sleep(150);
+    const c1 = await cv();
+    check(tag("가리기: the first Esc lets go of the box, the pen stays on"), c0.sel && c0.drawing && !c1.sel && c1.drawing && !c1.pen, { c0, c1 });
+    await page.keyboard.press("Escape"); await sleep(150);
+    const c2 = await cv();
+    check(tag("가리기: the next Esc puts the pen away and the hint says so, with a way back"), !c2.drawing && c2.pen && c2.hint === (await tr("mp.cover.off")), c2);
+    await page.click("#mp-cover-pen"); await sleep(150);
+    const c3 = await cv();
+    check(tag("가리기: “Draw again” turns the pen back on"), c3.drawing && !c3.pen && c3.hint === (await tr("mp.cover.draw")), c3);
+    await goMode("sign");
+  }
+
   // screenshots of each mode, to look at
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.evaluate(() => window.__pdfe.closeSheet(false));
@@ -468,6 +575,89 @@ async function run(mode, browser) {
   check(tag("no page errors"), errors.length === 0, errors);
 }
 
+// iOS: the native frame's dev server reports the Mac (darwin), so the shell says &os=ios (or __frameConfig.platform):
+// the Files app, "device", the phone wording, 공유 for "show in folder" (the shell opens the share sheet). In the native
+// frame (html.native-shell, --native-top) the example's notice starts under the frame's bar and scrolls away with the
+// document, so it never sits where the frame's toast banners hang.
+async function runIos(browser) {
+  console.log("\n== ios ==");
+  const tag = (s) => `ios: ${s}`;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "ko-KR" });
+  await ctx.route(/^https?:\/\//, (route) => {
+    const u = route.request().url();
+    if (u.startsWith(`http://localhost:${PORT}/`)) return route.continue();
+    const f = Object.keys(LOCAL).find((k) => u.endsWith("/" + k));
+    if (f && /cdnjs\.cloudflare\.com/.test(u)) return route.fulfill({ path: LOCAL[f], contentType: "application/javascript", headers: { "Access-Control-Allow-Origin": "*" } });
+    return route.abort();
+  });
+  const page = await ctx.newPage(), errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(`http://localhost:${PORT}/?desktop=1&standalone=1&mobile=1&os=ios`);
+  await page.waitForFunction(() => window.__pdfe?.S?.fs && window.__pdfe.S.samples?.length, null, { timeout: 20000 });
+  await page.evaluate(() => window.__pdfe.setLang("ko"));
+  const w = await page.evaluate(() => { const { t } = window.__pdfe; return { cls: document.documentElement.classList.contains("is-ios"), showIn: t("showIn"), col: t("home.col.file"), explain: t("home.explain.file"), empty: t("home.empty.p"), sample: t("sample.bar"), reveal: t("home.reveal"), pinning: t("ks.pinning"), store: document.getElementById("store-info").textContent, mobileStore: t("store.mobile") }; });
+  check(tag("is-ios, and 'show in folder' is 공유"), w.cls && w.showIn === "공유" && w.reveal === "원본 PDF 공유", w);
+  check(tag("the file manager is 파일 앱"), w.col === "저장한 파일 (파일 앱)" && w.explain.includes("파일 앱에") && !/Finder/.test(w.col + w.explain), w);
+  check(tag("no window to drop on"), !/창에|끌어다/.test(w.empty + w.sample), [w.empty, w.sample]);
+  check(tag("storage says it's in the app, no folder to show"), w.store.includes(w.mobileStore.slice(0, 20)) && !mentionsMac(w.store), w.store);
+  check(tag("kiosk: Guided Access, not Android's app pinning"), /사용법 유도/.test(w.pinning), w.pinning);
+  await page.evaluate(() => {
+    const s = document.createElement("style"); // what the frames do themselves: pad the pages under their bars
+    s.textContent = "html.native-shell .pages { padding-top: calc(12px + var(--native-top)) !important; }";
+    document.head.append(s); document.documentElement.classList.add("native-shell"); document.documentElement.style.setProperty("--native-top", "100px");
+  });
+  await page.evaluate(() => window.__pdfe.loadExample("freelance"));
+  await page.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.doc?.isSample);
+  const at = (y) => page.evaluate(async (y) => {
+    const st = document.getElementById("stage"); st.scrollTop = y; await new Promise((r) => setTimeout(r, 150));
+    const b = document.getElementById("sample-bar"), r = b.getBoundingClientRect(), p = document.querySelector(".page").getBoundingClientRect();
+    return { pos: getComputedStyle(b).position, top: Math.round(r.top - st.getBoundingClientRect().top), bottom: Math.round(r.bottom - st.getBoundingClientRect().top), page: Math.round(p.top - st.getBoundingClientRect().top), scroll: st.scrollTop };
+  }, y);
+  const a0 = await at(0);
+  check(tag("native frame: the example's notice starts under --native-top, the page under it"), a0.top >= 100 && a0.top <= 116 && a0.page >= a0.bottom + 8 && a0.page <= a0.bottom + 24, a0);
+  const a1 = await at(300);
+  check(tag("native frame: the notice scrolls away with the document"), a1.pos === "static" && a1.top === a0.top - a1.scroll, a1);
+  check(tag("no page errors"), errors.length === 0, errors);
+  await ctx.close();
+
+  // the other channel (window.__frameConfig.platform, here over a shim that offers desktop.defaultApp as the Mac does):
+  // a save says 열기 · 공유, and iOS gets no offer to become the default PDF app (it has no such setting)
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "ko-KR" });
+  await ctx2.route(/^https?:\/\//, (route) => {
+    const u = route.request().url();
+    if (u.startsWith(`http://localhost:${PORT}/`)) return route.continue();
+    const f = Object.keys(LOCAL).find((k) => u.endsWith("/" + k));
+    if (f && /cdnjs\.cloudflare\.com/.test(u)) return route.fulfill({ path: LOCAL[f], contentType: "application/javascript", headers: { "Access-Control-Allow-Origin": "*" } });
+    return route.abort();
+  });
+  await ctx2.addInitScript(() => { window.__frameConfig = { platform: "ios" }; });
+  fs.rmSync(path.join(home, "Library"), { recursive: true, force: true }); // a first save in a fresh store
+  const p2 = await ctx2.newPage(), errors2 = [];
+  p2.on("pageerror", (e) => errors2.push(String(e)));
+  await p2.goto(`http://localhost:${PORT}/?desktop=1&standalone=1&mobile=1`);
+  await p2.waitForFunction(() => window.__pdfe?.S?.fs && window.__pdfe.S.samples?.length, null, { timeout: 20000 });
+  check(tag("__frameConfig.platform names iOS too"), await p2.evaluate(() => document.documentElement.classList.contains("is-ios") && window.__pdfe.t("showIn") === "공유" && !!window.__pdfe.S.desktop.defaultApp));
+  await p2.evaluate(() => { window.__shimDialogNext = ["~/Documents/two.pdf"]; });
+  await p2.click("#bb-open");
+  await p2.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.rec && window.__pdfe.S.doc?.name === "two.pdf", null, { timeout: 8000 });
+  await p2.evaluate(() => { const { S, placeAsset } = window.__pdfe; placeAsset(S.samples[0], 0); }); await sleep(300);
+  await p2.click("#btn-done"); await sleep(300);
+  await p2.fill("#save-name", "ios-share-check"); // a name no other run has saved
+  await p2.click("#save-ok");
+  await p2.waitForFunction(() => [...document.querySelectorAll(".toasts .toast span")].some((x) => /saved:|저장했습니다:/i.test(x.textContent)), null, { timeout: 20000 });
+  const btns = await saveToast(p2);
+  await sleep(2500); // the default-app offer follows a save once the save dialog is gone
+  const toasts = await p2.$$eval(".toasts .toast span", (ss) => ss.map((x) => x.textContent));
+  const want = await p2.evaluate(() => [window.__pdfe.t("open"), window.__pdfe.t("showIn")]);
+  check(tag("save toast: open · share"), JSON.stringify(btns) === JSON.stringify(want) && /^(공유|Share)$/.test(want[1]), { btns, want });
+  const ask = await p2.evaluate(() => window.__pdfe.t("dflt.ask"));
+  const asked = await p2.evaluate(() => JSON.stringify(window.__shimLog || []).includes("defaultApp.check"));
+  check(tag("no offer to become the default PDF app (not even asked)"), !toasts.includes(ask) && !asked, { toasts, asked });
+  check(tag("no page errors (save)"), errors2.length === 0, errors2);
+  await ctx2.close();
+}
+function mentionsMac(s) { return /Finder|\/Library\//.test(s); }
+
 const home = await makeHome();
 const srv = await startServer(home);
 const browser = await chromium.launch({ executablePath: chromiumPath(), headless: !argv.includes("--headed") });
@@ -476,6 +666,7 @@ try {
     fs.rmSync(path.join(home, "Library"), { recursive: true, force: true });
     try { await run(m, browser); } catch (e) { check(`${m}: run finished`, false, String(e?.stack || e).split("\n").slice(0, 14).join(" | ")); }
   }
+  if (MODES.includes("desktop")) try { await runIos(browser); } catch (e) { check("ios: run finished", false, String(e?.stack || e).split("\n").slice(0, 14).join(" | ")); }
   console.log(`\n${pass} passed, ${fail} failed`);
 } finally { await browser.close(); srv.kill(); fs.rmSync(home, { recursive: true, force: true }); }
 process.exit(fail ? 1 : 0);

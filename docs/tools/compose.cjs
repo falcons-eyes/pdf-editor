@@ -1,5 +1,5 @@
 // Builds the README images from the raw shots in out/raw-<lang>/, for each language:
-//   hero, steps, features, before-after, social (1280x640), seal-states  ->  docs/images/<name>-<lang>.png
+//   hero, hero-dark, steps, features, before-after, social (1280x640), seal-states  ->  docs/images/<name>-<lang>.png
 //   node compose.cjs              # every image, both languages
 //   node compose.cjs en hero      # only some (languages and/or image names)
 // Crop rectangles are in CSS px of the 1440x900 app window; rects.json (written by shoot.cjs) has the dialogs.
@@ -18,7 +18,7 @@ const TXT = {
     steps: [
       ["Open a PDF", "Click “Open new PDF”, or drop a file onto the window."],
       ["Place your signature", "Click or drag a signature or stamp onto the page, then set its size and angle."],
-      ["Save a new file", "Your original stays as it is. Turn on “Seal and save” and any later edit shows."],
+      ["Press Done", "Done saves a new PDF and leaves your original as it is. With “Seal and save”, later edits show."],
     ],
     feat: [
       ["Draw your signature", "Use a mouse or trackpad, in the ink color and weight you like."],
@@ -31,9 +31,9 @@ const TXT = {
     bgOff: "Photo as is", bgOn: "Paper removed",
     before: { tag: "Before", title: "Print → sign → scan", flow: ["Print<br>it out", "Sign<br>with a pen", "Scan<br>it back", "Tidy up<br>and send"],
       notes: ["You need a printer and a scanner.", "Scans often come out crooked or blurry.", "Or a paid app, or a website you upload files to."] },
-    after: { tag: "Sealworks", title: "Drop it on and save", flow: ["Open<br>a PDF", "Place<br>signature", "Save a<br>new file"],
+    after: { tag: "Sealworks", title: "Drop it on and save", flow: ["Open<br>a PDF", "Place<br>signature", "Press<br>Done"],
       notes: ["Right on your computer, no printer or scanner.", "Your files are never uploaded.", "Original untouched. Seal it, and later edits show."] },
-    social: { head: "Sign and stamp PDFs.<br><span>Seal them, too.</span>", sub: "Free on Mac and Windows, Android coming soon.<br>Your files never leave your device.",
+    social: { head: "Sign and stamp PDFs.<br><span>Seal them, too.</span>", sub: "Free on Mac, Windows and Android.<br>Your files never leave your device.",
       chips: ["Free", "Source available", "Nothing uploaded"], platforms: ["Mac", "Windows", "Android"], sep: "·" },
     states: ["The file is exactly as it was sealed.", "Something was added or changed after sealing.", "There’s no seal, so changes can’t be detected."],
   },
@@ -41,7 +41,7 @@ const TXT = {
     steps: [
       ["PDF 열기", "‘새 PDF 열기’를 누르거나, 파일을 창에 끌어다 놓습니다."],
       ["서명·도장 놓기", "오른쪽 목록에서 눌러 놓거나 끌어다 놓고, 크기와 각도를 맞춥니다."],
-      ["새 파일로 저장", "원본은 그대로 둡니다. ‘봉인해서 저장’을 켜면 나중에 고친 티가 납니다."],
+      ["완료 누르기", "새 PDF로 저장하고 원본은 그대로 둡니다. ‘봉인해서 저장’을 켜면 나중에 고친 티가 납니다."],
     ],
     feat: [
       ["직접 그리는 서명", "마우스나 트랙패드로 그리고, 잉크 색과 굵기를 고릅니다."],
@@ -54,9 +54,9 @@ const TXT = {
     bgOff: "도장 사진 그대로", bgOn: "흰 종이 배경 지우기",
     before: { tag: "이전", title: "출력 → 서명 → 스캔", flow: ["프린터로<br>출력", "펜으로<br>서명·날인", "스캐너로<br>다시 스캔", "파일 정리해<br>보내기"],
       notes: ["프린터와 스캐너가 있어야 합니다.", "스캔본은 기울거나 흐릿해지기 쉽습니다.", "아니면 유료 프로그램이나, 파일을 올려야 하는 웹사이트."] },
-    after: { tag: "Sealworks", title: "끌어다 놓고 저장", flow: ["PDF<br>열기", "서명·도장<br>놓기", "새 파일로<br>저장"],
+    after: { tag: "Sealworks", title: "끌어다 놓고 저장", flow: ["PDF<br>열기", "서명·도장<br>놓기", "완료<br>누르기"],
       notes: ["프린터·스캐너 없이 내 컴퓨터에서 바로.", "파일은 인터넷에 올라가지 않습니다.", "원본은 그대로. 봉인하면 나중에 고친 티가 납니다."] },
-    social: { head: "PDF에 서명과 도장,<br><span>봉인까지.</span>", sub: "Mac과 Windows에서 무료, Android도 곧 나와요.<br>파일은 내 기기 밖으로 나가지 않아요.",
+    social: { head: "PDF에 서명과 도장,<br><span>봉인까지.</span>", sub: "Mac, Windows, Android에서 무료로 써요.<br>파일은 내 기기 밖으로 나가지 않아요.",
       chips: ["무료", "소스 공개", "업로드 없음"], platforms: ["Mac", "Windows", "Android"], sep: null },
     states: ["봉인한 그대로입니다.", "봉인한 뒤에 무언가 덧붙거나 바뀌었습니다.", "봉인이 없어서 바뀌었는지 알 수 없습니다."],
   },
@@ -109,6 +109,12 @@ const page = (body, w, h) => `<!doctype html><html lang="${L}"><head><meta chars
 function hero() {
   const W = 1200, ww = 1080;
   return { w: W, h: Math.round(ww * VH / VW) + 120, html: `<div style="position:absolute;left:${(W - ww) / 2}px;top:56px">${win("editor-signed", ww)}</div>` };
+}
+// the same document in dark mode (shoot.cjs's site-hero-dark, the site's hero window), on a dark backdrop
+function heroDark() {
+  const W = 1200, ww = 1080, H = Math.round(ww * VH / VW) + 120;
+  return { w: W, h: H, html: `<div style="position:absolute;inset:0;background:linear-gradient(160deg,#151a2a 0%,#0f1322 55%,#0b0f1c 100%)"></div>
+    <div style="position:absolute;left:${(W - ww) / 2}px;top:56px">${win("site-hero-dark", ww)}</div>` };
 }
 
 /* ---------------- steps ---------------- */
@@ -286,7 +292,7 @@ async function render(browser, name, spec, scale) {
   fs.mkdirSync(IMAGES, { recursive: true });
   const args = process.argv.slice(2);
   const langs = args.filter((a) => LANGS.includes(a)), only = args.filter((a) => !LANGS.includes(a));
-  const jobs = { hero: [hero, 1.6], steps: [steps, 1.4], features: [features, 1.4], "before-after": [beforeAfter, 1.4], social: [social, 2], "seal-states": [sealStates, 1.4] };
+  const jobs = { hero: [hero, 1.6], "hero-dark": [heroDark, 1.6], steps: [steps, 1.4], features: [features, 1.4], "before-after": [beforeAfter, 1.4], social: [social, 2], "seal-states": [sealStates, 1.4] };
   const browser = await launch();
   for (const lang of langs.length ? langs : LANGS) {
     L = lang; RAWD = rawDir(lang);

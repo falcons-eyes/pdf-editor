@@ -2,6 +2,8 @@
 //! `readPage(png, words) -> Promise<string>` (the JSON of [`sw_ocr_bridge::read_png`]). The read runs on libuv's
 //! thread pool, so Electron's main thread never waits on it; a failure rejects with `"<code>: <message>"`.
 
+mod defaultapp;
+
 use napi::bindgen_prelude::{AsyncTask, Buffer};
 use napi::{Env, Error, Result, Task};
 use napi_derive::napi;

@@ -62,4 +62,15 @@ if (argv.includes("--universal")) {
   fs.copyFileSync(build(), OUT);
   done(OUT);
 }
-function done(p) { console.log(`wrote ${path.relative(DESKTOP, p)} (${(fs.statSync(p).size / 1e6).toFixed(1)} MB)`); }
+// macOS 27's dyld rejects a Mach-O whose LINKEDIT string pool is not 8-byte aligned, and Apple's linker leaves it
+// 4-byte aligned when the indirect symbol table has an odd length (see the note in sw-ocr-node/src/defaultapp.rs).
+// Catch that here, not when the app starts.
+function checkAligned(p) {
+  if (process.platform !== "darwin") return;
+  let out;
+  try { out = execFileSync("otool", ["-l", p], { encoding: "utf8" }); } catch { return; }
+  for (const m of out.matchAll(/stroff (\d+)/g)) {
+    if (Number(m[1]) % 8) throw new Error(`${p}: the string pool is not 8-byte aligned (stroff ${m[1]}); dyld will refuse it. Change the addon's imports so the indirect symbol count is even (defaultapp.rs).`);
+  }
+}
+function done(p) { checkAligned(p); console.log(`wrote ${path.relative(DESKTOP, p)} (${(fs.statSync(p).size / 1e6).toFixed(1)} MB)`); }
