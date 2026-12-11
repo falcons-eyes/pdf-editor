@@ -99,7 +99,7 @@
       const i = f.querySelector("input"); return { t: "field", ref: R(i), label: T(f.querySelector("label")), value: i?.value ?? "", unit: T(f.querySelector(".unit")) }; }) };
     if (c.contains("lib")) return { t: "assets", items: [...el.querySelectorAll(".tile")].map((tile) => ({ t: "asset",
       ref: R(tile.querySelector(".tile-main")), src: thumb(tile.querySelector("img")), label: T(tile.querySelector(".meta span")),
-      meta: T(tile.querySelector(".tag")), alt: R(tile.querySelector(".tile-acts .x")), sample: !!tile.querySelector(".tag.sample") || null })) };
+      meta: T(tile.querySelector(".tag")), alt: R(tile.querySelector(".tile-acts .x")), altLabel: tile.querySelector(".tile-acts .x")?.title || null, sample: !!tile.querySelector(".tag.sample") || null })) };
     if (c.contains("shortcuts")) { const s = [...el.children].map(T), items = []; for (let i = 0; i < s.length; i += 2) items.push({ t: "key", label: s[i], text: s[i + 1] }); return { t: "keys", items }; }
     if (c.contains("row")) {
       const range = el.querySelector("input[type=range]");

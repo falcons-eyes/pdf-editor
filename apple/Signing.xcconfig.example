@@ -1,0 +1,3 @@
+// Copy to Signing.xcconfig (not in git) and fill in the team; apple/scripts/gen.sh does it from the keychain's
+// "Apple Distribution" identity when the file is missing.
+DEVELOPMENT_TEAM = YOURTEAMID
