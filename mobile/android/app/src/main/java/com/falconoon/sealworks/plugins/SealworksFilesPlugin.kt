@@ -39,7 +39,8 @@ import java.util.concurrent.Executors
  *  - user documents, only through the Storage Access Framework: picked (OPEN_DOCUMENT /
  *    OPEN_DOCUMENT_TREE), created (CREATE_DOCUMENT) or received (VIEW / SEND), kept in [DocTable]
  *    with persistable URI permissions, read and written through the ContentResolver
- *  - "open in another app" (ACTION_VIEW chooser) and PDFs sent to the app (event "openFile")
+ *  - "open in another app" (ACTION_VIEW chooser) and PDFs sent to the app (event "openFile"); the default-app
+ *    guide's sample coming back (event "defaultAppProof")
  *
  * Targets are JSON objects: { store: "rel/path" } or { doc: "<id>", name?: "<display name>" }.
  * Bytes cross the bridge as base64 in chunks (openRead/readChunk, openWrite/writeChunk/commitWrite),
@@ -620,6 +621,16 @@ class SealworksFilesPlugin : Plugin() {
 
     /* ---------------- PDFs sent to the app ---------------- */
 
+    /** The default-app guide's sample (files/store/_default-app-check.pdf) on this app's own FileProvider. */
+    private fun isDefaultAppSample(u: Uri) =
+        u.authority == "${context.packageName}.fileprovider" && u.pathSegments == listOf("store", DEFAULT_APP_SAMPLE)
+
+    /**
+     * VIEW / SEND / SEND_MULTIPLE: each content:// document is adopted and goes to the page ("openFile").
+     * The default-app guide's own sample is never adopted (not added to the library, doesn't replace the open
+     * document): coming back with VIEW it is the proof that the system handed a PDF to Sealworks
+     * ("defaultAppProof", kept until the page listens, as at a cold start); sent any other way it is dropped.
+     */
     private fun handleIncoming(intent: Intent?) {
         intent ?: return
         if (intent.getBooleanExtra(HANDLED, false)) return
@@ -639,6 +650,10 @@ class SealworksFilesPlugin : Plugin() {
         io.execute {
             for (u in uris) {
                 if (u.scheme != ContentResolver.SCHEME_CONTENT) continue
+                if (isDefaultAppSample(u)) {
+                    if (intent.action == Intent.ACTION_VIEW) notifyListeners("defaultAppProof", JSObject(), true)
+                    continue
+                }
                 try {
                     val e = adopt(u, flags, false)
                     notifyListeners("openFile", docJson(e), true)
@@ -696,6 +711,8 @@ class SealworksFilesPlugin : Plugin() {
 
     companion object {
         const val CHUNK = 3 * 1024 * 1024
+        /** the default-app guide's sample, directly in the store (page path `${Store.DIR}/_default-app-check.pdf`) */
+        const val DEFAULT_APP_SAMPLE = "_default-app-check.pdf"
         /** On an intent already handled: a recreated activity's intent is marked by MainActivity, so it isn't opened twice. */
         internal const val HANDLED = "com.falconoon.sealworks.HANDLED"
 
