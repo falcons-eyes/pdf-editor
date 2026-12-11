@@ -960,7 +960,9 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
       await sleep(1200);
       const n0 = await c.eval(() => window.__pdfe.S.overlays.length);
       const d2 = uiNodes().find((n) => n.id === "frame-dialog");
-      const a = d2 && uiNodes().find((n) => n.text === L.add && n.y >= d2.t && n.y <= d2.b);
+      // the foot's primary button, by the page's own label for it now ("Add and place" from the editor)
+      const addLabel = await c.eval(() => document.getElementById("pad-save")?.textContent.trim() || window.__pdfe.t("lib.add"));
+      const a = d2 && uiNodes().find((n) => n.text === addLabel && n.y >= d2.t && n.y <= d2.b);
       if (a) sh(`input tap ${a.x} ${a.y}`);
       await c.waitFor(() => !document.querySelector("dialog#dlg-draw[open]"), 5000);
       await sleep(1200);
@@ -1149,14 +1151,27 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   check("frame: with the sheet resting, the snackbar sits above the floating controls", !!tc2.toast && tc2.floatTop != null && tc2.toast[1] <= tc2.floatTop, JSON.stringify(tc2));
   await dropToast();
 
-  // the page's menus are native (2c): 완료's drops from the native 완료, with the page's items in order. A native menu
-  // is a window of its own (uiautomator then reads only it), so what it leaves alone is read from the page
+  // 완료 opens the page's save dialog (main's save flow), which the frame draws as a dialog sheet; closing it there
+  // brings the resting sheet back
   const doneText = await c.eval(() => document.getElementById("btn-done").textContent.trim());
   const nativeSheetVar = () => c.eval(() => getComputedStyle(document.documentElement).getPropertyValue("--native-sheet").trim());
   ns = uiNodes();
   const doneBtn = inside(ns, byId(ns, "frame-topbar")).find((n) => n.text === doneText);
-  const sheetVar0 = await nativeSheetVar();
   const doneTap = await tapIn("frame-topbar", (n) => n.text === doneText);
+  const saveOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 3000);
+  await sleep(1500);
+  const saveSheet = !!byId(uiNodes(), "frame-dialog");
+  await c.eval(() => { document.getElementById("dlg-save")?.close(); return true; });
+  let saveGone = false;
+  for (let i = 0; i < 6 && !saveGone; i++) { await sleep(500); saveGone = !byId(uiNodes(), "frame-dialog"); }
+  check("frame: 완료 opens the save dialog as a native sheet, and it goes when the page closes it", !!doneBtn && !!doneTap && saveOpen && saveSheet && saveGone,
+    JSON.stringify({ done: doneBtn && [doneBtn.t, doneBtn.b], doneTap: !!doneTap, saveOpen, saveSheet, saveGone }));
+
+  // the page's menus are native (2c): an item's touch-and-hold menu, with the page's items in order. A native menu is a
+  // window of its own (uiautomator then reads only it), so what it leaves alone is read from the page
+  const openMenu = () => c.eval(() => { const { S, openItemMenu } = window.__pdfe; const o = S.overlays.at(-1); if (!o) return false; openItemMenu(o, { x: innerWidth / 2, y: innerHeight / 2 }); return true; });
+  const sheetVar0 = await nativeSheetVar();
+  const menuAsked = await openMenu();
   await sleep(1500);
   ns = uiNodes();
   const menuBox = byId(ns, "frame-menu");
@@ -1164,17 +1179,17 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const nativeItems = inside(ns, menuBox).map((n) => n.text).filter(Boolean);
   const sheetVar1 = await nativeSheetVar();
   shot("15-frame-menu");
-  sweep("완료 menu");
+  sweep("item menu");
   // outside the menu: the top bar's title, which isn't a control (a tap on the page could start a cover here)
   sh(`input tap ${Math.round(screenW * 0.25)} ${doneBtn ? doneBtn.y : 200}`);
   await sleep(1200);
   const menuGone = !byId(uiNodes(), "frame-menu") && await c.eval(() => !document.querySelector(".menu"));
-  check("frame: 완료's menu drops from the native 완료", !!doneTap && !!menuBox && !!doneBtn && menuBox.t >= doneBtn.b - 4 * dpr
+  check("frame: an item's menu is native, on screen, with the page's items", menuAsked && !!menuBox && menuBox.t >= 0 && menuBox.b <= screenH
     && pageItems.length > 0 && nativeItems.join("|") === pageItems.join("|") && menuGone,
-    JSON.stringify({ done: doneBtn && [doneBtn.t, doneBtn.b], menu: menuBox && [menuBox.t, menuBox.b], pageItems, nativeItems, menuGone }));
+    JSON.stringify({ menuAsked, menu: menuBox && [menuBox.t, menuBox.b], pageItems, nativeItems, menuGone }));
   check("frame: a menu doesn't move the sheet", !!sheetVar0 && sheetVar0 !== "0px" && sheetVar1 === sheetVar0, JSON.stringify({ sheetVar0, sheetVar1 }));
   // the page drops its menu (Escape is a Tab keydown to it, as overlays.js dismisses): the native one goes too
-  await tapIn("frame-topbar", (n) => n.text === doneText);
+  await openMenu();
   await sleep(1200);
   const openedAgain = !!byId(uiNodes(), "frame-menu");
   await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })); return true; });
