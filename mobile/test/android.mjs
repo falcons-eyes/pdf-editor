@@ -332,8 +332,14 @@ async function main() {
   await sleep(800);
   shot("02-editor-signed");
 
-  // ---- the 완료 menu stays clear of the status bar and the navigation bar (the WebView is edge to edge); the ⋮ menu is gone from the editor ----
+  // ---- 완료 opens the save dialog itself (re-pointed: it opened a menu, which this check measured); a menu (an item's
+  // touch-and-hold menu, near the navigation bar) stays clear of the status bar and the navigation bar (the WebView is
+  // edge to edge); the ⋮ menu is gone from the editor ----
   await c.eval(() => { document.querySelector("#btn-done").click(); return true; });
+  await sleep(500);
+  const done = await c.eval(() => { const d = document.getElementById("dlg-save"), r = { save: d.open, menu: !!document.querySelector(".menu") }; d.close(); return r; });
+  check("완료 opens the save dialog, no menu", done && done.save && !done.menu, JSON.stringify(done));
+  await c.eval(() => { const { S, openItemMenu } = window.__pdfe; openItemMenu(S.overlays.at(-1), { x: innerWidth / 2, y: innerHeight - 4 }); return true; });
   await sleep(400);
   const menu = await c.eval(() => {
     const inset = (k) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;${k}:0;width:1px;height:env(safe-area-inset-${k},0px)`; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; };
@@ -341,11 +347,12 @@ async function main() {
     const r = m.getBoundingClientRect(), first = m.querySelector('[role^="menuitem"]').getBoundingClientRect();
     return { top: r.top, bottom: r.bottom, firstTop: first.top, H: innerHeight, sat: inset("top"), sab: inset("bottom"), scrolls: m.scrollHeight > m.clientHeight };
   });
-  shot("02b-done-menu");
+  shot("02b-item-menu");
   await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; });
-  check("완료 menu: inside the safe area (below the status bar, above the navigation bar)", menu && menu.top >= menu.sat - 0.5 && menu.firstTop >= menu.sat && menu.bottom <= menu.H - menu.sab + 0.5, JSON.stringify(menu));
-  const modes = await c.eval(() => { const b = document.getElementById("mode-bar"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", ids: [...b.querySelectorAll("[data-mode-btn]")].map((x) => x.dataset.modeBtn), h: Math.round(r.height), bottom: Math.round(r.bottom), H: innerHeight, more: !!document.querySelector("#btn-more")?.offsetParent }; });
-  check("editor: the mode bar replaces the ⋮ menu (four modes, reachable, no ⋮)", modes.shown && modes.ids.join() === "sign,cover,pages,check" && modes.h >= 44 && modes.bottom <= modes.H && !modes.more, JSON.stringify(modes));
+  check("a menu near the bottom: inside the safe area (below the status bar, above the navigation bar)", menu && menu.top >= menu.sat - 0.5 && menu.firstTop >= menu.sat && menu.bottom <= menu.H - menu.sab + 0.5, JSON.stringify(menu));
+  // a phone at a fractional device pixel ratio has a fractional viewport (Flip4: 1005.71 px), which innerHeight truncates
+  const modes = await c.eval(() => { const b = document.getElementById("mode-bar"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", ids: [...b.querySelectorAll("[data-mode-btn]")].map((x) => x.dataset.modeBtn), h: Math.round(r.height), bottom: r.bottom, H: visualViewport ? visualViewport.height : innerHeight, more: !!document.querySelector("#btn-more")?.offsetParent }; });
+  check("editor: the mode bar replaces the ⋮ menu (four modes, reachable, no ⋮)", modes.shown && modes.ids.join() === "sign,cover,pages,check" && modes.h >= 44 && modes.bottom <= modes.H + 0.5 && !modes.more, JSON.stringify(modes));
   const saved = await c.eval(async () => {
     window.__pdfeLastExport = null;
     await window.__pdfe.performSave("android_signed.pdf", "~/Downloads", false);
@@ -525,6 +532,105 @@ async function main() {
   const sendUri = pushDoc("send-test.pdf");
   sh(`am start -W -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM ${sendUri} -n ${ACT}`);
   check("SEND intent -> opened", await c.waitFor(() => /\/send-test\.pdf$/.test(window.__pdfe.S.rec?.source?.path || "") && window.__pdfe.S.pages.length > 0, 20_000));
+
+  // ---- the default PDF app (desktop.defaultApp, kind "android"): the check, the sample through the system, the proof ----
+  // Never taps 항상/Always (or anything in a chooser): a chooser, another viewer or a settings page is left with the
+  // back key, so the device's default PDF app is what it was before the run.
+  phase = "default-app";
+  const SAMPLE_PAGE = "~/Library/Application Support/PDF Editor/_default-app-check.pdf";
+  const SAMPLE_URI = `content://${PKG}.fileprovider/store/_default-app-check.pdf`;
+  const topActivity = () => sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1").trim();
+  const backToApp = async () => {
+    for (let i = 0; i < 4 && !topActivity().includes(`${PKG}/`); i++) { sh("input keyevent KEYCODE_BACK"); await sleep(900); }
+    if (!topActivity().includes(`${PKG}/`)) { sh(`am start -W -n ${ACT}`); await sleep(800); }
+    return topActivity().includes(`${PKG}/`);
+  };
+  const sysResolved = sh(`cmd package resolve-activity --brief -a android.intent.action.VIEW -t application/pdf -d ${SAMPLE_URI}`).split("\n").pop().trim();
+  const sysPkg = sysResolved.split("/")[0];
+  const daInfo = await c.eval(async () => {
+    const x = (await window.claude.use("desktop")).defaultApp;
+    if (!x) return { missing: true };
+    const r = await Promise.race([Promise.resolve().then(() => x.check()), new Promise((res) => setTimeout(() => res("timeout"), 3000))]).catch((e) => `rejected ${e.message}`);
+    return { kind: x.kind, fns: ["check", "openSettings", "trySample", "onProof"].filter((k) => typeof x[k] === "function").join(), r };
+  });
+  const daR = daInfo.r || {};
+  const daExpected = sysPkg === PKG ? daR.state === "yes" && !daR.other
+    : sysPkg === "android" || /ResolverActivity$/.test(sysResolved) ? daR.state === "no" && !daR.other
+    : daR.state === "no" && daR.other?.pkg === sysPkg && !!daR.other?.name;
+  check("defaultApp: kind android, check() answers yes|no|unknown", daInfo.kind === "android" && daInfo.fns === "check,openSettings,trySample,onProof" && ["yes", "no", "unknown"].includes(daR.state), JSON.stringify(daInfo));
+  check("defaultApp: check() agrees with the system's own resolution of a content:// PDF", daExpected, `system: ${sysResolved}; check: ${JSON.stringify(daR)}`);
+  // the sample coming back to Sealworks (what the system does after the person picks Sealworks in the chooser)
+  const proofBefore = await c.eval(async (p) => {
+    const d = await window.claude.use("desktop"), { S } = window.__pdfe;
+    window.__proofs = 0;
+    d.defaultApp.onProof(() => { window.__proofs++; });
+    await d.fs.writeFile(p, new TextEncoder().encode("%PDF-1.4\n% sealworks default app sample\n%%EOF\n"));
+    return { docs: S.docs.length, src: S.rec?.source?.path || null, pages: S.pages.length, sample: await d.fs.exists(p) };
+  }, SAMPLE_PAGE);
+  sh(`am start -W -a android.intent.action.VIEW -t application/pdf -d ${SAMPLE_URI} -n ${ACT}`);
+  const proofFired = await c.waitFor(() => window.__proofs > 0, 10_000);
+  await sleep(1500); // an adopted document would arrive (openFile) within this
+  const proofAfter = await c.eval(async (p) => {
+    const d = await window.claude.use("desktop"), { S } = window.__pdfe;
+    for (let i = 0; i < 20 && (await d.fs.exists(p)); i++) await new Promise((r) => setTimeout(r, 150));
+    return { proofs: window.__proofs, docs: S.docs.length, src: S.rec?.source?.path || null, view: S.view, pages: S.pages.length, sample: await d.fs.exists(p), guide: !!document.querySelector("#dlg-default-app")?.open };
+  }, SAMPLE_PAGE);
+  shot("04b-default-app-proof");
+  check("defaultApp: the sample coming back (VIEW on its store URI) -> onProof fires, the library count doesn't change, the editor's document stays",
+    proofBefore.sample && proofFired && proofAfter.proofs === 1 && proofAfter.docs === proofBefore.docs && proofAfter.src === proofBefore.src && proofAfter.view === "editor" && proofAfter.pages === proofBefore.pages,
+    JSON.stringify({ proofBefore, proofAfter }));
+  check("defaultApp: on the proof the page deletes the sample and shows the guide", !proofAfter.sample && proofAfter.guide, JSON.stringify(proofAfter));
+  await c.eval(() => { document.querySelectorAll("dialog[open]").forEach((x) => x.close()); return true; });
+  // names outside the store are refused before anything opens
+  const vsBad = await c.eval(async () => {
+    const T = window.__sealworksTest, d = await window.claude.use("desktop");
+    const err = async (p) => { try { await p; return "resolved"; } catch (e) { return String(e.code || e.message).split(":")[0]; } };
+    return {
+      dots: await err(T.Sys.viewStoreFile({ store: "../x.pdf" })), slash: await err(T.Sys.viewStoreFile({ store: "seal/key.bin" })),
+      empty: await err(T.Sys.viewStoreFile({ store: "" })), missing: await err(T.Sys.viewStoreFile({ store: "no-such-sample.pdf" })),
+      outside: await err(d.defaultApp.trySample("~/Documents/x.pdf")), noPkg: await err(T.Sys.openAppDetails({})),
+    };
+  });
+  check("defaultApp: viewStoreFile only opens a file inside the store (.., slashes, empty: EINVAL; missing: ENOENT); openAppDetails needs a package", vsBad.dots === "EINVAL" && vsBad.slash === "EINVAL" && vsBad.empty === "EINVAL" && vsBad.missing === "ENOENT" && vsBad.outside === "EPERM" && vsBad.noPkg === "EINVAL", JSON.stringify(vsBad));
+  // the sample through the system: a chooser (no default), another viewer (another default) or Sealworks itself
+  await c.eval(async (p) => {
+    const d = await window.claude.use("desktop");
+    window.__proofs = 0; window.__wake = [];
+    if (!window.__wakeOn) {
+      window.__wakeOn = true;
+      window.addEventListener("focus", () => window.__wake?.push("focus"));
+      document.addEventListener("visibilitychange", () => window.__wake?.push(document.visibilityState));
+    }
+    await d.fs.writeFile(p, new TextEncoder().encode("%PDF-1.4\n% sealworks default app sample\n%%EOF\n"));
+    window.__trySample = d.defaultApp.trySample(p).then(() => "resolved", (e) => `ERR ${e.message}`);
+    return true;
+  }, SAMPLE_PAGE);
+  let shown = "";
+  for (let i = 0; i < 20; i++) { await sleep(400); shown = topActivity(); if (!shown.includes(`${PKG}/`) || (await c.eval(() => window.__proofs))) break; }
+  shot("04c-default-app-chooser");
+  const tried = await c.eval(() => window.__trySample);
+  const selfProof = await c.eval(() => window.__proofs);
+  const wasOther = !shown.includes(`${PKG}/`);
+  const back = await backToApp(); // the back key only: never 항상/Always
+  await sleep(800);
+  const wake = await c.eval(() => window.__wake.slice());
+  check("defaultApp: viewStoreFile opens a resolver or a viewer (dumpsys activity top), then back", tried === "resolved" && (wasOther || selfProof > 0) && back, `${tried}; top while open: ${shown}; proof: ${selfProof}; back: ${back}`);
+  check("defaultApp: coming back to the app tells the page (focus or visibilitychange), so it checks again", !wasOther || wake.includes("focus") || wake.includes("visible"), JSON.stringify(wake));
+  await c.eval(async (p) => { const d = await window.claude.use("desktop"); await d.fs.rm(p, { force: true }); document.querySelectorAll("dialog[open]").forEach((x) => x.close()); window.__wake = []; return true; }, SAMPLE_PAGE);
+  // another app's info page (here the app's own: harmless to look at, and installed everywhere this runs)
+  const settingsCall = await c.eval(async (pkg) => { const d = await window.claude.use("desktop"); try { await d.defaultApp.openSettings(pkg); return "resolved"; } catch (e) { return `ERR ${e.message}`; } }, PKG);
+  let settingsTop = "";
+  for (let i = 0; i < 15; i++) { await sleep(400); settingsTop = topActivity(); if (!settingsTop.includes(`${PKG}/`)) break; }
+  shot("04d-default-app-app-info");
+  const backFromSettings = await backToApp();
+  await sleep(800);
+  const wake2 = await c.eval(() => window.__wake.slice());
+  check("defaultApp: openSettings(pkg) opens that app's info page (ACTION_APPLICATION_DETAILS_SETTINGS), then back", settingsCall === "resolved" && /settings/i.test(settingsTop) && !settingsTop.includes(`${PKG}/`) && backFromSettings, `${settingsCall}; top: ${settingsTop}`);
+  check("defaultApp: back from the settings page -> focus or visibilitychange in the page", wake2.includes("focus") || wake2.includes("visible"), JSON.stringify(wake2));
+  // the refused names above are logged by the bridge as text (expected); nothing else may be
+  const daErrors = errorsIn("default-app").filter((e) => !/^SealworksSystem\.(viewStoreFile|openAppDetails) failed: E(INVAL|NOENT): /.test(e.text));
+  check("defaultApp: no other console errors", !daErrors.length, daErrors);
+  phase = "run";
 
   // ---- cold start with a VIEW intent; documents and the identity survive a restart ----
   c.close();
