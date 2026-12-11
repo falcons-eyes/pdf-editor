@@ -280,4 +280,136 @@ class FrameTest {
     @Test fun frameIsOffInRelease() {
         if (BuildConfig.BUILD_TYPE == "release") assertFalse(BuildConfig.NATIVE_FRAME)
     }
+
+    // phase 2b: the sheet, the selection bar and the floating controls
+
+    @Test fun parsesTheFloatingKeys() {
+        val s = FrameState.parse("""{"undoLabel":"실행 취소","redoLabel":"다시 실행","canUndo":true,"canRedo":true,"zoom":"100%","zoomIn":"확대","zoomOut":"축소",
+            "pill":"2 / 6","sideTitle":"가리기","closeLabel":"닫기",
+            "selBar":[{"id":"sb-dup","label":"복제","disabled":false,"danger":false},{"label":"no id"},{"id":"sb-del","label":"삭제","disabled":true,"danger":true}]}""")!!
+        assertEquals("실행 취소", s.undoLabel); assertEquals("다시 실행", s.redoLabel)
+        assertTrue(s.canUndo); assertTrue(s.canRedo)
+        assertEquals("100%", s.zoom); assertEquals("확대", s.zoomIn); assertEquals("축소", s.zoomOut)
+        assertEquals("2 / 6", s.pill); assertEquals("가리기", s.sideTitle); assertEquals("닫기", s.closeLabel)
+        assertEquals(listOf(FrameState.Button("sb-dup", "복제", false, false), FrameState.Button("sb-del", "삭제", true, true)), s.selBar)
+        val d = FrameState.parse("{}")!!
+        assertEquals("", d.undoLabel); assertFalse(d.canUndo); assertEquals(emptyList<FrameState.Button>(), d.selBar)
+    }
+
+    @Test fun parsesAPanel() {
+        val p = FramePanel.parse("""{"side":"home-side","open":true,"mode":"lib","title":"서명·도장","nodes":[
+            {"t":"head","title":"서명·도장","hint":"2개"},
+            {"t":"seg","items":[{"t":"button","ref":"3","label":"A","on":true},{"t":"button","ref":"4","label":"B"}]},
+            {"t":"assets","items":[{"t":"asset","ref":"5","label":"sig","alt":"6","altLabel":"보관함에서 빼기","src":null}]}]}""")!!
+        assertEquals("home-side", p.side); assertTrue(p.open); assertEquals("lib", p.mode); assertEquals("서명·도장", p.title)
+        assertEquals(listOf("head", "seg", "assets"), p.nodes.map { it.t })
+        assertEquals("2개", p.nodes[0].hint)
+        assertEquals(listOf("3", "4"), p.nodes[1].items!!.map { it.ref })
+        assertEquals(true, p.nodes[1].items!![0].on); assertNull(p.nodes[1].items!![1].on)
+        val a = p.nodes[2].items!![0]
+        assertEquals("6", a.alt); assertEquals("보관함에서 빼기", a.altLabel); assertNull(a.src)
+        assertNull(FramePanel.parse("[]"))
+        assertNull(FramePanel.parse("nope"))
+    }
+
+    @Test fun anOpenPanelBringsTheBarsBack() {
+        val f = frame()
+        var changes = 0
+        f.receive("state", snap(view = "home"))
+        f.onChange = { changes++ }
+        f.receive("scroll", """{"y":400,"dy":30}""")
+        assertTrue(f.barsAway)
+        changes = 0
+        f.receive("panel", """{"side":"home-side","open":true,"nodes":[]}""")
+        assertFalse(f.barsAway)
+        assertTrue(f.panel.open)
+        assertTrue(changes >= 1)
+        f.receive("panel", """{"side":"home-side","open":false,"nodes":[]}""")
+        f.receive("scroll", """{"y":400,"dy":30}""")
+        assertTrue(f.barsAway)
+        f.receive("panel", """{"side":"home-side","open":false,"nodes":[]}""")
+        assertTrue(f.barsAway)
+    }
+
+    @Test fun webLayerFollowsTheLayerPost() {
+        val f = frame()
+        var changes = 0
+        f.onChange = { changes++ }
+        f.receive("layer", """{"dialog":true,"menu":false}""")
+        assertTrue(f.webLayer)
+        f.receive("layer", """{"dialog":false,"menu":true}""")
+        assertTrue(f.webLayer)
+        f.receive("layer", """{"dialog":false,"menu":false}""")
+        assertFalse(f.webLayer)
+        f.receive("layer", "x")
+        assertFalse(f.webLayer)
+        assertEquals(2, changes)
+    }
+
+    @Test fun actRunsOnlyRefsAndKnownOps() {
+        val f = frame()
+        assertTrue(f.act("12", "click"))
+        assertTrue(ran.last(), ran.last().endsWith("window.__shellAct?.(\"12\", \"click\", null); void 0"))
+        assertTrue(f.act("7", "commit", "a\"b"))
+        assertTrue(ran.last(), ran.last().contains("\"commit\", \"a\\\"b\")"))
+        assertTrue(f.act("7", "check", true))
+        assertTrue(ran.last(), ran.last().contains("\"check\", true)"))
+        assertTrue(f.act("7", "input", 2.5))
+        assertTrue(ran.last(), ran.last().contains("\"input\", 2.5)"))
+        val n = ran.size
+        assertFalse(f.act("1;alert(1)", "click"))
+        assertFalse(f.act("7", "eval"))
+        assertFalse(f.act("7", "input", listOf(1)))
+        assertFalse(f.act("", "click"))
+        assertEquals(n, ran.size)
+    }
+
+    @Test fun closeSheetOnlyWhileOpen() {
+        val f = frame()
+        assertFalse(f.closeSheet())
+        assertTrue(ran.isEmpty())
+        f.receive("panel", """{"side":"ed-side","open":true,"nodes":[]}""")
+        assertTrue(f.closeSheet())
+        assertEquals("window.__pdfe?.closeSheet(); void 0", ran.last())
+    }
+
+    @Test fun sheetInsetIsSentOnceAndAgainAfterReady() {
+        val f = frame()
+        f.setSheetInset(300)
+        assertEquals(1, ran.size)
+        assertTrue(ran.last().contains("--native-sheet") && ran.last().contains("'300px'"))
+        f.setSheetInset(300)
+        assertEquals(1, ran.size)
+        f.receive("frame", "ready")
+        assertTrue(ran.any { it !== ran[0] && it.contains("--native-sheet") && it.contains("'300px'") })
+    }
+
+    @Test fun floatInsetIsSentOnceAndAgainAfterReady() {
+        val f = frame()
+        f.setFloatInset(60)
+        assertEquals(1, ran.size)
+        assertTrue(ran.last().contains("--native-float") && ran.last().contains("'60px'"))
+        f.setFloatInset(60)
+        assertEquals(1, ran.size)
+        f.receive("frame", "ready")
+        assertTrue(ran.any { it !== ran[0] && it.contains("--native-float") && it.contains("'60px'") })
+    }
+
+    @Test fun aCommitRunsEvenWithAWebDialogOpen() {
+        // a field typed into before a dialog opened over the sheet still reaches the page; a press waits for the dialog
+        val f = frame()
+        f.act("7", "commit", "50")
+        assertTrue(ran.last(), ran.last().startsWith("window.__shellAct?.(\"7\", \"commit\", \"50\")"))
+        f.act("7", "click")
+        assertTrue(ran.last(), ran.last().startsWith("if(!document.querySelector(\"dialog[open]\"))"))
+    }
+
+    @Test fun pressAllowsTheFloatingControls() {
+        val f = frame()
+        for (id in listOf("btn-undo", "btn-redo", "btn-zoom-in", "btn-zoom-out", "btn-fit-w", "sb-adjust", "sb-dup", "sb-move", "sb-gan", "sb-del")) {
+            assertTrue(id, f.press(id))
+            assertTrue(ran.last(), ran.last().endsWith("document.getElementById(\"$id\")?.click(); void 0"))
+        }
+        assertFalse(f.press("sb-other"))
+    }
 }

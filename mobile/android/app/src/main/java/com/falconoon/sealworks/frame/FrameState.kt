@@ -27,8 +27,22 @@ data class FrameState(
     val verifyLabel: String = "",
     val verifyShown: Boolean = false,
     val sideOpen: Boolean = false,
+    // the floating controls (2b): undo/redo, zoom, the page number, the selection bar, and the sheet's own words
+    val undoLabel: String = "",
+    val redoLabel: String = "",
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    val zoom: String = "",
+    val zoomIn: String = "",
+    val zoomOut: String = "",
+    val pill: String = "",
+    val sideTitle: String = "",
+    val closeLabel: String = "",
+    val selBar: List<Button> = emptyList(),
 ) {
     data class Mode(val id: String, val label: String)
+    /** one of the selected item's quick actions (#sel-bar); native presses it by id */
+    data class Button(val id: String, val label: String, val disabled: Boolean, val danger: Boolean)
 
     /**
      * the native bars show in the editor and the Library while the page is in its phone layout (compact); the page's
@@ -67,6 +81,19 @@ data class FrameState(
                 verifyLabel = o.optString("verifyLabel", d.verifyLabel),
                 verifyShown = o.optBoolean("verifyShown", d.verifyShown),
                 sideOpen = o.optBoolean("sideOpen", d.sideOpen),
+                undoLabel = o.optString("undoLabel", d.undoLabel),
+                redoLabel = o.optString("redoLabel", d.redoLabel),
+                canUndo = o.optBoolean("canUndo", d.canUndo),
+                canRedo = o.optBoolean("canRedo", d.canRedo),
+                zoom = o.optString("zoom", d.zoom),
+                zoomIn = o.optString("zoomIn", d.zoomIn),
+                zoomOut = o.optString("zoomOut", d.zoomOut),
+                pill = o.optString("pill", d.pill),
+                sideTitle = o.optString("sideTitle", d.sideTitle),
+                closeLabel = o.optString("closeLabel", d.closeLabel),
+                selBar = o.optJSONArray("selBar").objs().mapNotNull { b ->
+                    b.optString("id").takeIf { it.isNotEmpty() }?.let { Button(it, b.optString("label"), b.optBoolean("disabled"), b.optBoolean("danger")) }
+                },
             )
         }
     }

@@ -238,6 +238,18 @@ async function run(layout, browser) {
     check(tag("second injection adds no duplicate posts"), twice.state === 1 && twice.dialog === 1, twice);
     await page.evaluate(() => document.getElementById("dlg-about").close());
 
+    // an asset tile's remove button carries the page's label, so a frame draws it without words of its own
+    if (layout !== "desktop") {
+      m0 = await mark(page);
+      await page.evaluate(() => { window.__pdfe.showHome(); window.__pdfe.openSheet("home"); });
+      const lib = await last(page, "panel", m0, (x) => x.side === "home-side" && x.open && x.nodes?.some((n) => n.t === "assets"));
+      const removeLabel = await page.evaluate(() => window.__pdfe.t("lib.remove"));
+      const assets = (lib?.nodes || []).filter((n) => n.t === "assets").flatMap((n) => n.items || []).filter((a) => !a.sample);
+      check(tag("asset nodes carry the remove button's label"), assets.length > 0 && assets.every((a) => a.alt && a.altLabel === removeLabel),
+        { removeLabel, assets: assets.map((a) => [a.label, a.alt, a.altLabel]) });
+      await page.evaluate(() => window.__pdfe.closeSheet());
+    }
+
     check(tag("no page errors"), errors.length === 0, errors);
   } finally {
     await ctx.close();
@@ -324,8 +336,75 @@ async function runAndroidAdapter(browser) {
     });
     check(`${L}: under native-chrome the page's bars are gone`, chrome.titlebar === 0 && chrome.modeBar && chrome.bottombar && chrome.status, chrome);
     check(`${L}: the safe areas are the native bars`, chrome.sat === 80 && chrome.sab === 0 && chrome.page >= 92, chrome);
+    // 2b: the page's sheet stays laid out off screen (panel.js reads it by its client rects), its floating controls
+    // are hidden, its pages and toasts clear the native sheet, and native hears when a web dialog or menu is open
+    const fpMark = await page.evaluate(() => window.__fp.length);
+    await page.evaluate(() => window.__pdfe.openSheet());
+    await sleep(500);
+    const off = await page.evaluate((m) => {
+      const r = document.getElementById("ed-side").getBoundingClientRect();
+      const ps = window.__fp.slice(m).filter((p) => p[0] === "panel").map((p) => JSON.parse(p[1]));
+      const p = ps[ps.length - 1];
+      return { right: r.right, open: p?.open, nodes: p?.nodes?.length ?? 0 };
+    }, fpMark);
+    check(`${L}: under native-chrome the open sheet is off screen but still mirrored`, off.right <= 0 && off.open === true && off.nodes > 0, off);
+    const hiddenFloat = await page.evaluate(() => ["#sel-bar", "#fab-hist", "#page-pill"].map((q) => getComputedStyle(document.querySelector(q)).visibility));
+    check(`${L}: under native-chrome the page's floating controls are hidden`, hiddenFloat.every((v) => v === "hidden"), hiddenFloat);
+    const pads = await page.evaluate(() => {
+      const r = document.documentElement.style; r.setProperty("--native-sheet", "300px"); r.setProperty("--native-bottom", "0px");
+      return { pages: getComputedStyle(document.querySelector(".pages")).paddingBottom, toasts: getComputedStyle(document.querySelector(".toasts")).bottom };
+    });
+    check(`${L}: pads by the native sheet`, pads.pages === "396px" && pads.toasts === "316px", pads);
+    // toasts also clear what floats above the sheet (--native-float: the selection bar, undo/redo and zoom), so
+    // their buttons stay tappable
+    const floatPad = await page.evaluate(() => {
+      const r = document.documentElement.style; r.setProperty("--native-float", "60px");
+      const b = getComputedStyle(document.querySelector(".toasts")).bottom; r.removeProperty("--native-float"); return b;
+    });
+    check(`${L}: toasts clear the native floating row`, floatPad === "376px", { toasts: floatPad });
+    // the hidden sheet is inert (out of TalkBack's reach, Design 8), and native still acts on its controls
+    const inert = await page.evaluate(() => {
+      const sides = ["ed-side", "home-side"].map((id) => document.getElementById(id).inert);
+      const b = [...document.querySelectorAll("#ed-side .side-body button")].find((x) => x.getClientRects().length);
+      let hit = 0; const h = () => hit++; b.addEventListener("click", h);
+      const i = document.createElement("input"); document.querySelector("#ed-side .side-body").append(i);
+      let changed = ""; i.addEventListener("change", () => { changed = i.value; });
+      window.__shellAct(window.__shellKit.R(b), "click"); window.__shellAct(window.__shellKit.R(i), "commit", "abc");
+      b.removeEventListener("click", h); i.remove();
+      return { sides, hit, changed };
+    });
+    check(`${L}: under native-chrome the page's sheets are inert, and native still acts on them`, inert.sides.every(Boolean) && inert.hit === 1 && inert.changed === "abc", inert);
+    await page.evaluate(() => window.__pdfe.closeSheet());
     const homeH = await page.evaluate(async () => { window.__pdfe.showHome(); await new Promise((r) => setTimeout(r, 300)); return document.getElementById("home").getBoundingClientRect().height; });
     check(`${L}: the editor and the Library fill the window without the page's bars`, Math.abs(chrome.main - chrome.H) <= 1 && Math.abs(homeH - chrome.H) <= 1, { main: chrome.main, home: homeH, H: chrome.H });
+    const layers = async (m) => page.evaluate((k) => window.__fp.slice(k).filter((p) => p[0] === "layer").map((p) => JSON.parse(p[1])), m);
+    const firstLayer = (await layers(0))[0];
+    let lm = await page.evaluate(() => window.__fp.length);
+    await page.evaluate(() => document.getElementById("dlg-about").showModal());
+    await sleep(200);
+    const dlgOn = await layers(lm);
+    lm = await page.evaluate(() => window.__fp.length);
+    await page.evaluate(() => document.getElementById("dlg-about").close());
+    await sleep(200);
+    const dlgOff = await layers(lm);
+    lm = await page.evaluate(() => window.__fp.length);
+    await page.evaluate(() => document.getElementById("btn-more").click());
+    await sleep(200);
+    const menuOn = await layers(lm);
+    lm = await page.evaluate(() => window.__fp.length);
+    await page.keyboard.press("Escape");
+    await sleep(200);
+    const menuOff = await layers(lm);
+    const is = (a, d, m) => a.length > 0 && a[a.length - 1].dialog === d && a[a.length - 1].menu === m;
+    check(`${L}: layer posts`, firstLayer?.dialog === false && firstLayer?.menu === false && is(dlgOn, true, false) && is(dlgOff, false, false) && is(menuOn, false, true) && is(menuOff, false, false),
+      { firstLayer, dlgOn, dlgOff, menuOn, menuOff });
+    const onScreen = await page.evaluate(async () => {
+      document.documentElement.classList.remove("native-chrome");
+      window.__pdfe.openSheet("home"); await new Promise((r) => setTimeout(r, 400));
+      const l = document.getElementById("home-side").getBoundingClientRect().left; window.__pdfe.closeSheet();
+      return { left: l, inert: ["ed-side", "home-side"].map((id) => document.getElementById(id).inert) };
+    });
+    check(`${L}: without native-chrome the sheet opens on screen, not inert`, onScreen.left >= 0 && !onScreen.inert.some(Boolean), onScreen);
     check(`${L}: no page errors`, errors.length === 0, errors);
   } finally {
     await ctx.close();
