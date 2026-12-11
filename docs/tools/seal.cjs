@@ -38,7 +38,7 @@ const VW = 1280, VH = 800;
 
   // 1) Save as file with "Seal and save"
   await R.caption(CAP[0]);
-  await R.clickSel("#btn-done", 700); await sleep(450); await R.clickSel('.menu [role="menuitem"]', 450); // 완료 -> Save
+  await R.clickSel("#btn-done", 700); await sleep(450); // 완료 saves as a file
   await sleep(800);
   await R.clickSel("#save-seal", 600);
   await sleep(700);

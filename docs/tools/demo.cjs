@@ -113,7 +113,7 @@ const VW = 1280, VH = 800;
 
   // 4) Save as file
   await R.caption(CAP[3]);
-  await clickSel("#btn-done", 700); await sleep(450); await clickSel('.menu [role="menuitem"]', 450); // 완료 -> Save
+  await clickSel("#btn-done", 700); await sleep(450); // 완료 saves as a file
   await sleep(900);
   await clickSel("#save-ok", 650);
   await R.caption(""); // the saved toast takes over

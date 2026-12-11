@@ -57,7 +57,7 @@ pub fn tr_args(lang: Lang, key: &str, args: &[(&str, Arg)]) -> String {
     let platform = sw_i18n::Platform::current();
     // {fm}: the file manager's name, which many of the page's strings mention
     let fm = match platform {
-        sw_i18n::Platform::Android => sw_i18n::raw(lang, "os.fmAndroid").unwrap_or("Files").to_string(),
+        sw_i18n::Platform::Android | sw_i18n::Platform::Ios => sw_i18n::raw(lang, "os.fmAndroid").unwrap_or("Files").to_string(),
         sw_i18n::Platform::Windows => sw_i18n::raw(lang, "os.fmWin").unwrap_or("File Explorer").to_string(),
         _ => "Finder".to_string(),
     };

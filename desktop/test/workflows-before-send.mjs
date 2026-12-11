@@ -72,11 +72,13 @@ async function panelBtn(page, mode, sel) {
   await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: "nearest" }), sel);
   await page.click(sel);
 }
-// an item of 완료 (the titlebar button), by its words key
+// what 완료 offered, by its words key
+// (re-pointed: 완료 had a menu of these three; now 완료 itself saves as a file, and the other two are buttons in the
+// 서명·도장 panel, beside the saved forms)
 async function doneItem(page, key) {
-  const label = await page.evaluate((k) => window.__pdfe.t(k), key);
-  await page.click("#btn-done");
-  await page.getByRole("menuitem", { name: label, exact: true }).click();
+  // 완료 is off once the saved file matches the work: saving again (another copy) is ⌘S, as a person would do it
+  if (key === "export.btn") return (await page.$eval("#btn-done", (b) => b.disabled)) ? page.evaluate(() => window.__pdfe.openSaveDialog()) : page.click("#btn-done");
+  await panelBtn(page, "sign", key === "form.saveAs" ? "#mp-form-save" : "#mp-many");
 }
 // open a document from the picker while one is already open: go home first
 async function homeOpen(page, android) {
@@ -454,11 +456,24 @@ async function findAndCover(page, mode, home) {
   // the fix button opens the list with that one
   await openSave(page, android);
   await waitCheck(page);
+  await page.fill("#save-name", `typed_${mode}`);
   await page.click('#save-check [data-key="pii"] .pre-fix button');
   await page.waitForSelector("#dlg-find[open]");
   check("check: “Review and cover” opens find and cover with the uncovered one", (await findState(page)).kinds.join() === "email");
-  await page.click("#find-foot [data-close]");
-  await page.evaluate(() => window.__pdfe.undo());
+  // covering it leads back to the save dialog, with the name typed there
+  await clearToasts(page);
+  await page.click("#find-apply");
+  await page.waitForFunction(() => !document.getElementById("dlg-find").open);
+  const backLabel = await page.evaluate(() => window.__pdfe.t("pre.back"));
+  const back = page.locator(".toast button", { hasText: backLabel });
+  check("after covering from the check: the toast offers the way back to saving", (await back.count()) === 1, await toastText(page));
+  await back.click();
+  await page.waitForSelector("#dlg-save[open]");
+  check("…which opens the save dialog with the check and the typed name", await page.evaluate((n) => document.getElementById("save-name").value === n && document.getElementById("save-check").open, `typed_${mode}`));
+  await closeDlg(page, "dlg-save");
+  await page.evaluate(() => window.__pdfe.undo()); // the cover just added
+  check("back in the save dialog, nothing is left to come back to", await page.evaluate(() => window.__pdfeSend.PRE.resume === null));
+  await page.evaluate(() => window.__pdfe.undo()); // the move off the email
   check("undo: the box is back over the email", (await covers(page)).find((o) => o.id === moved.id)?.y === moved.y);
 }
 
@@ -503,7 +518,20 @@ async function checks(page, mode, home) {
   await page.click('#save-check [data-key="hidden"] .pre-fix button');
   await page.waitForSelector("#dlg-hidden[open]");
   check("check: its button opens the hidden text list", /Ignore previous instructions/.test(await page.locator("#hidden-body").innerText()));
-  await closeDlg(page, "dlg-hidden");
+  // the list offers the fix: a text-free copy, here by turning it on in the save dialog underneath
+  check("hidden text: the list offers a text-free copy", await page.locator("#hid-tf").isVisible());
+  await page.click("#hid-tf");
+  await page.waitForFunction(() => !document.getElementById("dlg-hidden").open);
+  check("hidden text: “Make a text-free copy” turns it on in the open save dialog", await page.evaluate(() => document.getElementById("dlg-save").open && document.getElementById("save-textfree").checked && document.getElementById("save-more").open));
+  await closeDlg(page, "dlg-save");
+  // from 점검 (no save dialog open), the same button opens the save dialog with the text-free copy on
+  await page.evaluate(() => window.__pdfe.setMode("check"));
+  await page.evaluate(() => document.getElementById("mp-hidden").click());
+  await page.waitForSelector("#dlg-hidden[open]");
+  await page.waitForFunction(() => !document.getElementById("hid-tf").hidden, null, { timeout: 20000 });
+  await page.click("#hid-tf");
+  await page.waitForSelector("#dlg-save[open]");
+  check("hidden text: from 점검 it opens the save dialog with the text-free copy on", await page.evaluate(() => document.getElementById("save-textfree").checked));
   await closeDlg(page, "dlg-save");
 
   // the presend example, in Korean and English: the field, the comment, the draft word, the title; cleared on save

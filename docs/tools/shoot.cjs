@@ -1,5 +1,5 @@
 // Seeds the sandbox and saves raw 1440x900@2x screenshots of real app states to docs/tools/out/raw-<lang>/,
-// plus the website's hero screenshot (1280x800@2x -> site/assets/app-<lang>-{1600,960}.webp).
+// plus the website's hero screenshot (1440x900@2x -> site/assets/app-<lang>-{1600,960}.webp).
 //   node shoot.cjs en|ko
 // Also writes rects.json there: where dialogs and panels were on screen (CSS px), so compose.cjs can crop them.
 const fs = require("fs");
@@ -65,17 +65,20 @@ const sharp = require("sharp");
   await shot(page, "editor-other");
   await P((l) => window.__pdfe.setLang(l), LANG); await sleep(900);
 
-  // the website's hero (site/assets/app-<lang>-{960,1600}.webp): the same document in a 1280x800 window
-  await page.setViewportSize({ width: 1280, height: 800 }); await sleep(600);
-  await P(() => window.__pdfe.setZoom(1.1)); await sleep(400);
+  // the website's hero (site/assets/app-<lang>-{960,1600}.webp): the same document in a 1440x900 window
+  // (1280 wide squeezes the English file name and state under the title bar's buttons)
+  await page.setViewportSize({ width: 1440, height: 900 }); await sleep(600);
+  await P(() => window.__pdfe.setZoom(1.2)); await sleep(400);
   await scrollTo(1, SC.seal ? 0.47 : 0.6); await sleep(600);
   await selectAsset(stamp); await sleep(500);
   await P(() => { const l = document.createElement("div"); l.id = "shot-lights"; l.style.cssText = "position:fixed;left:18px;top:19px;display:flex;gap:8px;z-index:2147483647;pointer-events:none";
     l.innerHTML = ["#ff5f57", "#febc2e", "#28c840"].map((c) => `<i style="width:12px;height:12px;border-radius:50%;background:${c};box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)"></i>`).join(""); document.body.append(l); });
   await shot(page, "site-hero");
+  // the same window in dark mode (site/assets/app-<lang>-dark-*.webp, docs/images/hero-<lang>-dark.png)
+  await page.emulateMedia({ colorScheme: "dark" }); await sleep(700);
+  await shot(page, "site-hero-dark");
+  await page.emulateMedia({ colorScheme: "light" }); await sleep(500);
   await P(() => document.querySelector("#shot-lights")?.remove());
-  await page.setViewportSize({ width: 1440, height: 900 }); await sleep(600);
-  await P(() => window.__pdfe.setZoom(1.2)); await sleep(300);
 
   // save dialog with "Seal and save" on (step 3) and the saved toast
   await P(() => { window.__pdfe.S.prefs.sealOnSave = true; });
@@ -120,10 +123,10 @@ const sharp = require("sharp");
 
   fs.writeFileSync(path.join(RAW, "rects.json"), JSON.stringify(rects, null, 1));
   await browser.close();
-  // website hero: 2560x1600 raw -> 1600x1000 and 960x600 WebP
-  for (const w of [1600, 960]) {
-    const out = path.join(ROOT, "site", "assets", `app-${LANG}-${w}.webp`);
-    await sharp(path.join(RAW, "site-hero.png")).resize({ width: w, kernel: "lanczos3" }).webp({ quality: w > 1000 ? 80 : 82, effort: 6, smartSubsample: true }).toFile(out);
+  // website hero: 2880x1800 raw -> 1600x1000 and 960x600 WebP
+  for (const [raw, tag] of [["site-hero", ""], ["site-hero-dark", "-dark"]]) for (const w of [1600, 960]) {
+    const out = path.join(ROOT, "site", "assets", `app-${LANG}${tag}-${w}.webp`);
+    await sharp(path.join(RAW, raw + ".png")).resize({ width: w, kernel: "lanczos3" }).webp({ quality: w > 1000 ? 80 : 82, effort: 6, smartSubsample: true }).toFile(out);
     console.log(path.basename(out), (fs.statSync(out).size / 1024).toFixed(0) + " KB");
   }
   console.log(`raw shots (${LANG}) done`);

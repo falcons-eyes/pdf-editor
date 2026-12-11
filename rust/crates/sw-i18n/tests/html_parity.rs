@@ -96,7 +96,7 @@ fn js_names(src: &str) -> BTreeSet<String> {
         if let Some(b) = rest.find(['{', '}']) {
             if rest.as_bytes()[b] == b'}' {
                 let name = &rest[..b];
-                let reserved = ["fm", "pc", "을", "이", "은", "과", "으로"];
+                let reserved = ["fm", "pc", "app", "을", "이", "은", "과", "으로"];
                 if !name.is_empty() && !name.contains([' ', '"', '.', '?', ':']) && !reserved.contains(&name) {
                     out.insert(name.to_string());
                 }
