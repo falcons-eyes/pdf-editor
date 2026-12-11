@@ -7,6 +7,7 @@ import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Base64
@@ -14,6 +15,7 @@ import android.webkit.MimeTypeMap
 import androidx.activity.result.ActivityResult
 import androidx.core.content.FileProvider
 import com.falconoon.sealworks.BuildConfig
+import com.falconoon.sealworks.MainActivity
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -57,6 +59,14 @@ class SealworksFilesPlugin : Plugin() {
     /** documents the save panel made in this run (an empty one may be discarded if writing fails) */
     private val created = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
+    /**
+     * A system panel (open, save, access) is up. Capacitor keeps one pending panel call per plugin, so a second launch
+     * before the first returned left the first unanswered for good, and a save waiting on it kept 완료 dimmed (the save
+     * that hung in the spike). A request while one is up is answered as cancelled. Cleared by each panel's callback, and
+     * on resume: a panel's result is delivered before the activity resumes, so that can't drop one.
+     */
+    @Volatile private var panelOpen = false
+
     private class ReadSession(val input: InputStream)
     private class WriteSession(val target: Target, val tmp: File, val out: OutputStream)
 
@@ -75,6 +85,11 @@ class SealworksFilesPlugin : Plugin() {
     override fun handleOnNewIntent(intent: Intent) {
         super.handleOnNewIntent(intent)
         handleIncoming(intent)
+    }
+
+    override fun handleOnResume() {
+        super.handleOnResume()
+        panelOpen = false
     }
 
     override fun handleOnDestroy() {
@@ -428,9 +443,12 @@ class SealworksFilesPlugin : Plugin() {
         return if (e.tree) treeDocUri(e.uri) else e.uri
     }
 
-    private fun launch(call: PluginCall, intent: Intent, callback: String) {
+    /** Starts a system panel, or answers [call] with [cancelled] (what its callback resolves on a cancel) while one is up. */
+    private fun launch(call: PluginCall, intent: Intent, callback: String, cancelled: () -> JSObject) {
+        if (panelOpen) { call.resolve(cancelled()); return }
+        panelOpen = true
         try { startActivityForResult(call, intent, callback) }
-        catch (e: ActivityNotFoundException) { call.reject("EIO: no document picker on this device", "EIO") }
+        catch (e: ActivityNotFoundException) { panelOpen = false; call.reject("EIO: no document picker on this device", "EIO") }
     }
 
     @PluginMethod
@@ -446,12 +464,14 @@ class SealworksFilesPlugin : Plugin() {
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         initialUri(call)?.let { if (Build.VERSION.SDK_INT >= 26) intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
-        launch(call, intent, "onPicked")
+        launch(call, intent, "onPicked") { JSObject().put("docs", JSArray()) }
     }
 
     @ActivityCallback
     fun onPicked(call: PluginCall?, result: ActivityResult) {
+        panelOpen = false
         call ?: return
+        if (call.callbackId == PluginCall.CALLBACK_ID_DANGLING) { pickedLate(call, result); return }
         run(call) {
             val docs = JSArray()
             val data = result.data
@@ -478,16 +498,53 @@ class SealworksFilesPlugin : Plugin() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             initialUri(call)?.let { if (Build.VERSION.SDK_INT >= 26) putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
         }
-        launch(call, intent, "onCreated")
+        launch(call, intent, "onCreated") { JSObject() }
     }
 
     @ActivityCallback
     fun onCreated(call: PluginCall?, result: ActivityResult) {
+        panelOpen = false
         call ?: return
+        if (call.callbackId == PluginCall.CALLBACK_ID_DANGLING) {
+            // answered after the app was recreated (its process died while the panel was up): the page that asked is
+            // gone and nobody will write the new document, so it goes rather than stay empty. Only an empty one: the
+            // panel answers with an existing file when the user picked it and confirmed "Overwrite …?"
+            val uri = result.data?.data
+            if (result.resultCode == Activity.RESULT_OK && uri != null) io.execute {
+                try { if (reportsEmpty(uri)) DocumentsContract.deleteDocument(cr, uri) } catch (_: Exception) {}
+            }
+            return
+        }
         run(call) {
             val uri = result.data?.data
             if (result.resultCode != Activity.RESULT_OK || uri == null) JSObject()
             else createdDoc(call, adopt(uri, result.data!!.flags, false))
+        }
+    }
+
+    /**
+     * A pick answered after the app was recreated. The page that asked is gone: PDFs open, as one sent to the app does;
+     * other kinds (images, folders, a .p12) belonged to what the page was doing then, so they are dropped.
+     */
+    /** The provider says the document has 0 bytes (a size it doesn't report counts as not empty). */
+    private fun reportsEmpty(uri: Uri): Boolean = cr.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+        val i = c.getColumnIndex(OpenableColumns.SIZE)
+        c.moveToFirst() && i >= 0 && !c.isNull(i) && c.getLong(i) == 0L
+    } ?: false
+
+    private fun pickedLate(call: PluginCall, result: ActivityResult) {
+        val data = result.data
+        if (result.resultCode != Activity.RESULT_OK || data == null || (call.getString("kind") ?: "pdf") != "pdf") return
+        val uris = ArrayList<Uri>()
+        data.clipData?.let { c -> for (i in 0 until c.itemCount) c.getItemAt(i).uri?.let { uris.add(it) } }
+        if (uris.isEmpty()) data.data?.let { uris.add(it) }
+        val flags = data.flags
+        if (uris.isNotEmpty()) (activity as? MainActivity)?.fileOnItsWay()
+        io.execute {
+            for (u in uris) {
+                try { notifyListeners("openFile", docJson(adopt(u, flags, false)), true) }
+                catch (_: Exception) { notifyListeners("openFileError", JSObject().put("uri", u.toString()), true) }
+            }
         }
     }
 
@@ -523,11 +580,12 @@ class SealworksFilesPlugin : Plugin() {
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         initialUri(call)?.let { if (Build.VERSION.SDK_INT >= 26) intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
-        launch(call, intent, "onAccess")
+        launch(call, intent, "onAccess") { JSObject() }
     }
 
     @ActivityCallback
     fun onAccess(call: PluginCall?, result: ActivityResult) {
+        panelOpen = false
         call ?: return
         run(call) {
             val uri = result.data?.data
@@ -576,6 +634,9 @@ class SealworksFilesPlugin : Plugin() {
     private fun handleIncoming(intent: Intent?) {
         intent ?: return
         if (intent.getBooleanExtra(HANDLED, false)) return
+        // brought back from Recents: the task's intent, handled when it first came (a recreate that saved no state
+        // has no HANDLED mark, so this flag is what tells). Only with the frame, which brings back what was open
+        if (BuildConfig.NATIVE_FRAME && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val uris = ArrayList<Uri>()
         when (intent.action) {
             Intent.ACTION_VIEW -> intent.data?.let { uris.add(it) }
@@ -584,6 +645,7 @@ class SealworksFilesPlugin : Plugin() {
             else -> return
         }
         intent.putExtra(HANDLED, true)
+        if (uris.any { it.scheme == ContentResolver.SCHEME_CONTENT }) (activity as? MainActivity)?.fileOnItsWay()
         val flags = intent.flags
         io.execute {
             for (u in uris) {
@@ -651,7 +713,14 @@ class SealworksFilesPlugin : Plugin() {
         const val CHUNK = 3 * 1024 * 1024
         /** the default-app guide's sample, directly in the store (page path `${Store.DIR}/_default-app-check.pdf`) */
         const val DEFAULT_APP_SAMPLE = "_default-app-check.pdf"
-        private const val HANDLED = "com.falconoon.sealworks.HANDLED"
+        /** On an intent already handled: a recreated activity's intent is marked by MainActivity, so it isn't opened twice. */
+        internal const val HANDLED = "com.falconoon.sealworks.HANDLED"
+
+        /**
+         * The activity's saved state holds one of this plugin's panel calls: Capacitor (Bridge.saveInstanceState) keeps
+         * the plugin id of a call still waiting for its activity result under this key, and drops it once answered.
+         */
+        internal fun panelWasUp(saved: Bundle): Boolean = saved.getString("capacitorLastActivityPluginId") == "SealworksFiles"
     }
 }
 

@@ -257,6 +257,25 @@ aside for the keyboard (the page resizing at most twice each way), Back with the
 control having a name (swept in eight places), dimmed undo or redo saying so, the handle opening a panel and bringing
 it back, and at 200% text (`font_scale`, put back as it was) the document staying open, the page's text following,
 the bars holding their labels in en and ko, the page clearing the top bar and 저장's buttons within reach.
+The 3c checks turn the emulator to landscape and back (`accelerometer_rotation` and `user_rotation`, put back as they
+were) with an expanded sheet, 저장 with a name typed (and once turned right as it opens), the keyboard up in 쪽 이동's
+field, and an item's menu open: nothing is reloaded, the sheet comes back expanded, what was typed is kept, and the
+frame and the page agree on the menu. A wider window (`wm size 1768x2208`, reset after) stands in for a foldable
+opened: the rail shows and the document stays.
+
+They also let Android drop the app in the background and bring it back through Recents, as a person does. Two ways:
+the process is killed once the activity has saved its state (`run-as … kill -9`, the low-memory kill; emulator only),
+and Developer options' "Don't keep activities" is turned on through the Settings screen (the shell's
+`always_finish_activities` setting isn't read after boot). The switch is turned off again, but Developer options stay
+on: turning them off also turns off USB debugging, and adb loses the emulator. The test AVD runs `-read-only`, so a
+restart drops it. Checked: with the frame, a PDF sent to the app doesn't open a second time (without it, as in release
+builds, the sent PDF comes back in the editor: handling the intent again is how today's app gets it back, unless a
+file panel was up when Android dropped the app, whose answer wins); a save panel
+answered after the process died leaves no empty file, and leaves alone an existing file the user picked and confirmed
+"Overwrite …?" for; a PDF picked then still opens; the open document comes back in its mode with its items (with 저장
+open when the process died: the document comes back without the dialog); and a PDF sent to the app after the process
+died opens without the old document being brought back over it. Only the document and its mode come back, not the
+scroll position, the zoom or an open dialog.
 
 The emulator can't check the insets the way phones get them. A phone with WebView 140 or later also passes the
 window insets to the page itself; the test AVD's WebView is older. After changing the frame, how the activity hosts
@@ -271,7 +290,15 @@ It installs the debug APK over the phone's `.dev` app with `adb install -r` (the
 uninstalled) and opens the example document. In the Library and the editor it checks that the WebView runs from the
 screen's top, the content starts below the top bar (status bar + 56dp) and the bottom bar reaches the screen's
 bottom. It then turns the screen to landscape and back, checks that the top bar follows the status bar and the
-content still clears it, and restores the phone's rotation settings.
+content still clears it, and restores the phone's rotation settings. From 3c it also turns with an expanded sheet and
+with 저장 open and a name typed, and checks that both come back as they were with nothing reloaded.
+
+Folding can't be driven over adb, and a folded phone locks. On the Galaxy Z Flip4, check it by hand after changing the
+frame or the activity:
+
+1. With a document open and its sheet up, close the phone.
+2. Open it again and unlock.
+3. Expect the same document, sheet and bars, with nothing reloaded.
 
 ## Release (AAB for Google Play)
 

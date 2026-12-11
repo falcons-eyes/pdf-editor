@@ -188,6 +188,59 @@ async function tapWhere(pred, ms = 15_000) {
   return null;
 }
 
+/* ---------------- the activity and the process going away (3c) ---------------- */
+// the low-memory kill: the app goes to the background (HOME, then 1.5s so onSaveInstanceState has run) and its process
+// is killed, as Android does to a background app it needs the memory of. The task and its saved state stay
+const savedState = () => /mHaveState=true/.test(sh(`dumpsys activity activities | grep -A40 'Hist .*${PKG}/' | grep -m1 mHaveState || true`));
+async function killInBackground() {
+  sh("input keyevent KEYCODE_HOME");
+  await sleep(1500);
+  // a loaded machine can be slow to stop the activity: kill only once it has saved its state
+  for (let i = 0; i < 20 && !savedState(); i++) await sleep(250);
+  const pid = sh(`pidof ${PKG}`).trim();
+  if (pid) sh(`run-as ${PKG} kill -9 ${pid}`);
+  for (let i = 0; i < 40 && sh(`pidof ${PKG} || true`).trim(); i++) await sleep(250);
+}
+// back to the task through Recents (app switch, the top card), as a person does: the activity is recreated from its
+// saved state with the intent it was created with (a launcher-style \`am start -n\` after the process died starts it from
+// a plain intent instead). Then a new CDP client
+const onTop = () => sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -1").includes(PKG);
+async function relaunch() {
+  if (!onTop()) {
+    const [w, h] = (/(\d+)x(\d+)/.exec(sh("wm size")) || [0, 1080, 2400]).slice(1).map(Number);
+    sh("input keyevent KEYCODE_APP_SWITCH");
+    await sleep(2000);
+    sh(`input tap ${w >> 1} ${h >> 1}`);
+    for (let i = 0; i < 20 && !onTop(); i++) await sleep(300);
+    if (!onTop()) sh(`am start -W -n ${PKG}/com.falconoon.sealworks.MainActivity`);
+  }
+  const { c } = await attach();
+  await c.waitFor(() => !!window.__pdfe?.S && !!window.__sealworksTest, 30_000);
+  return c;
+}
+
+// "Don't keep activities" (Developer options): every activity is destroyed when it leaves the screen, keeping its saved
+// state and the process. Setting always_finish_activities from the shell isn't read after boot; Developer options
+// sets it through the activity manager, so the switch is flipped there. Developer options are turned on for it if they
+// were off, and stay on: turning them off turns off USB debugging too, and adb loses the device. The test emulator runs
+// read-only (-read-only), so a restart drops it. Never run on a phone (android.mjs is emulator-only)
+async function dontKeepActivities(on) {
+  if (on) sh("settings put global development_settings_enabled 1");
+  sh("am start -W -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS");
+  await sleep(1500);
+  let row = null;
+  for (let i = 0; i < 30 && !row; i++) {
+    row = uiNodes().find((n) => /^Don.t keep activities$/.test(n.text));
+    if (!row) { sh("input swipe 540 1700 540 1000 300"); await sleep(600); }
+  }
+  const want = on ? "1" : "0";
+  if (row && sh("settings get global always_finish_activities").trim() !== want) { sh(`input tap ${row.x} ${row.y}`); await sleep(1200); }
+  const done = sh("settings get global always_finish_activities").trim() === want;
+  sh("input keyevent KEYCODE_HOME");
+  await sleep(800);
+  return done;
+}
+
 /* ---------------- the native frame ---------------- */
 // Phase 2a (docs/superpowers/plans/2026-12-07-android-native-frame-phase2a-chrome.md): the page in Compose, edge to
 // edge, with the top bar, the editor's mode bar (a rail at 600dp and wider) and the Library bar drawn natively. Phase
@@ -207,17 +260,19 @@ const luminanceAt = (x, y) => {
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   return 0.2126 * lin(buf[o]) + 0.7152 * lin(buf[o + 1]) + 0.0722 * lin(buf[o + 2]);
 };
-// 3b: runs [fn] with the system's text size at [scale] (Settings › Display › Font size), then puts back what was set
-// (deleting the setting when there was none)
-async function withFontScale(scale, fn) {
-  const old = sh("settings get system font_scale").trim();
-  sh(`settings put system font_scale ${scale}`);
-  await sleep(1500);
+// 3c: runs [fn] with the setting [ns] [key] at [value], then puts back what was set (deleting the setting when there was
+// none). [settle] ms after each change, for one the app takes as a configuration change
+async function withSetting(ns, key, value, fn, settle = 0) {
+  const old = sh(`settings get ${ns} ${key}`).trim();
+  sh(`settings put ${ns} ${key} ${value}`);
+  if (settle) await sleep(settle);
   try { return await fn(); } finally {
-    if (!old || old === "null") sh("settings delete system font_scale"); else sh(`settings put system font_scale ${old}`);
-    await sleep(1500);
+    if (!old || old === "null") sh(`settings delete ${ns} ${key}`); else sh(`settings put ${ns} ${key} ${old}`);
+    if (settle) await sleep(settle);
   }
 }
+// 3b: runs [fn] with the system's text size at [scale] (Settings › Display › Font size)
+const withFontScale = (scale, fn) => withSetting("system", "font_scale", scale, fn, 1500);
 
 // 3b: text at 200%. The document stays open through the change; the bars keep their labels inside them in en and ko;
 // the page still clears the top bar; a dialog's buttons can be reached. Returns the CDP connection (a new one if the
@@ -307,6 +362,218 @@ async function checkLargeFonts(c) {
   await sleep(2000);
   await reconnect();
   await toEditor();
+  return c;
+}
+
+// 3c: turns the screen to [rot] (0 portrait, 1 landscape; the caller holds accelerometer_rotation at 0) and waits until
+// the page has the new shape and the frame has drawn again, up to 4s
+async function turnTo(c, rot) {
+  sh(`settings put system user_rotation ${rot}`);
+  const land = rot % 2 === 1, end = Date.now() + 4000;
+  while (Date.now() < end) {
+    const shaped = await c.eval((l) => (innerWidth > innerHeight) === l, land).catch(() => false);
+    if (shaped && uiNodes().some((n) => n.id.startsWith("frame-"))) { await sleep(900); return true; }
+    await sleep(300);
+  }
+  return false;
+}
+
+// 3c: turning the screen, and a wider window (as unfolding gives), keep what is open. The activity stays through both
+// (configChanges), so the page is never reloaded (window.__keep), and what the frame holds itself (the sheet's snap, a
+// field's text, a menu) is kept or fitted to the new window. Starts and ends in the editor with the example document,
+// in portrait
+async function checkTurns(c) {
+  const byId = (ns, id) => ns.find((n) => n.id === id);
+  const keep = () => c.eval(() => window.__keep ?? null).catch(() => null);
+  const P = (fn, ...a) => c.eval(fn, ...a);
+  await withSetting("system", "accelerometer_rotation", "0", async () => {
+    const oldRot = sh("settings get system user_rotation").trim();
+    sh("settings put system user_rotation 0");
+    await sleep(1500);
+    try {
+      // [probe] after a turn to landscape and after the turn back; each entry also says whether the turn landed and
+      // whether the page is the same page
+      const turnRound = async (probe) => {
+        await P(() => { window.__keep = 1; return true; });
+        const out = [];
+        for (const rot of [1, 0]) { const turned = await turnTo(c, rot); out.push({ rot, turned, keep: await keep(), ...(await probe()) }); }
+        return out;
+      };
+      const same = (r) => r.every((x) => x.turned && x.keep === 1);
+      const dialogEdit = (want) => uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === want);
+
+      // an expanded sheet: a mode's panel that is taller than its rest, opened all the way with the handle
+      const hLabels = await P(() => ({ expand: window.__pdfe.t("sheet.expand"), shrink: window.__pdfe.t("sheet.shrink") }));
+      const handle = () => { const h = byId(uiNodes(), "frame-sheet-handle"); return { h, desc: h ? frameControls().find((n) => n.id === "frame-sheet-handle")?.name ?? "" : null }; };
+      let hMode = null;
+      for (const m of ["sign", "cover", "pages", "check"]) {
+        await P((id) => { window.__pdfe.select(null); document.querySelector(`#mode-bar [data-mode-btn="${id}"]`)?.click(); return true; }, m);
+        await sleep(600);
+        await P(() => { if (!window.__pdfe.SHEET.side) window.__pdfe.openSheet(); return true; });
+        await sleep(1400);
+        if (handle().desc === hLabels.expand) { hMode = m; break; }
+      }
+      const h0 = handle();
+      if (hMode && h0.h) sh(`input tap ${h0.h.x} ${h0.h.y}`);
+      await sleep(1400);
+      const expanded = handle().desc === hLabels.shrink;
+      const sheetRound = await turnRound(async () => ({ open: await P(() => document.getElementById("ed-side").classList.contains("open")), desc: handle().desc }));
+      // landscape may fit the whole panel (nothing to expand: the handle offers only to close); it must not fall back to
+      // its rest, and portrait must be expanded again
+      check("frame: turning keeps an expanded sheet expanded", !!hMode && expanded && same(sheetRound) && sheetRound.every((x) => x.open && x.desc !== hLabels.expand)
+        && sheetRound[1].desc === hLabels.shrink, JSON.stringify({ mode: hMode, expanded, sheetRound }));
+      await P(() => { window.__pdfe.closeSheet(); window.__pdfe.setMode("sign"); return true; });
+      await sleep(900);
+
+      // 저장 open, with a name typed in its field
+      const openSave = async (wait) => { await P(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
+        const opened = await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000); await sleep(wait); return opened; };
+      // Back only while 저장 is open (the first may only put the keyboard away): one Back too many leaves the editor
+      const closeSave = async () => {
+        for (let i = 0; i < 3 && await P(() => !!document.querySelector("dialog#dlg-save[open]")); i++) { sh("input keyevent KEYCODE_BACK"); await sleep(900); }
+        if (await P(() => !!document.querySelector("dialog#dlg-save[open]"))) await P(() => { document.getElementById("dlg-save").close(); return true; });
+        await sleep(600);
+      };
+      await openSave(1800);
+      const name0 = await P(() => document.getElementById("save-name").value);
+      const nameNode = dialogEdit(name0);
+      if (nameNode) sh(`input tap ${nameNode.x} ${nameNode.y}`);
+      const typed = await typeNative(nameNode, "turn");
+      const saveRound = await turnRound(async () => ({ open: await P(() => !!document.querySelector("dialog#dlg-save[open]")),
+        page: await P(() => document.getElementById("save-name").value), native: !!dialogEdit("turn") }));
+      check("frame: turning keeps 저장 open with what was typed", typed && same(saveRound) && saveRound.every((x) => x.open && x.page === "turn" && x.native),
+        JSON.stringify({ typed, saveRound }));
+      await closeSave();
+      // turned right as it opens, before the sheet has settled: it settles open, on screen
+      const fastOpened = await openSave(100);
+      const fastRound = await turnRound(async () => { const d = byId(uiNodes(), "frame-dialog");
+        return { open: await P(() => !!document.querySelector("dialog#dlg-save[open]")), sheet: d ? [d.t, d.b] : null }; });
+      check("frame: turning right as 저장 opens settles it open", fastOpened && same(fastRound) && fastRound.every((x) => x.open && x.sheet && x.sheet[1] - x.sheet[0] > 100 && x.sheet[0] >= 0),
+        JSON.stringify({ fastOpened, fastRound }));
+      await closeSave();
+
+      // the keyboard up in 쪽 이동's number field, with a number typed
+      await P(async () => { const Q = window.__pdfe; Q.select(Q.S.overlays[0].id); await new Promise((r) => setTimeout(r, 500)); document.getElementById("sb-move").click(); return true; });
+      await c.waitFor(() => !!document.getElementById("move-page")?.closest("dialog")?.open, 4000);
+      await sleep(1500);
+      const mv0 = await P(() => document.getElementById("move-page")?.value ?? "");
+      const mvWant = mv0 === "7" ? "8" : "7";
+      const mvNode = uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === mv0) || uiNodes().find((n) => n.cls === "android.widget.EditText");
+      if (mvNode) sh(`input tap ${mvNode.x} ${mvNode.y}`);
+      const mvTyped = await typeNative(mvNode, mvWant);
+      const imeRound = await turnRound(async () => ({ ime: sysBars().imeTop != null, native: !!dialogEdit(mvWant), page: await P(() => document.getElementById("move-page")?.value ?? null) }));
+      // what was typed reaches the page: now, or when the keyboard goes
+      if (sysBars().imeTop != null) sh("input keyevent KEYCODE_BACK");
+      const mvSent = await c.waitFor((w) => document.getElementById("move-page")?.value === w, 4000, mvWant);
+      check("frame: turning with the keyboard up keeps what was typed", mvTyped && same(imeRound) && imeRound.every((x) => x.native || x.page === mvWant) && mvSent,
+        JSON.stringify({ mv0, mvWant, mvTyped, imeRound, mvSent }));
+      if (await P(() => !!document.getElementById("move-page")?.closest("dialog")?.open)) sh("input keyevent KEYCODE_BACK");
+      if (!await c.waitFor(() => !document.getElementById("move-page")?.closest("dialog")?.open, 3000)) await P(() => { document.getElementById("move-page").closest("dialog").close(); return true; });
+      await P(() => { window.__pdfe.select(null); return true; });
+      await sleep(800);
+
+      // an item's menu: after a turn the frame and the page agree on whether a menu is open
+      await P(() => { const Q = window.__pdfe; Q.openItemMenu(Q.S.overlays[0], { x: 120, y: 320 }); return true; });
+      await sleep(1500);
+      const menuBefore = !!byId(uiNodes(), "frame-menu") && await P(() => !!document.querySelector(".menu"));
+      const menuRound = await turnRound(async () => ({ native: !!byId(uiNodes(), "frame-menu"), page: await P(() => !!document.querySelector(".menu")) }));
+      check("frame: turning with a page menu open leaves the frame and the page agreeing", menuBefore && same(menuRound) && menuRound.every((x) => x.native === x.page),
+        JSON.stringify({ menuBefore, menuRound }));
+      await P(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); window.__pdfe.select(null); return true; });
+      await sleep(900);
+      if (byId(uiNodes(), "frame-menu")) { sh("input keyevent KEYCODE_BACK"); await sleep(900); }
+    } finally {
+      if (!oldRot || oldRot === "null") sh("settings delete system user_rotation"); else sh(`settings put system user_rotation ${oldRot}`);
+      await sleep(1500);
+    }
+  });
+
+  // a wider window, as a foldable gives open: about 670dp wide on the Pixel 7 (the rail is at 600dp), the page still in
+  // its phone layout (under 880px)
+  if (await c.eval(() => window.__pdfe.S.view) !== "editor") await c.eval(() => { window.__pdfe.loadSample(); return true; });
+  await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000);
+  await sleep(1200);
+  await c.eval(() => { window.__keep = 1; return true; });
+  const doc0 = await c.eval(() => ({ id: window.__pdfe.S.rec?.id ?? null, pages: window.__pdfe.S.pages.length, title: document.getElementById("doc-title")?.textContent }));
+  let wide = null, narrow = null;
+  try {
+    sh("wm size 1768x2208");
+    await sleep(2500);
+    const ns = uiNodes();
+    wide = { rail: !!byId(ns, "frame-moderail"), bar: !!byId(ns, "frame-modebar"), keep: await keep(),
+      doc: await c.eval(() => ({ view: window.__pdfe.S.view, id: window.__pdfe.S.rec?.id ?? null, pages: window.__pdfe.S.pages.length, title: document.getElementById("doc-title")?.textContent })) };
+  } finally {
+    sh("wm size reset");
+    await sleep(2500);
+  }
+  const ns2 = uiNodes();
+  narrow = { rail: !!byId(ns2, "frame-moderail"), bar: !!byId(ns2, "frame-modebar"), keep: await keep() };
+  check("frame: a wider window (unfolded) brings the rail and keeps the document", !!wide && wide.rail && !wide.bar && wide.keep === 1 && wide.doc.view === "editor"
+    && wide.doc.id === doc0.id && wide.doc.pages === doc0.pages && wide.doc.title === doc0.title && narrow.bar && !narrow.rail && narrow.keep === 1,
+    JSON.stringify({ doc0, wide, narrow }));
+  return c;
+}
+
+// 3c: the save that hung in the spike (완료 stayed dimmed and the next save never started). Ten saves in a row through
+// the frame's 완료 and 저장, the first right after a cold start, then a double press of 저장: each settles within 10s, with
+// both 완료 buttons bright again and no error. The test hook answers the save panel. Returns the new CDP connection
+async function checkSaves(c) {
+  const byId = (ns, id) => ns.find((n) => n.id === id);
+  const inside = (ns, box) => box ? ns.filter((n) => (n.text || n.desc) && n.y >= box.t && n.y <= box.b && n.x >= box.l && n.x <= box.r) : [];
+  try { c.close(); } catch {}
+  sh(`am force-stop ${PKG}`);
+  sh(`am start -W -n ${PKG}/com.falconoon.sealworks.MainActivity`);
+  ({ c } = await attach());
+  await c.waitFor(() => !!window.__pdfe?.S && !!window.__sealworksTest, 30_000);
+  await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: true }); window.__pdfe.setLang("en"); await window.__pdfe.loadSample(); return true; });
+  await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000);
+  await sleep(1500);
+  await c.eval(() => { const { S, placeAsset } = window.__pdfe; const a = [...S.assets.values()].find((x) => x.sample) || [...S.assets.values()][0]; placeAsset(a.id, 0); window.__pdfe.select(null);
+    window.__errToasts = 0; new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains("toast") && n.classList.contains("err")) window.__errToasts++; })
+      .observe(document.body, { subtree: true, childList: true }); return true; });
+  await sleep(800);
+  const doneLabel = await c.eval(() => document.getElementById("btn-done").textContent.trim());
+  // a native control: inside the frame's box [id], named [text], looked for up to 3s (a menu or sheet still arriving)
+  const findIn = async (id, text) => { for (let i = 0; i < 6; i++) { const ns = uiNodes(); const n = inside(ns, byId(ns, id)).find((m) => m.text === text); if (n) return n; await sleep(500); } return null; };
+  // after a run that didn't settle: the page's menu and 저장 closed, so the next run starts clean
+  const tidy = async () => { await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); document.querySelector("dialog#dlg-save[open]")?.close(); return true; }); await sleep(1200); };
+  // one save: the native 완료, the menu's first item (save as file), then the native 저장 ([double]: pressed twice at once)
+  const once = async (double) => {
+    await c.eval(() => { window.__pdfeLastExport = null; document.querySelector(".stage").scrollTop = 0; return true; });
+    await sleep(900);
+    const t0 = Date.now(), info = {};
+    const done = await findIn("frame-topbar", doneLabel);
+    if (!done) return { ok: false, info: "no native 완료" };
+    sh(`input tap ${done.x} ${done.y}`);
+    await sleep(800);
+    const first = await c.eval(() => { const b = document.querySelector(".menu [role^=menuitem]"); return b ? (b.querySelector("span")?.textContent || b.textContent).trim() : null; });
+    if (first) { const it = await findIn("frame-menu", first); if (!it) { await tidy(); return { ok: false, info: "no menu item " + first }; } sh(`input tap ${it.x} ${it.y}`); }
+    if (!await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000)) { await tidy(); return { ok: false, info: "저장 did not open" }; }
+    // a seal remembered from earlier asks for the device credential, which this check doesn't answer: a plain save
+    info.sealOff = await c.eval(() => { const x = document.getElementById("save-seal"); if (x?.checked && !x.disabled) { x.click(); return true; } return false; });
+    // 저장's label names what it will do, and the page can change it (and the sheet's height, so the button moves) just
+    // after opening, as a seal left on turns off: read it once it has held for 700ms
+    const label = () => c.eval(() => document.getElementById("save-ok").textContent.trim() + "|" + document.getElementById("dlg-save").getBoundingClientRect().height);
+    let held = await label();
+    for (let i = 0; i < 8; i++) { await sleep(700); const now = await label(); if (now === held) break; held = now; }
+    await sleep(500);
+    const saveLabel = held.split("|")[0];
+    const ok = await findIn("frame-dialog", saveLabel);
+    if (!ok) { await tidy(); return { ok: false, info: "no native 저장 " + saveLabel }; }
+    sh(double ? `input tap ${ok.x} ${ok.y}; input tap ${ok.x} ${ok.y}` : `input tap ${ok.x} ${ok.y}`);
+    const settled = await c.waitFor(() => !document.querySelector("dialog#dlg-save[open]") && !document.getElementById("btn-done").disabled && (window.__pdfeLastExport?.length || 0) > 0, 10_000);
+    await sleep(700);
+    const nativeDone = frameControls().find((n) => n.name === doneLabel);
+    info.ms = Date.now() - t0; info.nativeDone = nativeDone ? nativeDone.enabled : null; info.err = await c.eval(() => window.__errToasts);
+    if (!settled) { info.page = await c.eval(() => ({ open: !!document.querySelector("dialog#dlg-save[open]"), done: !document.getElementById("btn-done").disabled, wrote: window.__pdfeLastExport?.length || 0,
+      msg: document.getElementById("save-msg")?.textContent.trim() || "", seal: !!document.getElementById("save-seal")?.checked, label: document.getElementById("save-ok")?.textContent.trim(), okOff: !!document.getElementById("save-ok")?.disabled })); info.saveLabel = saveLabel; await tidy(); }
+    return { ok: settled && nativeDone?.enabled === true && info.err === 0, info };
+  };
+  const runs = [];
+  for (let i = 0; i < 10; i++) runs.push(await once(false));
+  check("frame: ten saves in a row, the first right after a cold start", runs.every((r) => r.ok), JSON.stringify(runs.map((r, i) => r.ok ? null : [i, r.info]).filter(Boolean).concat([runs.map((r) => r.info?.ms)])));
+  const dbl = await once(true);
+  check("frame: a double press of 저장 settles", dbl.ok, JSON.stringify(dbl));
   return c;
 }
 
@@ -621,7 +888,11 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     let ns = [], box = null;
     while (Date.now() < end && !(box && inside(ns, box).some((n) => n.text === text))) { await sleep(500); ns = uiNodes(); box = byId(ns, "frame-toasts"); }
     const f = byId(ns, "frame-floating");
-    return { hidden, toast: box && inside(ns, box).some((n) => n.text === text) ? [box.t, box.b] : null, floatTop: f ? f.t : null };
+    const toast = box && inside(ns, box).some((n) => n.text === text) ? [box.t, box.b] : null;
+    // not shown: what the page holds, and what the frame shows instead
+    const why = toast ? undefined : { page: await c.eval(() => [...document.querySelectorAll("#toasts .toast")].map((t) => [t.querySelector("span")?.textContent, t.parentElement.parentElement?.id || t.parentElement.parentElement?.tagName])),
+      native: box ? inside(ns, box).map((n) => n.text || n.desc).filter(Boolean) : "no frame-toasts" };
+    return { hidden, toast, floatTop: f ? f.t : null, why };
   };
   const dropToast = () => c.eval(() => { document.getElementById("t-probe")?.remove(); return true; });
   const tc1 = await nativeToast("probe one");
@@ -1471,6 +1742,7 @@ async function main() {
   check(`native frame ${EXPECT_FRAME ? "on (debug build)" : "off (--no-frame: built with -PsealworksFrame=false)"}`, frameOn === EXPECT_FRAME, `frame ${frameOn ? "on" : "off"}`);
   if (frameOn) await checkFrame(c, () => phase, (p) => { phase = p; }, errorsIn);
   if (frameOn) c = await checkLargeFonts(c);
+  if (frameOn) c = await checkTurns(c);
   // a phone at a fractional device pixel ratio has a fractional viewport (Flip4: 1005.71 px), which innerHeight truncates
   const modes = frameOn ? null : await c.eval(() => { const b = document.getElementById("mode-bar"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", ids: [...b.querySelectorAll("[data-mode-btn]")].map((x) => x.dataset.modeBtn), h: Math.round(r.height), bottom: r.bottom, H: visualViewport ? visualViewport.height : innerHeight, more: !!document.querySelector("#btn-more")?.offsetParent }; });
   if (!frameOn) check("editor: the mode bar replaces the ⋮ menu (four modes, reachable, no ⋮)", modes.shown && modes.ids.join() === "sign,cover,pages,check" && modes.h >= 44 && modes.bottom <= modes.H + 0.5 && !modes.more, JSON.stringify(modes));
@@ -1821,6 +2093,215 @@ async function main() {
     const grants = sh(`dumpsys activity permissions | grep -A3 "${PKG}" | head -20 || true`);
     console.log(`     persisted grants: ${grants.split("\n").filter((l) => /content:\/\//.test(l)).length || "(dumpsys format unknown)"}`);
   }
+  // 3c: a second panel asked for while one is open is answered as cancelled. Capacitor keeps one pending panel call per
+  // plugin, so a second launch left the first unanswered for good, and a save waiting on it kept 완료 dimmed (the save
+  // that hung in the spike). Ended once with Save in the one panel, once with Back
+  const tapPanelSave = async () => {
+    let b = await tapWhere((n) => n.pkg.includes("documentsui") && /^(save|저장)$/i.test(n.text), 15_000);
+    if (!b && /documentsui/.test(sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -1"))) {
+      const [w, h] = (/(\d+)x(\d+)/.exec(sh("wm size")) || [0, 1080, 2400]).slice(1).map(Number);
+      sh(`input tap ${Math.round(w * 0.86)} ${Math.round(h * 0.948)}`);
+      b = { fallback: true };
+    }
+    return !!b;
+  };
+  const panelUp = () => /documentsui/.test(sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -1"));
+  const twoPanels = async (finish) => {
+    const nm = `two_${finish}_${Date.now() % 100000}.pdf`;
+    await c.eval((n) => { window.__p1 = undefined; window.__p2 = undefined; const d = window.claude.use("desktop");
+      d.then((x) => x.dialog.save({ name: n })).then((p) => (window.__p1 = p), (e) => (window.__p1 = "ERR " + e.message));
+      d.then((x) => x.dialog.save({ name: "second_" + n })).then((p) => (window.__p2 = p), (e) => (window.__p2 = "ERR " + e.message)); return true; }, nm);
+    const secondSettled = await c.waitFor(() => window.__p2 !== undefined, 2500);
+    const second = secondSettled ? await c.eval(() => window.__p2) : "unsettled";
+    await sleep(1500);
+    const tapped = finish === "save" ? await tapPanelSave() : (sh("input keyevent KEYCODE_BACK"), true);
+    const firstSettled = await c.waitFor(() => window.__p1 !== undefined, 15_000);
+    const first = firstSettled ? await c.eval(() => window.__p1) : "unsettled";
+    await sleep(1500);
+    // a second panel the app launched shows now: put it away, so the run goes on
+    const extra = panelUp();
+    if (extra) { sh("input keyevent KEYCODE_BACK"); await sleep(1500); }
+    sh(`rm -f /sdcard/Download/${nm} /sdcard/Download/second_${nm}`); // the empty file Save made: nobody writes it here
+    return { finish, second, tapped, first, extra };
+  };
+  await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: false }); return true; });
+  const ts = await twoPanels("save"), tb = await twoPanels("back");
+  check("files: a second panel while one is open answers as cancelled", ts.second === null && typeof ts.first === "string" && !ts.first.startsWith("ERR") && !ts.extra
+    && tb.second === null && tb.first === null && !tb.extra, JSON.stringify({ save: ts, back: tb }));
+
+  // 3c: the activity or the process went away in the background and came back. A PDF sent to the app opens once: the
+  // recreated activity holds the intent it was created with, which was handled before. A save panel answered meanwhile
+  // leaves no empty file (nobody is left to write it), and a PDF picked meanwhile opens
+  const sentOnce = async (name, away) => {
+    try { c.close(); } catch {}
+    sh(`am force-stop ${PKG}`);
+    const uri = pushDoc(name);
+    sh(`am start -W -a android.intent.action.VIEW -d ${uri} -t application/pdf -n ${ACT}`);
+    ({ c } = await attach());
+    const re = new RegExp(`/${name.replace(".", "\\.")}$`);
+    const opened = await c.waitFor((r) => window.__pdfe?.S.view === "editor" && new RegExp(r).test(window.__pdfe.S.rec?.source?.path || "") && window.__pdfe.S.pages.length > 0, 40_000, re.source);
+    await sleep(2500); // the page keeps the document (autosave) before it goes to the background
+    // then the Library: a sent PDF handled again after the recreate would open it in the editor
+    const before = await c.eval(() => ({ n: window.__pdfe.S.docs.length, id: window.__pdfe.S.rec?.id }));
+    await c.eval(() => { window.__pdfe.showHome(); return true; });
+    await c.waitFor(() => window.__pdfe.S.view === "home", 8000);
+    await sleep(1000);
+    try { c.close(); } catch {}
+    await away();
+    c = await relaunch();
+    // without the frame the intent is handled again: wait for it (under load, reading the PDF takes a while)
+    if (!frameOn) await c.waitFor((id) => window.__pdfe.S.view === "editor" && window.__pdfe.S.rec?.id === id, 20_000, before.id);
+    await sleep(4000);
+    const after = await c.eval(() => ({ n: window.__pdfe.S.docs.length, view: window.__pdfe.S.view, id: window.__pdfe.S.rec?.id || null }));
+    // with the frame, the Library (the frame brings back what was open, the intent isn't handled again); without it
+    // (release builds), today's app: the intent is handled again, which is how the page gets the document back, the
+    // same Library record in the editor
+    const back = frameOn ? after.view === "home" : after.view === "editor" && after.id === before.id;
+    return { opened, before, after, ok: opened && after.n === before.n && back };
+  };
+  const dkOn = await dontKeepActivities(true);
+  const dropped = await sentOnce(`recreate_${Date.now() % 100000}.pdf`, async () => { sh("input keyevent KEYCODE_HOME"); await sleep(2000); });
+  try { c.close(); } catch {}
+  const dkOff = await dontKeepActivities(false);
+  c = await relaunch();
+  check("files: a sent PDF opens once, after the activity was dropped", dkOn && dkOff && dropped.ok, JSON.stringify({ dkOn, dkOff, ...dropped }));
+  const died = await sentOnce(`killed_${Date.now() % 100000}.pdf`, killInBackground);
+  check("files: a sent PDF opens once, after the process died", died.ok, JSON.stringify(died));
+  // the save panel: started, the process killed under it, then Save
+  await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: false }); return true; });
+  const lateName = `late_${Date.now() % 100000}.pdf`;
+  await c.eval((n) => { window.claude.use("desktop").then((d) => d.dialog.save({ name: n })); return true; }, lateName);
+  await sleep(2500);
+  try { c.close(); } catch {}
+  for (let i = 0; i < 20 && !savedState(); i++) await sleep(250);
+  const pidBefore = sh(`pidof ${PKG}`).trim();
+  if (pidBefore) sh(`run-as ${PKG} kill -9 ${pidBefore}`);
+  for (let i = 0; i < 40 && sh(`pidof ${PKG} || true`).trim(); i++) await sleep(250);
+  const lateTapped = await tapPanelSave();
+  await sleep(1500);
+  c = await relaunch().catch(async () => { sh(`am start -W -n ${ACT}`); return relaunch(); });
+  await sleep(2500);
+  const leftOver = sh(`find /sdcard/ -name ${lateName} 2>/dev/null || true`).trim();
+  check("files: a save panel answered after the process died leaves no empty file", lateTapped && !leftOver, JSON.stringify({ lateTapped, pidBefore: !!pidBefore, leftOver }));
+  if (leftOver) sh(`rm -f ${leftOver.split("\n").join(" ")}`);
+  // the same, with the user picking a file they already had and confirming DocumentsUI's "Overwrite …?": the panel
+  // answers with that file, which must stay as it was (only an empty document the panel just made goes)
+  const keepName = `keep_${Date.now() % 100000}.pdf`, keepPath = `/sdcard/Download/${keepName}`;
+  sh(`printf '%%PDF-1.4 the user keeps this' > ${keepPath}`);
+  const keepSize = sh(`stat -c %s ${keepPath}`).trim();
+  await c.eval((n) => { window.claude.use("desktop").then((d) => d.dialog.save({ name: n })); return true; }, keepName);
+  await sleep(2500);
+  try { c.close(); } catch {}
+  for (let i = 0; i < 20 && !savedState(); i++) await sleep(250);
+  const kPid = sh(`pidof ${PKG}`).trim();
+  if (kPid) sh(`run-as ${PKG} kill -9 ${kPid}`);
+  for (let i = 0; i < 40 && sh(`pidof ${PKG} || true`).trim(); i++) await sleep(250);
+  // tapped in the list (a typed name that exists gets a new "(1)" document; only a tapped file asks to overwrite)
+  const kPicked = await tapWhere((n) => n.pkg.includes("documentsui") && n.id === "android:id/title" && n.text === keepName, 15_000);
+  await sleep(800);
+  const kSaved = !!kPicked && await tapPanelSave();
+  const kOver = await tapWhere((n) => n.pkg.includes("documentsui") && n.id === "android:id/button1" && /^(ok|확인|덮어쓰기)$/i.test(n.text), 8000);
+  await sleep(1500);
+  c = await relaunch().catch(async () => { sh(`am start -W -n ${ACT}`); return relaunch(); });
+  await sleep(2500);
+  const keptSize = sh(`stat -c %s ${keepPath} 2>/dev/null || echo gone`).trim();
+  check("files: a save panel answered after the process died leaves a file the user chose to overwrite", kSaved && !!kOver && keptSize === keepSize,
+    JSON.stringify({ kPicked: !!kPicked, kSaved, kOver: !!kOver, keepSize, keptSize }));
+  sh(`rm -f ${keepPath}`);
+  // the open panel: started from the Library, the process killed under it, then the file picked (the real-panel file,
+  // given a whole PDF first: the saved one's bytes)
+  const pickOk = realPath && !String(realPath).startsWith("ERR") && saved.path ? await c.eval(async (from, to) => {
+    const d = await window.claude.use("desktop");
+    await d.fs.writeFile(to, await d.fs.readFile(from));
+    await window.__sealworksTest.Files.testHook({ enable: false });
+    if (window.__pdfe.S.view !== "home") window.__pdfe.showHome();
+    return true;
+  }, saved.path, realPath).catch((e) => e.message) : "no real file";
+  let picked = null;
+  if (pickOk === true) {
+    await c.waitFor(() => window.__pdfe.S.view === "home", 8000);
+    await c.eval(() => { window.claude.use("desktop").then((d) => d.dialog.open({ kind: "pdf" })); return true; });
+    await sleep(2500);
+    try { c.close(); } catch {}
+    for (let i = 0; i < 20 && !savedState(); i++) await sleep(250);
+    const pid = sh(`pidof ${PKG}`).trim();
+    if (pid) sh(`run-as ${PKG} kill -9 ${pid}`);
+    for (let i = 0; i < 40 && sh(`pidof ${PKG} || true`).trim(); i++) await sleep(250);
+    const tapped = await tapWhere((n) => n.pkg.includes("documentsui") && n.text === realName, 20_000);
+    await sleep(1500);
+    if (!/sealworks/.test(sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -1"))) sh(`am start -W -n ${ACT}`);
+    c = await relaunch();
+    const ok = await c.waitFor((n) => window.__pdfe.S.view === "editor" && (window.__pdfe.S.rec?.source?.path || "").endsWith("/" + n) && window.__pdfe.S.pages.length > 0, 20_000, realName);
+    picked = { tapped: !!tapped, ok, view: await c.eval(() => [window.__pdfe.S.view, window.__pdfe.S.rec?.source?.path || null]) };
+  }
+  check("files: a PDF picked after the process died opens", picked?.ok === true, JSON.stringify(picked || pickOk));
+  // 3c: the open document comes back after Android dropped the app (the native frame keeps its id and mode in the
+  // saved state, and opens it again from the Library). A document the Library keeps (a sent one; the example isn't
+  // kept), in 가리기, with a signature placed; the process dies with 저장 open, the activity goes with nothing open
+  if (frameOn) {
+    const comesBack = async (name, withSave, away) => {
+      try { c.close(); } catch {}
+      sh(`am force-stop ${PKG}`);
+      const uri = pushDoc(name);
+      sh(`am start -W -a android.intent.action.VIEW -d ${uri} -t application/pdf -n ${ACT}`);
+      ({ c } = await attach());
+      const opened = await c.waitFor((n) => window.__pdfe?.S.view === "editor" && (window.__pdfe.S.rec?.source?.path || "").endsWith("/" + n) && window.__pdfe.S.pages.length > 0, 40_000, name);
+      await c.eval(() => { const { S, placeAsset, setMode } = window.__pdfe; setMode("cover"); const a = [...S.assets.values()].find((x) => x.sample) || [...S.assets.values()][0]; if (a) placeAsset(a.id, 0); window.__pdfe.select(null); return true; });
+      await sleep(2500);
+      const before = await c.eval(() => ({ id: window.__pdfe.S.rec?.id, mode: window.__pdfe.S.mode, n: window.__pdfe.S.overlays.length }));
+      if (withSave) { await c.eval(() => { window.__pdfe.openSaveDialog(); return true; }); await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 5000); await sleep(1200); }
+      const saveUp = withSave ? await c.eval(() => !!document.querySelector("dialog#dlg-save[open]")) : null;
+      try { c.close(); } catch {}
+      await away();
+      c = await relaunch();
+      const t0 = Date.now();
+      const back = await c.waitFor((b) => window.__pdfe.S.view === "editor" && window.__pdfe.S.rec?.id === b.id && window.__pdfe.S.mode === b.mode && window.__pdfe.S.pages.length > 0, 8000, before);
+      const ms = Date.now() - t0;
+      await sleep(1500);
+      const after = await c.eval(() => ({ view: window.__pdfe.S.view, id: window.__pdfe.S.rec?.id || null, mode: window.__pdfe.S.mode, n: window.__pdfe.S.overlays.length, dialog: [...document.querySelectorAll("dialog[open]")].map((d) => d.id) }));
+      const coverLabel = await c.eval(() => window.__pdfe.t("mode.cover"));
+      const ns = uiNodes(), byId = (id) => ns.find((n) => n.id === id);
+      const bar = byId("frame-modebar") || byId("frame-moderail");
+      const item = bar && ns.find((n) => n.text === coverLabel && n.y >= bar.t && n.y <= bar.b && n.x >= bar.l && n.x <= bar.r);
+      const nativeCover = !!item && ns.some((n) => n.selected && n.l <= item.x && item.x <= n.r && n.t <= item.y && item.y <= n.b);
+      const nativeSheet = !!byId("frame-dialog");
+      return { opened, saveUp, before, back, ms, after, nativeCover, nativeSheet,
+        ok: opened && back && after.n === before.n && after.dialog.length === 0 && nativeCover && !nativeSheet };
+    };
+    const rDied = await comesBack(`restore_${Date.now() % 100000}.pdf`, true, killInBackground);
+    check("frame: after the process died, the open document comes back in its mode", rDied.ok && rDied.saveUp === true, JSON.stringify(rDied));
+    const dk = await dontKeepActivities(true);
+    const rDropped = await comesBack(`dropped_${Date.now() % 100000}.pdf`, false, async () => { sh("input keyevent KEYCODE_HOME"); await sleep(2000); });
+    try { c.close(); } catch {}
+    const dkOff = await dontKeepActivities(false);
+    c = await relaunch();
+    check("frame: after the activity was dropped, the open document comes back", dk && dkOff && rDropped.ok, JSON.stringify({ dk, dkOff, ...rDropped }));
+    // a PDF sent to the app after the process died with a document open: the sent one opens, and the frame doesn't
+    // also bring the old one back (the two would race: whichever opened last would win)
+    {
+      try { c.close(); } catch {}
+      sh(`am force-stop ${PKG}`);
+      const first = `kept_${Date.now() % 100000}.pdf`, sent = `sentlate_${Date.now() % 100000}.pdf`;
+      sh(`am start -W -a android.intent.action.VIEW -d ${pushDoc(first)} -t application/pdf -n ${ACT}`);
+      ({ c } = await attach());
+      const opened = await c.waitFor((n) => window.__pdfe?.S.view === "editor" && (window.__pdfe.S.rec?.source?.path || "").endsWith("/" + n) && window.__pdfe.S.pages.length > 0, 40_000, first);
+      await c.eval(() => { window.__pdfe.setMode("cover"); return true; });
+      await sleep(2500);
+      try { c.close(); } catch {}
+      await killInBackground();
+      sh("logcat -c");
+      sh(`am start -W -a android.intent.action.VIEW -d ${pushDoc(sent)} -t application/pdf -n ${ACT}`);
+      ({ c } = await attach());
+      const sentOpen = await c.waitFor((n) => window.__pdfe?.S.view === "editor" && (window.__pdfe.S.rec?.source?.path || "").endsWith("/" + n) && window.__pdfe.S.pages.length > 0, 40_000, sent);
+      await sleep(4000); // a restore, if one ran, has landed by now
+      const now = await c.eval(() => ({ view: window.__pdfe.S.view, path: window.__pdfe.S.rec?.source?.path || null }));
+      const restored = sh("logcat -d -s SealworksFrame:I").split("\n").filter((l) => / restore /.test(l));
+      check("frame: a PDF sent after the process died opens, and the old document isn't brought back over it",
+        opened && sentOpen && now.view === "editor" && (now.path || "").endsWith("/" + sent) && restored.length === 0, JSON.stringify({ opened, sentOpen, now, restored }));
+    }
+  }
+  await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: true }); return true; });
+  if (frameOn) c = await checkSaves(c);
   shot("08-final");
   c.close();
 }

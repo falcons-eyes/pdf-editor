@@ -43,6 +43,34 @@ class Frame(
     // after a window change the page relays out, and its scroll position jumps: that isn't reading down
     private var scrollIgnoredUntil = Long.MIN_VALUE
 
+    // a document to bring back (3c): Android dropped the app with it open; the page starts at the Library
+    private var restore: Pair<String, String>? = null
+
+    /**
+     * Opens [doc] in [mode] once the page first shows the Library. If the editor comes first (a PDF sent to the app
+     * opened), the restore is dropped: what the user just asked for wins.
+     */
+    fun restoreOnHome(doc: String, mode: String) {
+        restore = doc to mode
+    }
+
+    /** A file sent to the app (or picked in a panel answered late) is on its way: it wins, the document isn't restored. */
+    fun dropRestore() {
+        restore = null
+    }
+
+    private fun restoreIfDue() {
+        val (doc, mode) = restore ?: return
+        when (state.view) {
+            "home" -> {
+                restore = null
+                log("restore $doc")
+                run("window.__shellOpen && window.__shellOpen(${JSONObject.quote(doc)},${JSONObject.quote(mode)}); void 0")
+            }
+            "editor" -> restore = null
+        }
+    }
+
     /** a message the page posted through SealworksFrame.post (window.__nativePost) */
     fun receive(name: String, value: String) {
         when (name) {
@@ -51,6 +79,7 @@ class Frame(
                 if (s.view != state.view || s.sideOpen) barsAway = false
                 state = s
                 syncChrome()
+                restoreIfDue()
                 onChange?.invoke()
             }
             "scroll" -> {

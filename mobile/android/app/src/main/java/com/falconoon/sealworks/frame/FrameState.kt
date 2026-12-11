@@ -42,6 +42,8 @@ data class FrameState(
     val expandLabel: String = "",
     val shrinkLabel: String = "",
     val selBar: List<Button> = emptyList(),
+    /** the open document's Library record, in the editor only (3c): kept when Android drops the app, to bring it back */
+    val doc: String? = null,
 ) {
     data class Mode(val id: String, val label: String)
     /** one of the selected item's quick actions (#sel-bar); native presses it by id */
@@ -99,6 +101,7 @@ data class FrameState(
                 selBar = o.optJSONArray("selBar").objs().mapNotNull { b ->
                     b.optString("id").takeIf { it.isNotEmpty() }?.let { Button(it, b.optString("label"), b.optBoolean("disabled"), b.optBoolean("danger")) }
                 },
+                doc = if (o.isNull("doc")) null else o.optString("doc").ifEmpty { null },
             )
         }
     }

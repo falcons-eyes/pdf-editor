@@ -7,7 +7,8 @@
 //   node test/frame-insets.mjs --serial <serial> [--install]
 //
 // From 2b it also checks the native sheet: the cover mode's sheet rests on the mode bar (or the screen's bottom beside
-// a rail), with the floating undo above it, before and after turning.
+// a rail), with the floating undo above it, before and after turning. From 3c, turning keeps an expanded sheet expanded
+// and 저장 open with what was typed in it, with nothing reloaded.
 //
 // It never uninstalls or clears anything: it drives the .dev debug build already on the phone (--install puts
 // app/build/outputs/apk/debug/app-debug.apk over it with `adb install -r`, which keeps the app's data). The phone must
@@ -141,6 +142,56 @@ try {
       JSON.stringify({ topBar: m.topB, statusPx: b.statusPx, content: top != null && top * p.dpr, webTop: m.webT }));
     await sheetCheck(`editor, turned to ${label}`);
   }
+
+  // 3c: turning keeps what is open (the activity stays through a turn, so the page is never reloaded: window.__keep).
+  // An expanded sheet comes back expanded, and 저장 stays open with what was typed in it
+  const xmlNow = () => { sh("uiautomator dump /sdcard/sw-ui.xml >/dev/null 2>&1 || true"); return adb("exec-out", "cat", "/sdcard/sw-ui.xml"); };
+  const boxOf = (xml, id) => { const m = new RegExp(`<node [^>]*resource-id="${id}"[^>]*>`).exec(xml); return m ? /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(m[0]).slice(1).map(Number) : null; };
+  const editWith = (xml, text) => [...xml.matchAll(/<node [^>]*class="android\.widget\.EditText"[^>]*>/g)].map((m) => m[0])
+    .filter((t) => t.includes(`text="${text}"`)).map((t) => /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(t).slice(1).map(Number))[0] ?? null;
+  const turnRound = async (probe) => {
+    await ev("(window.__keep = 1, 1)");
+    const out = [];
+    for (const user of ["1", "0"]) { setRotation("0", user); await sleep(2500); out.push({ user, keep: await ev("window.__keep ?? null"), ...(await probe()) }); }
+    return out;
+  };
+  setRotation("0", "0");
+  await sleep(2000);
+  // a mode's panel taller than its rest, opened all the way with the handle
+  let expandedTop = null, restTop = null, sheetMode = null;
+  for (const m of ["sign", "cover", "pages", "check"]) {
+    await ev(`(() => { __pdfe.select(null); document.querySelector('#mode-bar [data-mode-btn="${m}"]').click(); if (!__pdfe.SHEET.side) __pdfe.openSheet(); return 1; })()`);
+    await sleep(1500);
+    const x0 = xmlNow(), h = boxOf(x0, "frame-sheet-handle"), s0 = boxOf(x0, "frame-sheet");
+    if (!h || !s0) continue;
+    sh(`input tap ${(h[0] + h[2]) >> 1} ${(h[1] + h[3]) >> 1}`);
+    await sleep(1500);
+    const s1 = boxOf(xmlNow(), "frame-sheet");
+    if (s1 && s1[1] < s0[1] - 40) { sheetMode = m; restTop = s0[1]; expandedTop = s1[1]; break; }
+    await ev("(__pdfe.closeSheet(), 1)");
+    await sleep(800);
+  }
+  const sheetRound = await turnRound(async () => { const b = boxOf(xmlNow(), "frame-sheet"); return { open: await ev("document.getElementById('ed-side').classList.contains('open')"), sheet: b && [b[1], b[3]] }; });
+  check("phone: turning keeps an expanded sheet expanded", !!sheetMode && sheetRound.every((x) => x.keep === 1 && x.open && x.sheet)
+    && Math.abs(sheetRound[1].sheet[0] - expandedTop) <= 4, JSON.stringify({ sheetMode, restTop, expandedTop, sheetRound }));
+  await ev("(__pdfe.closeSheet(), __pdfe.setMode('sign'), 1)");
+  await sleep(1000);
+  // 저장 open with a name typed (the script's own input text, after the field takes focus)
+  await ev("(__pdfe.openSaveDialog({ check: true }), 1)");
+  await waitFor("!!document.querySelector('dialog#dlg-save[open]')", 4000);
+  await sleep(1800);
+  const name0 = await ev("document.getElementById('save-name').value");
+  const nb = editWith(xmlNow(), name0);
+  if (nb) sh(`input tap ${(nb[0] + nb[2]) >> 1} ${(nb[1] + nb[3]) >> 1}`);
+  await sleep(1200);
+  let typed = false;
+  for (let a = 0; a < 4 && !typed; a++) { sh("input keycombination 113 29"); await sleep(200); sh("input text turn"); await sleep(800); typed = await ev("document.getElementById('save-name').value === 'turn'"); }
+  const saveRound = await turnRound(async () => ({ open: await ev("!!document.querySelector('dialog#dlg-save[open]')"),
+    page: await ev("document.getElementById('save-name').value"), native: !!editWith(xmlNow(), "turn") }));
+  check("phone: turning keeps 저장 open with what was typed", typed && saveRound.every((x) => x.keep === 1 && x.open && x.page === "turn" && x.native),
+    JSON.stringify({ name0: !!name0, typed, saveRound }));
+  for (let i = 0; i < 3 && await ev("!!document.querySelector('dialog#dlg-save[open]')"); i++) { sh("input keyevent KEYCODE_BACK"); await sleep(900); }
+  await ev("(document.querySelector('dialog#dlg-save[open]')?.close(), 1)");
 } finally {
   try { setRotation(rotation0.auto, rotation0.user); } catch {}
   await ev("(__pdfe.showHome(), 1)").catch(() => {});
