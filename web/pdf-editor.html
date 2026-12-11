@@ -303,6 +303,13 @@ dialog.pg-dlg { width: min(860px, calc(100vw - 32px)); }
   background: var(--surface); border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(20, 28, 52, .10); font-size: 12px; color: var(--muted);
 }
 .sample-bar b { color: var(--fg); font-weight: 600; }
+/* in a native frame (html.native-shell) the frame's own bars cover the top of the page (--native-top tall) and its
+   toast banners hang just under them, where these bars would float. Here the document's notices (example, file
+   warning, copy for one use) open the document under that inset and scroll away with it. The frames pad .pages by
+   --native-top themselves, so .pages gives back what the spacer adds */
+html.native-shell .stage::before { content: ""; display: block; height: var(--native-top, 0px); }
+html.native-shell .stage > .pages { margin-top: calc(-1 * var(--native-top, 0px)); }
+html.native-shell .stage > .sample-bar { position: static; margin: 8px auto 0; }
 
 /* overlays */
 .ov { position: absolute; transform-origin: 50% 50%; cursor: grab; touch-action: none; }
@@ -454,6 +461,11 @@ div.tile-main { cursor: default; }
 .lic-pick select { font: inherit; font-size: 13px; color: var(--text); padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); width: 100%; min-width: 0; }
 .lic-text { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: 12px/1.5 "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: min(55vh, 520px); overflow: auto; }
 #dlg-licenses .dlg-body { grid-template-columns: minmax(0, 1fr); }
+#dlg-default-app .dlg-body { grid-template-columns: minmax(0, 1fr); }
+.dflt-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 13px; line-height: 1.5; }
+.dflt-steps .btn { margin-top: 6px; }
+.dflt-note { margin: 0; font-size: 12px; color: var(--muted); }
+.dflt-done { margin: 0; font-size: 15px; font-weight: 600; }
 @media (min-width: 700px) { #dlg-licenses { width: min(720px, calc(100vw - 32px)); } }
 .side-links { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
 .side-links a { color: var(--accent); text-decoration: none; }
@@ -557,6 +569,7 @@ dialog.fb-dlg { width: min(940px, calc(100vw - 32px)); }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.hid-wait { display: flex; align-items: center; gap: 8px; }
 
 /* panels that can be shown or hidden */
 .home.no-side { grid-template-columns: minmax(0, 1fr) 0; }
@@ -950,7 +963,9 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   [data-view="editor"] .brand-mark { display: none; }
   .doc-name { display: flex; }
   .doc-name strong { font-size: 15px; max-width: none; }
-  #doc-sub { display: none; }
+  /* under the name: the file state alone (saved? edited since?), the rest of the line is for the desktop title */
+  #doc-sub { font-size: 0; overflow: hidden; text-overflow: ellipsis; }
+  #doc-sub .fstate { font-size: 12px; }
 
   /* the bar at the bottom: the four modes in the editor, the bottom toolbar at home */
   [data-view="editor"] .mode-bar { grid-row: 3; display: flex; align-items: stretch; gap: 2px; min-width: 0; padding: 4px calc(4px + var(--sar)) calc(4px + var(--sab)) calc(4px + var(--sal)); background: var(--surface); border-top: 1px solid var(--line); }
@@ -1079,7 +1094,8 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
 @media (min-width: 700px) and (max-width: 879px) {
   .doc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .doc-list .no-match { grid-column: 1 / -1; }
-  #doc-sub { display: block; }
+  #doc-sub { display: block; font-size: 11px; }
+  #doc-sub .fstate { font-size: inherit; }
 }
 /* 1.4 before sending: find and cover, the check in the save dialog, the copy for one use */
 .find-mark { position: absolute; transform-origin: center; pointer-events: none; box-sizing: border-box; border: 2px dashed var(--seal); background: color-mix(in oklab, var(--seal) 14%, transparent); border-radius: 2px; z-index: 3; }
@@ -1218,7 +1234,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     </div>
     <button class="btn icon outline" id="btn-side" data-i18n-tip="ed.side" data-k="⌥⌘\" data-i18n-label="ed.side"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5"/><path d="M10.25 2.25v11.5"/></svg></button>
     <button class="btn outline" id="btn-install" data-i18n="install.btn" hidden></button>
-    <button class="btn primary" id="btn-done" type="button" data-i18n-tip="done.label" data-k="⌘S" aria-haspopup="menu" aria-expanded="false" hidden disabled data-i18n="done.btn"></button>
+    <button class="btn primary" id="btn-done" type="button" data-k="⌘S" hidden disabled data-i18n="done.btn"></button>
     <button class="btn icon" id="btn-more" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-label="more.label"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="3.25" r="1.35"/><circle cx="8" cy="8" r="1.35"/><circle cx="8" cy="12.75" r="1.35"/></svg></button>
   </header>
 
@@ -1496,7 +1512,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
 <dialog id="dlg-hidden" aria-labelledby="dlg-hidden-title">
   <div class="dlg-head"><h2 id="dlg-hidden-title" data-i18n="hid.title"></h2><button class="btn icon" data-close data-i18n-label="dlg.close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
   <div class="dlg-body" id="hidden-body"></div>
-  <div class="dlg-foot"><span class="grow"></span><button class="btn" data-close data-i18n="dlg.close"></button></div>
+  <div class="dlg-foot"><span class="grow"></span><button class="btn" data-close data-i18n="dlg.close"></button><button class="btn primary" id="hid-tf" type="button" hidden data-i18n="save.nothing.tf"></button></div>
 </dialog>
 
 <dialog id="dlg-files" class="fb-dlg" aria-labelledby="fb-title">
@@ -1519,6 +1535,12 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
 <dialog id="dlg-about" aria-labelledby="dlg-about-title">
   <div class="dlg-head"><h2 id="dlg-about-title" data-i18n="about.title"></h2><button class="btn icon" data-close data-i18n-label="dlg.close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
   <div class="dlg-body" id="about-body"></div>
+  <div class="dlg-foot"><span class="grow"></span><button class="btn" data-close data-i18n="dlg.close"></button></div>
+</dialog>
+
+<dialog id="dlg-default-app" aria-labelledby="dlg-default-app-title">
+  <div class="dlg-head"><h2 id="dlg-default-app-title" data-i18n="dflt.title"></h2><button class="btn icon" data-close data-i18n-label="dlg.close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
+  <div class="dlg-body" id="dflt-body"></div>
   <div class="dlg-foot"><span class="grow"></span><button class="btn" data-close data-i18n="dlg.close"></button></div>
 </dialog>
 
@@ -1553,7 +1575,7 @@ const MARK_MM = 5; // a placed check mark: a little over a printed form's 4 to 4
    Words. Every app phrase is here as [한국어, English]; a function entry picks a template from params
    (plural forms) and must return a template, never user data. Placeholders:
      {name}… params, inserted as given (user data — document, signature, file names — is never rewritten)
-     {fm} Finder / 파일 탐색기 / File Explorer   {pc} Mac / PC
+     {fm} Finder / 파일 탐색기 / File Explorer / 파일 앱 (Android, iOS)   {pc} Mac / PC / 기기
      {을} {이} {은} {과} {으로}  Korean particle chosen for the param just before it (을/를, 이/가 …)
      **bold** (only through rich())
    Shortcut glyphs in a template (⌘ ⇧ ⌥ ⌫) read as Ctrl / Shift / Alt / Delete on Windows.
@@ -1564,7 +1586,8 @@ const STR = {
   "lang.label": ["언어", "Language"],
   "lib.name": ["보관함", "Library"],
   "lib.items": ["서명 · 도장", "Signatures & stamps"],
-  "lib.add": ["보관함에 추가", "Add to Library"],
+  "lib.add": ["서명·도장에 추가", "Add to Signatures & stamps"],
+  "lib.addPlace": ["추가하고 문서에 놓기", "Add and place"],
   "lib.hint.home": ["등록한 서명과 도장은 계속 남아서 다른 문서에서도 바로 다시 쓸 수 있습니다. 이름을 누르면 바꿀 수 있습니다.", "Signatures and stamps you add stay here, ready for any document. Click a name to rename it."],
   "lib.hint.editor": ["항목을 누르면 지금 보이는 쪽에 놓이고, 쪽 위로 끌어다 놓을 수도 있습니다. 마지막에 쓴 크기를 기억합니다.", "Click an item to place it on the page in view, or drag it onto a page. The last size you used is remembered."],
   "lib.count": ["{n}개", "{n}"],
@@ -1608,7 +1631,7 @@ const STR = {
   "ed.fitW": ["폭 맞춤", "Fit width"], "ed.fitW.tip": ["쪽 너비를 창에 맞추기", "Fit the page width to the window"],
   "ed.fitP": ["쪽 맞춤", "Fit page"], "ed.fitP.tip": ["한 쪽 전체를 창에 맞추기", "Fit a whole page in the window"],
   "ed.rail": ["왼쪽 쪽 목록 보기/숨기기", "Show or hide the page list"],
-  "ed.side": ["오른쪽 서명·도장 패널 보기/숨기기", "Show or hide the Signatures & stamps panel"],
+  "ed.side": ["오른쪽 패널 보기/숨기기", "Show or hide the right panel"],
   "ed.pages": ["쪽 목록", "Pages"], "ed.document": ["문서", "Document"],
   "install.btn": ["앱으로 설치", "Install as app"],
   "export.btn": ["파일로 저장", "Save as file"],
@@ -1750,7 +1773,7 @@ const STR = {
   // inspector
   "insp.title": ["선택 항목", "Selection"],
   "insp.hint.some": ["문서 위의 서명이나 도장을 누르면 위치·크기·색을 다듬을 수 있습니다.", "Click a signature or stamp on the document to adjust its position, size and color."],
-  "insp.hint.none": ["보관함에서 서명이나 도장을 골라 문서에 놓아 보세요.", "Pick a signature or stamp on the right and place it on the document."],
+  "insp.hint.none": ["‘서명 · 도장’에서 서명이나 도장을 골라 문서에 놓아 보세요.", "Pick a signature or stamp in “Signatures & stamps” and place it on the document."],
   "key.paste": ["복사한 이미지 붙여넣기", "Paste a copied image"],
   "key.copy": ["고른 항목을 다른 쪽에 복사", "Copy the selected item to another page"],
   "key.shiftDrag": ["⇧ 끌기", "⇧ drag"], "key.shiftDrag.d": ["비율 무시하고 크기 조절", "Resize freely"],
@@ -1773,7 +1796,7 @@ const STR = {
   "move.bad": ["1부터 {n} 사이의 쪽 번호를 넣어 주세요.", "Enter a page from 1 to {n}."],
   "move.done": ["{p}쪽으로 옮겼어요", "Moved to page {p}"],
   "insp.delete": ["문서에서 지우기", "Remove from document"],
-  "insp.allDone": ["{n}개 쪽에 같은 위치로 넣었습니다. ⌘Z로 되돌릴 수 있습니다.", pl("Added to 1 more page at the same spot. Undo with ⌘Z.", "Added to {n} more pages at the same spot. Undo with ⌘Z.")],
+  "insp.allDone": ["{n}개 쪽에 같은 위치로 넣었습니다.", pl("Added to 1 more page at the same spot.", "Added to {n} more pages at the same spot.")],
   "insp.allAlready": ["모든 쪽에 이미 들어가 있습니다.", "It's already on every page."],
   "copied": ["복사했습니다. 다른 쪽으로 가서 ⌘V로 붙여넣으세요.", "Copied. Go to another page and paste with ⌘V."],
 
@@ -1788,13 +1811,35 @@ const STR = {
   "save.existsChanged": ["이 파일은 마지막으로 저장한 뒤 앱 밖에서 수정되었습니다. 덮어쓰면 그 수정 내용이 사라집니다. 다른 이름을 권합니다.", "This file was changed outside the app since you last saved it. Replacing it will lose those changes. A different name is safer."],
   "save.existsMine": ["지난번에 저장한 파일입니다. 저장하면 지금 작업 내용으로 바뀝니다.", "This is the file you saved last time. Saving replaces it with your current work."],
   "save.existsOther": ["앱이 만들지 않은 같은 이름의 파일이 있습니다. 저장하면 그 파일을 덮어씁니다.", "A file with this name already exists, and the app didn't create it. Saving will replace it."],
-  "save.nothing": ["아직 놓은 서명·도장이 없습니다. 오른쪽 서명·도장 패널에서 골라 문서에 놓아 주세요.", "Nothing placed yet. Pick a signature or stamp in the panel on the right and place it on the document."],
+  "save.nothing": ["아직 놓은 서명·도장이 없습니다. ‘서명 · 도장’에서 골라 문서에 놓아 주세요.", "Nothing placed yet. Pick a signature or stamp in “Signatures & stamps” and place it on the document."],
   "save.suffix": ["_서명", "_signed"],
   "save.pickFolder": ["저장할 폴더 고르기", "Choose a folder to save in"],
   "save.saving": ["저장 중…", "Saving…"], "save.sealing": ["봉인하는 중…", "Sealing…"],
   "save.done": ["저장했습니다: {file}", "Saved: {file}"],
   "save.doneSealed": ["봉인해서 저장했습니다: {file}", "Sealed and saved: {file}"],
   "save.canceled": ["저장을 취소했습니다.", "Save canceled."],
+  "dflt.ask": ["다음부터 PDF를 열면 {app}{으로} 바로 열리게 할까요?", "Open PDFs in {app} from now on?"],
+  "dflt.title": ["PDF 기본 앱으로 설정", "Make default PDF app"],
+  "dflt.done": ["이제 PDF가 {app}{으로} 열립니다 ✓", "PDFs now open in {app} ✓"],
+  "dflt.menu": ["PDF 기본 앱으로 설정…", "Make default PDF app…"], "dflt.menuYes": ["✓ 기본 앱", "✓ Default app"],
+  "dflt.mac.btn": ["{app}{을} 기본 PDF 앱으로", "Make {app} the default PDF app"],
+  "dflt.mac.why": ["버튼으로 설정하지 못했습니다. Finder에서 직접 바꿔 주세요.", "That didn't work. Change it in Finder instead."],
+  "dflt.mac.s1": ["Finder에서 PDF 파일을 하나 고릅니다.", "In Finder, pick any PDF."],
+  "dflt.mac.s2": ["**파일 ▸ 정보 가져오기**(⌘I)를 누릅니다.", "Choose **File ▸ Get Info** (⌘I)."],
+  "dflt.mac.s3": ["**다음으로 열기**에서 {app}{을} 고릅니다.", "Under **Open with**, choose {app}."],
+  "dflt.mac.s4": ["**모두 변경…**을 누릅니다.", "Click **Change All…**."],
+  "dflt.win.btn": ["설정 열기", "Open Settings"],
+  "dflt.win.s1": ["아래 버튼으로 Windows 설정의 기본 앱을 엽니다.", "The button below opens Default apps in Windows Settings."],
+  "dflt.win.s11": ["Windows 11: 위쪽의 **기본값 설정**을 누르거나, **.pdf** 항목에서 Sealworks를 고릅니다.", "Windows 11: click **Set default** at the top, or pick Sealworks under **.pdf**."],
+  "dflt.win.s10": ["Windows 10: **파일 형식별 기본 앱 선택**에서 .pdf를 찾아 Sealworks를 고릅니다.", "Windows 10: under **Choose default apps by file type**, find .pdf and pick Sealworks."],
+  "dflt.and.other": ["지금은 {name}이(가) 기본 PDF 앱입니다. 앱 정보에서 **기본으로 열기**(또는 **기본값으로 설정**)를 누르고 **기본값 지우기**를 누릅니다.", "{name} is the default PDF app now. In its app info, open **Open by default** (or **Set as default**) and tap **Clear defaults**."],
+  "dflt.and.otherBtn": ["{name} 앱 정보 열기", "Open {name}'s app info"],
+  "dflt.and.try": ["샘플 PDF를 열어 봅니다. 앱을 고르라는 창이 나오면 Sealworks를 고르고 **항상**을 누릅니다.", "This opens a sample PDF. When Android asks which app to use, choose Sealworks and tap **Always**."],
+  "dflt.and.btn": ["샘플 PDF로 지금 해보기", "Try it now with a sample PDF"],
+  "dflt.and.always": ["아직 기본 앱이 아닙니다. 앱을 고르는 창에서 Sealworks를 고른 뒤 **항상**을 눌러야 합니다.", "Not the default yet. When Android asks, choose Sealworks and tap **Always**."],
+  "dflt.and.fail": ["샘플을 열지 못했습니다.", "Couldn't open the sample."],
+  "dflt.openFail": ["설정을 열지 못했습니다", "Couldn't open Settings"],
+  "dflt.later": ["나중에", "Later"], "dflt.never": ["다시 묻지 않기", "Don't ask again"], "dflt.show": ["알려주세요 →", "Show me how →"],
   "save.busy": ["저장 창이 이미 열려 있습니다. 잠시 뒤 다시 시도해 주세요.", "A save window is already open. Try again in a moment."],
   "save.noPerm": ["이 폴더에는 저장할 수 없습니다. 다른 폴더를 골라 주세요.", "Can't save in this folder. Please choose another."],
   "save.fail": ["저장하지 못했습니다. 다시 시도해 주세요.", "Couldn't save. Please try again."],
@@ -1849,8 +1894,7 @@ const STR = {
   "gan.where": ["{a}쪽과 {b}쪽 사이", "Between pages {a} and {b}"],
   "gan.hint": ["쪽마다 도장이 반씩 들어갑니다. 위치나 크기를 바꾸면 모든 쪽이 함께 바뀝니다.", "Each page carries half of the stamp. Changing its position or size changes every page."],
   "gan.remove": ["간인 지우기", "Remove cross-page seal"],
-  "gan.removed": ["간인을 모든 쪽에서 지웠습니다. ⌘Z로 되돌릴 수 있습니다.", "Removed the cross-page seal from every page. Undo with ⌘Z."],
-  "gan.removed@a": ["간인을 모든 쪽에서 지웠습니다. 실행 취소로 되돌릴 수 있습니다.", "Removed the cross-page seal from every page. Use Undo to bring it back."],
+  "gan.removed": ["간인을 모든 쪽에서 지웠습니다.", "Removed the cross-page seal from every page."],
   "gan.aria": ["간인 ‘{name}’, {page}쪽, {other}쪽과 이어짐", "Cross-page seal “{name}”, page {page}, joined to page {other}"],
   "gan.size": ["도장 폭", "Stamp width"],
 
@@ -1911,7 +1955,7 @@ const STR = {
   "menu.zoomIn": ["확대", "Zoom In"], "menu.zoomOut": ["축소", "Zoom Out"], "menu.actual": ["실제 크기", "Actual Size"],
   "menu.fitW": ["폭 맞춤", "Fit Width"], "menu.fitP": ["쪽 맞춤", "Fit Page"],
   "menu.rail": ["왼쪽 쪽 목록 보기/숨기기", "Show/Hide Page List"],
-  "menu.side": ["오른쪽 서명·도장 패널 보기/숨기기", "Show/Hide Signatures & Stamps Panel"],
+  "menu.side": ["오른쪽 패널 보기/숨기기", "Show/Hide Right Panel"],
   "menu.lang": ["언어", "Language"],
 
   // seal (docs/design/seal-and-language.md, "Words")
@@ -2129,13 +2173,16 @@ const STR = {
 
   // phones and tablets (compact layout, touch)
   "more.label": ["메뉴 더 보기", "More options"],
-  "done.btn": ["완료", "Done"], "done.label": ["문서 마무리", "Finish this document"],
+  "done.btn": ["완료", "Done"], "done.label": ["새 PDF 파일로 저장", "Save as a new PDF file"],
+  "done.nothing": ["아직 놓은 것이 없어 저장할 내용이 없습니다", "Nothing placed yet, so nothing to save"],
+  "done.saved": ["파일로 저장했습니다. 고치면 다시 저장할 수 있습니다", "Saved as a file. Change something to save again"],
   "bb.label": ["작업", "Actions"],
   "mode.label": ["편집 모드", "Editing mode"],
   "mode.sign": ["서명·도장", "Sign & stamp"], "mode.cover": ["가리기", "Cover"], "mode.pages": ["쪽", "Pages"], "mode.check": ["점검", "Check"],
   "mp.fields": ["칸 넣기·서명 받기", "Boxes and signing"],
   "mp.cover.box": ["상자 놓기", "Place a box"],
   "mp.cover.draw": ["쪽 위를 끌어서 가릴 곳을 그리세요.", "Drag on the page to draw what to cover."],
+  "mp.cover.off": ["그리기를 멈췄습니다.", "Drawing is off."], "mp.cover.on": ["다시 그리기", "Draw again"],
   "open.short": ["PDF 열기", "Open PDF"],
   "sheet.expand": ["패널 크게 보기", "Expand panel"], "sheet.shrink": ["패널 작게 보기", "Shrink panel"], "sheet.close": ["패널 닫기", "Close panel"],
   "sel.bar": ["고른 항목", "Selected item"], "sel.adjust": ["조정", "Adjust"], "sel.gan": ["간인", "Across pages"], "sel.remove": ["지우기", "Remove"], "sel.move": ["쪽 이동", "To page"],
@@ -2255,7 +2302,8 @@ const STR = {
   "form.match": ["‘{name}’ 서식을 쓸까요?", "Use the “{name}” form?"],
   "form.match.go": ["서식 쓰기", "Use form"],
   "form.applied": ["‘{name}’ 서식의 항목 {n}개를 놓았습니다.", pl("Placed 1 item from the form “{name}”.", "Placed {n} items from the form “{name}”.")],
-  "form.missing": ["보관함에 없는 항목 {n}개는 빼고 놓았습니다.", pl("1 item that's no longer in the Library was left out.", "{n} items that are no longer in the Library were left out.")],
+  "form.missing": ["‘서명 · 도장’에 없는 항목 {n}개는 빼고 놓았습니다.", pl("1 item that's no longer in Signatures & stamps was left out.", "{n} items that are no longer in Signatures & stamps were left out.")],
+  "form.already": ["‘{name}’ 서식의 항목이 이미 모두 놓여 있습니다.", "The items of “{name}” are already all in place."],
   "form.noDoc": ["이 서식의 문서가 보관함에 없습니다. 같은 PDF를 골라 주세요.", "This form's document isn't in the Library anymore. Please choose the same PDF."],
   "form.pickDoc": ["PDF 고르기", "Choose PDF"],
   // 여러 개 만들기
@@ -2348,6 +2396,7 @@ const STR = {
   "ks.pin.bad": ["번호는 숫자 네 자리로 정해 주세요. 정하지 않으려면 비워 두세요.", "The PIN must be four digits. Leave it empty for none."],
   "ks.pinning@a": ["서명하는 분이 앱 밖으로 나가지 않게 하려면, 설정의 보안 메뉴에서 앱 고정을 켠 다음 최근 앱 화면에서 이 앱 아이콘을 눌러 고정을 고르세요.", "To keep people inside the app, turn on App pinning in Settings under Security, then open Recent apps, tap this app's icon and choose Pin."],
   "ks.pinning": ["", ""],
+  "ks.pinning@i": ["서명하는 분이 앱 밖으로 나가지 않게 하려면, 설정 › 손쉬운 사용에서 ‘사용법 유도’를 켠 다음 이 화면에서 측면 버튼(홈 버튼이 있으면 홈 버튼)을 세 번 누르세요.", "To keep people inside the app, turn on Guided Access in Settings › Accessibility, then triple-click the side button (or the Home button) on this screen."],
   "ks.leave.how": ["끝낼 때는 화면 오른쪽 위의 작은 단추를 2초 동안 누르고 있으세요.", "To leave, press and hold the small button in the top right corner for 2 seconds."],
   "ks.go": ["시작", "Start"],
   // 서명 받는 화면
@@ -2631,7 +2680,8 @@ const STR = {
   "ex.presend.use": ["보내기 전 점검 · 견적서나 지원 서류를 낼 때도 써요", "Before you send · also for quotes and applications"],
   "ex.presend.toast": ["저장 창의 보내기 전 점검을 열어 보세요. 빈 칸, 메모, 파일 제목에 남은 이전 거래처 이름이 보입니다.", "Open Before you send in the save window. It shows the empty field, the comment and the old client's name left in the file's title."],
 
-  // Android app (docs/design/android.md): a key + "@a" replaces the key there
+  // the phone and tablet apps (Android, docs/design/android.md, and iOS): a key + "@a" replaces the key there;
+  // on iOS a key + "@i" comes first, where iOS differs from Android
   "os.fmAndroid": ["파일 앱", "Files"],
   "os.device": ["기기", "device"],
   "home.search.ph@a": ["문서 이름으로 찾기", "Search by name"],
@@ -2642,8 +2692,6 @@ const STR = {
   "lib.tile@a": ["{name} — 눌러서 지금 보이는 쪽에 놓기", "{name} — tap to place it on the page in view"],
   "lib.clickRename@a": ["눌러서 이름 바꾸기", "Tap to rename"],
   "insp.hint.some@a": ["문서 위의 서명이나 도장을 누르면 위치·크기·색을 다듬을 수 있습니다.", "Tap a signature or stamp on the document to adjust its position, size and color."],
-  "insp.hint.none@a": ["‘서명 · 도장’에서 서명이나 도장을 골라 문서에 놓아 보세요.", "Pick a signature or stamp in “Signatures & stamps” and place it on the document."],
-  "save.nothing@a": ["아직 놓은 서명·도장이 없습니다. ‘서명 · 도장’에서 골라 문서에 놓아 주세요.", "Nothing placed yet. Pick a signature or stamp in “Signatures & stamps” and place it on the document."],
   "save.hint@a": ["고른 폴더에, 폴더를 고르지 않았다면 저장할 때 고른 곳에 서명을 넣은 새 PDF가 만들어집니다. 원본 PDF와 보관함의 작업 내용은 그대로입니다.", "A new PDF with your signatures is created in the chosen folder or, if you haven't chosen one, where you pick when saving. The original PDF and your work in the Library stay as they are."],
   "save.sandboxNote@a": ["폴더를 고르지 않았다면 저장할 때 위치를 묻습니다. ‘바꾸기…’로 폴더를 한 번 고르면 다음부터 그 폴더에 바로 저장합니다.", "If you haven't chosen a folder, you'll pick the place when you save. Choose a folder once with “Change…” and later saves go straight there."],
   "add.draw.tip@a": ["손가락이나 펜으로 서명 그리기", "Draw a signature with your finger or a stylus"],
@@ -2656,12 +2704,15 @@ const STR = {
   "save.seal.first@a": ["처음 봉인할 때 봉인하는 사람 정보를 이 기기에 만듭니다. 이 이름이 봉인에 들어갑니다.", "The first time you seal, a sealer identity is created on this device. This name goes into the seal."],
   "sealer.warn@a": ["봉인 정보는 이 기기에만 있습니다. 백업 없이 기기를 잃어버리거나 초기화하거나 앱을 지우면 새로 만들어야 하고, 지문도 바뀝니다.", "Your sealer identity lives only on this device. If you lose or reset it, or uninstall the app, without a backup, you'll have to make a new one, with a new fingerprint."],
   "sealer.backup.go@a": ["백업 파일 저장…", "Save backup file…"],
-  "insp.allDone@a": ["{n}개 쪽에 같은 위치로 넣었습니다. 실행 취소로 되돌릴 수 있습니다.", pl("Added to 1 more page at the same spot. Use Undo to take it back.", "Added to {n} more pages at the same spot. Use Undo to take it back.")],
   "ov.removed@a": ["{label} 지움. 실행 취소로 되돌릴 수 있습니다.", "Removed {label}. Use Undo to bring it back."],
   "verify.drop@a": ["확인할 PDF를 고르세요.", "Choose a PDF to check."],
   "verify.dropAnother@a": ["다른 PDF도 확인할 수 있습니다.", "You can check another PDF too."],
   "sandbox.firstRun@a": ["다른 앱에서 열거나 공유한 PDF는 앱을 쓰는 동안만 원본을 확인할 수 있습니다. ‘새 PDF 열기’로 고른 파일은 다음에도 계속 확인합니다.", "PDFs opened or shared from another app can be checked against their original only while Sealworks is open. Files you choose with “Open new PDF” stay checkable next time."],
   "home.explain.sandbox@a": ["**권한** 다른 앱에서 열거나 공유한 원본은 앱을 쓰는 동안만 확인합니다. ‘새 PDF 열기’로 고르면 계속 확인합니다.", "**Permission** Originals opened or shared from another app are checked only while Sealworks is open. Choose them with “Open new PDF” to keep checking."],
+  // iOS: the shell's "show in folder" opens the share sheet (a saved file goes on by mail, Messages or Save to Files)
+  "showIn@i": ["공유", "Share"],
+  "home.reveal@i": ["원본 PDF 공유", "Share the original PDF"],
+  "home.reveal.aria@i": ["{name} 원본 공유", "Share the original of {name}"],
 };
 
 const LANGS = ["ko", "en"];
@@ -2671,8 +2722,9 @@ const systemLang = () => (/^ko/i.test(navigator.language || "") ? "ko" : "en");
 let LANG = (() => { try { const v = localStorage.getItem("pdfe.lang"); if (LANGS.includes(v)) return v; } catch {} return systemLang(); })();
 const LOCALE = () => (LANG === "ko" ? "ko-KR" : "en-US");
 // wording follows the computer the app runs on: Finder and ⌘ on a Mac, 파일 탐색기 / File Explorer and Ctrl on Windows
-// Android (docs/design/android.md): the Files app, "this device", and touch wording (STR keys ending in "@a")
-const OS = { win: false, android: false };
+// Android (docs/design/android.md) and iOS: the Files app, "this device", and touch wording (STR keys ending in "@a";
+// "@i" ones win on iOS). The app says which it is: desktop.platform, or a native frame's __frameConfig.platform
+const OS = { win: false, android: false, ios: false };
 const KEYS_WIN = [[/⇧⌘/g, "Ctrl+Shift+"], [/⌥⌘/g, "Ctrl+Alt+"], [/⌘/g, "Ctrl+"], [/⇧ /g, "Shift + "], [/⌥ /g, "Alt + "], [/⌫/g, "Delete"]];
 const kbd = (s) => (OS.win ? KEYS_WIN.reduce((v, [re, to]) => v.replace(re, to), s) : s);
 // Korean particles after a value the template doesn't know in advance (a file name, a search term)
@@ -2684,15 +2736,18 @@ function finalSound(word) { // 0 open syllable, 1 closed, 2 closed with ㄹ (tak
   return { l: 2, r: 2, m: 1, n: 1 }[c.toLowerCase()] ?? 0;                  // read as letter names: 엘 알 엠 엔
 }
 // templates are app phrases, so OS wording and key glyphs apply to them; params (user data) go in afterwards untouched
+// the app's own name: the native Mac app from GitHub is "Sealworks Native", beside the Electron Sealworks
+function appName() { try { const n = S.desktop?.appName; if (typeof n === "string" && n) return n; } catch {} return "Sealworks"; } // S is declared further down
 function t(key, p = {}) {
-  const e = (OS.android && STR[key + "@a"]) || STR[key];
+  const e = (OS.ios && STR[key + "@i"]) || ((OS.android || OS.ios) && STR[key + "@a"]) || STR[key];
   if (!e) { console.warn("i18n: missing", key); return key; }
   let s = e[LANG === "en" ? 1 : 0];
   if (typeof s === "function") s = s(p);
   let last = "";
   return kbd(s).replace(/\{([^{}]+)\}/g, (m, k) => {
-    if (k === "fm") return (last = OS.android ? t("os.fmAndroid") : OS.win ? t("os.fmWin") : "Finder");
-    if (k === "pc") return (last = OS.android ? t("os.device") : OS.win ? "PC" : "Mac");
+    if (k === "fm") return (last = OS.android || OS.ios ? t("os.fmAndroid") : OS.win ? t("os.fmWin") : "Finder");
+    if (k === "pc") return (last = OS.android || OS.ios ? t("os.device") : OS.win ? "PC" : "Mac");
+    if (k === "app") return (last = appName());
     if (PARTICLES[k]) { const f = finalSound(last), [a, b] = PARTICLES[k]; return k === "으로" ? (f === 1 ? a : b) : f ? a : b; }
     if (k in p) return (last = String(p[k] ?? ""));
     return m;
@@ -2831,7 +2886,7 @@ const joinPath = (dir, name) => (dir === "/" ? "/" + name : `${dir}/${name}`);
 // the standard home folders show under the names Finder uses in the UI language (데스크탑, 문서 … in Korean)
 const HOME_DIRS = new Set(["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music"]);
 const homeDirName = (name) => (HOME_DIRS.has(name) ? t("folder." + name) : name);
-const prettyDir = (p) => p == null ? "" : /^\/android(\/|$)/.test(p) ? t("os.fmAndroid") : p === "~" ? t("folder.home") : /^\/[A-Za-z]:/.test(p) ? p.slice(1).replaceAll("/", "\\") : p.replace(/^~\/([^/]+)/, (_, top) => homeDirName(top));
+const prettyDir = (p) => p == null ? "" : /^\/(android|ios)(\/|$)/.test(p) ? t("os.fmAndroid") : p === "~" ? t("folder.home") : /^\/[A-Za-z]:/.test(p) ? p.slice(1).replaceAll("/", "\\") : p.replace(/^~\/([^/]+)/, (_, top) => homeDirName(top));
 async function mapLimit(items, n, fn) {
   const out = new Array(items.length); let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
@@ -2919,7 +2974,8 @@ document.addEventListener("contextmenu", (e) => { if (document.documentElement.c
 /* ================================================================
    State
    ================================================================ */
-const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true, sealTimestamp: false };
+const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true, sealTimestamp: false,
+  defaultAppAsk: { shown: 0, savesSinceLater: null, never: false } }; // the offer to make Sealworks the default PDF app (maybeOfferDefaultApp)
 const S = {
   view: "home",
   mode: "sign",       // the editing mode (MODES); a document opens in its own
@@ -3239,6 +3295,23 @@ function exportOf(r) {
   const dirty = (r.exportedOverlays ? JSON.stringify(r.overlays || []) !== JSON.stringify(r.exportedOverlays) : (r.editedAt || 0) > (r.export.at || 0)) || (r.edit?.at || 0) > (r.export.at || 0);
   return dirty ? "behind" : "same";
 }
+// 완료: on while there is something not yet in a file. "nothing": nothing placed and no page changed (the save dialog
+// would only say so); "saved": the last saved file matches the work, and Finder hasn't lost or changed it. ⌘S still opens
+// the save dialog in both (another copy, a sealed one); any change, or an undo back past the save, turns it on again
+function doneState() {
+  if (!S.doc) return "none";
+  if (saving) return "saving";
+  if (!S.overlays.length && !pagesEdited()) return "nothing";
+  const r = S.rec, file = r && fileChecks.get(r.id)?.file;
+  if (r?.export && file !== "missing" && file !== "changed" && exportOf({ ...r, overlays: snap() }) === "same") return "saved";
+  return "ready";
+}
+function syncDone() {
+  const b = $("#btn-done"); if (!b) return;
+  const st = doneState();
+  b.disabled = st !== "ready"; b.dataset.state = st;
+  if (st !== "saving") b.dataset.tip = t(st === "saved" ? "done.saved" : st === "nothing" ? "done.nothing" : "done.label");
+}
 // what Finder says now (cached; refreshed on the 보관함 screen and when the window regains focus)
 const fileChecks = new Map();
 async function fileStateOf(fp) {
@@ -3396,11 +3469,12 @@ function syncDocTitle() {
   tl.textContent = S.doc.isSample ? exampleTitle(S.doc) : S.doc.name;
   $("#ed-h1").textContent = tl.textContent;
   sub.append(t("title.pages", { n: S.pages.length, size: fmtBytes(S.doc.size) }));
+  syncDone();
   if (S.doc.isSample) { sub.append(t("title.sample")); return; }
   if (!S.rec) return;
   const f = fileLabel(S.rec);
   sub.append(t("title.autosaved"));
-  sub.append(el("span", { class: f.cls === "warn" || f.key === "behind" || (f.key === "none" && S.overlays.length) ? "dirty" : "", text: f.key === "none" ? t("title.notSaved") : f.key === "same" ? (S.rec.export.path ? t("title.same") : t("file.downloaded")) : f.text }));
+  sub.append(el("span", { class: "fstate" + (f.cls === "warn" || f.key === "behind" || (f.key === "none" && S.overlays.length) ? " dirty" : ""), text: f.key === "none" ? t("title.notSaved") : f.key === "same" ? (S.rec.export.path ? t("title.same") : t("file.downloaded")) : f.text }));
   if (f.sealed && f.key === "same") sub.append(t("title.sealed"));
   sub.dataset.tip = f.tip || t("title.tip");
 }
@@ -3587,7 +3661,7 @@ function openAbout() { renderAbout(); if (!$("#dlg-about").open) $("#dlg-about")
 function renderStoreInfo() {
   const box = $("#store-info"); box.textContent = "";
   box.append(el("div", { class: "sec-head", style: "margin:0" }, el("span", { class: "sec-title", text: t("store.title") })));
-  if (S.fs && OS.android) box.append(el("p", { class: "hint", style: "margin:0", text: t("store.mobile") }));
+  if (S.fs && (OS.android || OS.ios)) box.append(el("p", { class: "hint", style: "margin:0", text: t("store.mobile") }));
   else if (S.fs) {
     box.append(el("p", { class: "hint", style: "margin:0" }, t("store.disk"), el("br"), el("span", { class: "mono path", text: Store.DIR })),
       el("button", { class: "btn outline sm", type: "button", style: "justify-self:start", onclick: () => openPath(Store.DIR) }, icon("reveal"), t("showIn")));
@@ -3652,12 +3726,14 @@ function closeMenu(restore = true) {
   if (restore && had && opener?.isConnected) opener.focus({ preventScroll: true });
 }
 // ⋮ on the Library (compact title bar): what the hidden toolbar buttons, the status bar and the menu bar offer on a desktop
+const defaultAppItem = () => ({ label: t(DFLT.state === "yes" ? "dflt.menuYes" : "dflt.menu"), icon: "file", fn: openDefaultAppGuide });
 function moreItems() {
   const items = [{ label: t("lib.items"), icon: "pen", fn: () => openSheet("home") },
     { label: t("form.list"), iconNode: svgIcon(FICONS.form), fn: () => { openSheet("home"); requestAnimationFrame(() => $("#forms-side")?.scrollIntoView({ block: "start" })); } }, // 1.3 forms
     { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }]; // 1.4 copy for one use
   if (S.seal) items.push({ sep: true }, { label: t("seal.verifyDots"), icon: "shield", fn: openVerify }, { label: t("sealer.open"), icon: "key", fn: openSealer });
   items.push({ sep: true }, { group: t("lang.label"), items: LANGS.map((l) => ({ label: LANG_NAMES[l], lang: l, checked: l === LANG, fn: () => setLang(l) })) },
+    ...(defaultAppApi() ? [{ sep: true }, defaultAppItem()] : []),
     { sep: true }, { label: t("about.btn"), icon: "info", fn: openAbout });
   return items;
 }
@@ -3884,6 +3960,8 @@ function handleBack() {
   return false;
 }
 // what can be shown in Finder / File Explorer (Android's Files app can't be pointed at a document)
+// "show in folder": Android has no such place to show (the button is left out); on iOS the shell shares the file
+// instead, and the button says so (showIn@i)
 const canReveal = () => !!S.shell && !OS.android;
 
 /* ================================================================
@@ -4193,7 +4271,7 @@ function syncOverlays(positionsOnly = false) {
       if (has && !dot) p.thumb.firstChild.append(el("i", { class: "dot", title: t("ov.dot") }));
       if (!has && dot) dot.remove();
     }
-    $("#btn-done").disabled = !S.doc || saving;
+    syncDone();
   }
   if (window.__pdfeSend) syncFindMarks(); // 1.4 find and cover: the proposed boxes
 }
@@ -4799,7 +4877,7 @@ function deleteSel() {
   const o = getOv(S.sel), label = o ? ovLabel(o) : "", hadFocus = !!o && document.activeElement === overlayEls.get(o.id);
   const g = o?.gan?.g; // a 간인 goes as a whole: half a stamp on one page means nothing
   act(() => { S.overlays = S.overlays.filter((x) => x.id !== S.sel && !(g && x.gan?.g === g)); S.sel = null; });
-  if (g) toast(t("gan.removed")); else if (label) announce(t("ov.removed", { label }));
+  if (g) toast(t("gan.removed"), { doc: true, actions: [{ label: t("undo"), fn: undo }] }); else if (label) announce(t("ov.removed", { label }));
   // keep keyboard focus on the page: the next item there, or the document
   if (hadFocus) { const next = S.overlays.find((x) => x.page === o.page) || S.overlays[0]; ((next && overlayEls.get(next.id)) || stage).focus({ preventScroll: true }); }
 }
@@ -4816,7 +4894,7 @@ function applyToAllPages() {
       S.overlays.push({ ...o, id: uid(), page: p.i, fx: { ...o.fx }, x: fx * p.w - o.w / 2, y: fy * p.h - o.h / 2 }); added++;
     }
   });
-  toast(added ? t("insp.allDone", { n: added }) : t("insp.allAlready"));
+  if (added) toast(t("insp.allDone", { n: added }), { doc: true, actions: [{ label: t("undo"), fn: undo }] }); else toast(t("insp.allAlready"));
 }
 // "Move to page…": the item keeps its spot (as a share of the page, for pages of another size), one undo step
 function moveSelToPage(i) {
@@ -4996,6 +5074,7 @@ async function openSaveDialog(opts = {}) {
   if (!S.doc || S.view !== "editor") return;
   // check, name (1.4 before you send): open with the check list unfolded (the menu's "Before you send…"), a file name to start from
   const { range = null, textFree = false, check = false, name = null } = opts instanceof Event ? {} : opts || {};
+  PRE.resume = null; // back in the save dialog: nothing to come back to
   if (!S.overlays.length && !pagesEdited() && range == null && !textFree && !check) { toast(t("save.nothing"), { doc: true, actions: [{ label: t("save.nothing.tf"), fn: () => openSaveDialog({ textFree: true }) }] }); return; }
   const some = range != null ? parseRange(range, S.pages.length) : null;
   // a copy of some pages, or a text-free copy, is named apart from the document's own saved file
@@ -5093,7 +5172,8 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
     }
     // 1.3 seal: log hook (사용 기록): sealed saves, and saves using an item marked "log every use"; never blocks the save
     logSave({ fileName, path: savedPath, bytes, sealed });
-    afterSaveCheck(bytes, fileName, { keep: pages }); // 1.4 find and cover, copy for one use: the file read back (a toast; never blocks)
+    const afterP = afterSaveCheck(bytes, fileName, { keep: pages }); // 1.4 find and cover, copy for one use: the file read back (a toast; never blocks)
+    maybeOfferDefaultApp(afterP); // after the first 완료 (and once more after 나중에): offer to make this the default PDF app; never blocks
     if (S.rec && (pages || textFree)) { // some pages, or a text-free copy (1.3): listed among the saved files, not "the" saved file of this work
       S.rec.exportLog = [...(S.rec.exportLog || []), { name: fileName, path: savedPath, at: Date.now(), ...(pages ? { part: true } : {}), ...(textFree ? { textFree: true } : {}), ...(sealed ? { sealed: true } : {}) }].slice(-20);
       persistDocs();
@@ -5115,7 +5195,142 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
     else if (code === "rate_limited") toast(t("save.busy"));
     else if (/^EACCES|^EPERM/.test(String(e?.message))) toast(t("save.noPerm"), true);
     else toast(e?.message && !code ? e.message : t("save.fail"), true);
-  } finally { saving = false; btn.replaceChildren(...label); btn.disabled = !S.doc; }
+  } finally { saving = false; btn.replaceChildren(...label); syncDone(); }
+}
+/* ---------- offer to make Sealworks the default PDF app (desktop.defaultApp; absent in the browser and where unsupported) ----------
+   prefs.defaultAppAsk: shown 0|1|2 (the card is shown at most twice), savesSinceLater (null until the first card), never.
+   The card counts as 나중에 the moment it shows, so a card that is dismissed or times out needs no extra bookkeeping. */
+// iOS has no default PDF app to set (a file opens in whatever app the person shares it to), so no offer, guide or menu item
+function defaultAppApi() { return OS.ios ? null : S.desktop?.defaultApp; }
+let offeringDefault = false;
+const DEFAULT_APP_CHECK_MS = 3000;
+/* ---------- the guide: one dialog, numbered steps, the system's labels in bold, a button where the app can take you there ---------- */
+const DEFAULT_APP_SAMPLE = "_default-app-check.pdf";
+const DFLT = { state: null, other: null, macFailed: false, proofNo: false, busy: false };
+// "**bold**" in a string → <b>; built as nodes, never as HTML
+const richNodes = (str) => String(str).split("**").map((x, i) => (i % 2 ? el("b", { text: x }) : x));
+function guideSteps() {
+  const da = defaultAppApi(), kind = da?.kind;
+  const stepBtn = (label, fn, primary = true) => el("button", { class: "btn" + (primary ? " primary" : " outline"), type: "button", disabled: DFLT.busy, onclick: fn }, label);
+  const li = (...kids) => el("li", {}, ...kids);
+  if (kind === "mac") {
+    if (!DFLT.macFailed) return [li(stepBtn(t("dflt.mac.btn"), guideMacSet))];
+    return [li(...richNodes(t("dflt.mac.s1"))), li(...richNodes(t("dflt.mac.s2"))), li(...richNodes(t("dflt.mac.s3"))), li(...richNodes(t("dflt.mac.s4")))];
+  }
+  if (kind === "win" || kind === "win-store")
+    return [li(t("dflt.win.s1"), el("br"), stepBtn(t("dflt.win.btn"), () => da.openSettings().catch(() => toast(t("dflt.openFail"), true)))), li(...richNodes(t("dflt.win.s11"))), li(...richNodes(t("dflt.win.s10")))];
+  if (kind === "android") {
+    const steps = [], o = DFLT.other;
+    if (o?.pkg) steps.push(li(...richNodes(t("dflt.and.other", { name: o.name || o.pkg })), el("br"), stepBtn(t("dflt.and.otherBtn", { name: o.name || o.pkg }), () => da.openSettings(o.pkg).catch(() => toast(t("dflt.openFail"), true)), false)));
+    steps.push(li(...richNodes(t("dflt.and.try")), el("br"), stepBtn(t("dflt.and.btn"), guideTrySample)));
+    return steps;
+  }
+  return [];
+}
+function renderDefaultApp() {
+  const box = $("#dflt-body"); box.textContent = "";
+  if (DFLT.state === "yes") { box.append(el("p", { class: "dflt-done", role: "status", text: t("dflt.done") })); return; }
+  if (DFLT.macFailed) box.append(el("p", { class: "dflt-note", text: t("dflt.mac.why") }));
+  if (DFLT.proofNo) box.append(el("p", { class: "dflt-note", role: "status" }, ...richNodes(t("dflt.and.always"))));
+  box.append(el("ol", { class: "dflt-steps" }, ...guideSteps()));
+}
+// ask again (the app regained focus, or the sample came back); the card and menu follow the answer
+let dfltSeq = 0, dfltApplied = 0; // answers can arrive out of order: one older than the newest applied is dropped
+async function refreshDefaultApp() {
+  const da = defaultAppApi(); if (!da) return null;
+  const seq = ++dfltSeq;
+  const r = await Promise.race([
+    Promise.resolve().then(() => da.check()).then((x) => x || { state: "unknown" }, () => ({ state: "unknown" })),
+    new Promise((res) => setTimeout(() => res({ state: "unknown" }), DEFAULT_APP_CHECK_MS)),
+  ]);
+  if (seq < dfltApplied) return DFLT.state;
+  dfltApplied = seq;
+  const changed = r.state !== DFLT.state;
+  DFLT.state = r.state; DFLT.other = r.other || null;
+  if ($("#dlg-default-app").open) renderDefaultApp();
+  if (changed) sendMenu();
+  return r.state;
+}
+// one action at a time: a second tap while one runs does nothing (the buttons are disabled meanwhile); released when it settles or after 30 s
+async function guardedStep(fn) {
+  if (DFLT.busy) return;
+  DFLT.busy = true; if ($("#dlg-default-app").open) renderDefaultApp();
+  const timer = setTimeout(() => { DFLT.busy = false; if ($("#dlg-default-app").open) renderDefaultApp(); }, 30000);
+  try { await fn(); }
+  finally { clearTimeout(timer); DFLT.busy = false; if ($("#dlg-default-app").open) renderDefaultApp(); }
+}
+const guideMacSet = () => guardedStep(async () => {
+  const da = defaultAppApi();
+  try { await da.set(); } catch (e) { console.warn("default app set", e); DFLT.macFailed = true; return; }
+  if ((await refreshDefaultApp()) !== "yes") DFLT.macFailed = true;
+});
+const guideTrySample = () => guardedStep(async () => {
+  const da = defaultAppApi(), path = `${Store.DIR}/${DEFAULT_APP_SAMPLE}`;
+  try {
+    const { bytes } = await makeSamplePdf(LANG);
+    await S.fs.mkdir(Store.DIR, { recursive: true });
+    await S.fs.writeFile(path, bytes);
+    await da.trySample(path);
+  } catch (e) { console.warn("default app sample", e); await S.fs.rm(path, { force: true }).catch(() => {}); toast(t("dflt.and.fail"), true); }
+});
+// the sample came back to Sealworks (Android): drop the file, ask again, and say so only if the system now agrees
+async function onDefaultAppProof() {
+  if (S.fs) await S.fs.rm(`${Store.DIR}/${DEFAULT_APP_SAMPLE}`, { force: true }).catch(() => {});
+  DFLT.proofNo = false;
+  const st = await refreshDefaultApp();
+  DFLT.proofNo = st !== "yes";
+  if (!$("#dlg-default-app").open && !document.querySelector("dialog[open]")) $("#dlg-default-app").showModal();
+  renderDefaultApp();
+}
+$("#dlg-default-app").addEventListener("click", () => { if (DFLT.state === "yes") $("#dlg-default-app").close(); }); // once it says done, the next tap closes it
+function openDefaultAppGuide() {
+  if (!defaultAppApi()) return;
+  DFLT.macFailed = false; DFLT.proofNo = false;
+  renderDefaultApp();
+  if (!$("#dlg-default-app").open) $("#dlg-default-app").showModal();
+  refreshDefaultApp();
+}
+const recheckDefaultApp = () => { if (defaultAppApi() && !document.hidden) refreshDefaultApp(); };
+window.addEventListener("focus", recheckDefaultApp);
+document.addEventListener("visibilitychange", recheckDefaultApp);
+// the prefs object is filled in place once and never replaced, so a handler holding it can't write to a stale copy
+function defaultAskPrefs() {
+  const cur = S.prefs.defaultAppAsk && typeof S.prefs.defaultAppAsk === "object" ? S.prefs.defaultAppAsk : (S.prefs.defaultAppAsk = {});
+  for (const [k, v] of Object.entries(DEFAULT_PREFS.defaultAppAsk)) if (!(k in cur)) cur[k] = v;
+  return cur;
+}
+// resolves true once the window is visible and focused; false if it hasn't come to the front within waitMs (default 60 s)
+async function windowInFront(waitMs = 60000) {
+  const front = () => !document.hidden && document.hasFocus();
+  for (const end = Date.now() + waitMs; !front(); await new Promise((r) => setTimeout(r, 250))) if (Date.now() >= end) return false;
+  return true;
+}
+async function maybeOfferDefaultApp(afterP = null) {
+  const da = defaultAppApi();
+  if (!da || offeringDefault) return;
+  const ask = defaultAskPrefs();
+  if (ask.never || ask.shown >= 2) return;
+  if (ask.shown >= 1) { ask.savesSinceLater = (ask.savesSinceLater || 0) + 1; persistPrefs(); if (ask.savesSinceLater < 5) return; }
+  offeringDefault = true;
+  try {
+    await Promise.race([Promise.resolve(afterP).catch(() => {}), new Promise((r) => setTimeout(r, 15000))]); // a save that never settles must not wedge the guard
+    while (document.querySelector("dialog[open]")) await new Promise((r) => setTimeout(r, 250));
+    if (!(await windowInFront())) return; // the person is elsewhere: skip, and count nothing
+    const state = await Promise.race([
+      Promise.resolve().then(() => da.check()).then((r) => r?.state || "unknown", () => "unknown"),
+      new Promise((r) => setTimeout(() => r("unknown"), DEFAULT_APP_CHECK_MS)),
+    ]);
+    DFLT.state = state; // the menu's "✓ 기본 앱"
+    if (state === "yes") { sendMenu(); return; }
+    if (!(await windowInFront(0))) return; // lost the foreground during the check
+    ask.shown++; ask.savesSinceLater = 0; persistPrefs();
+    toast(t("dflt.ask"), { ms: 12000, actions: [
+      { label: t("dflt.later"), fn: () => {} },
+      { label: t("dflt.never"), fn: () => { defaultAskPrefs().never = true; persistPrefs(); } },
+      { label: t("dflt.show"), fn: () => openDefaultAppGuide() },
+    ] });
+  } catch (e) { console.warn("default app offer", e); }
+  finally { offeringDefault = false; }
 }
 const openPath = (p) => S.shell?.openPath(p).catch(() => toast(t("openPath.fail"), true));
 const revealPath = (p) => S.shell?.showItemInFolder(p).catch(() => toast(t("reveal.fail"), true));
@@ -5686,24 +5901,48 @@ function verifyChecks(L) {
   return box;
 }
 // editor: look for hidden text in the PDF just opened, after it's on screen; say something only when there is some
-const HID = { token: 0, last: null };
+const HID = { token: 0, last: null, run: null, failed: false };
 function scheduleHiddenScan(bytes, { sample = false } = {}) {
-  const token = ++HID.token; HID.last = null;
+  const token = ++HID.token; HID.last = null; HID.run = null; HID.failed = false;
   if (sample || !pdfjsLib || !bytes) return;
-  const name = S.doc?.name || "";
   setTimeout(async () => {
     if (token !== HID.token) return;
-    let r; try { r = await scanHiddenText(bytes); } catch (e) { console.warn("hidden text check", e); return; }
-    if (token !== HID.token || S.doc?.bytes !== bytes) return;
-    HID.last = { ...r, name };
-    if (r.findings.some((f) => f.sev !== "maybe")) toast(t("hid.toast"), { ms: 12000, actions: [{ label: t("hid.see"), fn: openHiddenDialog }] });
+    const r = await runHiddenScan();
+    if (r && token === HID.token && r.findings.some((f) => f.sev !== "maybe")) toast(t("hid.toast"), { ms: 12000, actions: [{ label: t("hid.see"), fn: openHiddenDialog }] });
   }, 900);
+}
+// one scan per document, shared by the delayed check above and by the dialog when it's opened first (or on an example, which skips the delayed check)
+function runHiddenScan() {
+  if (HID.last) return Promise.resolve(HID.last);
+  if (HID.run) return HID.run;
+  const token = HID.token, bytes = S.doc?.bytes, name = S.doc?.name || "";
+  if (!pdfjsLib || !bytes) { HID.failed = true; return Promise.resolve(null); }
+  HID.failed = false;
+  const run = HID.run = (async () => {
+    let r = null; try { r = await scanHiddenText(bytes); } catch (e) { console.warn("hidden text check", e); }
+    if (token !== HID.token || S.doc?.bytes !== bytes) return null;
+    if (HID.run === run) HID.run = null;
+    if (r) HID.last = { ...r, name }; else HID.failed = true;
+    if ($("#dlg-hidden").open) renderHiddenDialog();
+    return HID.last;
+  })();
+  return run;
 }
 function renderHiddenDialog() {
   const box = $("#hidden-body"); box.textContent = "";
   if (HID.last) box.append(el("div", { class: "v-file" }, el("strong", { text: HID.last.name })), ...hiddenNodes(HID.last).filter(Boolean));
+  else if (HID.run) box.append(el("p", { class: "hid-wait", "aria-live": "polite" }, el("span", { class: "spinner" }), t("hid.checking")));
+  else box.append(el("p", { text: t("hid.fail") }));
+  // text that people can't see: a text-free copy (every page a picture) leaves none of it behind
+  const sure = !!HID.last?.findings.some((f) => f.sev !== "maybe");
+  $("#hid-tf").hidden = !sure;
 }
-function openHiddenDialog() { renderHiddenDialog(); if (!$("#dlg-hidden").open) $("#dlg-hidden").showModal(); }
+$("#hid-tf").addEventListener("click", () => {
+  $("#dlg-hidden").close();
+  if ($("#dlg-save").open) { const c = $("#save-textfree"); if (!c.checked) { c.checked = true; c.dispatchEvent(new Event("change")); } $("#save-more").open = true; return; } // opened from the check in the save dialog
+  openSaveDialog({ textFree: true });
+});
+function openHiddenDialog() { if (!HID.last) runHiddenScan(); renderHiddenDialog(); if (!$("#dlg-hidden").open) $("#dlg-hidden").showModal(); }
 
 /* ---------- 믿는 사람 / People I trust: { fingerprint, label, addedAt } in prefs, only ever added by the person ---------- */
 const trustedList = () => (Array.isArray(S.prefs.trusted) ? S.prefs.trusted : (S.prefs.trusted = []));
@@ -6524,12 +6763,19 @@ const coverFill = () => (S.prefs.coverFill === "white" ? "white" : "black");
 // a mouse draws the box by dragging on a page; a finger places one in the middle of the page in view (placeCover)
 function startCoverDraw() {
   if (COVER.drawing || !S.doc || S.view !== "editor") return;
-  COVER.drawing = true; COVER.paused = false; stage.classList.add("cover-draw");
+  COVER.drawing = true; COVER.paused = false; stage.classList.add("cover-draw"); syncCoverHint();
 }
 function stopCoverDraw() {
   COVER.paused = false;
   if (!COVER.drawing) return;
-  COVER.drawing = false; stage.classList.remove("cover-draw");
+  COVER.drawing = false; stage.classList.remove("cover-draw"); syncCoverHint();
+}
+// the 가리기 panel's hint: how to draw, or (after Esc) that drawing is off, with a button to draw again
+function syncCoverHint() {
+  const h = $("#mp-cover-hint"); if (!h) return;
+  const off = S.mode === "cover" && !COVER.drawing && !COVER.paused;
+  h.firstChild.dataset.i18n = off ? "mp.cover.off" : "mp.cover.draw"; h.firstChild.textContent = t(h.firstChild.dataset.i18n);
+  $("#mp-cover-pen").hidden = !off;
 }
 // a modal dialog (any of them, built early or late) takes the pointer: drawing waits, and comes back when the last one closes
 const showModalPlain = HTMLDialogElement.prototype.showModal;
@@ -6582,7 +6828,13 @@ pagesEl.addEventListener("pointerdown", (e) => {
   };
   pageEl.addEventListener("pointermove", move); pageEl.addEventListener("pointerup", up); pageEl.addEventListener("pointercancel", up);
 }, true);
-window.addEventListener("keydown", (e) => { if (COVER.drawing && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stopCoverDraw(); } }, true);
+// Esc in 가리기: first lets go of a selected box (the pen stays on), then puts the pen away; the panel's hint then offers it back
+window.addEventListener("keydown", (e) => {
+  if (!COVER.drawing || e.key !== "Escape" || MENU.el) return;
+  e.preventDefault(); e.stopPropagation();
+  if (S.sel) { select(null); announce(t("ov.deselected")); return; }
+  stopCoverDraw();
+}, true);
 // the inspector for a cover box: position and size (width and height apart), colour, and the usual actions
 function coverInspector(box, o) {
   const field = (key, label, get, set) => {
@@ -6853,7 +7105,9 @@ $("#pad-save").onclick = async () => {
   const a = await makeAssetFromSource(c.toDataURL("image/png"), { kind: "draw", name: t("draw.name", { date: new Date().toLocaleDateString(LOCALE(), { month: "numeric", day: "numeric" }) }) });
   $("#dlg-draw").close(); await addToLibrary(a); if (S.view === "editor") placeAsset(a.id); else toast(t("draw.added"));
 };
-function openDraw() { pad.strokes = []; pad.cur = null; pad.pen = false; $("#dlg-draw").showModal(); requestAnimationFrame(padResize); }
+// the add button names where the item goes: in the editor it is also placed on the page (a sign-here slot sets its own words)
+function addBtnWords(b) { b.dataset.i18n = S.view === "editor" ? "lib.addPlace" : "lib.add"; b.textContent = t(b.dataset.i18n); }
+function openDraw() { if (!pad.onDone) addBtnWords($("#pad-save")); pad.strokes = []; pad.cur = null; pad.pen = false; $("#dlg-draw").showModal(); requestAnimationFrame(padResize); }
 
 /* ================================================================
    Text / date stamp
@@ -6922,6 +7176,7 @@ function textPresets() {
 function openText() {
   $("#txt-sub").value = ""; $("#txt-who").value = ""; setLook("plain"); // 1.3 stamps
   textPresets();
+  addBtnWords($("#txt-save"));
   $("#txt-input").value = ""; syncTextPreview(); $("#dlg-text").showModal(); $("#txt-input").focus();
 }
 for (const b of $$("[data-add]")) b.addEventListener("click", () => ({ image: chooseImages, draw: openDraw, text: openText })[b.dataset.add]());
@@ -8815,6 +9070,7 @@ async function enableDisk() {
   try {
     await Store.useDisk(d.fs);
     S.fs = d.fs; S.shell = d.shell; FB.places = null;
+    renderStoreInfo(); // where things are kept changed now; the rest of the home waits for the stored state below
     const moved = await Store.migrateFromBrowser().catch(() => false);
     await loadStoredState();
     renderHome(); syncLibrary(); refreshFileChecks();
@@ -8869,6 +9125,7 @@ function sendMenu() {
       { label: t("menu.side"), accelerator: "CmdOrCtrl+Alt+\\", click: () => runCommand("toggleSide") },
       { type: "separator" },
       { label: t("menu.lang"), submenu: LANGS.map((l) => ({ label: LANG_NAMES[l], type: "radio", checked: l === LANG, click: () => setLang(l) })) },
+      ...(defaultAppApi() ? [{ label: t(DFLT.state === "yes" ? "dflt.menuYes" : "dflt.menu"), click: () => openDefaultAppGuide() }] : []),
     ] },
   ]).catch(() => {});
 }
@@ -8881,11 +9138,13 @@ async function setupDesktop() {
   try { desktop = window.claude?.use ? await window.claude.use("desktop") : null; } catch { desktop = null; }
   if (!desktop) { if (window.claude?.use) status("install.off"); return; }
   S.desktop = desktop;
-  const platform = desktop.platform || (await desktop.os?.platform?.().catch(() => "")) || "";
+  // a native frame may name the platform itself (the iOS shell runs on a dev server that reports the Mac's)
+  const platform = window.__frameConfig?.platform || desktop.platform || (await desktop.os?.platform?.().catch(() => "")) || "";
   if (platform === "win32") { OS.win = true; document.documentElement.classList.add("is-win"); rerenderAll(); }
   // the Android app (docs/design/android.md): touch first, the Files app's words, no window chrome
-  S.mobile = desktop.mobile === true || platform === "android";
+  S.mobile = desktop.mobile === true || platform === "android" || platform === "ios";
   if (platform === "android") { OS.android = true; document.documentElement.classList.add("is-android"); }
+  if (platform === "ios") { OS.ios = true; document.documentElement.classList.add("is-ios"); }
   if (S.mobile) { document.documentElement.classList.add("is-mobile"); syncTouch(); rerenderAll(); }
   // tamper-evident seal: only the standalone app has it; without it every seal control stays hidden
   // the Mac App Store build: a sandbox decides which files the app may read; the page says so instead of "missing"
@@ -8971,6 +9230,7 @@ function rerenderAll() {
   for (const [id, n] of overlayEls) n.setAttribute("aria-label", ovLabel(getOv(id)));
   syncZoomLabel(); syncInspector();
   if ($("#dlg-about").open) renderAbout();
+  if ($("#dlg-default-app").open) renderDefaultApp();
   if ($("#dlg-licenses").open && LIC) openLicenses($("#lic-select").value);
   if ($("#dlg-save").open) { renderSaveSeal(); checkSaveTarget(); }
   if ($("#dlg-text").open) textPresets();
@@ -9606,18 +9866,13 @@ async function openForm(f) {
   }
   toast(t("form.noDoc"), { ms: 9000, actions: [{ label: t("form.pickDoc"), fn: () => { FORMS.pending = f; choosePdf(); } }] });
 }
-// 완료: what finishes a document (⌘S opens the first directly)
-function doneItems() {
-  return [{ label: t("export.btn"), icon: "download", fn: () => openSaveDialog() },
-    { label: t("form.saveAs"), iconNode: svgIcon(FICONS.form), fn: openFormDialog, disabled: !S.overlays.length },
-    { label: t("form.many"), iconNode: svgIcon(FICONS.many), fn: () => openMany() }];
-}
 const FICONS = {
   form: '<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3"/><rect x="5.75" y="7.5" width="5" height="2" rx=".4" stroke-dasharray="1.2 .9"/><path d="M5.75 11.75h3"/>',
   use: '<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3M6 9.25l1.5 1.5 3-3"/>',
   many: '<path d="M6 1.75h5L13.5 4.25v8H6z"/><path d="M4 3.75H2.5v10.5H10v-1.5"/><path d="M8 7h3.5M8 9.25h3.5"/>',
 };
-$("#btn-done").addEventListener("click", (e) => openMenu(doneItems(), { anchor: e.currentTarget, label: t("done.label") }));
+// 완료 saves as a file, as ⌘S does (서식으로 저장 and 여러 개 만들기 are in the 서명·도장 panel and the File menu)
+$("#btn-done").addEventListener("click", () => openSaveDialog());
 
 /* ================================================================
    여러 개 만들기 / Make many: one PDF per row of a list, or the same items on several PDFs.
@@ -10147,7 +10402,7 @@ function renderKioskSetup() {
   pin.addEventListener("keydown", (e) => e.stopPropagation());
   add(body, el("label", { class: "fld-label", for: "ks-pin", text: t("ks.pin") }), el("div", { class: "ks-pin-row" }, pin),
     el("p", { class: "hint", id: "ks-pin-hint", style: "margin:0", text: t("ks.pin.hint") }));
-  const pinning = t("ks.pinning"); // Android only: the system's own app pinning
+  const pinning = t("ks.pinning"); // the phone apps only: Android's app pinning, iOS's Guided Access
   if (pinning) add(body, el("p", { class: "hint", id: "ks-pinning", style: "margin:0", text: pinning }));
   add(body, el("p", { class: "hint", style: "margin:0", text: t("ks.leave.how") }), el("p", { class: "save-msg warn", id: "ks-msg", "aria-live": "polite", text: st.msg || "" }));
   add(foot, el("span", { class: "grow" }), el("button", { class: "btn", type: "button", onclick: () => ksDlg.close() }, t("dlg.cancel")),
@@ -11270,7 +11525,9 @@ function applyFind() {
   FIND.kept = [...FIND.kept.filter((k) => !gone.has(key(k))), ...skipped.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm }))];
   FIND.peek = false; FIND.step = "setup"; FIND.res = null; FIND.focusId = null; findDlg.close(); syncFindMarks(); syncKitBar();
   announce(t("find.placed", { n: chosen.length }));
-  toast(t("find.placed", { n: chosen.length }), { ms: 10000, doc: true, actions: [{ label: t("undo"), fn: undo }] });
+  // came here from the pre-send check (확인하고 가리기, 찾기): the way back to the save dialog, with the name typed there
+  const back = PRE.resume?.doc === docKey() ? { label: t("pre.back"), fn: () => openSaveDialog({ check: true, name: PRE.resume?.name || null }) } : null;
+  toast(t("find.placed", { n: chosen.length }), { ms: back ? 30000 : 10000, doc: true, actions: [{ label: t("undo"), fn: undo }, back].filter(Boolean) });
 }
 // the proposed boxes on the pages while the list is open (or set aside to look)
 const findMarks = new Map();
@@ -11449,7 +11706,7 @@ const syncPreSoon = debounce(() => { if ($("#dlg-save").open && PRE.raw) renderP
 $("#save-form").addEventListener("input", (e) => { if (!e.target.closest("#save-check")) syncPreSoon(); });
 $("#save-form").addEventListener("change", (e) => { if (!e.target.closest("#save-check")) syncPreSoon(); });
 // a fix that needs the page: the save dialog steps aside, a toast brings it back with the same name
-function leaveSave() { PRE.resume = { name: $("#save-name").value }; $("#dlg-save").close(); }
+function leaveSave() { PRE.resume = { name: $("#save-name").value, doc: docKey() }; $("#dlg-save").close(); }
 function leaveToLook(page, box = null) {
   leaveSave();
   const p = S.pages[page]; if (!p) return;
@@ -11685,15 +11942,20 @@ EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
   const fields = el("section", { class: "sec", id: "mp-fields" }, mpHead("mp.fields"),
     el("div", { class: "mp-btns" },
       mpBtn("mp-slot-sign", KICONS.sign, "ks.add.sign", () => placeSlot("sign")), mpBtn("mp-slot-check", KICONS.check, "ks.add.check", () => placeSlot("check")),
-      mpBtn("mp-slot-photo", KICONS.photo, "ks.add.photo", () => placeSlot("photo")), mpBtn("mp-kiosk", KICONS.kiosk, "ks.start", () => openKiosk())));
-  const forms = el("section", { class: "sec", id: "mp-forms" }, mpHead("form.list"), el("div", { class: "mp-forms-list", id: "mp-forms-list" }));
+      mpBtn("mp-slot-photo", KICONS.photo, "ks.add.photo", () => placeSlot("photo")), mpBtn("mp-kiosk", KICONS.kiosk, "ks.start", () => openKiosk(), { "aria-describedby": "mp-kiosk-why" })),
+    el("p", { class: "hint", id: "mp-kiosk-why", "data-i18n": "ks.needSlots" })); // shown while 서명 받기 is off
+  // 서식으로 저장 and 여러 개 만들기 (once in 완료's menu; 완료 now only saves) sit with the forms they make and use
+  const forms = el("section", { class: "sec", id: "mp-forms" }, mpHead("form.list"),
+    el("div", { class: "mp-btns" }, mpBtn("mp-form-save", FICONS.form, "form.saveAs", () => openFormDialog()), mpBtn("mp-many", FICONS.many, "form.many", () => openMany())),
+    el("div", { class: "mp-forms-list", id: "mp-forms-list" }));
   $("#mp-sign").append(fields, forms);
 
   // 가리기
   $("#mp-cover").append(mpHead("mode.cover"),
     el("div", { class: "mp-btns" }, peek(mpBtn("mp-cover-box", PICONS.cover, "mp.cover.box", () => placeCover() /* a box in view, however it is activated; with a mouse the pen is simply on while in 가리기 */)),
       mpBtn("mp-find", PICONS.find, "find.menu", () => openFind()), mpBtn("mp-kit", PICONS.cover, "kit.menu", () => openKit())),
-    el("p", { class: "hint", id: "mp-cover-hint", "data-i18n": "mp.cover.draw" }));
+    el("p", { class: "hint", id: "mp-cover-hint" }, el("span", { "data-i18n": "mp.cover.draw" }), " ",
+      el("button", { class: "btn sm outline", type: "button", id: "mp-cover-pen", hidden: true, "data-i18n": "mp.cover.on", onclick: () => { startCoverDraw(); stage.focus({ preventScroll: true }); } })));
 
   // 쪽
   $("#mp-pages").append(mpHead("mode.pages"),
@@ -11709,11 +11971,15 @@ EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
   applyStatic($("#ed-side"));
 }
 // the saved forms (as many as the ⋮ menu lists), the slot-dependent button, the touch-only hint; run whenever one of them may have changed
-function syncModeKiosk() { const b = $("#mp-kiosk"); if (b) b.disabled = !hasSlots(S.overlays); }
+function syncModeKiosk() {
+  const b = $("#mp-kiosk"); if (b) { b.disabled = !hasSlots(S.overlays); $("#mp-kiosk-why").hidden = !b.disabled; }
+  const f = $("#mp-form-save"); if (f) f.disabled = !S.overlays.length; // a form is the items placed: none, nothing to keep
+}
 function syncModePanel() {
   if (!$("#mp-kiosk")) return;
   syncModeKiosk();
   $("#mp-cover-hint").hidden = isTouch();
+  syncCoverHint();
   renderModeForms();
 }
 function renderModeForms() {
@@ -11722,7 +11988,8 @@ function renderModeForms() {
   box.textContent = "";
   const list = FORMS.list.slice().sort((a, b) => b.updated - a.updated).slice(0, 6);
   if (!list.length) { add(box, el("p", { class: "hint", style: "margin:0", text: t("form.empty") })); return; }
-  for (const f of list) add(box, el("button", { class: "btn outline", type: "button", title: f.name, onclick: () => applyForm(f) }, svgIcon(FICONS.use), el("span", { text: t("form.useOne", { name: f.name }) })));
+  const inPlace = (f) => { const have = new Set(S.overlays.map((o) => JSON.stringify(formItem(o)))); return f.items.length > 0 && f.items.every((it) => have.has(JSON.stringify(it))); };
+  for (const f of list) add(box, el("button", { class: "btn outline", type: "button", title: f.name, onclick: () => (inPlace(f) ? toast(t("form.already", { name: f.name }), { doc: true }) : applyForm(f)) }, svgIcon(FICONS.use), el("span", { text: t("form.useOne", { name: f.name }) })));
 }
 modeHooks.push(() => { syncSheetTitle(); syncModePanel(); });
 // 가리기 with a mouse draws at once; leaving it puts the pen away (no DOM beyond classes, so it may run before the editor shows)
@@ -11769,11 +12036,11 @@ async function boot() {
   applySide();
   renderHome(); syncStatus();
   if (!window.PDFLib || !pdfjsLib) toast(t("engine.fail"), true);
-  setupDesktop().then(syncStatus);
+  setupDesktop().then(syncStatus).then(() => { const da = defaultAppApi(); if (da) { da.onProof?.(() => onDefaultAppProof()); refreshDefaultApp(); } });
   // example items show in the library until the first real signature is added
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }
-window.__pdfe = { COVER, MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
+window.__pdfe = { maybeOfferDefaultApp, openDefaultAppGuide, COVER, MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
 boot();
 })();
 </script>
