@@ -160,9 +160,15 @@ async function run(layout, browser) {
       await page.evaluate(() => window.__pdfe.undo());
     }
 
-    // the side panel follows the mode; in the phone layouts it is a sheet that must be open
-    m0 = await mark(page);
+    // the side panel follows the mode; in the phone layouts it is a sheet that must be open. The editor may already be
+    // in 가리기 (cover), and a panel that doesn't change posts nothing: start from 서명 (sign) so the click changes it
     const bar = await page.evaluate(() => ["#mode-bar", "#mode-switch"].find((s) => { const e = document.querySelector(s); return e && e.getBoundingClientRect().width > 0; }));
+    if ((await page.evaluate(() => window.__pdfe.S.mode)) === "cover") {
+      await page.click(`${bar} [data-mode-btn=sign]`);
+      await page.waitForFunction(() => window.__pdfe.S.mode === "sign", null, { timeout: 3000 });
+      await sleep(300); // let the panel post the sign mode first
+    }
+    m0 = await mark(page);
     await page.click(`${bar} [data-mode-btn=cover]`);
     if (layout !== "desktop" && !(await page.evaluate(() => window.__pdfe.SHEET.side))) await page.evaluate(() => window.__pdfe.openSheet());
     const coverTitle = await page.evaluate(() => window.__pdfe.t("mode.cover"));
@@ -173,16 +179,35 @@ async function run(layout, browser) {
     check(tag("every panel ref is a live element"), dead.length === 0 && refs(p?.nodes).length > 0, dead);
     if (layout !== "desktop") await page.evaluate(() => window.__pdfe.closeSheet());
 
-    // 완료 menu
+    // 완료: one press of #btn-done. The page opens what comes next and the scripts mirror it: its save dialog (the
+    // save flow), or on pages before that flow its own menu. The state no longer lists what 완료 offers.
+    const stNow = await last(page, "state", 0);
+    check(tag("완료 is one press: the state lists no 완료 items"), !!stNow && !("doneItems" in stNow), stNow && Object.keys(stNow).filter((k) => k.startsWith("done")));
     m0 = await mark(page);
     await page.evaluate(() => document.getElementById("btn-done").click());
-    const exportLabel = await page.evaluate(() => window.__pdfe.t("export.btn"));
-    const m = await last(page, "menu", m0);
-    check(tag("완료 menu mirrored"), !!m && m.items.some((i) => i.label === exportLabel) && m.items.every((i) => i.t !== "item" || i.ref), m);
+    let m = null, dl = null;
+    for (let i = 0; i < 40 && !m && !dl; i++) {
+      [m, dl] = await page.evaluate((a) => {
+        const p = window.__posts.filter((x) => x[2] > a);
+        const find = (n, ok) => { for (let k = p.length - 1; k >= 0; k--) if (p[k][0] === n) { try { const v = JSON.parse(p[k][1]); if (ok(v)) return v; } catch {} } return null; };
+        return [find("menu", (v) => v && Array.isArray(v.items)), find("dialog", (v) => v && v.id === "dlg-save")];
+      }, m0);
+      if (!m && !dl) await sleep(50);
+    }
+    check(tag("완료 opens the page's next step, mirrored (its save dialog, or its menu)"),
+      (!!m && m.items.some((i) => i.t === "item") && m.items.every((i) => i.t !== "item" || i.ref)) || (!!dl && !!dl.title),
+      m ? { menu: m.items.map((i) => i.label) } : dl ? { dialog: dl.id } : "nothing mirrored");
+    if (dl) await page.evaluate(() => document.getElementById("dlg-save")?.close());
+    // a page menu closes through __shellMenu: 완료's where the page has one, otherwise ⋮ (#btn-more)
+    if (!m) {
+      m0 = await mark(page);
+      await page.evaluate(() => document.getElementById("btn-more").click());
+      m = await last(page, "menu", m0);
+    }
     if (m) await page.evaluate((r) => window.__shellMenu(r, null), m.ref);
     await sleep(300);
     const left = await page.evaluate((a) => ({ open: [...document.querySelectorAll(".menu")].map((e) => e.dataset.nref), menus: window.__posts.filter((x) => x[0] === "menu" && x[2] > a).length }), m0);
-    check(tag("menu closes through __shellMenu"), left.open.length === 0, { ...left, posted: m?.ref });
+    check(tag("menu closes through __shellMenu"), !!m && left.open.length === 0, { ...left, posted: m?.ref });
 
     // a mirrored dialog
     m0 = await mark(page);
@@ -244,6 +269,53 @@ async function runPicker(layout, browser) {
   }
 }
 
+// the Android app's adapter (mobile/src/android-frame.js): it starts the shared mirror only when the shim reports a
+// native frame, and posts through desktop.framePost (the SealworksFrame plugin)
+async function androidAdapterPage(browser) {
+  const r = await newPage(browser, "android", false);
+  const serve = (file) => (route) => fs.existsSync(file(route)) ? route.fulfill({ path: file(route), contentType: "application/javascript" }) : route.fulfill({ status: 404, body: "" });
+  await r.page.route("**/android-frame.js", serve(() => path.join(ROOT, "mobile", "src", "android-frame.js")));
+  await r.page.route("**/native-frame/*.js", serve((route) => path.join(ROOT, "web", "native-frame", path.basename(new URL(route.request().url()).pathname))));
+  await r.page.evaluate(async () => { window.__devDesktop = await window.claude.use("desktop"); });
+  await r.page.addScriptTag({ url: "/android-frame.js" });
+  return r;
+}
+async function runAndroidAdapter(browser) {
+  console.log("\n== android, the app's adapter ==");
+  const L = "android adapter";
+  let { ctx, page, errors } = await androidAdapterPage(browser);
+  try {
+    check(`${L}: off — the dev desktop has no nativeFrame`, (await page.evaluate(() => window.__androidFrame(window.__devDesktop))) === false
+      && !(await page.evaluate(() => document.documentElement.classList.contains("native-shell") || !!window.__frameCore)));
+    await page.evaluate(() => { window.__fp = []; window.__fake = { nativeFrame: true, framePost: (n, v) => (window.__fp.push([n, v]), Promise.resolve()) }; });
+    check(`${L}: on — starts once`, (await page.evaluate(() => window.__androidFrame(window.__fake))) === true
+      && (await page.evaluate(() => window.__androidFrame(window.__fake))) === false);
+    await page.waitForFunction(() => window.__fp.some((p) => p[0] === "state"), null, { timeout: 3000 }).catch(() => {});
+    const posts = await page.evaluate(() => window.__fp.map(([n, v]) => [n, typeof v, n === "state" ? JSON.parse(v).modes?.length : v]));
+    check(`${L}: ready first, then a state with the four modes`, posts[0]?.[0] === "frame" && posts[0]?.[2] === "ready"
+      && posts.some(([n, t, m]) => n === "state" && t === "string" && m === 4), posts.slice(0, 4));
+    check(`${L}: core and panel loaded, overlays not`, await page.evaluate(() => !!window.__frameCore && !!window.__framePanel && !window.__frameOverlays));
+    await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/six.pdf"]; });
+    await page.click("#bb-open");
+    await page.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length === 6, null, { timeout: 10000 });
+    check(`${L}: the web mode bar is hidden`, await page.evaluate(() => getComputedStyle(document.getElementById("mode-bar")).display === "none"));
+    const sab = await page.evaluate(() => { document.documentElement.classList.add("native-modebar"); return getComputedStyle(document.documentElement).getPropertyValue("--sab").trim(); });
+    check(`${L}: native-modebar zeroes --sab`, sab === "0px", sab);
+    check(`${L}: no page errors`, errors.length === 0, errors);
+  } finally {
+    await ctx.close();
+  }
+  ({ ctx, page, errors } = await androidAdapterPage(browser));
+  try {
+    await page.evaluate(() => { window.__calls = 0; window.__androidFrame({ nativeFrame: true, framePost: () => (window.__calls++, Promise.reject(new Error("bridge gone"))) }); });
+    await sleep(1500);
+    const calls = await page.evaluate(() => window.__calls);
+    check(`${L}: a rejecting bridge doesn't loop`, calls > 0 && calls < 50 && errors.length === 0, { calls, errors });
+  } finally {
+    await ctx.close();
+  }
+}
+
 // the frame injects at document start: the scripts wait for the page instead of failing
 async function runAtStart(browser) {
   console.log("\n== desktop, injected at document start ==");
@@ -265,6 +337,7 @@ try {
   browser = await chromium.launch({ headless: !argv.includes("--headed"), executablePath: chromiumPath() });
   for (const l of LAYOUTS) await run(l, browser).catch((e) => check(`${l}: ran to the end`, false, String(e).split("\n")[0]));
   for (const l of LAYOUTS) await runPicker(l, browser).catch((e) => check(`${l}: picker ran to the end`, false, String(e).split("\n")[0]));
+  if (LAYOUTS.includes("android")) await runAndroidAdapter(browser).catch((e) => check("android adapter: ran to the end", false, String(e).split("\n")[0]));
   if (LAYOUTS.includes("desktop")) await runAtStart(browser).catch((e) => check("document start: ran to the end", false, String(e).split("\n")[0]));
 } finally {
   await browser?.close();

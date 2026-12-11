@@ -150,6 +150,62 @@ Debug-only test hook (like `PDFE_TEST_NO_DIALOGS` on desktop): `window.__sealwor
 FileProvider, read and written through the ContentResolver), open-with records the URI, confirmations
 pass. `testHook` rejects in release builds, and `__sealworksTest` exists only in debug builds.
 
+## Native frame (debug builds)
+
+The page's chrome drawn natively with Jetpack Compose and Material 3, built in phases
+(`docs/superpowers/specs/2026-12-07-android-native-frame-design.md`; it ships as Sealworks 2.0, the same app).
+`BuildConfig.NATIVE_FRAME` is on in debug builds unless Gradle gets `-PsealworksFrame=false`, and always off in
+release builds, which stay today's app.
+
+APK size with Compose (BOM `2026.03.00`: `material3`, `ui`, `foundation`, `activity-compose`), measured on the
+unsigned `assembleRelease` without the OCR models, R8 still off:
+
+| | bytes |
+|---|---|
+| before Compose | 13,057,842 |
+| with Compose | 19,103,712 (+6,045,870, +46%) |
+
+Release builds carry the Compose code even with the frame off, since R8 is off; whether to turn R8 on (keep rules
+for the plugins' reflection) is decided with these numbers.
+
+Phase 1 draws one thing natively: the editor's mode bar (서명·도장, 가리기, 쪽, 점검) under the page in the phone
+layout, a Material 3 `NavigationBar`. The page keeps its other chrome. With the frame on, `MainActivity` moves
+Capacitor's WebView into a `ComposeView`, and the shared mirror scripts (`web/native-frame/core.js`, `panel.js`)
+report the page's state through the `SealworksFrame` plugin. Where things live (paths from `mobile/`; Kotlin under
+`android/app/src/main/java/com/falconoon/sealworks/`):
+
+| | |
+|---|---|
+| `…/frame/Frame.kt` | the page's posts in, the mode taps and the `native-modebar` class out |
+| `…/frame/FrameState.kt` | the state the bar draws from, parsed from the mirror's `state` post |
+| `…/frame/FrameScreen.kt` | the Compose screen: the WebView above, the bar below |
+| `…/plugins/SealworksFramePlugin.kt` | page → native (`window.__nativePost`), registered only with the frame on |
+| `src/android-frame.js` | the page side: starts the mirror only when the shim reports `nativeFrame`, hides `#mode-bar` |
+
+To build and test without the frame:
+
+```sh
+cd android && ./gradlew assembleDebug -PsealworksFrame=false
+cd .. && node test/android.mjs --no-frame
+```
+
+`node test/android.mjs` alone expects the frame on and runs the frame's checks (labels, a tap changing the mode,
+the page ending at the bar's top, the insets, the Library without the bar, the language switch, Back).
+
+The emulator can't check the insets the way phones get them. Capacitor's SystemBars passes the window insets to the
+page only with WebView 140 or later; the test AVD's WebView is older, so there Capacitor pads the window and the page
+gets 0 (the test prints which path it took). After changing the frame, how the activity hosts the WebView, or
+anything about insets, also run the phone check on a phone with an up-to-date WebView, awake and unlocked:
+
+```sh
+node test/frame-insets.mjs --serial <serial> --install
+```
+
+It installs the debug APK over the phone's `.dev` app with `adb install -r` (the app keeps its data; nothing is
+uninstalled), opens the example document, and checks the page clears the status and navigation bars in the Library,
+in the editor over the native bar, and after turning the screen to landscape and back, restoring the phone's
+rotation settings afterwards.
+
 ## Release (AAB for Google Play)
 
 1. Create the upload key once and keep it out of the repo (`*.jks`/`*.keystore` are gitignored):

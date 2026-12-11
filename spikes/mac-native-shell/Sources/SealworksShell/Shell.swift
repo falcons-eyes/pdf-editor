@@ -7,7 +7,6 @@ import WebKit
 /// What the native frame needs to know about the page. The page posts it (as JSON) whenever it changes.
 struct PageState: Codable, Equatable {
     struct Mode: Codable, Equatable, Identifiable { var id: String; var label: String }
-    struct DoneItem: Codable, Equatable { var label: String; var disabled: Bool }
     var view = "loading"
     var title = "Sealworks"
     var subtitle = ""
@@ -15,7 +14,6 @@ struct PageState: Codable, Equatable {
     var modes: [Mode] = []
     var doneLabel = "완료"
     var doneDisabled = true
-    var doneItems: [DoneItem] = []
     var openLabel = "열기"
     var homeLabel = "보관함"
     var undoLabel = "실행 취소"
@@ -79,7 +77,7 @@ final class Shell {
         }
         if s != state {
             if s.view != state.view || s.mode != state.mode || s.title != state.title {
-                print("page: view=\(s.view) mode=\(s.mode) title=\(s.title) done=\(s.doneItems.map(\.label))") // spike log
+                print("page: view=\(s.view) mode=\(s.mode) title=\(s.title)") // spike log
                 fflush(stdout)
             }
             state = s
@@ -108,9 +106,10 @@ final class Shell {
     func zoomIn() { press("#btn-zoom-in") }
     func zoomOut() { press("#btn-zoom-out") }
     func fitWidth() { press("#btn-fit-w") }
-    /// 완료: the page's own menu (`#btn-done` → openMenu), shown as a native NSMenu by the menu mirror
-    /// (Overlays.swift), placed under the toolbar button instead of the page's hidden one.
-    func showDoneMenu() {
+    /// 완료: one press of the page's `#btn-done`. The page opens what comes next: its save dialog (a mirrored sheet),
+    /// or on pages before that flow its own menu, which the menu mirror (Overlays.swift) places under the toolbar
+    /// button instead of the page's hidden one.
+    func pressDone() {
         menuFromToolbar = true
         press("#btn-done")
     }

@@ -8,7 +8,7 @@
 // with VIEW/SEND intents while running and at cold start, and — without the test hook — the real
 // system save and open panels (DocumentsUI, tapped through uiautomator). Screenshots go to test/out/.
 //
-//   node test/android.mjs [--build] [--keep-emulator] [--serial emulator-5554]
+//   node test/android.mjs [--build] [--keep-emulator] [--serial emulator-5554] [--no-frame]
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -37,6 +37,8 @@ const PORT = 5584;
 let SERIAL = arg("--serial") || `emulator-${PORT}`;
 const startEmulator = !arg("--serial");
 const CDP_PORT = 9333;
+// debug builds draw the native frame unless built with -PsealworksFrame=false: pass --no-frame for such a build
+const EXPECT_FRAME = !process.argv.includes("--no-frame");
 const { PDFDocument } = require("pdf-lib");
 let deskSig = null;
 try { deskSig = require(path.join(DESKTOP, "src", "pdfsig.js")); } catch {}
@@ -123,9 +125,13 @@ function uiNodes() {
   sh("uiautomator dump /sdcard/sw-ui.xml >/dev/null 2>&1 || true");
   const xml = adb("exec-out", "cat", "/sdcard/sw-ui.xml");
   return [...xml.matchAll(/<node [^>]*>/g)].map((m) => {
-    const a = (k) => (new RegExp(`${k}="([^"]*)"`).exec(m[0]) || [])[1] || "";
+    // attribute values are XML-escaped ("Sign &amp; stamp")
+    const a = (k) => ((new RegExp(`${k}="([^"]*)"`).exec(m[0]) || [])[1] || "")
+      .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
+      .replace(/&(lt|gt|quot|apos|amp);/g, (_, e) => ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" })[e]);
     const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(a("bounds"));
-    return { text: a("text"), desc: a("content-desc"), id: a("resource-id"), pkg: a("package"), x: b ? (+b[1] + +b[3]) >> 1 : 0, y: b ? (+b[2] + +b[4]) >> 1 : 0 };
+    return { text: a("text"), desc: a("content-desc"), id: a("resource-id"), pkg: a("package"), cls: a("class"), selected: a("selected") === "true",
+      l: b ? +b[1] : 0, t: b ? +b[2] : 0, r: b ? +b[3] : 0, b: b ? +b[4] : 0, x: b ? (+b[1] + +b[3]) >> 1 : 0, y: b ? (+b[2] + +b[4]) >> 1 : 0 };
   });
 }
 async function tapWhere(pred, ms = 15_000) {
@@ -136,6 +142,97 @@ async function tapWhere(pred, ms = 15_000) {
     await sleep(700);
   }
   return null;
+}
+
+/* ---------------- the native frame ---------------- */
+// Phase 1 (docs/superpowers/plans/2026-12-07-android-native-frame-phase1-skeleton.md): the page in Compose, the editor's
+// mode bar drawn natively (resource-id frame-modebar), everything else still the page's own. Starts and ends in the
+// editor with the example document.
+async function checkFrame(c, getPhase, setPhase, errorsIn) {
+  const before = getPhase();
+  setPhase("frame");
+  const loaded = await c.eval(() => ({ shell: document.documentElement.classList.contains("native-shell"), core: !!window.__frameCore, panel: !!window.__framePanel, overlays: !!window.__frameOverlays }));
+  check("frame: html.native-shell, core.js and panel.js loaded, overlays.js not", loaded.shell && loaded.core && loaded.panel && !loaded.overlays, JSON.stringify(loaded));
+  const labels = await c.eval(() => ["sign", "cover", "pages", "check"].map((m) => window.__pdfe.t("mode." + m)));
+  const webBar = await c.eval(() => getComputedStyle(document.getElementById("mode-bar")).display);
+  const barNode = (ns) => ns.find((n) => n.id === "frame-modebar");
+  const inBar = (ns) => { const bar = barNode(ns); return bar ? ns.filter((n) => n.text && n.y >= bar.t && n.y <= bar.b) : []; };
+  let ns = uiNodes();
+  const shown = inBar(ns).map((n) => n.text);
+  check("frame: the web mode bar is hidden; the native bar shows the page's four mode labels in order", webBar === "none" && shown.join("|") === labels.join("|"), JSON.stringify({ webBar, shown, labels }));
+  shot("10-frame-editor");
+
+  // a native tap switches the page's mode
+  const cover = inBar(ns).find((n) => n.text === labels[1]);
+  if (cover) sh(`input tap ${cover.x} ${cover.y}`);
+  const moded = await c.waitFor(() => window.__pdfe.S.mode === "cover", 3000);
+  await sleep(600);
+  ns = uiNodes();
+  const sel = inBar(ns).find((n) => n.text === labels[1]);
+  const selected = !!sel && ns.some((n) => n.selected && n.l <= sel.x && sel.x <= n.r && n.t <= sel.y && sel.y <= n.b);
+  check("frame: tapping the native cover label sets __pdfe.S.mode to \"cover\" and that item is selected", !!cover && moded && selected, JSON.stringify({ tapped: !!cover, moded, selected }));
+  shot("11-frame-cover-sheet");
+
+  // the page's sheet rests on the native bar; the WebView ends where the bar starts
+  const web = ns.find((n) => n.cls === "android.webkit.WebView"), bar = barNode(ns);
+  const sheet = await c.eval(() => { const s = document.getElementById("ed-side"), r = s.getBoundingClientRect(); return { open: s.classList.contains("open"), bottom: r.bottom, H: innerHeight }; });
+  check("frame: the sheet rests on the native bar (sheet bottom at the WebView's bottom; WebView bottom == bar top)",
+    sheet.open && Math.abs(sheet.bottom - sheet.H) <= 2 && !!web && !!bar && Math.abs(web.b - bar.t) <= 1, JSON.stringify({ sheet, web: web && [web.t, web.b], bar: bar && [bar.t, bar.b] }));
+  await c.eval(() => { window.__pdfe.closeSheet(); return true; });
+
+  // insets. Capacitor's SystemBars either passes them to the page (WebView 140+ with viewport-fit=cover: the WebView
+  // fills the window and --sat/--sab carry the bars) or pads the window by them and gives the page 0 (older WebViews).
+  // Either way the page's content must clear the status bar by exactly its height (WebView top + --sat), and over the
+  // native bar the page gets no bottom inset: the bar pads itself for the navigation bar.
+  const wv = +(/\(com\.[\w.]+webview[\w.]*, (\d+)\./.exec(sh("dumpsys webviewupdate"))?.[1] || 0);
+  console.log(wv >= 140 ? `     insets: WebView ${wv}, Capacitor passes them to the page`
+    : `     insets: WebView ${wv || "?"} (< 140), Capacitor pads the window instead; the page-inset path real phones take is checked by test/frame-insets.mjs on a phone`);
+  const ws = sh("dumpsys window");
+  const barPx = (type, i) => Math.max(0, ...[...ws.matchAll(new RegExp(`type=${type} frame=\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]`, "g"))].map((m) => +m[i]));
+  const statusPx = Math.max(barPx("statusBars", 4), barPx("displayCutout", 4));
+  const sabPx = async () => c.eval(() => { const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;width:1px;height:var(--sab)"; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; });
+  const ins = await c.eval(() => { const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;width:1px;height:var(--sat)"; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return { sat: h, dpr: devicePixelRatio }; });
+  ins.sab = await sabPx();
+  check("frame: --sab is 0px over the native bar; the page clears the status bar (WebView top + --sat = its height); the bar reaches the navigation bar",
+    ins.sab === 0 && statusPx > 0 && !!web && Math.abs(web.t + ins.sat * ins.dpr - statusPx) <= 2 && !!bar && bar.b >= barPx("navigationBars", 2) - 1,
+    JSON.stringify({ ...ins, statusPx, webTop: web && web.t, barBottom: bar && bar.b, navTop: barPx("navigationBars", 2) }));
+
+  // the Library: no native bar; the page clears the navigation bar again (window padding + --sab = its height)
+  await c.eval(() => { window.__pdfe.showHome(); return true; });
+  await c.waitFor(() => window.__pdfe.S.view === "home", 5000);
+  await sleep(600);
+  ns = uiNodes();
+  const homeWeb = ns.find((n) => n.cls === "android.webkit.WebView");
+  const screenH = +(/Physical size: \d+x(\d+)/.exec(sh("wm size"))?.[1] || 0);
+  const homeSab = await sabPx();
+  const navPx = screenH - barPx("navigationBars", 2);
+  check("frame: back in the Library the native bar is gone and the page clears the navigation bar (screen bottom - WebView bottom + --sab = its height)",
+    !barNode(ns) && !!homeWeb && navPx > 0 && Math.abs(screenH - homeWeb.b + homeSab * ins.dpr - navPx) <= 2,
+    JSON.stringify({ bar: !!barNode(ns), web: homeWeb && homeWeb.b, screenH, homeSab, navPx }));
+  shot("12-frame-home");
+
+  // back to the editor; the language switch relabels the native bar
+  await c.eval(() => window.__pdfe.loadSample());
+  await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000);
+  const lang0 = await c.eval(() => document.documentElement.lang === "ko" ? "ko" : "en");
+  const other = lang0 === "ko" ? "en" : "ko";
+  await c.eval((l) => { window.__pdfe.setLang(l); return true; }, other);
+  await sleep(800);
+  const relabeled = await c.eval(() => ["sign", "cover", "pages", "check"].map((m) => window.__pdfe.t("mode." + m)));
+  const shown2 = inBar(uiNodes()).map((n) => n.text);
+  await c.eval((l) => { window.__pdfe.setLang(l); return true; }, lang0);
+  check(`frame: switching the language (${other}) relabels the native bar`, shown2.join("|") === relabeled.join("|") && relabeled.join() !== labels.join(), JSON.stringify({ shown2, relabeled }));
+
+  // the system back key still reaches the page: editor → Library
+  sh("input keyevent KEYCODE_BACK");
+  const backHome = await c.waitFor(() => window.__pdfe.S.view === "home", 5000);
+  check("frame: the system back key from the editor goes to the Library", backHome);
+
+  check("frame: no console errors in the frame section", !errorsIn("frame").length, errorsIn("frame"));
+  // the rest of the run expects the example document in the editor
+  await c.eval(() => window.__pdfe.loadSample());
+  await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000);
+  setPhase(before);
 }
 
 /* ---------------- run ---------------- */
@@ -182,6 +279,12 @@ async function main() {
   const argText = (a) => (a.type === "string" ? a.value : a.description || (a.preview ? `{${a.preview.properties.map((p) => `${p.name}=${p.value}`).join(", ")}}` : a.type));
   const watchConsole = (cdp) => cdp.on((m) => {
     if (m.method !== "Runtime.consoleAPICalled" || m.params.type !== "error") return;
+    const text = m.params.args.map(argText).join(" ");
+    // Capacitor's SystemBars injects its --safe-area-inset-* variables on every window-insets pass, document or not;
+    // a pass that lands while the page is still parsing (no <html> yet) logs this and changes nothing, and Capacitor
+    // injects again when the page commits. With the native frame, Compose's first composition delays the first pass
+    // into that window at cold start. The inset checks below cover the values that end up in the page.
+    if (/^Error injecting safe area CSS: TypeError/.test(text)) return;
     consoleErrors.push({ phase, text: m.params.args.map(argText).join(" "), objects: m.params.args.some((a) => a.type === "object" && a.subtype !== "error") });
   });
   watchConsole(c);
@@ -343,16 +446,21 @@ async function main() {
   await sleep(400);
   const menu = await c.eval(() => {
     const inset = (k) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;${k}:0;width:1px;height:env(safe-area-inset-${k},0px)`; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; };
-    const m = document.querySelector(".menu"); if (!m) return null;
-    const r = m.getBoundingClientRect(), first = m.querySelector('[role^="menuitem"]').getBoundingClientRect();
-    return { top: r.top, bottom: r.bottom, firstTop: first.top, H: innerHeight, sat: inset("top"), sab: inset("bottom"), scrolls: m.scrollHeight > m.clientHeight };
+    const m = document.querySelector(".menu") || document.querySelector("dialog#dlg-save[open]"); if (!m) return null;
+    const firstEl = m.matches(".menu") ? m.querySelector('[role^="menuitem"]') : m.querySelector("h1, h2, h3, button, input, [tabindex]") || m;
+    const r = m.getBoundingClientRect(), first = firstEl.getBoundingClientRect();
+    return { kind: m.matches(".menu") ? "menu" : "dialog", top: r.top, bottom: r.bottom, firstTop: first.top, H: innerHeight, sat: inset("top"), sab: inset("bottom"), scrolls: m.scrollHeight > m.clientHeight };
   });
   shot("02b-item-menu");
   await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; });
   check("a menu near the bottom: inside the safe area (below the status bar, above the navigation bar)", menu && menu.top >= menu.sat - 0.5 && menu.firstTop >= menu.sat && menu.bottom <= menu.H - menu.sab + 0.5, JSON.stringify(menu));
+  // the native frame (debug builds, NATIVE_FRAME): Compose draws the mode bar; without it the page's own bar is checked
+  const frameOn = await c.eval(() => document.documentElement.classList.contains("native-shell"));
+  check(`native frame ${EXPECT_FRAME ? "on (debug build)" : "off (--no-frame: built with -PsealworksFrame=false)"}`, frameOn === EXPECT_FRAME, `frame ${frameOn ? "on" : "off"}`);
+  if (frameOn) await checkFrame(c, () => phase, (p) => { phase = p; }, errorsIn);
   // a phone at a fractional device pixel ratio has a fractional viewport (Flip4: 1005.71 px), which innerHeight truncates
-  const modes = await c.eval(() => { const b = document.getElementById("mode-bar"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", ids: [...b.querySelectorAll("[data-mode-btn]")].map((x) => x.dataset.modeBtn), h: Math.round(r.height), bottom: r.bottom, H: visualViewport ? visualViewport.height : innerHeight, more: !!document.querySelector("#btn-more")?.offsetParent }; });
-  check("editor: the mode bar replaces the ⋮ menu (four modes, reachable, no ⋮)", modes.shown && modes.ids.join() === "sign,cover,pages,check" && modes.h >= 44 && modes.bottom <= modes.H + 0.5 && !modes.more, JSON.stringify(modes));
+  const modes = frameOn ? null : await c.eval(() => { const b = document.getElementById("mode-bar"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", ids: [...b.querySelectorAll("[data-mode-btn]")].map((x) => x.dataset.modeBtn), h: Math.round(r.height), bottom: r.bottom, H: visualViewport ? visualViewport.height : innerHeight, more: !!document.querySelector("#btn-more")?.offsetParent }; });
+  if (!frameOn) check("editor: the mode bar replaces the ⋮ menu (four modes, reachable, no ⋮)", modes.shown && modes.ids.join() === "sign,cover,pages,check" && modes.h >= 44 && modes.bottom <= modes.H + 0.5 && !modes.more, JSON.stringify(modes));
   const saved = await c.eval(async () => {
     window.__pdfeLastExport = null;
     await window.__pdfe.performSave("android_signed.pdf", "~/Downloads", false);

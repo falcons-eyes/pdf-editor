@@ -12,6 +12,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import com.falconoon.sealworks.BuildConfig
+import com.falconoon.sealworks.MainActivity
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -62,7 +63,9 @@ class SealworksSystemPlugin : Plugin() {
             .put("versionCode", BuildConfig.VERSION_CODE)
             .put("debug", BuildConfig.DEBUG)
             .put("sdk", Build.VERSION.SDK_INT)
-            .put("lang", lang(context)))
+            .put("lang", lang(context))
+            // the page hides its own mode bar only when a native frame is really drawing one
+            .put("nativeFrame", (activity as? MainActivity)?.frame != null))
     }
 
     @PluginMethod

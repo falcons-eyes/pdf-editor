@@ -91,7 +91,7 @@ struct ContentView: View {
             ToolbarItem(placement: .primaryAction) {
                 // SwiftUI's Menu in a toolbar ignores .glassProminent, so 완료 is a prominent glass Button that pops a
                 // real NSMenu built from the page's items.
-                Button { shell.showDoneMenu() } label: {
+                Button { shell.pressDone() } label: {
                     Text(shell.state.doneLabel).fontWeight(.semibold).padding(.horizontal, 6)
                 }
                 .buttonStyle(.glassProminent)
