@@ -167,13 +167,14 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const before = getPhase();
   setPhase("frame");
   const loaded = await c.eval(() => ({ shell: document.documentElement.classList.contains("native-shell"), chrome: document.documentElement.classList.contains("native-chrome"), core: !!window.__frameCore, panel: !!window.__framePanel, overlays: !!window.__frameOverlays }));
-  check("frame: html.native-shell and native-chrome, core.js and panel.js loaded, overlays.js not", loaded.shell && loaded.chrome && loaded.core && loaded.panel && !loaded.overlays, JSON.stringify(loaded));
+  check("frame: html.native-shell and native-chrome, core.js, panel.js and overlays.js loaded", loaded.shell && loaded.chrome && loaded.core && loaded.panel && loaded.overlays, JSON.stringify(loaded));
   const labels = await c.eval(() => ["sign", "cover", "pages", "check"].map((m) => window.__pdfe.t("mode." + m)));
   const webBar = await c.eval(() => getComputedStyle(document.getElementById("mode-bar")).display);
   const byId = (ns, id) => ns.find((n) => n.id === id);
   const inside = (ns, box) => box ? ns.filter((n) => (n.text || n.desc) && n.y >= box.t && n.y <= box.b && n.x >= box.l && n.x <= box.r) : [];
   const inBar = (ns) => inside(ns, byId(ns, "frame-modebar")).filter((n) => n.text);
   const screenH = +(/Physical size: \d+x(\d+)/.exec(sh("wm size"))?.[1] || 0);
+  const screenW = +(/Physical size: (\d+)x\d+/.exec(sh("wm size"))?.[1] || 0);
   const dpr = await c.eval(() => devicePixelRatio);
   // the run so far left the document scrolled: start at its top, with the bars shown
   await c.eval(() => { document.querySelector(".stage").scrollTop = 0; return true; });
@@ -410,22 +411,6 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     selW.length > 0 && inSel(ns).join("|") === selW.map((b) => b.label).join("|") && [fl.undo, fl.zoomIn, fl.zoomOut].every((d) => inFloat(ns).some((n) => n.desc === d)),
     JSON.stringify({ web: selW.map((b) => b.label), native: inSel(ns), floating: inFloat(ns).map((n) => n.text || n.desc) }));
   shot("14-frame-floating");
-  // a toast (with a button) shows above what floats: a probe toast in the page's own toast host
-  const toastClear = async () => {
-    const r = await c.eval(async () => {
-      let h = document.querySelector(".toasts"); if (!h) { h = document.createElement("div"); h.className = "toasts"; document.body.append(h); }
-      const t = document.createElement("div"); t.className = "toast"; t.id = "t-probe"; t.innerHTML = "<span>probe</span><button type=button>Probe</button>"; h.append(t);
-      await new Promise((ok) => setTimeout(ok, 400));
-      return { bottom: t.getBoundingClientRect().bottom, dpr: devicePixelRatio };
-    });
-    const ns = uiNodes(), f = byId(ns, "frame-floating"), web = ns.find((n) => n.cls === "android.webkit.WebView");
-    await c.eval(() => { document.getElementById("t-probe")?.remove(); return true; });
-    return { toastBottom: web && Math.round(web.t + r.bottom * r.dpr), floatTop: f && f.t };
-  };
-  const tc1 = await toastClear();
-  check("frame: a toast shows above the floating controls", tc1.floatTop != null && tc1.toastBottom <= tc1.floatTop, JSON.stringify(tc1));
-
-  // the selection bar presses the page's own buttons: 복제 adds an item, 삭제 takes it away again
   // a native node by its label inside one of the frame's tagged boxes (the WebView's own nodes for the page's hidden
   // controls carry the same labels)
   const tapIn = async (tag, pred, ms = 5000) => {
@@ -438,6 +423,31 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     }
     return null;
   };
+  // the page's toasts are native snackbars (2c), above what floats: a probe toast in the page's own toast host, whose
+  // button records its click. nativeToast leaves it up (dropToast takes it away)
+  const nativeToast = async (text, ms = 5000) => {
+    const hidden = await c.eval((t) => {
+      const h = document.getElementById("toasts");
+      const el = document.createElement("div"); el.className = "toast"; el.id = "t-probe";
+      el.innerHTML = `<span>${t}</span><button type=button>Probe</button>`; el.querySelector("button").onclick = () => { window.__probeClicked = t; };
+      h.append(el); return getComputedStyle(h).visibility === "hidden";
+    }, text);
+    const end = Date.now() + ms;
+    let ns = [], box = null;
+    while (Date.now() < end && !(box && inside(ns, box).some((n) => n.text === text))) { await sleep(500); ns = uiNodes(); box = byId(ns, "frame-toasts"); }
+    const f = byId(ns, "frame-floating");
+    return { hidden, toast: box && inside(ns, box).some((n) => n.text === text) ? [box.t, box.b] : null, floatTop: f ? f.t : null };
+  };
+  const dropToast = () => c.eval(() => { document.getElementById("t-probe")?.remove(); return true; });
+  const tc1 = await nativeToast("probe one");
+  check("frame: a page toast is a native snackbar above the floating controls", tc1.hidden && !!tc1.toast && tc1.floatTop != null && tc1.toast[1] <= tc1.floatTop, JSON.stringify(tc1));
+  await c.eval(() => { window.__probeClicked = null; return true; });
+  const probeTap = await tapIn("frame-toasts", (n) => n.text === "Probe");
+  const probed = await c.waitFor(() => window.__probeClicked === "probe one", 3000);
+  check("frame: a snackbar's action runs the page's", !!probeTap && probed, JSON.stringify({ tapped: !!probeTap, probed }));
+  await dropToast();
+
+  // the selection bar presses the page's own buttons: 복제 adds an item, 삭제 takes it away again
   const selTap = async (id) => { const b = (await webSel()).find((x) => x.id === id); return b && await tapIn("frame-selbar", (n) => n.text === b.label || n.desc === b.label); };
   const n0 = await c.eval(() => window.__pdfe.S.overlays.length);
   const dupTap = await selTap("sb-dup");
@@ -473,8 +483,41 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   ns = uiNodes();
   const undoN = inFloat(ns).find((n) => n.desc === fl.undo), sheetN = sheetUp(ns);
   check("frame: the floating controls sit above the sheet", !!undoN && !!sheetN && undoN.b <= sheetN.t, JSON.stringify({ undo: undoN && [undoN.t, undoN.b], sheet: sheetN && [sheetN.t, sheetN.b] }));
-  const tc2 = await toastClear();
-  check("frame: with the sheet resting, a toast shows above the floating controls", tc2.floatTop != null && tc2.toastBottom <= tc2.floatTop, JSON.stringify(tc2));
+  const tc2 = await nativeToast("probe two");
+  check("frame: with the sheet resting, the snackbar sits above the floating controls", !!tc2.toast && tc2.floatTop != null && tc2.toast[1] <= tc2.floatTop, JSON.stringify(tc2));
+  await dropToast();
+
+  // the page's menus are native (2c): 완료's drops from the native 완료, with the page's items in order. A native menu
+  // is a window of its own (uiautomator then reads only it), so what it leaves alone is read from the page
+  const doneText = await c.eval(() => document.getElementById("btn-done").textContent.trim());
+  const nativeSheetVar = () => c.eval(() => getComputedStyle(document.documentElement).getPropertyValue("--native-sheet").trim());
+  ns = uiNodes();
+  const doneBtn = inside(ns, byId(ns, "frame-topbar")).find((n) => n.text === doneText);
+  const sheetVar0 = await nativeSheetVar();
+  const doneTap = await tapIn("frame-topbar", (n) => n.text === doneText);
+  await sleep(1500);
+  ns = uiNodes();
+  const menuBox = byId(ns, "frame-menu");
+  const pageItems = await c.eval(() => [...document.querySelectorAll(".menu [role^=menuitem]")].map((b) => (b.querySelector("span")?.textContent || b.textContent).trim()));
+  const nativeItems = inside(ns, menuBox).map((n) => n.text).filter(Boolean);
+  const sheetVar1 = await nativeSheetVar();
+  shot("15-frame-menu");
+  // outside the menu: the top bar's title, which isn't a control (a tap on the page could start a cover here)
+  sh(`input tap ${Math.round(screenW * 0.25)} ${doneBtn ? doneBtn.y : 200}`);
+  await sleep(1200);
+  const menuGone = !byId(uiNodes(), "frame-menu") && await c.eval(() => !document.querySelector(".menu"));
+  check("frame: 완료's menu drops from the native 완료", !!doneTap && !!menuBox && !!doneBtn && menuBox.t >= doneBtn.b - 4 * dpr
+    && pageItems.length > 0 && nativeItems.join("|") === pageItems.join("|") && menuGone,
+    JSON.stringify({ done: doneBtn && [doneBtn.t, doneBtn.b], menu: menuBox && [menuBox.t, menuBox.b], pageItems, nativeItems, menuGone }));
+  check("frame: a menu doesn't move the sheet", !!sheetVar0 && sheetVar0 !== "0px" && sheetVar1 === sheetVar0, JSON.stringify({ sheetVar0, sheetVar1 }));
+  // the page drops its menu (Escape is a Tab keydown to it, as overlays.js dismisses): the native one goes too
+  await tapIn("frame-topbar", (n) => n.text === doneText);
+  await sleep(1200);
+  const openedAgain = !!byId(uiNodes(), "frame-menu");
+  await c.eval(() => { document.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })); return true; });
+  let closedToo = false;
+  for (let i = 0; i < 3 && !closedToo; i++) { await sleep(500); closedToo = !byId(uiNodes(), "frame-menu"); }
+  check("frame: a menu the page closes, closes", openedAgain && closedToo, JSON.stringify({ openedAgain, closedToo }));
   await c.eval(() => { const P = window.__pdfe; P.closeSheet(); document.querySelector('#mode-bar [data-mode-btn="sign"]').click(); return true; });
   await sleep(600);
 
@@ -504,6 +547,114 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const aboutClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-about[open]"), 3000);
   if (!aboutClosed) await c.eval(() => { document.getElementById("dlg-about").close(); return true; });
   check("frame: nothing floats over a web dialog", !over.floating && !over.selbar && aboutClosed, JSON.stringify({ ...over, aboutClosed }));
+
+  // the page's dialogs are native sheets (2c). A dialog sheet is a window of its own: uiautomator then reads only it,
+  // so what happens under it is read from the page
+  const dialogNodes = async (ms = 4000) => { const end = Date.now() + ms; let ns = [];
+    while (Date.now() < end) { ns = uiNodes(); const box = byId(ns, "frame-dialog"); if (box) return { box, ns, in: inside(ns, box) }; await sleep(500); }
+    return { box: null, ns, in: [] }; };
+  const pageDlg = (id) => c.eval((i) => { const d = document.getElementById(i); return { open: !!d?.open, inert: !!d?.inert,
+    title: d?.querySelector(".dlg-head h2")?.textContent.trim() || "", foot: [...(d?.querySelectorAll(".dlg-foot button") || [])].filter((b) => !b.hidden && getComputedStyle(b).display !== "none").map((b) => (b.textContent || "").trim()).filter(Boolean) }; }, id);
+  await c.eval(() => { window.__pdfe.openAbout(); return true; });
+  let dn = await dialogNodes();
+  let about = await pageDlg("dlg-about");
+  shot("16-frame-dialog-sheet");
+  check("frame: a page dialog is a native sheet", !!dn.box && about.open && about.inert && dn.in.some((n) => n.text === about.title) && about.foot.length > 0 && about.foot.every((l) => dn.in.some((n) => n.text === l)),
+    JSON.stringify({ sheet: !!dn.box, about, native: dn.in.map((n) => n.text || n.desc) }));
+  // Back on the sheet is the page's Back (handleBack: a menu first, the sealer's views, stopping 여러 개), not the
+  // dialog's cancel
+  await c.eval(() => { const P = window.__pdfe, h = P.handleBack; window.__backs = 0; P.handleBack = (...a) => { window.__backs++; return h(...a); }; return true; });
+  sh("input keyevent KEYCODE_BACK");
+  const aboutGone = await c.waitFor(() => !document.querySelector("dialog#dlg-about[open]"), 3000);
+  await sleep(900);
+  const backs = await c.eval(() => window.__backs);
+  check("frame: Back closes the dialog sheet, not the document", aboutGone && backs === 1 && !byId(uiNodes(), "frame-dialog") && await c.eval(() => window.__pdfe.S.view) === "editor", JSON.stringify({ aboutGone, backs }));
+
+  // a toast the page raises while a dialog is up shows over the dialog's sheet (the page moves its toasts into the dialog)
+  await c.eval(() => { window.__pdfe.openAbout(); return true; });
+  await dialogNodes();
+  await c.eval(() => { const el = document.createElement("div"); el.className = "toast"; el.id = "t-probe"; el.innerHTML = "<span>probe dialog</span>"; document.getElementById("toasts").append(el); return true; });
+  let overDlg = null;
+  for (let i = 0; i < 8 && !overDlg; i++) { await sleep(500); const ns = uiNodes(), d = byId(ns, "frame-dialog"), t = byId(ns, "frame-toasts");
+    if (d && t && inside(ns, t).some((n) => n.text === "probe dialog")) overDlg = { dialog: [d.t, d.b], toast: [t.t, t.b] }; }
+  await c.eval(() => { document.getElementById("t-probe")?.remove(); return true; });
+  check("frame: a toast over a dialog sheet", !!overDlg && overDlg.toast[0] >= overDlg.dialog[0] && overDlg.toast[1] <= overDlg.dialog[1], JSON.stringify(overDlg));
+
+  // stacked: 라이선스 over 정보; Back closes only the top one
+  await c.eval(() => { document.getElementById("dlg-licenses").showModal(); return true; });
+  const lic = await pageDlg("dlg-licenses");
+  await sleep(1200);
+  dn = await dialogNodes();
+  const licShown = dn.in.some((n) => n.text === lic.title);
+  sh("input keyevent KEYCODE_BACK");
+  await sleep(1500);
+  about = await pageDlg("dlg-about");
+  dn = await dialogNodes();
+  const aboutBack = about.open && !(await pageDlg("dlg-licenses")).open && dn.in.some((n) => n.text === about.title);
+  if (await c.eval(() => !!document.querySelector("dialog[open]"))) sh("input keyevent KEYCODE_BACK");
+  const noneOpen = await c.waitFor(() => !document.querySelector("dialog[open]"), 3000);
+  check("frame: stacked dialogs", licShown && aboutBack && noneOpen, JSON.stringify({ lic: lic.title, licShown, aboutBack, noneOpen }));
+
+  // a dialog that refuses to be cancelled (as 여러 개 does while it runs) keeps its sheet: a tap on the scrim asks the
+  // page (Back is the page's own Back, which decides for itself: it stops 여러 개 rather than closing it)
+  await c.eval(() => { window.__pdfe.openAbout(); document.getElementById("dlg-about").addEventListener("cancel", (e) => e.preventDefault(), { once: true }); return true; });
+  const refusing = await dialogNodes();
+  sh(`input tap ${Math.round(screenW / 2)} ${Math.max(200, (refusing.box?.t ?? 800) - 200)}`);
+  await sleep(1500);
+  const refused = { open: (await pageDlg("dlg-about")).open, sheet: !!byId(uiNodes(), "frame-dialog") };
+  if (refused.open) sh("input keyevent KEYCODE_BACK");
+  const thenClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-about[open]"), 3000);
+  await sleep(900);
+  check("frame: a dialog that refuses to close stays up", refused.open && refused.sheet && thenClosed, JSON.stringify({ refused, thenClosed }));
+
+  // typing in a dialog: each keystroke reaches the page's field (저장 checks the target as you type); nothing is saved
+  await c.eval(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
+  const saveOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000);
+  const name0 = await c.eval(() => document.getElementById("save-name").value);
+  dn = await dialogNodes();
+  const nameField = dn.ns.find((n) => n.cls === "android.widget.EditText" && n.text === name0 && n.r > n.l);
+  if (nameField) sh(`input tap ${nameField.x} ${nameField.y}`);
+  for (let i = 0; i < 20 && sysBars().imeTop == null; i++) await sleep(300);
+  sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(name0.length + 2)}`);
+  sh("input text ab");
+  const typed = await c.waitFor(() => document.getElementById("save-name").value === "ab", 4000);
+  await sleep(600);
+  const imeTop = sysBars().imeTop, abField = uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === "ab");
+  shot("17-frame-dialog-field");
+  // the keyboard's done key puts the keyboard away; it doesn't press 저장 (the page saves on Enter only from fields it
+  // chose, and a field of several left blank would be saved blank)
+  await c.eval(() => { window.__saves = 0; window.__saveSpy = (e) => { window.__saves++; e.stopImmediatePropagation(); e.preventDefault(); };
+    document.getElementById("save-ok")?.addEventListener("click", window.__saveSpy, { capture: true }); return true; });
+  sh("input keyevent KEYCODE_ENTER");
+  await sleep(1200);
+  const doneKey = await c.eval(() => { document.getElementById("save-ok")?.removeEventListener("click", window.__saveSpy, { capture: true });
+    return { saves: window.__saves, open: !!document.querySelector("dialog#dlg-save[open]"), name: document.getElementById("save-name").value }; });
+  sh("input keyevent KEYCODE_BACK");
+  await sleep(800);
+  if (await c.eval(() => !!document.querySelector("dialog#dlg-save[open]"))) sh("input keyevent KEYCODE_BACK");
+  const saveClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-save[open]"), 3000);
+  if (!saveClosed) await c.eval(() => { document.getElementById("dlg-save").close(); return true; });
+  await sleep(900);
+  check("frame: a dialog field", saveOpen && !!nameField && typed && imeTop != null && !!abField && abField.b <= imeTop && saveClosed
+    && doneKey.saves === 0 && doneKey.open && doneKey.name === "ab",
+    JSON.stringify({ saveOpen, doneKey, name0, field: !!nameField, typed, imeTop, abField: abField && [abField.t, abField.b], saveClosed }));
+
+  // the native sheet and floating controls step aside under a dialog sheet, and come back after it
+  await c.eval(() => { const P = window.__pdfe; P.select(null); if (!P.SHEET.side) P.openSheet(); document.querySelector(".stage").scrollTop = 0; return true; });
+  await sleep(1500);
+  const native = () => c.eval(() => getComputedStyle(document.documentElement).getPropertyValue("--native-sheet").trim());
+  const aside0 = { sheet: !!byId(uiNodes(), "frame-sheet"), inset: await native() };
+  await c.eval(() => { window.__pdfe.openAbout(); return true; });
+  await dialogNodes();
+  await sleep(1000);
+  const aside1 = { inset: await native(), float: await c.eval(() => getComputedStyle(document.documentElement).getPropertyValue("--native-float").trim()) };
+  await c.eval(() => { document.getElementById("dlg-about").close(); return true; });
+  await sleep(1500);
+  const aside2 = { sheet: !!byId(uiNodes(), "frame-sheet"), floating: !!byId(uiNodes(), "frame-floating"), inset: await native() };
+  check("frame: the sheet steps aside aside1 a dialog sheet", aside0.sheet && aside0.inset !== "0px" && aside1.inset === "0px" && aside1.float === "0px" && aside2.sheet && aside2.floating && aside2.inset !== "0px",
+    JSON.stringify({ before: aside0, under: aside1, after: aside2 }));
+  await c.eval(() => { window.__pdfe.closeSheet(); return true; });
+  await sleep(600);
   // the item placed for these checks goes again
   await c.eval((id) => { const P = window.__pdfe; P.select(id); document.getElementById("sb-del").click(); P.select(null); return true; }, fl.id);
   await sleep(600);
@@ -561,17 +712,17 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   await c.eval(() => { document.querySelector(".stage").scrollTop = 0; return true; });
   await sleep(1200);
   const mode0 = await c.eval(() => window.__pdfe.S.mode);
-  await c.eval(() => { document.getElementById("dlg-verify").showModal(); return true; });
+  await c.eval(() => { document.getElementById("dlg-pages").showModal(); return true; });
   await sleep(600);
   const otherTab = inBar(uiNodes()).find((n) => n.text === labels[mode0 === "pages" ? 1 : 2]);
   if (otherTab) sh(`input tap ${otherTab.x} ${otherTab.y}`);
   await sleep(900);
-  const held = await c.eval(() => ({ mode: window.__pdfe.S.mode, open: !!document.querySelector("dialog#dlg-verify[open]") }));
+  const held = await c.eval(() => ({ mode: window.__pdfe.S.mode, open: !!document.querySelector("dialog#dlg-pages[open]") }));
   const backTap = await tapWhere((n) => n.desc === head.back, 5000);
-  const dlgClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-verify[open]"), 3000);
+  const dlgClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-pages[open]"), 3000);
   await sleep(600);
   const stayed = await c.eval(() => window.__pdfe.S.view);
-  if (!dlgClosed) await c.eval(() => { document.getElementById("dlg-verify").close(); return true; });
+  if (!dlgClosed) await c.eval(() => { document.getElementById("dlg-pages").close(); return true; });
   check("frame: a web dialog is modal for the native bars (a mode tab waits; the native back closes the dialog, not the document)",
     !!otherTab && held.mode === mode0 && held.open && !!backTap && dlgClosed && stayed === "editor", JSON.stringify({ tab: !!otherTab, mode0, held, back: !!backTap, dlgClosed, stayed }));
 
@@ -591,6 +742,16 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     JSON.stringify({ back: !!back, atHome, bar: libBar && [libBar.t, libBar.b], screenH, inBar: libIn.map((n) => n.text || n.desc), lib }));
   shot("12-frame-home");
 
+  // a native menu's item runs the page's: ⋮ → 정보 opens the page's about dialog
+  const more = await c.eval(() => ({ label: document.getElementById("btn-more").getAttribute("aria-label") || "", about: window.__pdfe.t("about.btn") }));
+  const moreTap = await tapIn("frame-topbar", (n) => n.desc === more.label);
+  await sleep(1200);
+  const aboutTap = await tapIn("frame-menu", (n) => n.text === more.about);
+  const aboutOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-about[open]"), 3000);
+  await c.eval(() => { document.getElementById("dlg-about").close(); return true; });
+  await sleep(900);
+  check("frame: a menu item runs the page's", !!moreTap && !!aboutTap && aboutOpen, JSON.stringify({ more, moreTap: !!moreTap, aboutTap: !!aboutTap, aboutOpen }));
+
   // the Library's sheet is native too, and opening it brings a tucked-away top bar back
   await c.eval(() => { const m = document.querySelector(".home-main"); m.scrollTop = 0; return true; });
   for (let i = 0; i < 6; i++) { await c.eval(() => { document.querySelector(".home-main").scrollBy(0, 80); return true; }); await sleep(120); }
@@ -605,16 +766,17 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   await c.eval(() => { window.__pdfe.closeSheet(); document.querySelector(".home-main").scrollTop = 0; return true; });
   await sleep(1200);
 
-  // a web dialog's header clears the native top bar (the page pads it by --sat, now --native-top)
-  await c.eval(() => { document.getElementById("bb-verify").click(); return true; });
-  await c.waitFor(() => !!document.querySelector("dialog#dlg-verify[open]"), 3000);
+  // a web dialog's header clears the native top bar (the page pads it by --sat, now --native-top). 쪽 정리 stays a
+  // web dialog until 2d; the others are native sheets from 2c
+  await c.eval(() => { document.getElementById("dlg-pages").showModal(); return true; });
+  await c.waitFor(() => !!document.querySelector("dialog#dlg-pages[open]"), 3000);
   await sleep(500);
   const topHome = byId(uiNodes(), "frame-topbar");
-  const dlgTop = await c.eval(() => { const h = document.querySelector("dialog#dlg-verify[open] .dlg-head"); return h ? h.getBoundingClientRect().top + parseFloat(getComputedStyle(h).paddingTop) : null; });
+  const dlgTop = await c.eval(() => { const h = document.querySelector("dialog#dlg-pages[open] .dlg-head"); return h ? h.getBoundingClientRect().top + parseFloat(getComputedStyle(h).paddingTop) : null; });
   shot("14-frame-dialog");
   sh("input keyevent KEYCODE_BACK");
-  const closed = await c.waitFor(() => !document.querySelector("dialog#dlg-verify[open]"), 3000);
-  if (!closed) await c.eval(() => { document.getElementById("dlg-verify").close(); return true; });
+  const closed = await c.waitFor(() => !document.querySelector("dialog#dlg-pages[open]"), 3000);
+  if (!closed) await c.eval(() => { document.getElementById("dlg-pages").close(); return true; });
   check("frame: a web dialog clears the top bar (its header's content starts below the native bar; Back closes it)",
     dlgTop != null && !!topHome && dlgTop * dpr >= topHome.b - 1 && closed, JSON.stringify({ dlgTop: dlgTop && dlgTop * dpr, topBottom: topHome && topHome.b, closed }));
 

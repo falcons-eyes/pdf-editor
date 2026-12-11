@@ -169,8 +169,10 @@ Release builds carry the Compose code even with the frame off, since R8 is off; 
 for the plugins' reflection) is decided with these numbers.
 
 Phase 2a makes the top bar, the mode bar or rail, and the Library bar native. Phase 2b: the sheet, the selection bar
-and the floating undo/redo, zoom and page number are native too; menus, dialogs and toasts stay the page's own until
-2c, and the page's sheet stays laid out off screen so the mirror can read it. In the page's wide layout (880px and wider, which has its own toolbar and side
+and the floating undo/redo, zoom and page number are native too, and the page's sheet stays laid out off screen so the
+mirror can read it. Phase 2c: the page's menus are Material menus, its dialogs bottom sheets and its toasts snackbars,
+all acting on the page's own; the signature pad and the page sorter (쪽 정리) stay the page's own until 2d, and the
+sealer until the mirror can tell a password field from a text field. In the page's wide layout (880px and wider, which has its own toolbar and side
 panels) native draws no bars yet, and the page's own bars clear the system bars the frame reports.
 
 With the frame on, `MainActivity` moves Capacitor's WebView into a `ComposeView` and makes the window edge to edge.
@@ -179,7 +181,7 @@ of the screen under a 56dp top bar, which slides away while you read down. Below
 bar (a `NavigationRail` at the side in windows 600dp and wider) or the Library's 72dp bar, painted behind the
 navigation bar.
 
-The shared mirror scripts (`web/native-frame/core.js`, `panel.js`) report the page's state through the
+The shared mirror scripts (`web/native-frame/core.js`, `panel.js`, `overlays.js`) report the page's state through the
 `SealworksFrame` plugin, and the bars press the page's own buttons. The frame tells the page what its bars cover
 (`--native-top`, `--native-bottom`, `--native-bar`) and the adapter maps the page's safe areas onto those values, so
 the page's sheet, menus and full-screen dialogs clear the native bars.
@@ -196,6 +198,9 @@ Where things live (paths from `mobile/`; Kotlin under `android/app/src/main/java
 | `…/frame/Sheet.kt` | the native sheet: its handle, title row and close, the panel scrolling under it |
 | `…/frame/Panel.kt` | the panel's nodes as Material controls, each acting on the page's own (`Frame.act`) |
 | `…/frame/Floating.kt` | the selection bar and the floating undo/redo, zoom and page number |
+| `…/frame/FrameOverlays.kt` | the page's open menu, top-most dialog and toasts, parsed from the mirror's `menu`, `dialog` and `toast` posts |
+| `…/frame/Overlays.kt` | a page menu as a Material menu, the page's toasts as snackbars |
+| `…/frame/DialogSheet.kt` | a page dialog as a modal bottom sheet: title, body, footer buttons; every way out asks the page to cancel |
 | `…/MainActivity.kt` (`hostFrame`) | the WebView into Compose, edge to edge, SystemBars' insets handling off |
 | `android/app/src/main/res/drawable/ic_*.xml` | the frame's icons, the page's own glyphs |
 | `…/plugins/SealworksFramePlugin.kt` | page → native (`window.__nativePost`), registered only with the frame on |
@@ -213,7 +218,9 @@ running edge to edge under it, the mode labels and a tap changing the mode, read
 the native sheet (resting on the mode bar, a choice and a field acting on the page, closing from either side, a web
 dialog opened from it, two-up rows under 360dp, the Library's sheet), the selection bar and the floating controls
 (acting on the page, above the sheet, icons under 360dp, gone over a web dialog), the rail at 600dp, the language switch, the native back and the Library bar, a
-web dialog clearing the top bar, the keyboard, the icon-only Library button under 360dp, dark mode and Back. Some
+web dialog clearing the top bar, the page's menus (완료's from the native 완료, an item running the page's, a menu the
+page closes), its toasts as snackbars above the floating controls, its dialogs as sheets (Back, a field typing into the
+page's, a toast over one, one over another, one that refuses to close), the keyboard, the icon-only Library button under 360dp, dark mode and Back. Some
 of these change the AVD's density and night mode; the test resets both afterwards.
 
 The emulator can't check the insets the way phones get them. A phone with WebView 140 or later also passes the

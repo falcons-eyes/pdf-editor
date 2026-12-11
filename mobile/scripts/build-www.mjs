@@ -4,7 +4,7 @@
 //      desktop/ itself is never written to)
 //   2. a strict CSP <meta> and the Android `desktop` shim (src/android-desktop.js, bundled with
 //      @capacitor/core) injected before the page script, then the native frame's adapter (src/android-frame.js)
-//      with the shared mirror scripts it loads (web/native-frame/core.js, panel.js), all as same-origin files
+//      with the shared mirror scripts it loads (web/native-frame/core.js, panel.js, overlays.js), all as same-origin files
 //   3. the seal: desktop/src/{seal,pdfsig,pki,der,pdfobj}.js bundled for the WebView with esbuild
 //      (node:crypto, fs, path, util, Buffer, process replaced by src/seal/*), run in a Worker
 //
@@ -166,16 +166,16 @@ async function buildPage() {
     bundle: true, format: "iife", platform: "browser", target: "es2022", minify: false, logLevel: "warning",
   });
 
-  // the native frame: its adapter, and the shared mirror scripts as they are (phase 1: no overlays.js)
+  // the native frame: its adapter, and the shared mirror scripts as they are (overlays.js from phase 2c)
   fs.copyFileSync(path.join(MOBILE, "src", "android-frame.js"), path.join(WWW, "android-frame.js"));
   fs.mkdirSync(path.join(WWW, "native-frame"), { recursive: true });
-  for (const f of ["core.js", "panel.js"]) fs.copyFileSync(path.join(ROOT, "web", "native-frame", f), path.join(WWW, "native-frame", f));
+  for (const f of ["core.js", "panel.js", "overlays.js"]) fs.copyFileSync(path.join(ROOT, "web", "native-frame", f), path.join(WWW, "native-frame", f));
 
   // 3. licenses/: build-page wrote Sealworks' files and the shared components; add the Android-only ones
   await addAndroidLicenses();
 
   // nothing in www/ may point at the network (the page check is build-page's; this covers our files)
-  for (const f of ["index.html", "android-desktop.js", "android-frame.js", "native-frame/core.js", "native-frame/panel.js"]) {
+  for (const f of ["index.html", "android-desktop.js", "android-frame.js", "native-frame/core.js", "native-frame/panel.js", "native-frame/overlays.js"]) {
     const text = fs.readFileSync(path.join(WWW, f), "utf8");
     const remote = text.match(/<(script|link|img|iframe)\b[^>]*(src|href)="(https?:)?\/\/[^"]*"/gi);
     if (remote) fail(`remote resources in www/${f}:\n  ${remote.join("\n  ")}`);

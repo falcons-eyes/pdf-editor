@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
@@ -277,7 +278,14 @@ private fun SelectField(frame: Frame, node: PanelNode) {
     }
 }
 
-/** A text field that hands its value to the page (its `change`) when it loses focus; the IME's done key puts the keyboard away. */
+/** true inside a dialog sheet: its fields send each keystroke to the page's */
+val LocalInDialog = compositionLocalOf { false }
+
+/**
+ * A text field that hands its value to the page (its `change`) when it loses focus; the IME's done key puts the
+ * keyboard away. In a dialog sheet every keystroke reaches the page's field (it checks as you type, 저장's name); the
+ * done key only puts the keyboard away there too (the page submits on Enter from some fields only).
+ */
 @Composable
 private fun CommitField(
     frame: Frame, ref: String?, value: String, prompt: String,
@@ -294,11 +302,12 @@ private fun CommitField(
     var text by remember { mutableStateOf(value) }
     var focused by remember { mutableStateOf(false) }
     var sent by remember { mutableStateOf<String?>(null) }
+    val inDialog = LocalInDialog.current
     val commit = { if (text != latestValue && text != sent) { sent = text; frame.on(latestRef, "commit", text) } }
     LaunchedEffect(value) { sent = null; if (!focused) text = value }
     OutlinedTextField(
         value = text,
-        onValueChange = { text = it },
+        onValueChange = { text = it; if (inDialog) { sent = it; frame.on(latestRef, "input", it) } },
         modifier = modifier.onFocusChanged { f ->
             if (focused && !f.isFocused) commit()
             focused = f.isFocused

@@ -337,8 +337,9 @@ class FrameTest {
         f.onChange = { changes++ }
         f.receive("layer", """{"dialog":true,"menu":false}""")
         assertTrue(f.webLayer)
+        // a page menu is native from 2c: it doesn't make the sheet step aside
         f.receive("layer", """{"dialog":false,"menu":true}""")
-        assertTrue(f.webLayer)
+        assertFalse(f.webLayer)
         f.receive("layer", """{"dialog":false,"menu":false}""")
         assertFalse(f.webLayer)
         f.receive("layer", "x")
@@ -349,7 +350,7 @@ class FrameTest {
     @Test fun actRunsOnlyRefsAndKnownOps() {
         val f = frame()
         assertTrue(f.act("12", "click"))
-        assertTrue(ran.last(), ran.last().endsWith("window.__shellAct?.(\"12\", \"click\", null); void 0"))
+        assertTrue(ran.last(), ran.last() == "window.__frameAct?.(\"12\", \"click\", null); void 0")
         assertTrue(f.act("7", "commit", "a\"b"))
         assertTrue(ran.last(), ran.last().contains("\"commit\", \"a\\\"b\")"))
         assertTrue(f.act("7", "check", true))
@@ -399,9 +400,26 @@ class FrameTest {
         // a field typed into before a dialog opened over the sheet still reaches the page; a press waits for the dialog
         val f = frame()
         f.act("7", "commit", "50")
-        assertTrue(ran.last(), ran.last().startsWith("window.__shellAct?.(\"7\", \"commit\", \"50\")"))
+        assertTrue(ran.last(), ran.last().startsWith("window.__frameAct?.(\"7\", \"commit\", \"50\")"))
         f.act("7", "click")
-        assertTrue(ran.last(), ran.last().startsWith("if(!document.querySelector(\"dialog[open]\"))"))
+        // the adapter decides: a control in a dialog only while that dialog is open, others only while none is
+        assertEquals("window.__frameAct?.(\"7\", \"click\", null); void 0", ran.last())
+    }
+
+    @Test fun backOnADialogSheetIsThePagesBack() {
+        val f = frame()
+        assertFalse(f.backDialog("dlg-about"))
+        f.receive("dialog", """{"id":"dlg-about","title":"About","body":[],"foot":[]}""")
+        val before = ran.size
+        assertTrue(f.backDialog("dlg-about"))
+        assertEquals("window.__frameBack?.(\"dlg-about\"); void 0", ran.last())
+        assertFalse(f.backDialog("dlg-save"))
+        assertEquals(before + 1, ran.size)
+    }
+
+    @Test fun aSnackbarSpeaks() {
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, toastLiveRegion(true))
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, toastLiveRegion(false))
     }
 
     @Test fun pressAllowsTheFloatingControls() {
@@ -411,5 +429,131 @@ class FrameTest {
             assertTrue(ran.last(), ran.last().endsWith("document.getElementById(\"$id\")?.click(); void 0"))
         }
         assertFalse(f.press("sb-other"))
+    }
+    // ---- 2c: menus, dialogs and toasts ----
+    private var t = 0L
+    private fun clocked() = Frame(run = { ran += it }, log = { logged += it }, now = { t })
+    private val menuJson = """{"ref":"12","label":"완료","items":[{"t":"item","ref":"13","label":"저장"}],"x":10,"y":20}"""
+    private val aboutJson = """{"id":"dlg-about","title":"정보","body":[{"t":"text","text":"v2"}],"foot":[{"t":"button","ref":"5","label":"닫기","primary":true}]}"""
+
+    @Test fun menuPostOpensAMenuAndPickRunsShellMenu() {
+        val f = clocked()
+        var changed = 0
+        f.onChange = { changed++ }
+        f.receive("menu", menuJson)
+        assertEquals(1, changed)
+        val m = f.overlays.menu!!
+        assertEquals("저장", m.items[0].label)
+        assertNull(m.anchor)
+        assertEquals(10.0, m.x, 0.0)
+        assertTrue(f.pickMenu("13"))
+        assertTrue(ran.last(), ran.last().contains("window.__shellMenu?.(\"12\", \"13\")"))
+        assertNull(f.overlays.menu)
+        assertFalse(f.pickMenu(null))
+    }
+
+    @Test fun aMenuRightAfterDoneHangsFromDone() {
+        val f = clocked()
+        t = 0; f.press("btn-done")
+        t = 500; f.receive("menu", menuJson)
+        assertEquals("btn-done", f.overlays.menu!!.anchor)
+        f.pickMenu(null)
+        t = 0; f.press("btn-more")
+        t = 1600; f.receive("menu", menuJson)
+        assertNull(f.overlays.menu!!.anchor)
+    }
+
+    @Test fun dismissingAMenuRunsShellMenuWithNull() {
+        val f = clocked()
+        f.receive("menu", menuJson)
+        assertTrue(f.pickMenu(null))
+        assertTrue(ran.last(), ran.last().contains("window.__shellMenu?.(\"12\", null)"))
+        f.receive("menu", menuJson)
+        assertFalse(f.pickMenu("1a"))
+        assertTrue(f.overlays.menu != null)
+    }
+
+    @Test fun thePageClosingItsMenuClosesTheNativeOne() {
+        val f = clocked()
+        f.receive("menu", menuJson)
+        var changed = 0
+        f.onChange = { changed++ }
+        f.receive("layer", """{"dialog":false,"menu":false}""")
+        assertNull(f.overlays.menu)
+        assertTrue(changed >= 1)
+        changed = 0
+        f.receive("layer", """{"dialog":false,"menu":true}""")
+        assertNull(f.overlays.menu)
+        assertEquals(0, changed)
+    }
+
+    @Test fun aMenuDoesNotMakeTheSheetStepAside() {
+        val f = clocked()
+        f.receive("layer", """{"dialog":false,"menu":true}""")
+        assertFalse(f.webLayer)
+        f.receive("layer", """{"dialog":true,"menu":false}""")
+        assertTrue(f.webLayer)
+    }
+
+    @Test fun dialogPostsOpenAndCloseTheDialog() {
+        val f = clocked()
+        f.receive("dialog", aboutJson)
+        val d = f.overlays.dialog!!
+        assertEquals("dlg-about", d.id)
+        assertEquals("정보", d.title)
+        assertEquals("v2", d.body[0].text)
+        assertEquals(true, d.foot[0].primary)
+        f.receive("dialog", "null")
+        assertNull(f.overlays.dialog)
+        assertNull(FrameDialog.parse("""{"id":"","title":"x"}"""))
+        assertNull(FrameDialog.parse("[1]"))
+    }
+
+    @Test fun cancellingADialogAsksThePageAndKeepsItUntilThePageCloses() {
+        val f = clocked()
+        f.receive("dialog", aboutJson)
+        assertTrue(f.cancelDialog("dlg-about"))
+        assertTrue(ran.last(), ran.last().contains("document.getElementById(\"dlg-about\")") && ran.last().contains("\"cancel\""))
+        assertTrue(f.overlays.dialog != null)
+        val n = ran.size
+        assertFalse(f.cancelDialog("dlg-save"))
+        assertEquals(n, ran.size)
+    }
+
+    @Test fun toastPostsListTheToasts() {
+        val f = clocked()
+        f.receive("toast", """[{"id":"7","text":"저장했습니다","err":false,"actions":[{"ref":"8","label":"열기"}]}]""")
+        assertEquals(1, f.overlays.toasts.size)
+        assertEquals(FrameToast.Action("8", "열기"), f.overlays.toasts[0].actions[0])
+        assertFalse(f.overlays.toasts[0].err)
+        f.receive("toast", "oops")
+        assertEquals(1, f.overlays.toasts.size)
+        f.receive("toast", "[]")
+        assertTrue(f.overlays.toasts.isEmpty())
+    }
+
+    @Test fun holdingAToastRunsShellToast() {
+        val f = clocked()
+        assertTrue(f.holdToast("7", true))
+        assertTrue(ran.last(), ran.last().contains("window.__shellToast?.(\"7\", true)"))
+        assertFalse(f.holdToast("x", true))
+    }
+
+    @Test fun aControlInsideAnOpenDialogIsPressed() {
+        val f = clocked()
+        // the adapter's __frameAct lets a control in an open dialog through (desktop/test/workflows-native-frame.mjs)
+        f.act("5", "click")
+        assertEquals("window.__frameAct?.(\"5\", \"click\", null); void 0", ran.last())
+        f.press("btn-done")
+        assertTrue(ran.last(), ran.last().startsWith("if(!document.querySelector(\"dialog[open]\")) document"))
+    }
+
+    @Test fun aFreshDocumentDropsTheOverlays() {
+        val f = clocked()
+        f.receive("menu", menuJson)
+        f.receive("dialog", aboutJson)
+        f.receive("toast", """[{"id":"7","text":"x"}]""")
+        f.receive("frame", "ready")
+        assertEquals(FrameOverlays(), f.overlays)
     }
 }

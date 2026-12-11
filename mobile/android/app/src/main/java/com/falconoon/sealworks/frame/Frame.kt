@@ -25,9 +25,15 @@ class Frame(
     var panel: FramePanel = FramePanel()
         private set
 
-    /** a web dialog or page menu is open: it draws inside the WebView, so the native sheet and floating controls step aside */
+    /** a page dialog is open: the native sheet and floating controls step aside (a menu is native, drawn above them) */
     var webLayer: Boolean = false
         private set
+
+    /** the page's open menu, top-most mirrored dialog and toasts (overlays.js), drawn natively from 2c */
+    var overlays: FrameOverlays = FrameOverlays()
+        private set
+    // when the native 완료 or ⋮ last pressed the page's: the menu it opens drops from that button
+    private var menuFrom: Pair<String, Long>? = null
 
     // the native-chrome class and the insets last set on the page; null when the page may have lost them (a fresh document)
     private var chromeOn: Boolean? = null
@@ -69,15 +75,40 @@ class Frame(
             }
             "layer" -> {
                 val o = try { JSONObject(value) } catch (e: JSONException) { return }
-                val on = o.optBoolean("dialog") || o.optBoolean("menu")
-                if (on == webLayer) return
+                val on = o.optBoolean("dialog")
+                // the page's menu is gone (picked, Escape, a view change): the native one goes with it
+                val menuGone = !o.optBoolean("menu") && overlays.menu != null
+                if (on == webLayer && !menuGone) return
                 webLayer = on
+                if (menuGone) overlays = overlays.copy(menu = null)
                 onChange?.invoke()
             }
-            // a fresh document: the class again from the next state, the insets again now
-            "frame" -> if (value == "ready") { chromeOn = null; insets?.let { sendInsets(it) }; sheetInset?.let { sendSheetInset(it) }; floatInset?.let { sendFloatInset(it) } }
+            "menu" -> {
+                val m = FrameMenu.parse(value) ?: return
+                val from = menuFrom?.takeIf { now() - it.second <= MENU_FROM_MS }?.first
+                menuFrom = null
+                overlays = overlays.copy(menu = m.copy(anchor = from))
+                onChange?.invoke()
+            }
+            "dialog" -> {
+                val d = FrameDialog.parse(value)
+                if (d == overlays.dialog) return
+                overlays = overlays.copy(dialog = d)
+                onChange?.invoke()
+            }
+            "toast" -> {
+                val t = FrameToast.list(value) ?: return
+                if (t == overlays.toasts) return
+                overlays = overlays.copy(toasts = t)
+                onChange?.invoke()
+            }
+            // a fresh document: the class again from the next state, the insets again now; nothing of the old one is up
+            "frame" -> if (value == "ready") {
+                chromeOn = null; insets?.let { sendInsets(it) }; sheetInset?.let { sendSheetInset(it) }; floatInset?.let { sendFloatInset(it) }
+                if (overlays != FrameOverlays()) { overlays = FrameOverlays(); onChange?.invoke() }
+            }
             "log" -> log(value)
-            else -> {} // menus, dialogs, toasts: drawn natively in 2c
+            else -> {} // fileinput: the page's pickers stay its own (SealworksFiles)
         }
     }
 
@@ -99,7 +130,42 @@ class Frame(
     /** clicks the page's own control [id]; only the ones the native bars stand in for */
     fun press(id: String): Boolean {
         if (id !in PRESSABLE) return false
+        if (id == "btn-done" || id == "btn-more") menuFrom = id to now()
         run("$NO_DIALOG document.getElementById(${JSONObject.quote(id)})?.click(); void 0")
+        return true
+    }
+
+    /** picks [itemRef] in the open menu, or dismisses it (null): the page's own item runs (overlays.js __shellMenu) */
+    fun pickMenu(itemRef: String?): Boolean {
+        val m = overlays.menu ?: return false
+        if (itemRef != null && !REF.matches(itemRef)) return false
+        overlays = overlays.copy(menu = null)
+        run("window.__shellMenu?.(${JSONObject.quote(m.ref)}, ${itemRef?.let { JSONObject.quote(it) } ?: "null"}); void 0")
+        onChange?.invoke()
+        return true
+    }
+
+    /**
+     * asks the page to close the open dialog [id] the way Escape does: a cancelable `cancel`, then close() unless the
+     * page refused (여러 개 while it runs). The native sheet stays until the page posts that the dialog is gone
+     */
+    fun cancelDialog(id: String): Boolean {
+        if (overlays.dialog?.id != id) return false
+        run("(d=>{if(!d?.open)return;const e=new Event(\"cancel\",{cancelable:true});d.dispatchEvent(e);if(!e.defaultPrevented)d.close()})(document.getElementById(${JSONObject.quote(id)})); void 0")
+        return true
+    }
+
+    /** Back on dialog [id]'s sheet: the page's Back (a menu in the dialog first, the sealer's views) */
+    fun backDialog(id: String): Boolean {
+        if (overlays.dialog?.id != id) return false
+        run("window.__frameBack?.(${JSONObject.quote(id)}); void 0")
+        return true
+    }
+
+    /** a finger rests on toast [ref] (or lets go): the page holds its timer, as under its own pointer */
+    fun holdToast(ref: String, hold: Boolean): Boolean {
+        if (!REF.matches(ref)) return false
+        run("window.__shellToast?.(${JSONObject.quote(ref)}, $hold); void 0")
         return true
     }
 
@@ -116,9 +182,8 @@ class Frame(
             is String -> JSONObject.quote(value)
             else -> return false
         }
-        // a press waits for an open web dialog; a commit doesn't: it finishes what was typed before the dialog opened
-        val guard = if (op == "commit") "" else "$NO_DIALOG "
-        run("${guard}window.__shellAct?.(${JSONObject.quote(ref)}, ${JSONObject.quote(op)}, $v); void 0")
+        // the adapter (android-frame.js) decides: a control in a dialog acts while that dialog is open, others while none is
+        run("window.__frameAct?.(${JSONObject.quote(ref)}, ${JSONObject.quote(op)}, $v); void 0")
         return true
     }
 
@@ -188,5 +253,7 @@ class Frame(
         private const val NO_DIALOG = "if(!document.querySelector(\"dialog[open]\"))"
         private const val TUCK_FROM = 48.0
         private const val RELAYOUT_MS = 1000L
+        /** a menu posted this soon after the native 완료 or ⋮ pressed the page's drops from that button */
+        const val MENU_FROM_MS = 1000L
     }
 }

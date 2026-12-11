@@ -1,9 +1,10 @@
 // Sealworks for Android: the native frame's adapter for the shared mirror scripts (web/native-frame/README.md).
 // Loaded right after android-desktop.js. It starts the mirror only when the shim reports a native frame
 // (desktop.nativeFrame: a debug build whose activity hosts the page in Compose); otherwise the page keeps its own
-// chrome and nothing here runs. The frame draws the page's bars (phase 2a), its sheet and floating controls (2b). It
-// loads core.js and panel.js (panel.js gives core.js its refs) and not overlays.js: menus, dialogs and toasts stay the
-// page's own.
+// chrome and nothing here runs. The frame draws the page's bars (phase 2a), its sheet and floating controls (2b), and
+// its menus, dialogs and toasts (2c). It loads core.js, panel.js (which gives the others their refs) and overlays.js.
+// The signature pad (#dlg-draw) and the page sorter (#dlg-pages) stay the page's own dialogs until 2d; so does the
+// sealer (#dlg-sealer), whose passwords the mirror can't yet mark as such.
 // Design: docs/superpowers/specs/2026-12-07-android-native-frame-design.md.
 window.__androidFrame = async (desktop) => {
   if (window.__frameAndroid || !desktop?.nativeFrame || typeof desktop.framePost !== "function") return false;
@@ -15,6 +16,25 @@ window.__androidFrame = async (desktop) => {
   };
   // a fresh document: native sets its classes again from the next state
   window.__nativePost("frame", "ready");
+  // native → page: a native control acts on the page's (panel.js) only where the page would take it: a control in a
+  // dialog while that dialog is open (a second tap on a closing sheet's button never reaches it again), any other
+  // while no dialog is open. A commit doesn't wait: it finishes what was typed before a dialog opened
+  window.__frameAct = (ref, op, v) => {
+    if (!/^[0-9]+$/.test(String(ref))) return false;
+    if (op !== "commit") {
+      const d = document.querySelector(`[data-nref="${ref}"]`)?.closest("dialog");
+      if (d ? !d.open : document.querySelector("dialog[open]")) return false;
+    }
+    return window.__shellAct?.(ref, op, v);
+  };
+  // Back on a dialog's sheet is the page's Back while that dialog is open: a menu in it first, the sealer's views,
+  // stopping 여러 개 (the dialog's cancel would close it instead)
+  window.__frameBack = (id) => { if (document.getElementById(id)?.open) window.__pdfe?.handleBack?.(); };
+  // the dialogs overlays.js mirrors: all of its default but the pad and the page sorter (2d) and the sealer, whose
+  // password fields would be plain text fields (panel.js doesn't say a field is a password, and a keyboard learns what
+  // is typed in a text field). No __nativePick: the page's pickers keep going through SealworksFiles (the shim)
+  window.__frameConfig ||= { mirror: ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-find", "dlg-kit"] };
+  const mirrored = new Set(window.__frameConfig.mirror || []);
   const css = document.createElement("style");
   css.id = "native-frame-android";
   // native draws the bars, the sheet and the floating controls while html.native-chrome is set (the frame sets it from
@@ -43,7 +63,9 @@ html.native-shell.native-chrome #sel-bar, html.native-shell.native-chrome #fab-h
   // The page's own sheet stays laid out off screen rather than hidden: panel.js reads what it shows by its client
   // rects, and native acts on its controls. Its pages clear the native sheet (--native-sheet), its toasts the sheet and
   // what floats above it (--native-float). The hidden sheets are inert meanwhile, so TalkBack doesn't reach them
-  // (Design 8); __shellAct's click() and value commits still work on inert controls.
+  // (Design 8); __shellAct's click() and value commits still work on inert controls. So are the mirrored dialogs, which
+  // overlays.js makes see-through: native draws them as sheets. The .toasts rule places the page's own toasts should
+  // overlays.js ever fail to load (it hides them otherwise).
   (document.head || document.documentElement).append(css);
   document.documentElement.classList.add("native-shell");
   // a web dialog or page menu draws inside the WebView, under the native sheet and floating controls: tell native
@@ -56,6 +78,8 @@ html.native-shell.native-chrome #sel-bar, html.native-shell.native-chrome #fab-h
   const syncInert = () => {
     const on = document.documentElement.classList.contains("native-chrome");
     for (const side of document.querySelectorAll("#ed-side, #home-side")) if (side.inert !== on) side.inert = on;
+    const shell = document.documentElement.classList.contains("native-shell");
+    for (const id of mirrored) { const d = document.getElementById(id); if (d && d.inert !== shell) d.inert = shell; }
   };
   new MutationObserver(syncInert).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   const watch = () => {
@@ -64,7 +88,7 @@ html.native-shell.native-chrome #sel-bar, html.native-shell.native-chrome #fab-h
     syncLayer(); syncInert();
   };
   watch();
-  for (const f of ["native-frame/core.js", "native-frame/panel.js"]) {
+  for (const f of ["native-frame/core.js", "native-frame/panel.js", "native-frame/overlays.js"]) {
     await new Promise((ok, fail) => {
       const s = document.createElement("script");
       s.src = f;
