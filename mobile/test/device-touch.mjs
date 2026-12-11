@@ -35,6 +35,25 @@ const shot = (name) => {
   if (DISPLAY === null) DISPLAY = (/Display (\d+)/.exec(sh("dumpsys SurfaceFlinger --display-id")) || [])[1] || "";
   fs.writeFileSync(path.join(OUT, `${name}.png`), execFileSync(ADB, ["-s", SERIAL, "exec-out", "screencap", "-p", ...(DISPLAY ? ["-d", DISPLAY] : [])], { maxBuffer: 64 << 20 }));
 };
+// the screen's own controls (the native frame's, in debug builds), from a uiautomator dump: [name] is a node's text or
+// content-desc, as TalkBack reads it; [id] the frame's test tag
+// the screen dump goes to the shell's own folder, not the phone's shared storage (removed at the end; before 4 it was
+// /sdcard/sw-touch-ui.xml, which the end removes too)
+const DUMP = "/data/local/tmp/sw-touch-ui.xml", OLD_DUMP = "/sdcard/sw-touch-ui.xml";
+const uiNodes = () => {
+  sh(`uiautomator dump ${DUMP} >/dev/null 2>&1 || true`);
+  const xml = adb("exec-out", "cat", DUMP);
+  return [...xml.matchAll(/<node [^>]*>/g)].map((m) => {
+    const a = (k) => ((new RegExp(` ${k}="([^"]*)"`).exec(m[0]) || [])[1] || "")
+      .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
+      .replace(/&(lt|gt|quot|apos|amp);/g, (_, e) => ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" })[e]);
+    const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(a("bounds")) || [0, 0, 0, 0, 0];
+    return { name: a("text") || a("content-desc"), id: a("resource-id"), clickable: a("clickable") === "true" || a("checkable") === "true" || a("selected") === "true",
+      l: +b[1], t: +b[2], r: +b[3], b: +b[4], x: (+b[1] + +b[3]) >> 1, y: (+b[2] + +b[4]) >> 1 };
+  });
+};
+// the nodes inside the frame's box [id]
+const within = (ns, id) => { const box = ns.find((n) => n.id === id); return box ? ns.filter((n) => n !== box && n.x >= box.l && n.x <= box.r && n.y >= box.t && n.y <= box.b) : []; };
 const results = [];
 const check = (name, ok, detail = "") => { results.push(!!ok); console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail !== "" ? ` — ${typeof detail === "string" ? detail : JSON.stringify(detail)}` : ""}`); return !!ok; };
 
@@ -83,6 +102,10 @@ async function main() {
   const c = await Cdp.connect(CDP_PORT);
   await c.waitFor(() => window.__pdfe?.S?.fs && window.__pdfe.S.samples?.length);
   await c.eval(() => window.__pdfe.setLang("ko"));
+  // debug builds draw the native frame (the page's own bars, menus and dialogs are mirrored under it) unless built
+  // with -PsealworksFrame=false
+  const frameOn = await c.eval(() => document.documentElement.classList.contains("native-shell"));
+  check(`native frame ${frameOn ? "on" : "off"}`, true);
 
   // a six-page document, opened in the editor
   const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica);
@@ -123,7 +146,14 @@ async function main() {
   const body = await c.eval(() => { const n = document.querySelector(".ov.sel"), r = n.getBoundingClientRect(); const at = (fx) => { const e = document.elementFromPoint(r.left + r.width * fx, r.top + r.height / 2); return e?.dataset?.h || (e?.closest(".ov") ? "body" : "other"); }; return [at(0.15), at(0.5), at(0.85)]; });
   check("a small stamp is body all along its middle (handles sit past the corners)", body.every((b) => b === "body"), body);
   check("handles are at least 44 CSS px to a finger", targets.handles.length >= 4 && targets.handles.every((h) => h.w >= 44 && h.h >= 44), targets.handles);
-  check("mode bar, undo/redo and 완료 buttons are at least 44 CSS px tall", targets.bar.length > 0 && targets.bar.every((b) => b.h >= 44), targets.bar);
+  if (frameOn) {
+    // the native mode bar's tabs, the floating undo and redo and the top bar's 완료, by the names TalkBack reads
+    const L = await c.eval(() => { const t = window.__pdfe.t; return { modes: ["sign", "cover", "pages", "check"].map((m) => t("mode." + m)), undo: t("ed.undo"), redo: t("ed.redo"), done: document.getElementById("btn-done").textContent.trim() }; });
+    const ns = uiNodes(), big = (n) => ns.filter((m) => m.clickable && m.l <= n.l && m.r >= n.r && m.t <= n.t && m.b >= n.b).sort((p, q) => (p.b - p.t) - (q.b - q.t))[0] || n;
+    const named = (box, names) => within(ns, box).filter((n) => names.includes(n.name)).map((n) => { const k = big(n); return { name: n.name, w: Math.round((k.r - k.l) / dpr), h: Math.round((k.b - k.t) / dpr) }; });
+    const bar = [...named("frame-modebar", L.modes), ...named("frame-floating", [L.undo, L.redo]), ...named("frame-topbar", [L.done])];
+    check("mode bar, undo/redo and 완료 buttons are at least 44 CSS px tall", bar.length >= 7 && bar.every((b) => b.h >= 44), bar);
+  } else check("mode bar, undo/redo and 완료 buttons are at least 44 CSS px tall", targets.bar.length > 0 && targets.bar.every((b) => b.h >= 44), targets.bar);
 
   // drag into page 2 with a real finger
   const p2 = await c.eval(() => { const r = window.__pdfe.S.pages[1].el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 100 }; });
@@ -141,10 +171,14 @@ async function main() {
   const sb = await c.eval(() => { const r = document.getElementById("stage").getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
   const s0 = await c.eval(() => document.getElementById("stage").scrollTop);
   const a = px({ x: o.cx, y: o.cy }), edge = px({ x: o.cx, y: sb.bottom - 10 });
+  // with the frame: the quick actions the page posts to it (core.js leaves out a bar the page moved away)
+  if (frameOn) await c.eval(() => { if (!window.__selPosts) { const f = window.__nativePost; window.__selPosts = []; window.__nativePost = (n, v) => { if (n === "state") { try { window.__selPosts.push(JSON.parse(v).selBar.length); } catch {} } return f(n, v); }; } return true; });
   touch.down(a.x, a.y);
   for (let k = 1; k <= 14; k++) { touch.move(a.x, a.y + ((edge.y - a.y) * k) / 14); await sleep(16); }
   const during = await c.eval(() => ({ bar: getComputedStyle(document.getElementById("sel-bar")).opacity, pill: document.getElementById("page-pill").textContent }));
-  check("while dragging: quick actions step aside, the page number shows", during.bar === "0" && /^\d \/ 6$/.test(during.pill), during);
+  // with the frame, the native selection bar is what steps aside
+  if (frameOn) { await sleep(300); const p = await c.eval(() => window.__selPosts); during.native = p.length && p[p.length - 1] === 0 ? "gone" : `posted ${JSON.stringify(p)}`; }
+  check("while dragging: quick actions step aside, the page number shows", during.bar === "0" && (!frameOn || during.native === "gone") && /^\d \/ 6$/.test(during.pill), during);
   let reached = false;
   for (let k = 0; k < 80 && !reached; k++) { touch.move(edge.x, edge.y + (k % 2)); await sleep(80); reached = await c.eval(() => window.__pdfe.S.overlays[0].page >= 4); }
   shot("03-dragging-at-edge");
@@ -163,13 +197,28 @@ async function main() {
   o = await ov();
   const h = px({ x: o.cx, y: o.cy });
   touch.down(h.x, h.y); await sleep(800); touch.up(h.x, h.y); await sleep(500);
-  const menu = await c.eval(() => [...document.querySelectorAll("[role=menuitem]")].filter((e) => e.offsetParent).map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height) })));
+  const moveLabel = await c.eval(() => window.__pdfe.t("insp.move"));
+  let menu, mv;
+  if (frameOn) {
+    // the page's menu is a native one: its rows, and the row for Move to page, from the screen
+    let rows = [];
+    for (let k = 0; k < 6 && !rows.length; k++) { rows = within(uiNodes(), "frame-menu").filter((n) => n.name); if (!rows.length) await sleep(400); }
+    const ns = uiNodes(), big = (n) => ns.filter((m) => m.clickable && m.l <= n.l && m.r >= n.r && m.t <= n.t && m.b >= n.b).sort((p, q) => (p.b - p.t) - (q.b - q.t))[0] || n;
+    menu = rows.map((n) => { const k = big(n); return { t: n.name, h: Math.round((k.b - k.t) / dpr), x: n.x, y: n.y }; });
+    const row = menu.find((m) => m.t === moveLabel);
+    mv = row ? { x: row.x, y: row.y } : null;
+  } else {
+    menu = await c.eval(() => [...document.querySelectorAll("[role=menuitem]")].filter((e) => e.offsetParent).map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height) })));
+    const at = await c.eval((l) => { const e = [...document.querySelectorAll("[role=menuitem]")].find((x) => x.offsetParent && x.textContent.trim() === l); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, moveLabel);
+    mv = at && px(at);
+  }
   shot("04-item-menu");
-  check("touch and hold opens the item's actions, with Move to page", menu.some((m) => /다른 쪽으로 옮기기/.test(m.t)), menu.map((m) => m.t));
+  check("touch and hold opens the item's actions, with Move to page", menu.some((m) => m.t === moveLabel), menu.map((m) => m.t));
   check("menu rows are at least 44 CSS px tall", menu.length > 0 && menu.every((m) => m.h >= 44), menu.map((m) => m.h));
-  const mv = await c.eval(() => { const e = [...document.querySelectorAll("[role=menuitem]")].find((x) => /다른 쪽으로 옮기기/.test(x.textContent)); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-  const mp = px(mv); touch.tap(mp.x, mp.y); await sleep(600);
+  if (mv) touch.tap(mv.x, mv.y);
+  await sleep(900);
   shot("05-move-dialog");
+  if (frameOn) check("Move to page is a native sheet", uiNodes().some((n) => n.id === "frame-dialog"));
   check("Move to page dialog open", await c.eval(() => document.getElementById("dlg-move").open));
   await c.eval(() => { const i = document.getElementById("move-page"); i.value = "1"; document.getElementById("move-ok").click(); return true; });
   await sleep(700);
@@ -183,6 +232,11 @@ main()
   .catch((e) => { console.error(e); check("run", false, e.message); try { shot("failure"); } catch {} })
   .finally(() => {
     try { execFileSync(ADB, ["-s", SERIAL, "forward", "--remove", `tcp:${CDP_PORT}`], { stdio: "ignore" }); } catch {}
+    try {
+      sh(`rm -f ${DUMP} ${OLD_DUMP}`);
+      const left = sh(`ls ${OLD_DUMP} ${DUMP} 2>/dev/null || true`).trim();
+      check("the run leaves no screen dump on the phone", !left, left || "none");
+    } catch (e) { check("the run leaves no screen dump on the phone", false, e.message); }
     const failed = results.filter((r) => !r).length;
     console.log(`\n${results.length - failed}/${results.length} device touch checks passed; screenshots in test/out/device/`);
     process.exit(failed ? 1 : 0);

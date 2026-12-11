@@ -39,6 +39,22 @@ const startEmulator = !arg("--serial");
 const CDP_PORT = 9333;
 // debug builds draw the native frame unless built with -PsealworksFrame=false: pass --no-frame for such a build
 const EXPECT_FRAME = !process.argv.includes("--no-frame");
+// the names of the files the run saves through the system's panels (in the folder DocumentsUI offers, Download)
+const SAVED = new Set();
+// the settings the checks change (each puts its own back in a finally), as they were when the device came up: Ctrl-C or
+// a kill skips those finally blocks, so the signal handler puts these back instead
+let BASELINE = null;
+const SETTINGS = [["system", "font_scale"], ["global", "animator_duration_scale"], ["system", "accelerometer_rotation"], ["system", "user_rotation"]];
+const takeBaseline = () => ({
+  size: /Override size: (\d+x\d+)/.exec(sh("wm size"))?.[1] || null,
+  night: sh("cmd uimode night").trim(),
+  settings: SETTINGS.map(([ns, k]) => [ns, k, sh(`settings get ${ns} ${k}`).trim()]),
+});
+const putBack = (b) => {
+  for (const cmd of [b.size ? `wm size ${b.size}` : "wm size reset", `cmd uimode night ${/yes/.test(b.night) ? "yes" : /auto/.test(b.night) ? "auto" : "no"}`,
+    ...b.settings.map(([ns, k, v]) => (!v || v === "null" ? `settings delete ${ns} ${k}` : `settings put ${ns} ${k} ${v}`))])
+    try { sh(cmd); } catch {}
+};
 const { PDFDocument } = require("pdf-lib");
 let deskSig = null;
 try { deskSig = require(path.join(DESKTOP, "src", "pdfsig.js")); } catch {}
@@ -1723,6 +1739,7 @@ async function main() {
   let booted = false;
   for (let i = 0; i < 240 && !booted; i++) { try { booted = sh("getprop sys.boot_completed") === "1"; } catch {} if (!booted) await sleep(1000); }
   if (!check("emulator booted", booted, `${AVD} ${SERIAL} API ${sh("getprop ro.build.version.sdk")}`)) return;
+  BASELINE = takeBaseline();
   // animations off on the emulator only: on a real phone they are the owner's settings
   if (startEmulator) sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0");
   sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard || true");
@@ -2244,6 +2261,7 @@ async function main() {
   // ---- the real system panels (no test hook): save panel creates a document, open panel picks it ----
   await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: false }); return true; });
   const realName = `real_saf_${Date.now() % 100000}.pdf`;
+  SAVED.add(realName);
   await c.eval((n) => { window.__realSave = window.claude.use("desktop").then((d) => d.dialog.save({ name: n })).then((p) => (window.__realSaved = p), (e) => (window.__realSaved = "ERR " + e.message)); return true; }, realName);
   await sleep(2500);
   shot("06-system-save-panel");
@@ -2373,6 +2391,7 @@ async function main() {
   // the same, with the user picking a file they already had and confirming DocumentsUI's "Overwrite …?": the panel
   // answers with that file, which must stay as it was (only an empty document the panel just made goes)
   const keepName = `keep_${Date.now() % 100000}.pdf`, keepPath = `/sdcard/Download/${keepName}`;
+  SAVED.add(keepName);
   sh(`printf '%%PDF-1.4 the user keeps this' > ${keepPath}`);
   const keepSize = sh(`stat -c %s ${keepPath}`).trim();
   await c.eval((n) => { window.claude.use("desktop").then((d) => d.dialog.save({ name: n })); return true; }, keepName);
@@ -2493,14 +2512,34 @@ async function main() {
   c.close();
 }
 
-main()
-  .catch((e) => { console.error(e); check("test run", false, e.message); try { shot("failure"); } catch {} })
-  .finally(() => {
+// the end of every run, finished or not: Download cleaned, the emulator stopped if the run started it, the tally
+let finished = false;
+const finish = (code) => {
+    if (finished) return; finished = true;
     try { execFileSync(ADB, ["-s", SERIAL, "forward", "--remove", `tcp:${CDP_PORT}`], { stdio: "ignore" }); } catch {}
+    // the files the run saved through the system's panels are its own: none stays behind
+    try {
+      // an emulator's earlier runs left theirs too (before 4); on a phone only this run's own names are touched
+      const old = SERIAL.startsWith("emulator-") ? sh("ls /sdcard/Download/ 2>/dev/null || true").split(/\s+/).filter((n) => /^(real_saf|keep)_\d+\.pdf$/.test(n)) : [];
+      for (const n of new Set([...SAVED, ...old])) sh(`rm -f '/sdcard/Download/${n}'`);
+      const left = sh("ls /sdcard/Download/ 2>/dev/null || true").split(/\s+/).filter((n) => SAVED.has(n) || (SERIAL.startsWith("emulator-") && /^(real_saf|keep)_\d+\.pdf$/.test(n)));
+      check("files: the run leaves nothing in Download", left.length === 0, JSON.stringify(left));
+    } catch (e) { check("files: the run leaves nothing in Download", false, e.message); }
     if (startEmulator && !process.argv.includes("--keep-emulator")) {
       try { execFileSync(ADB, ["-s", SERIAL, "emu", "kill"], { stdio: "ignore" }); console.log("emulator stopped"); } catch {}
     }
     const failed = results.filter((r) => !r.ok);
     console.log(`\n${results.length - failed.length}/${results.length} Android checks passed`);
-    process.exit(failed.length ? 1 : 0);
-  });
+    process.exit(code ?? (failed.length ? 1 : 0));
+};
+const onSignal = (sig) => {
+  console.error(`\n${sig}: putting the device's settings back`);
+  if (BASELINE) putBack(BASELINE);
+  check(`stopped by ${sig}`, false);
+  finish(130);
+};
+process.once("SIGINT", onSignal);
+process.once("SIGTERM", onSignal);
+main()
+  .catch((e) => { console.error(e); check("test run", false, e.message); try { shot("failure"); } catch {} })
+  .finally(() => finish());

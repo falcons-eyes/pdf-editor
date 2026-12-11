@@ -1,7 +1,10 @@
 package com.falconoon.sealworks.frame
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.falconoon.sealworks.BuildConfig
 import com.falconoon.sealworks.textZoomFor
 import org.junit.Assert.assertEquals
@@ -715,5 +718,33 @@ class FrameTest {
         assertTrue(padCatchesUp(drawing = false, now = 1_200, lastUp = 1_000))
         // no stroke yet: the page's picture is all there is
         assertTrue(padCatchesUp(drawing = false, now = 10, lastUp = 0))
+    }
+
+    @Test
+    fun pageCardsHoldTheirButtons() {
+        // the widths the sheet's content gets (the window less 24dp each side): the Flip4's cover screen 212dp (one
+        // column), a 360dp phone 312dp and a 411dp phone 363dp (two). A card is its column's share (10dp gaps, less
+        // a hair) and holds its page's four buttons at no less than 36dp each, 40dp where there is room.
+        assertEquals(1, pageCols(212.dp, 4))
+        assertEquals(2, pageCols(312.dp, 4))
+        assertEquals(2, pageCols(363.dp, 4))
+        assertEquals(40.dp, pageButton(176.dp, 4))
+        assertEquals(37.5.dp, pageButton(150.dp, 4))
+        for (w in 150..1200) {
+            val c = pageCols(w.dp, 4)
+            val card = if (c == 1) minOf(w - 1f, 180f) else (w - 10f * (c - 1) - 1f) / c
+            assertTrue("$w dp: $c columns of $card dp", c >= 1 && (c == 1 || card >= 144f))
+        }
+    }
+
+    @Test
+    fun aOneColumnDropReadsTheCardsTopAndBottom() {
+        val card = Rect(0f, 0f, 100f, 200f)
+        // one column: the cards are stacked, so above a card's middle lands before it, below lands after
+        assertTrue(dropBefore(1, Offset(90f, 50f), card))
+        assertFalse(dropBefore(1, Offset(10f, 150f), card))
+        // columns side by side: the left half lands before, the right half after
+        assertTrue(dropBefore(2, Offset(10f, 150f), card))
+        assertFalse(dropBefore(2, Offset(90f, 50f), card))
     }
 }
