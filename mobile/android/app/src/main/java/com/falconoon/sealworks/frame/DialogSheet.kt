@@ -1,7 +1,8 @@
 package com.falconoon.sealworks.frame
 
 import android.os.SystemClock
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,15 +34,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
  * The page's top-most mirrored dialog as a modal bottom sheet: its title, its body as panel controls, and its footer's
- * buttons, each acting on the page's own (the page validates, saves and closes). Back is the page's Back; a swipe down
+ * buttons, each acting on the page's own (the page validates, saves and closes). Back is the page's Back (the sheet
+ * follows a back swipe, Design 9); a swipe down
  * or a tap on the scrim asks the page to cancel its dialog; the sheet goes when the page's dialog does, and
  * stays when the page refuses (a dialog busy with its work). A dialog opened over another is a new sheet.
  * The sheet is a window above the activity's, so the page's toasts and menus show inside it while it is up.
@@ -58,11 +63,28 @@ internal fun DialogSheet(dialog: FrameDialog, overlays: FrameOverlays, frame: Fr
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true,
         confirmValueChange = { v -> if (v == SheetValue.Hidden) { ask(); false } else true })
     val scope = rememberCoroutineScope()
+    // a back swipe's progress: the sheet shrinks about its bottom centre as the finger moves (predictive back)
+    val back = remember { Animatable(0f) }
     // the sheet leaves when the page's dialog does (this composable goes); a dialog that refused gets its sheet back
     // Back is the page's Back (handleBack), not the dialog's cancel: the sheet doesn't take it itself
     ModalBottomSheet(onDismissRequest = { ask(); scope.launch { state.show() } }, sheetState = state, containerColor = cs.surfaceContainerLow,
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)) {
-        BackHandler { frame.backDialog(id) }
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
+        modifier = Modifier.graphicsLayer {
+            val (sx, sy) = predictiveBackScale(back.value, size.width, size.height, 48.dp.toPx(), 24.dp.toPx())
+            scaleX = sx; scaleY = sy; transformOrigin = TransformOrigin(0.5f, 1f)
+        }) {
+        // a finished swipe (or Back as a key, with no progress) is the page's Back; the sheet is whole again after it,
+        // since the page may refuse (여러 개 running). A cancelled swipe springs back and runs nothing
+        PredictiveBackHandler { events ->
+            try {
+                events.collect { back.snapTo(it.progress) }
+                frame.backDialog(id)
+                scope.launch { back.animateTo(0f, FrameMotion.spatial()) }
+            } catch (e: CancellationException) {
+                scope.launch { back.animateTo(0f, FrameMotion.spatial()) }
+                throw e
+            }
+        }
         CompositionLocalProvider(LocalInDialog provides true) {
             Column(Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }.testTag("frame-dialog")) {
                 Text(dialog.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))

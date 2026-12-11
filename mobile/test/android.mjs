@@ -236,6 +236,31 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     !!fs && inSheet(ns).some((n) => n.text === sheetTitle) && !!bar && Math.abs(fs.b - bar.t) <= 2 && edSide.right <= 0 && edSide.side === "ed-side",
     JSON.stringify({ sheet: fs && [fs.t, fs.b], bar: bar && [bar.t, bar.b], sheetTitle, inSheet: inSheet(ns).map((n) => n.text || n.desc).slice(0, 12), edSide }));
 
+  // 3a (…-phase3a-motion.md): a mode's panel slides in. Four mode taps faster than the motion settle on the last mode's
+  // panel alone; with "Remove animations" on, a panel lands at once. The leaving panel says nothing to TalkBack, so a
+  // dump lists the panel that stays
+  const titles = (ns) => { const f = sheetUp(ns); return f ? ns.filter((n) => n.id.endsWith("frame-sheet-title") && n.y >= f.t && n.y <= f.b).map((n) => n.text) : []; };
+  ns = uiNodes();
+  const fastTaps = [1, 2, 3, 0].map((i) => inBar(ns).find((n) => n.text === labels[i]));
+  if (fastTaps.every(Boolean)) sh(fastTaps.map((n) => `input tap ${n.x} ${n.y}`).join("; "));
+  const fastSign = await c.waitFor(() => window.__pdfe.S.mode === "sign", 5000);
+  await sleep(1500);
+  const fastTitles = titles(uiNodes()), signTitle = await c.eval(() => document.getElementById("ed-sheet-title").textContent.trim());
+  check("frame: fast mode switches settle on the last panel", fastTaps.every(Boolean) && fastSign && fastTitles.length === 1 && fastTitles[0] === signTitle,
+    JSON.stringify({ tapped: fastTaps.map((n) => !!n), fastSign, fastTitles, signTitle }));
+  const scale0 = sh("settings get global animator_duration_scale");
+  try {
+    sh("settings put global animator_duration_scale 0");
+    const coverTap = inBar(uiNodes()).find((n) => n.text === labels[1]);
+    if (coverTap) sh(`input tap ${coverTap.x} ${coverTap.y}`);
+    const coverOn = await c.waitFor(() => window.__pdfe.S.mode === "cover", 3000);
+    const atOnce = titles(uiNodes()), coverTitle = await c.eval(() => document.getElementById("ed-sheet-title").textContent.trim());
+    check("frame: with animations removed a panel lands at once", !!coverTap && coverOn && atOnce.length === 1 && atOnce[0] === coverTitle,
+      JSON.stringify({ tapped: !!coverTap, coverOn, atOnce, coverTitle }));
+  } finally {
+    sh(scale0 === "null" || scale0 === "" ? "settings delete global animator_duration_scale" : `settings put global animator_duration_scale ${scale0}`);
+  }
+
   // the selected item's sheet (조정: the page's inspector) has the choices and a text field the mode panels don't
   const openInspector = () => c.eval(async () => {
     const P = window.__pdfe, w = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -262,6 +287,8 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   if (seg?.was) await c.eval((l) => { const b = [...document.querySelectorAll("#ed-side .side-body button[aria-pressed]")].find((x) => (x.innerText || x.textContent || x.getAttribute("aria-label") || x.title || "").trim().replace(/\s+/g, " ") === l); b?.click(); return true; }, seg.was);
   await sleep(600);
 
+  // typing clears a field from both sides of the caret (backspaces and forward deletes): KEYCODE_MOVE_END is sometimes
+  // lost right after the field takes focus, leaving the caret where the tap put it
   // a field in the sheet: the selected item's X (the example's sheets have no text field; X is the page's
   // inputmode=decimal input). A new number typed natively reaches the page, and the field stays above the IME
   const xField = await c.eval(() => { const el = document.getElementById("f-x"); return el ? { old: el.value, want: String(Math.max(1, Math.round(parseFloat(el.value)) - 3)) } : null; });
@@ -270,7 +297,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     const fieldNode = await tapInSheet((n) => n.cls === "android.widget.EditText" && n.text === xField.old);
     let imeTop = null;
     for (let i = 0; i < 20 && imeTop == null; i++) { await sleep(300); imeTop = sysBars().imeTop; }
-    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(xField.old.length + 2)}`);
+    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(xField.old.length + 2)}${"112 ".repeat(xField.old.length + 2)}`);
     sh(`input text ${xField.want}`);
     await sleep(800);
     const typed = uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === xField.want);
@@ -294,7 +321,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     const old = await c.eval((i) => document.getElementById(i)?.value ?? null, id);
     const n = old != null && await tapInSheet((m) => m.cls === "android.widget.EditText" && m.text === old);
     for (let i = 0; i < 20 && sysBars().imeTop == null; i++) await sleep(300);
-    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat((old || "").length + 2)}`);
+    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat((old || "").length + 2)}${"112 ".repeat((old || "").length + 2)}`);
     sh(`input text ${want}`);
     await sleep(800);
     return !!n;
@@ -445,7 +472,11 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const probeTap = await tapIn("frame-toasts", (n) => n.text === "Probe");
   const probed = await c.waitFor(() => window.__probeClicked === "probe one", 3000);
   check("frame: a snackbar's action runs the page's", !!probeTap && probed, JSON.stringify({ tapped: !!probeTap, probed }));
+  // 3a: a snackbar fades out when the page takes its toast away, and then it is gone
   await dropToast();
+  let toastGone = false;
+  for (const end = Date.now() + 1500; Date.now() < end && !toastGone;) { toastGone = !byId(uiNodes(), "frame-toasts"); if (!toastGone) await sleep(200); }
+  check("frame: a snackbar leaves when the page's toast does", toastGone);
 
   // the selection bar presses the page's own buttons: 복제 adds an item, 삭제 takes it away again
   const selTap = async (id) => { const b = (await webSel()).find((x) => x.id === id); return b && await tapIn("frame-selbar", (n) => n.text === b.label || n.desc === b.label); };
@@ -615,7 +646,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const nameField = dn.ns.find((n) => n.cls === "android.widget.EditText" && n.text === name0 && n.r > n.l);
   if (nameField) sh(`input tap ${nameField.x} ${nameField.y}`);
   for (let i = 0; i < 20 && sysBars().imeTop == null; i++) await sleep(300);
-  sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(name0.length + 2)}`);
+  sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(name0.length + 2)}${"112 ".repeat(name0.length + 2)}`);
   sh("input text ab");
   const typed = await c.waitFor(() => document.getElementById("save-name").value === "ab", 4000);
   await sleep(600);
@@ -638,6 +669,36 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   check("frame: a dialog field", saveOpen && !!nameField && typed && imeTop != null && !!abField && abField.b <= imeTop && saveClosed
     && doneKey.saves === 0 && doneKey.open && doneKey.name === "ab",
     JSON.stringify({ saveOpen, doneKey, name0, field: !!nameField, typed, imeTop, abField: abField && [abField.t, abField.b], saveClosed }));
+
+  // 3a: a dialog sheet follows a back swipe from the screen's edge (predictive back): it shrinks while the finger moves,
+  // comes back whole when the swipe is cancelled (the page's Back doesn't run), and a finished swipe is the page's Back
+  await c.eval(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
+  const pbOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000);
+  await sleep(1500);
+  const dlgBox = () => byId(uiNodes(), "frame-dialog");
+  const pbRest = dlgBox(), pbY = pbRest ? pbRest.y : screenH >> 1;
+  const wid = (b) => b ? b.r - b.l : null;
+  await c.eval(() => { const P = window.__pdfe; window.__pbHandle = P.handleBack; window.__pbBacks = 0; P.handleBack = (...a) => { window.__pbBacks++; return window.__pbHandle(...a); }; return true; });
+  try {
+    sh(`input motionevent DOWN 5 ${pbY}; input motionevent MOVE 150 ${pbY}; input motionevent MOVE 300 ${pbY}`);
+    await sleep(300);
+    const pbSwiped = dlgBox();
+    check("frame: a dialog sheet shrinks under a back swipe", pbOpen && !!pbRest && !!pbSwiped && wid(pbRest) - wid(pbSwiped) >= 10,
+      JSON.stringify({ pbOpen, rest: wid(pbRest), swiped: wid(pbSwiped) }));
+    sh(`input motionevent MOVE 5 ${pbY}; input motionevent UP 5 ${pbY}`);
+    await sleep(1000);
+    const pbAfter = dlgBox(), pbStill = await c.eval(() => ({ open: !!document.querySelector("dialog#dlg-save[open]"), backs: window.__pbBacks }));
+    check("frame: a cancelled back swipe leaves the dialog", pbStill.open && pbStill.backs === 0 && !!pbAfter && !!pbRest && Math.abs(wid(pbAfter) - wid(pbRest)) <= 2,
+      JSON.stringify({ ...pbStill, rest: wid(pbRest), after: wid(pbAfter) }));
+    sh(`input motionevent DOWN 5 ${pbY}; input motionevent MOVE 150 ${pbY}; input motionevent MOVE 400 ${pbY}; input motionevent UP 400 ${pbY}`);
+    const pbClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-save[open]"), 3000);
+    const pbBacks = await c.eval(() => window.__pbBacks);
+    check("frame: a finished back swipe is the page's Back", pbClosed && pbBacks === 1, JSON.stringify({ pbClosed, pbBacks }));
+  } finally {
+    await c.eval(() => { if (window.__pbHandle) window.__pdfe.handleBack = window.__pbHandle; delete window.__pbHandle;
+      if (document.querySelector("dialog#dlg-save[open]")) document.getElementById("dlg-save").close(); return true; });
+    await sleep(900);
+  }
 
   // the native sheet and floating controls step aside under a dialog sheet, and come back after it
   await c.eval(() => { const P = window.__pdfe; P.select(null); if (!P.SHEET.side) P.openSheet(); document.querySelector(".stage").scrollTop = 0; return true; });
@@ -725,6 +786,16 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   if (!dlgClosed) await c.eval(() => { document.getElementById("dlg-pages").close(); return true; });
   check("frame: a web dialog is modal for the native bars (a mode tab waits; the native back closes the dialog, not the document)",
     !!otherTab && held.mode === mode0 && held.open && !!backTap && dlgClosed && stayed === "editor", JSON.stringify({ tab: !!otherTab, mode0, held, back: !!backTap, dlgClosed, stayed }));
+
+  // 3a: the floating controls slide away under a web dialog and come back when it closes
+  await c.eval(() => { document.getElementById("dlg-pages").showModal(); return true; });
+  let floatAway = false;
+  for (const end = Date.now() + 3000; Date.now() < end && !floatAway;) { floatAway = !byId(uiNodes(), "frame-floating"); if (!floatAway) await sleep(200); }
+  await c.eval(() => { document.getElementById("dlg-pages").close(); return true; });
+  const zoomOutLabel = await c.eval(() => window.__pdfe.t("ed.zoomOut"));
+  let floatBack = false;
+  for (const end = Date.now() + 1500; Date.now() < end && !floatBack;) { const ns2 = uiNodes(); floatBack = inside(ns2, byId(ns2, "frame-floating")).some((n) => n.desc === zoomOutLabel && n.b > n.t); if (!floatBack) await sleep(200); }
+  check("frame: the floating controls come back after a web dialog", floatAway && floatBack, JSON.stringify({ floatAway, floatBack }));
 
   // the native back goes to the Library, whose bar is native too. The language switch relaid the page out, which can
   // tuck the bars away: scrolling up brings them back, as a reader would
@@ -835,9 +906,33 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   check("frame: the system back key from the editor goes to the Library", backHome);
 
   check("frame: no console errors in the frame section", !errorsIn("frame").length, errorsIn("frame"));
-  // the rest of the run expects the example document in the editor
+  // the rest of the run expects the example document in the editor. 3a: the Library bar (72dp) fades through to the
+  // mode bar (64dp) without a size animation, so the page sees at most two resizes, not one per frame
+  await c.eval(() => { window.__resizes = 0; if (!window.__resizeCount) { window.__resizeCount = true; addEventListener("resize", () => window.__resizes++); } return true; });
   await c.eval(() => window.__pdfe.loadSample());
   await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000);
+  await sleep(1500);
+  const resizes = await c.eval(() => window.__resizes);
+  check("frame: a bar swap resizes the page at most twice", resizes >= 1 && resizes <= 2, resizes);
+  // while the Library bar fades out the bars' box keeps its 72dp: the mode bar sits at the box's bottom from the start,
+  // not at its top and then 8dp lower once the Library bar is gone. Animations slowed 20 times catch it mid-swap
+  sh("input keyevent KEYCODE_BACK");
+  await c.waitFor(() => window.__pdfe.S.view === "home", 5000);
+  await sleep(1500);
+  const swapScale0 = sh("settings get global animator_duration_scale");
+  let midBar = null;
+  try {
+    sh("settings put global animator_duration_scale 20");
+    await c.eval(() => window.__pdfe.loadSample());
+    await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.modeBarShown !== false, 30_000);
+    midBar = byId(uiNodes(), "frame-modebar");
+  } finally {
+    sh(swapScale0 === "null" || swapScale0 === "" ? "settings delete global animator_duration_scale" : `settings put global animator_duration_scale ${swapScale0}`);
+  }
+  await sleep(2500);
+  const restBar = byId(uiNodes(), "frame-modebar");
+  check("frame: the mode bar keeps to the bottom while the Library bar leaves", !!midBar && !!restBar && midBar.b === restBar.b,
+    JSON.stringify({ mid: midBar && [midBar.t, midBar.b], rest: restBar && [restBar.t, restBar.b] }));
   setPhase(before);
 }
 

@@ -556,4 +556,70 @@ class FrameTest {
         f.receive("frame", "ready")
         assertEquals(FrameOverlays(), f.overlays)
     }
+
+    // Motion (Design 9): which way a panel moves when the sheet's content changes. A mode's panel is titled with the
+    // mode's label (the page's syncSheetTitle), which is how the frame knows the mode without the state's own post
+    private val modeLabels = listOf("sign" to "Sign & stamp", "cover" to "Cover", "pages" to "Pages", "check" to "Check").map { FrameState.Mode(it.first, it.second) }
+    private fun lib(mode: String) = PanelKey("ed-side", "lib", modeLabels.first { it.id == mode }.label)
+
+    @Test fun aPanelThatStaysPutDoesNotMove() {
+        val k = lib("sign")
+        assertEquals(PanelMotion.None, panelMotion(k, k, modeLabels))
+        assertEquals(PanelMotion.None, panelMotion(null, k, modeLabels))
+        assertEquals(PanelKey("ed-side", "lib", "sign"), FramePanel("ed-side", true, "lib", "sign").key())
+    }
+
+    @Test fun modePanelsSlideTheWayOfTheModeBar() {
+        assertEquals(PanelMotion.Forward, panelMotion(lib("sign"), lib("pages"), modeLabels))
+        assertEquals(PanelMotion.Backward, panelMotion(lib("check"), lib("cover"), modeLabels))
+        // the title is matched as the sheet shows it: spaces aside
+        assertEquals(PanelMotion.Forward, panelMotion(PanelKey("ed-side", "lib", "Sign &  stamp"), lib("cover"), modeLabels))
+    }
+
+    @Test fun theSelectionRisesAndSinks() {
+        val sel = PanelKey("ed-side", "insp", "Text")
+        assertEquals(PanelMotion.Up, panelMotion(lib("sign"), sel, modeLabels))
+        assertEquals(PanelMotion.Down, panelMotion(sel, lib("sign"), modeLabels))
+    }
+
+    @Test fun anythingElseFadesThrough() {
+        val a = PanelKey("ed-side", "insp", "Text"); val b = PanelKey("ed-side", "insp", "Signature")
+        assertEquals(PanelMotion.Fade, panelMotion(a, b, modeLabels))
+        assertEquals(PanelMotion.Fade, panelMotion(lib("sign"), PanelKey("home-side", "lib", "Library"), modeLabels))
+        assertEquals(PanelMotion.Fade, panelMotion(lib("sign"), PanelKey("ed-side", "lib", "other"), modeLabels))
+        assertEquals(PanelMotion.Fade, panelMotion(lib("sign"), lib("pages"), emptyList()))
+    }
+
+    @Test fun numbersRollTheWayTheyChange() {
+        assertEquals(1, countDirection("100%", "125%"))
+        assertEquals(-1, countDirection("3 / 10", "2 / 10"))
+        assertEquals(0, countDirection("100%", "100%"))
+        assertEquals(0, countDirection("", "5"))
+        assertEquals(0, countDirection("맞춤", "100%"))
+    }
+
+    @Test fun aLeavingToastKeepsItsPlace() {
+        fun t(id: String) = FrameToast(id, id, false, emptyList())
+        val (a, b, c, d) = listOf(t("a"), t("b"), t("c"), t("d"))
+        val shown = listOf(a, b, c).map { ShownToast(it, false) }
+        val one = mergeLeaving(shown, listOf(a, c))
+        assertEquals(listOf(ShownToast(a, false), ShownToast(b, true), ShownToast(c, false)), one)
+        val two = mergeLeaving(one, listOf(a, c, d))
+        assertEquals(listOf(ShownToast(a, false), ShownToast(b, true), ShownToast(c, false), ShownToast(d, false)), two)
+        assertEquals(listOf(a, b, c).map { ShownToast(it, false) }, mergeLeaving(one, listOf(a, b, c)))
+        assertEquals(listOf(a, b, c).map { ShownToast(it, true) }, mergeLeaving(shown, emptyList()))
+        // a toast that stays takes the page's newest values
+        val a2 = a.copy(text = "a again")
+        assertEquals(ShownToast(a2, false), mergeLeaving(shown, listOf(a2, b, c))[0])
+    }
+
+    @Test fun aBackSwipeShrinksTheSheet() {
+        assertEquals(1f to 1f, predictiveBackScale(0f, 960f, 1200f, 96f, 48f))
+        val (x1, y1) = predictiveBackScale(1f, 960f, 1200f, 96f, 48f)
+        assertEquals(0.9f, x1, 1e-5f); assertEquals(0.96f, y1, 1e-5f)
+        val (xh, yh) = predictiveBackScale(0.5f, 960f, 1200f, 96f, 48f)
+        assertEquals(0.95f, xh, 1e-5f); assertEquals(0.98f, yh, 1e-5f)
+        assertEquals(predictiveBackScale(1f, 960f, 1200f, 96f, 48f), predictiveBackScale(2f, 960f, 1200f, 96f, 48f))
+        assertEquals(1f, predictiveBackScale(1f, 0f, 1200f, 96f, 48f).first)
+    }
 }

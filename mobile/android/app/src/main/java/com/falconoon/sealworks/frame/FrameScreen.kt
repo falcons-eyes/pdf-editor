@@ -5,7 +5,10 @@ import android.os.Build
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.widget.FrameLayout
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -176,6 +179,7 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                     containerColor = cs.surfaceContainer,
                     sheetContent = {
                         FrameSheet(panel, state.closeLabel, frame, minHeight = peek, maxHeight = areaH * 0.88f,
+                            modes = state.modes,
                             // with no bottom bar under it (a rail), the sheet's end clears the navigation bar
                             modifier = if (bottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
                     },
@@ -203,13 +207,18 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                         val off = runCatching { sheetState.requireOffset() }.getOrNull()
                         val lift = if (off == null) 0.dp else (areaH - with(density) { off.toDp() }).coerceAtLeast(0.dp)
                         val shownLift = lift.coerceAtMost(areaH * 0.6f)
-                        if (floating) {
-                            FloatingControls(state, barsShown = !barsAway, lift = shownLift,
-                                roomy = areaH - lift > 220.dp, narrow = conf.screenWidthDp < 360, frame = frame,
-                                // what floats over the sheet (its height less the lift): the page's toasts clear it
-                                modifier = Modifier.align(Alignment.BottomCenter)
-                                    .onSizeChanged { floatDp = (with(density) { it.height.toDp() } - shownLift).value.roundToInt().coerceAtLeast(0) }
-                                    .then(if (bottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))))
+                        // they slide and fade in and out (a web dialog or menu takes them away for a while)
+                        androidx.compose.animation.AnimatedVisibility(floating, Modifier.align(Alignment.BottomCenter),
+                            enter = fadeIn(FrameMotion.effects()) + slideInVertically(FrameMotion.spatial()) { it / 3 },
+                            exit = fadeOut(FrameMotion.fastEffects()) + slideOutVertically(FrameMotion.fastSpatial()) { it / 3 }) {
+                            LeaveGuard(transition.targetState != EnterExitState.Visible) {
+                                FloatingControls(state, barsShown = !barsAway, lift = shownLift,
+                                    roomy = areaH - lift > 220.dp, narrow = conf.screenWidthDp < 360, frame = frame,
+                                    // what floats over the sheet (its height less the lift): the page's toasts clear it
+                                    modifier = Modifier
+                                        .onSizeChanged { floatDp = (with(density) { it.height.toDp() } - shownLift).value.roundToInt().coerceAtLeast(0) }
+                                        .then(if (bottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))))
+                            }
                         }
                         // the page's menus, dialogs and toasts are native (2c); a dialog sheet draws its own on top
                         if (overlays.dialog == null) {
@@ -241,8 +250,19 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                     }.distinctUntilChanged().collectLatest { delay(SHEET_SETTLE_MS); frame.setSheetInset(it) }
                 }
             }
-            if (state.modeBarShown && !wide) ModeBar(state) { frame.setMode(it) }
-            else if (state.view == "home") LibraryBar(state, frame, narrow = conf.screenWidthDp < 360)
+            // the mode bar and the Library bar fade through each other. Their heights differ (64 and 72dp) and the
+            // WebView sits above them: no size animation, so the page resizes at most twice, not once per frame. Both
+            // keep to the screen's bottom while the taller one leaves
+            val bottomWhich = when { state.modeBarShown && !wide -> "mode"; state.view == "home" -> "lib"; else -> "" }
+            AnimatedContent(bottomWhich, transitionSpec = { fadeIn(FrameMotion.effects()) togetherWith fadeOut(FrameMotion.fastEffects()) using null },
+                contentAlignment = Alignment.BottomCenter, label = "bottom bar") { which ->
+                LeaveGuard(transition.targetState != EnterExitState.Visible) {
+                    when (which) {
+                        "mode" -> ModeBar(state) { frame.setMode(it) }
+                        "lib" -> LibraryBar(state, frame, narrow = conf.screenWidthDp < 360)
+                    }
+                }
+            }
         }
     }
     // the page's top-most mirrored dialog, in every view: a sheet over all of it
