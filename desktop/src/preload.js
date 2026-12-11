@@ -166,6 +166,18 @@ const desktop = {
     }
   },
   setLanguage: async (lang) => { await call("pdfe:lang", String(lang)); },
+  // the default PDF app guide: only where it exists (main decides by platform, build and install location)
+  ...(typeof info.defaultApp === "string" && info.defaultApp ? {
+    defaultApp: {
+      kind: info.defaultApp,
+      check: async () => {
+        try { const r = await call("pdfe:default-app", "check"); return { state: r?.state === "yes" || r?.state === "no" ? r.state : "unknown" }; }
+        catch { return { state: "unknown" }; }
+      },
+      set: async () => { await call("pdfe:default-app", "set"); },
+      openSettings: async () => { await call("pdfe:default-app", "openSettings"); },
+    },
+  } : {}),
 };
 
 contextBridge.exposeInMainWorld("claude", {

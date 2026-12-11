@@ -33,6 +33,10 @@ access.request get page paths /android/<id>/<display name>, backed by the dev-ho
 app's store ("~/Library/Application Support/PDF Editor") can be read or written; anything else rejects with
 EPERM, and so does writing a new name into a document's virtual folder /android/<id>/.
 window.__shimAndroid.revoke(id) makes a document's permission lost (EPERM) until access.request.
+
+Add &os=ios (with &mobile=1) for the iOS native frame's wording: `platform: "ios"` makes the page say 파일 앱 and
+기기, use the phone wording ("@a" keys) and iOS's own ("@i": 공유 for "show in folder", which the iOS shell answers
+with the share sheet). The file stand-ins stay the Mac ones.
 """
 
 import base64
@@ -190,6 +194,36 @@ DESKTOP_SHIM = r"""<script>
     });
     window.__shimBack = () => { const r = backCb ? !!backCb() : false; log("back", r); if (!r) { log("exit"); window.__shimExited = (window.__shimExited || 0) + 1; } return r; };
   } else if (q.get("mobile")) desktop.mobile = true;
+  // desktop.defaultApp (the offer to make Sealworks the default PDF app): &defaultApp=yes|no|unknown|reject|hang|off
+  // (default no; off = the object is absent), &dkind=mac|win|win-store|android (default from os). Calls are logged as
+  // defaultApp.<op>; window.__shimDefaultApp = "yes"|"no"|"unknown"|"reject"|"hang" changes later check() answers;
+  // &dother=pkg:Name makes the Android check name another default app; window.__shimDefaultAppSet = "fail" makes set() reject
+  // (otherwise set() succeeds and later checks say "yes"); trySample() records window.__shimTrySample; __shimDefaultAppProof() = the sample came back.
+  // (none with &os=ios: iOS has no default PDF app setting)
+  if (q.get("standalone") && q.get("os") !== "ios" && (q.get("defaultApp") || "no") !== "off") {
+    const first = q.get("defaultApp") || "no", kind = q.get("dkind") || (android ? "android" : q.get("os") === "win32" ? "win" : "mac");
+    let proofCb = null;
+    const dother = q.get("dother"), oi = dother ? dother.indexOf(":") : -1;
+    const other = kind === "android" && oi > 0 ? { pkg: dother.slice(0, oi), name: dother.slice(oi + 1) } : null; // &dother=com.x:X%20Viewer
+    window.__shimDefaultAppProof = () => { log("defaultApp.proof"); if (proofCb) proofCb(); }; // the sample came back to Sealworks
+    desktop.defaultApp = {
+      kind,
+      check: () => {
+        const m = window.__shimDefaultApp || first; log("defaultApp.check", m);
+        if (m === "reject") return Promise.reject(fail("EIO: default app check failed"));
+        if (m === "hang") return new Promise(() => {});
+        return Promise.resolve(other && m !== "yes" ? { state: m, other } : { state: m });
+      },
+      set: async () => {
+        log("defaultApp.set");
+        if (window.__shimDefaultAppSet === "fail") throw fail("EIO: could not set the default app");
+        window.__shimDefaultApp = "yes"; // a later check() now says so
+      },
+      openSettings: async (pkg) => { log("defaultApp.openSettings", pkg); },
+      trySample: async (pagePath) => { log("defaultApp.trySample", pagePath); window.__shimTrySample = pagePath; },
+      onProof: (cb) => { proofCb = cb; },
+    };
+  }
   // MOCK of desktop.seal (docs/design/seal-and-language.md) for exercising the page UI in a browser.
   // NOT a signature: "sign" appends a marker line with a SHA-256 of the bytes before it; "verify" reports
   // intact if that marker is present and the bytes before it are unchanged, modified otherwise, none without it.

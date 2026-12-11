@@ -302,17 +302,21 @@ pub(crate) fn render(nodes: &[Node<'_>], cx: &mut Ctx<'_>, out: &mut String) {
                 let name = *name;
                 if name == "fm" {
                     cx.last = match cx.platform {
-                        Platform::Android => (cx.word)("os.fmAndroid"),
+                        Platform::Android | Platform::Ios => (cx.word)("os.fmAndroid"),
                         Platform::Windows => (cx.word)("os.fmWin"),
                         Platform::Mac => "Finder".into(),
                     };
                     out.push_str(&cx.last);
                 } else if name == "pc" {
                     cx.last = match cx.platform {
-                        Platform::Android => (cx.word)("os.device"),
+                        Platform::Android | Platform::Ios => (cx.word)("os.device"),
                         Platform::Windows => "PC".into(),
                         Platform::Mac => "Mac".into(),
                     };
+                    out.push_str(&cx.last);
+                } else if name == "app" {
+                    // the app's own name: an `app` argument ("Sealworks Native" for the GitHub DMG's native Mac app), else Sealworks
+                    cx.last = cx.arg("app").map(|v| v.to_string()).unwrap_or_else(|| "Sealworks".into());
                     out.push_str(&cx.last);
                 } else if let Some((k, a, b)) = PARTICLES.iter().find(|(k, _, _)| *k == name) {
                     let f = final_sound(&cx.last);
