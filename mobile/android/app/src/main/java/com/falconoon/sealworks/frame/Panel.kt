@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -58,10 +60,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,12 +76,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -136,7 +141,7 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
         }
         "fields" -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (row in (node.items ?: emptyList()).chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (f in row) CommitField(frame, f.ref, f.value ?: "", "", label = f.label, suffix = f.unit, numeric = true, modifier = Modifier.weight(1f))
+                for (f in row) CommitField(frame, f.ref, f.value ?: "", "", label = f.label, suffix = f.unit, numeric = true, kb = f.kb, modifier = Modifier.weight(1f))
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
@@ -151,13 +156,14 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
                 )
             }
         }
-        "toggle" -> Row(Modifier.fillMaxWidth().clickable(enabled = node.disabled != true) { frame.on(node.ref, "check", node.on != true) }.padding(vertical = 4.dp),
+        // the row is the one control TalkBack reads, as a switch with its state (3b); the switch itself takes no tap
+        "toggle" -> Row(Modifier.fillMaxWidth().toggleable(value = node.on == true, enabled = node.disabled != true, role = Role.Switch) { frame.on(node.ref, "check", it) }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(node.label?.takeIf { it.isNotEmpty() } ?: node.text ?: "", style = MaterialTheme.typography.bodyLarge)
                 if (!node.hint.isNullOrEmpty()) Text(node.hint, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
-            Switch(checked = node.on == true, enabled = node.disabled != true, onCheckedChange = { frame.on(node.ref, "check", it) })
+            Switch(checked = node.on == true, enabled = node.disabled != true, onCheckedChange = null)
         }
         "group" -> Column {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { frame.on(node.ref, "open", node.on != true) }.padding(vertical = 10.dp),
@@ -195,7 +201,7 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
         // the signature pad and the page grid are 2d's; keyboard shortcuts aren't for a phone
         "pad", "pages", "keys", "spacer" -> Unit
         "input" -> CommitField(frame, node.ref, node.value ?: "", node.text ?: "", label = node.label?.takeIf { it.isNotEmpty() }, suffix = node.unit,
-            multi = node.multi == true, modifier = Modifier.fillMaxWidth())
+            multi = node.multi == true, kb = node.kb, modifier = Modifier.fillMaxWidth())
         "row" -> {
             val items = node.items ?: emptyList()
             Column {
@@ -233,9 +239,10 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
         }
         "link" -> TextButton(onClick = { frame.on(node.ref, "click") }) { Text(node.label ?: "") }
         "subhead" -> Text(node.text ?: "", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
-        "radio" -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = node.disabled != true) { frame.on(node.ref, "check", true) }.padding(vertical = 4.dp),
+        "radio" -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .selectable(selected = node.on == true, enabled = node.disabled != true, role = Role.RadioButton) { frame.on(node.ref, "check", true) }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = node.on == true, enabled = node.disabled != true, onClick = { frame.on(node.ref, "check", true) })
+            RadioButton(selected = node.on == true, enabled = node.disabled != true, onClick = null)
             Column(Modifier.weight(1f)) {
                 Text(node.label ?: node.text ?: "")
                 if (!node.hint.isNullOrEmpty()) Text(node.hint, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
@@ -244,7 +251,7 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
         "table" -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (tr in node.items ?: emptyList()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 for (c in tr.items ?: emptyList()) when (c.t) {
-                    "input" -> CommitField(frame, c.ref, c.value ?: "", c.text ?: "", modifier = Modifier.weight(1f), dense = true)
+                    "input" -> CommitField(frame, c.ref, c.value ?: "", c.text ?: "", modifier = Modifier.weight(1f), dense = true, kb = c.kb)
                     "button" -> TextButton(onClick = { frame.on(c.ref, "click") }, enabled = c.disabled != true) { Text(c.label ?: "") }
                     else -> Text(c.text ?: "", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.widthIn(min = 20.dp))
                 }
@@ -278,6 +285,20 @@ private fun SelectField(frame: Frame, node: PanelNode) {
     }
 }
 
+/**
+ * The keyboard for a field (3b): the page's inputmode or input type ([kb], panel.js), else decimal for the frame's own
+ * number fields ([numeric]: X, Y, W…), else text.
+ */
+internal fun keyboardFor(kb: String?, numeric: Boolean): KeyboardType = when (kb) {
+    "numeric", "number" -> KeyboardType.Number
+    "decimal" -> KeyboardType.Decimal
+    "email" -> KeyboardType.Email
+    "url" -> KeyboardType.Uri
+    "tel" -> KeyboardType.Phone
+    "password" -> KeyboardType.Password
+    else -> if (numeric) KeyboardType.Decimal else KeyboardType.Text
+}
+
 /** true inside a dialog sheet: its fields send each keystroke to the page's */
 val LocalInDialog = compositionLocalOf { false }
 
@@ -290,7 +311,7 @@ val LocalInDialog = compositionLocalOf { false }
 private fun CommitField(
     frame: Frame, ref: String?, value: String, prompt: String,
     modifier: Modifier = Modifier, label: String? = null, suffix: String? = null,
-    multi: Boolean = false, numeric: Boolean = false, dense: Boolean = false,
+    multi: Boolean = false, numeric: Boolean = false, dense: Boolean = false, kb: String? = null,
     textStyle: TextStyle = LocalTextStyle.current,
 ) {
     val focus = LocalFocusManager.current
@@ -317,7 +338,9 @@ private fun CommitField(
         placeholder = prompt.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
         suffix = suffix?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
         singleLine = !multi, minLines = if (multi) 2 else 1, maxLines = if (multi) 5 else 1,
-        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text,
+        // a password (the 봉인 key's backup and import) shows as dots, and the keyboard neither suggests nor learns it
+        visualTransformation = if (kb == "password") PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardFor(kb, numeric), autoCorrectEnabled = kb != "password",
             imeAction = if (multi) ImeAction.Default else ImeAction.Done),
         // done commits the value and puts the keyboard away
         keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),

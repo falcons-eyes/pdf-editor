@@ -1,6 +1,7 @@
 package com.falconoon.sealworks.frame
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -35,12 +37,12 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.falconoon.sealworks.R
@@ -67,10 +69,12 @@ internal fun TopBar(state: FrameState, frame: Frame, menu: FrameMenu? = null) {
             if (editor) IconButton(onClick = { frame.goHome() }) { Icon(painterResource(R.drawable.ic_back), state.backLabel) }
         },
         title = {
+            // at large text sizes (130% and up) the subtitle would push the title out of the 56dp bar: the title alone
+            val roomy = LocalDensity.current.fontScale < 1.3f
             Column {
                 // the page heads its Library itself (보관함)
                 Text(if (editor) state.title else "Sealworks", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                if (editor && state.subtitle.isNotEmpty()) Text(state.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                if (editor && roomy && state.subtitle.isNotEmpty()) Text(state.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
         },
@@ -97,7 +101,7 @@ internal fun TopBar(state: FrameState, frame: Frame, menu: FrameMenu? = null) {
 @Composable
 internal fun ModeBar(state: FrameState, onMode: (String) -> Unit) {
     Surface(Modifier.semantics { contentDescription = state.modeLabel }.testTag("frame-modebar"), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min = 64.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
             for (m in state.modes) {
                 NavigationBarItem(
                     selected = state.mode == m.id,
@@ -135,7 +139,7 @@ internal fun ModeRail(state: FrameState, onMode: (String) -> Unit) {
 @Composable
 internal fun LibraryBar(state: FrameState, frame: Frame, narrow: Boolean) {
     Surface(Modifier.testTag("frame-librarybar"), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(72.dp).padding(horizontal = 12.dp),
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min = 72.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             // 서명·도장 and 봉인 확인 at the start; the open button keeps its whole label, so a long 서명·도장 label gives way
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -255,12 +255,38 @@ async function run(layout, browser) {
     await page.evaluate(() => document.getElementById("dlg-about").close());
     check(tag("dialog closes"), (await lastRaw(page, "dialog", m0)) === "null", await lastRaw(page, "dialog", m0));
 
+    // 3b: a field node says which keyboard it wants (its inputmode, or a type other than text): the selection's X
+    // (inputmode=decimal; on screen without a sheet in the desktop layout only, the emulator test covers the phone's)
+    // and 쪽 이동's page number (type=number inputmode=numeric)
+    const kbs = await page.evaluate(async () => {
+      const P = window.__pdfe, K = window.__shellKit, w = (ms) => new Promise((r) => setTimeout(r, ms));
+      const find = (a, pred) => { for (const n of a || []) { if (pred(n)) return n; const r = find(n.items, pred); if (r) return r; } return null; };
+      const h0 = P.S.history.length;
+      await P.placeAsset([...P.S.assets.keys()][0], 0); await w(300);
+      const fx = document.getElementById("f-x");
+      const x = fx ? find(K.walk(fx.closest(".fields").parentElement), (n) => n.ref === K.R(fx)) : null;
+      const mp = document.getElementById("move-page"), dlg = mp.closest("dialog");
+      dlg.showModal(); await w(100);
+      const mv = find(K.walk(mp.closest(".opt-row").parentElement), (n) => n.ref === K.R(mp));
+      dlg.close();
+      while (P.S.history.length > h0) P.undo();
+      P.select(null); P.closeSheet?.();
+      return { x: x ? x.kb ?? null : "no node", move: mv ? mv.kb ?? null : "no node" };
+    });
+    check(tag("field nodes say which keyboard they want"), (layout !== "desktop" || kbs.x === "decimal") && kbs.move === "numeric", kbs);
+
     // labels come from the page's string table
     m0 = await mark(page);
     await page.evaluate(() => window.__pdfe.setLang("ko"));
     const koSign = await page.evaluate(() => window.__pdfe.t("mode.sign"));
     const st3 = await last(page, "state", m0, (s) => s.modes?.[0]?.label === koSign);
     check(tag("labels follow setLang"), !!st3 && koSign !== st.modes[0].label, { koSign, en: st.modes[0].label });
+    // 3b: the sheet handle's words for TalkBack, in ko (st3) and en (st)
+    const hl = await page.evaluate(() => { const t = window.__pdfe.t; return { expand: t("sheet.expand"), shrink: t("sheet.shrink") }; });
+    const hlOk = (s, l) => !!s && !!s.expandLabel && !!s.shrinkLabel && s.expandLabel === l.expand && s.shrinkLabel === l.shrink;
+    const enHl = { expand: "Expand panel", shrink: "Shrink panel" };
+    check(tag("the state carries the handle's labels"), hlOk(st3, hl) && hlOk(st, enHl),
+      { ko: st3 && [st3.expandLabel, st3.shrinkLabel], koWant: hl, en: st && [st.expandLabel, st.shrinkLabel] });
 
     // injected a second time into the same document: observers must not double
     await page.evaluate(frameSource());

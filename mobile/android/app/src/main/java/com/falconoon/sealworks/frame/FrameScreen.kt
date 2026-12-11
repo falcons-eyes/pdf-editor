@@ -8,68 +8,72 @@ import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.material3.BottomSheetScaffold
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetScaffoldState
-import androidx.compose.material3.rememberStandardBottomSheetState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** Material 3 with the system's colours (Material You on Android 12+), light or dark with the system. */
 @Composable
@@ -97,7 +101,7 @@ fun FrameTheme(content: @Composable () -> Unit) {
  * modes (a bar, or a rail at the side of a wide window) or the Library's bar, painting behind the navigation bar.
  * The page pads its content and its own layers by what the bars cover (Frame.setInsets → android-frame.js).
  */
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLayer: Boolean, overlays: FrameOverlays, webView: WebView, frame: Frame) {
     val cs = MaterialTheme.colorScheme
@@ -106,7 +110,12 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
     val wide = conf.screenWidthDp >= 600
     val editor = state.view == "editor"
     val rail = state.modeBarShown && wide
-    val bottomBar = (state.modeBarShown && !wide) || state.view == "home"
+    // the keyboard (3b) takes the bottom bar's place and what floats: they go and come back with no transition, since
+    // the keyboard covers that spot anyway; the rail stays. The page pads nothing for the bar meanwhile (the keyboard
+    // is under it), so the insets don't change and the page resizes only for the keyboard
+    val imeUp = WindowInsets.isImeVisible
+    val barWanted = (state.modeBarShown && !wide) || state.view == "home"
+    val bottomBar = barWanted && !imeUp
     val topShown = state.chromeShown && !barsAway
     LaunchedEffect(conf.screenWidthDp, conf.screenHeightDp, conf.densityDpi) { frame.showBars() }
     // after a density change (display size) the WebView keeps its old viewport while its size in pixels stays the same,
@@ -123,8 +132,8 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
     // and the navigation bar where no bottom bar covers it
     val statusDp = with(density) { WindowInsets.statusBars.getTop(this).toDp().value.roundToInt() }
     val navDp = with(density) { WindowInsets.navigationBars.getBottom(this).toDp().value.roundToInt() }
-    LaunchedEffect(state.chromeShown, statusDp, navDp, bottomBar, topShown) {
-        val (top, bottom, bar) = coveredInsets(state.chromeShown, topShown, bottomBar, statusDp, navDp)
+    LaunchedEffect(state.chromeShown, statusDp, navDp, barWanted || imeUp, topShown) {
+        val (top, bottom, bar) = coveredInsets(state.chromeShown, topShown, barWanted || imeUp, statusDp, navDp)
         frame.setInsets(top, bottom, bar)
     }
 
@@ -133,7 +142,7 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
     // draws its own chrome. Only a drag the reader makes closes the page's sheet
     val sheetShown = panel.open && state.chromeShown && !webLayer
     val resting = panel.side == "ed-side" && panel.mode == "lib"
-    val floating = editor && state.chromeShown && !webLayer
+    val floating = editor && state.chromeShown && !webLayer && !imeUp
     val floatingNow by rememberUpdatedState(floating)
     var floatDp by remember { mutableIntStateOf(0) }
     val byFrame = remember { booleanArrayOf(false) }
@@ -143,10 +152,16 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
         confirmValueChange = { v -> if (v == SheetValue.Hidden && !byFrame[0] && pageOpen) frame.closeSheet(); true },
     )
     val scaffold = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
+    val scope = rememberCoroutineScope()
+    var sheetPx by remember { mutableIntStateOf(0) }
     // a field in the sheet lets go of the keyboard when the sheet steps aside (a web dialog or menu, the page's own
     // chrome): letting go commits what was typed
     val focusManager = LocalFocusManager.current
     LaunchedEffect(sheetShown) { if (!sheetShown) focusManager.clearFocus() }
+    // and when the keyboard goes (Back): the field would keep the focus, its value unsent, while the bars come back
+    // and 완료 or undo act on the page's old value
+    val imeWasUp = remember { booleanArrayOf(false) }
+    LaunchedEffect(imeUp) { if (imeWasUp[0] && !imeUp) focusManager.clearFocus(); imeWasUp[0] = imeUp }
     LaunchedEffect(sheetShown, resting) {
         byFrame[0] = true
         try {
@@ -180,6 +195,16 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                     sheetContent = {
                         FrameSheet(panel, state.closeLabel, frame, minHeight = peek, maxHeight = areaH * 0.88f,
                             modes = state.modes,
+                            // the handle (3b): a tap, or TalkBack's actions, open the sheet all the way and back to rest
+                            // a panel no taller than its rest has nothing to open
+                            handle = {
+                                SheetHandle(expanded = sheetState.currentValue == SheetValue.Expanded, canShrink = resting,
+                                    expandLabel = state.expandLabel, shrinkLabel = state.shrinkLabel, closeLabel = state.closeLabel,
+                                    onExpand = { scope.launch { sheetState.expand() } }, onShrink = { scope.launch { sheetState.partialExpand() } },
+                                    onClose = { frame.closeSheet() }, canExpand = sheetPx > with(density) { peek.roundToPx() } + 2,
+                                    modifier = Modifier.fillMaxWidth())
+                            },
+                            onHeight = { sheetPx = it },
                             // with no bottom bar under it (a rail), the sheet's end clears the navigation bar
                             modifier = if (bottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
                     },
@@ -208,7 +233,7 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                         val lift = if (off == null) 0.dp else (areaH - with(density) { off.toDp() }).coerceAtLeast(0.dp)
                         val shownLift = lift.coerceAtMost(areaH * 0.6f)
                         // they slide and fade in and out (a web dialog or menu takes them away for a while)
-                        androidx.compose.animation.AnimatedVisibility(floating, Modifier.align(Alignment.BottomCenter),
+                        if (!imeUp) androidx.compose.animation.AnimatedVisibility(floating, Modifier.align(Alignment.BottomCenter),
                             enter = fadeIn(FrameMotion.effects()) + slideInVertically(FrameMotion.spatial()) { it / 3 },
                             exit = fadeOut(FrameMotion.fastEffects()) + slideOutVertically(FrameMotion.fastSpatial()) { it / 3 }) {
                             LeaveGuard(transition.targetState != EnterExitState.Visible) {
@@ -254,7 +279,7 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
             // WebView sits above them: no size animation, so the page resizes at most twice, not once per frame. Both
             // keep to the screen's bottom while the taller one leaves
             val bottomWhich = when { state.modeBarShown && !wide -> "mode"; state.view == "home" -> "lib"; else -> "" }
-            AnimatedContent(bottomWhich, transitionSpec = { fadeIn(FrameMotion.effects()) togetherWith fadeOut(FrameMotion.fastEffects()) using null },
+            if (!imeUp) AnimatedContent(bottomWhich, transitionSpec = { fadeIn(FrameMotion.effects()) togetherWith fadeOut(FrameMotion.fastEffects()) using null },
                 contentAlignment = Alignment.BottomCenter, label = "bottom bar") { which ->
                 LeaveGuard(transition.targetState != EnterExitState.Visible) {
                     when (which) {

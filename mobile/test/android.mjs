@@ -131,8 +131,52 @@ function uiNodes() {
       .replace(/&(lt|gt|quot|apos|amp);/g, (_, e) => ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" })[e]);
     const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(a("bounds"));
     return { text: a("text"), desc: a("content-desc"), id: a("resource-id"), pkg: a("package"), cls: a("class"), selected: a("selected") === "true",
+      focused: a("focused") === "true", enabled: a("enabled") !== "false",
       l: b ? +b[1] : 0, t: b ? +b[2] : 0, r: b ? +b[3] : 0, b: b ? +b[4] : 0, x: b ? (+b[1] + +b[3]) >> 1 : 0, y: b ? (+b[2] + +b[4]) >> 1 : 0 };
   });
+}
+// the app's own controls in the uiautomator dump (3b): clickable, checkable or a text field, outside the WebView's
+// subtree (the page's DOM is the page's own a11y), with their name (text or content-desc)
+function frameControls() {
+  sh("uiautomator dump /sdcard/sw-ui.xml >/dev/null 2>&1 || true");
+  const xml = adb("exec-out", "cat", "/sdcard/sw-ui.xml");
+  // a control's name may come from inside it, as TalkBack reads it (an icon button's label sits on its icon): [name]
+  // is the control's own text or content-desc, else the first one in its subtree
+  const out = [], stack = [{ web: false, ctl: null }];
+  for (const m of xml.matchAll(/<node [^>]*?(\/?)>|<\/node>/g)) {
+    if (m[0] === "</node>") { stack.pop(); continue; }
+    const a = (k) => ((new RegExp(` ${k}="([^"]*)"`).exec(m[0]) || [])[1] || "");
+    const up = stack[stack.length - 1];
+    const inWeb = up.web || a("class") === "android.webkit.WebView";
+    const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(a("bounds"));
+    const sized = b && +b[3] > +b[1] && +b[4] > +b[2];
+    let ctl = up.ctl;
+    if (!inWeb && sized && a("package") === PKG && (a("clickable") === "true" || a("checkable") === "true" || a("class") === "android.widget.EditText")) {
+      ctl = { cls: a("class"), id: a("resource-id"), text: a("text"), desc: a("content-desc"), bounds: a("bounds"), enabled: a("enabled") !== "false",
+        name: a("text") || a("content-desc") };
+      out.push(ctl);
+    } else if (ctl && !ctl.name) ctl.name = a("text") || a("content-desc");
+    if (!m[1]) stack.push({ web: inWeb, ctl });
+  }
+  return out;
+}
+// types [want] into the field a tap ([node]) just focused, as a keyboard would: it waits for the field to take focus,
+// selects all (CTRL+A) and types over it, until the field shows [want] (up to four tries). Keys injected in a burst are
+// sometimes dropped (3b: a run of deletes lost one by one), which a person typing doesn't do
+async function typeNative(node, want) {
+  if (!node) return false;
+  const focusedField = () => uiNodes().find((n) => n.cls === "android.widget.EditText" && n.focused);
+  let f = null;
+  for (let i = 0; i < 20 && !(f = focusedField()); i++) await sleep(300);
+  if (!f) return false;
+  for (let a = 0; a < 4; a++) {
+    sh("input keycombination 113 29");
+    await sleep(200);
+    sh(`input text ${want}`);
+    await sleep(600);
+    if (focusedField()?.text === want) return true;
+  }
+  return false;
 }
 async function tapWhere(pred, ms = 15_000) {
   const end = Date.now() + ms;
@@ -163,6 +207,109 @@ const luminanceAt = (x, y) => {
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   return 0.2126 * lin(buf[o]) + 0.7152 * lin(buf[o + 1]) + 0.0722 * lin(buf[o + 2]);
 };
+// 3b: runs [fn] with the system's text size at [scale] (Settings › Display › Font size), then puts back what was set
+// (deleting the setting when there was none)
+async function withFontScale(scale, fn) {
+  const old = sh("settings get system font_scale").trim();
+  sh(`settings put system font_scale ${scale}`);
+  await sleep(1500);
+  try { return await fn(); } finally {
+    if (!old || old === "null") sh("settings delete system font_scale"); else sh(`settings put system font_scale ${old}`);
+    await sleep(1500);
+  }
+}
+
+// 3b: text at 200%. The document stays open through the change; the bars keep their labels inside them in en and ko;
+// the page still clears the top bar; a dialog's buttons can be reached. Returns the CDP connection (a new one if the
+// page's target changed)
+async function checkLargeFonts(c) {
+  const byId = (ns, id) => ns.find((n) => n.id === id);
+  const screenW = +(/Physical size: (\d+)x\d+/.exec(sh("wm size"))?.[1] || 0);
+  const screenH = +(/Physical size: \d+x(\d+)/.exec(sh("wm size"))?.[1] || 0);
+  // the page's global, or null when the connection is gone (a recreated activity has a new target)
+  const peek = (conn) => Promise.race([conn.eval(() => ({ keep: window.__keep ?? null, view: window.__pdfe?.S?.view ?? null })).catch(() => null), sleep(4000).then(() => null)]);
+  const reconnect = async () => { let p = await peek(c); if (p && p.view) return p; try { c.close(); } catch {} ({ c } = await attach());
+    await c.waitFor(() => !!window.__pdfe?.S, 30_000); return peek(c); };
+  const toEditor = async () => { if (await c.eval(() => window.__pdfe.S.view) !== "editor") { await c.eval(() => window.__pdfe.loadSample()); }
+    await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000); await sleep(900); };
+  await toEditor();
+  await c.eval(() => { window.__keep = 1; document.querySelector(".stage").scrollTop = 0; return true; });
+  const bodyPx = () => c.eval(() => parseFloat(getComputedStyle(document.body).fontSize));
+  const px1 = await bodyPx();
+  await withFontScale(2.0, async () => {
+    await sleep(3000);
+    const kept = await reconnect();
+    check("frame: a font size change keeps the open document", !!kept && kept.keep === 1 && kept.view === "editor", JSON.stringify(kept));
+    // the page's text follows the size, as it does when the app starts at it (the WebView's text zoom)
+    const px2 = await bodyPx();
+    check("frame: the page's text follows the font size", Math.abs(px2 - px1 * 2) <= 1, JSON.stringify({ px1, px2 }));
+    await toEditor();
+    const fit = (n, box) => n.l >= box.l - 1 && n.r <= box.r + 1 && n.t >= box.t - 1 && n.b <= box.b + 1 && n.r <= screenW;
+    const bars = {};
+    for (const lang of ["en", "ko"]) {
+      // at the document's top, where the top bar shows: the example document opens with an item selected and scrolled
+      // into view, so nothing selected first
+      const want = await c.eval((l) => { window.__pdfe.setLang(l); window.__pdfe.select(null); const t = window.__pdfe.t;
+        return { open: t("open.new"), modes: ["sign", "cover", "pages", "check"].map((m) => t("mode." + m)) }; }, lang);
+      for (let i = 0; i < 3; i++) {
+        await c.eval(() => { document.querySelector(".stage").scrollTop = 0; return true; });
+        await sleep(1200);
+        if (await c.eval(() => document.querySelector(".stage").scrollTop < 2)) break;
+      }
+      await sleep(600);
+      let ns = uiNodes();
+      const out = [];
+      for (const id of ["frame-topbar", "frame-modebar"]) { const box = byId(ns, id); if (!box) { out.push(`${id} missing`); continue; }
+        for (const n of ns) if ((n.text || n.desc) && n.x >= box.l && n.x <= box.r && n.y >= box.t && n.y <= box.b && n !== box && !fit(n, box)) out.push(`${id}: ${n.text || n.desc} [${n.t},${n.b}] in [${box.t},${box.b}]`); }
+      const mb = byId(ns, "frame-modebar");
+      const modeTexts = mb ? ns.filter((n) => n.text && n.x >= mb.l && n.x <= mb.r && n.y >= mb.t && n.y <= mb.b).map((n) => n.text) : [];
+      if (!want.modes.every((m) => modeTexts.includes(m))) out.push(`mode labels ${JSON.stringify(modeTexts)}`);
+      // the Library bar: Back from the editor, then the example document again
+      sh("input keyevent KEYCODE_BACK");
+      await c.waitFor(() => window.__pdfe.S.view === "home", 5000);
+      await sleep(1500);
+      ns = uiNodes();
+      const lb = byId(ns, "frame-librarybar");
+      if (!lb) out.push("frame-librarybar missing");
+      else {
+        for (const n of ns) if ((n.text || n.desc) && n.x >= lb.l && n.x <= lb.r && n.y >= lb.t && n.y <= lb.b && n !== lb && !fit(n, lb)) out.push(`librarybar: ${n.text || n.desc} [${n.t},${n.b}] in [${lb.t},${lb.b}]`);
+        if (!ns.some((n) => (n.text === want.open || n.desc === want.open) && n.x >= lb.l && n.x <= lb.r && n.y >= lb.t && n.y <= lb.b)) out.push(`no ${want.open} in the Library bar`);
+      }
+      await toEditor();
+      bars[lang] = out;
+    }
+    await c.eval(() => { window.__pdfe.setLang("en"); return true; });
+    await sleep(900);
+    check("frame: at 200% text the bars hold their labels", bars.en.length === 0 && bars.ko.length === 0, JSON.stringify(bars));
+    // the page clears the top bar (as the edge-to-edge check)
+    await c.eval(() => { document.querySelector(".stage").scrollTop = 0; return true; });
+    await sleep(1200);
+    let ns = uiNodes();
+    const dpr = await c.eval(() => devicePixelRatio);
+    const web = ns.find((n) => n.cls === "android.webkit.WebView"), top = byId(ns, "frame-topbar");
+    const firstPage = await c.eval(() => document.querySelector(".pages .page").getBoundingClientRect().top);
+    check("frame: at 200% text the page still clears the top bar", !!web && !!top && web.t + firstPage * dpr >= top.b - 1,
+      JSON.stringify({ web: web && web.t, firstPage, dpr, top: top && top.b }));
+    // 저장's primary button can be reached (one swipe up inside the sheet if needed)
+    await c.eval(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
+    await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000);
+    await sleep(1800);
+    const okLabel = await c.eval(() => document.getElementById("save-ok")?.textContent.trim() || "");
+    const reach = () => { const ns2 = uiNodes(); return ns2.find((n) => n.text === okLabel && n.t >= 0 && n.b <= screenH && n.r > n.l); };
+    let ok = reach(), swiped = false;
+    if (!ok) { const box = byId(uiNodes(), "frame-dialog"); if (box) { sh(`input swipe ${box.x} ${Math.round(box.t + (box.b - box.t) * 0.7)} ${box.x} ${Math.round(box.t + (box.b - box.t) * 0.3)} 400`); swiped = true; await sleep(1200); ok = reach(); } }
+    sh("input keyevent KEYCODE_BACK");
+    await sleep(900);
+    if (await c.eval(() => !!document.querySelector("dialog#dlg-save[open]"))) await c.eval(() => { document.getElementById("dlg-save").close(); return true; });
+    check("frame: at 200% text a dialog's buttons can be reached", !!okLabel && !!ok, JSON.stringify({ okLabel, ok: ok && [ok.t, ok.b], swiped, screenH }));
+  });
+  // back at the usual size: the run goes on with the example document in the editor
+  await sleep(2000);
+  await reconnect();
+  await toEditor();
+  return c;
+}
+
 async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const before = getPhase();
   setPhase("frame");
@@ -171,6 +318,11 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const labels = await c.eval(() => ["sign", "cover", "pages", "check"].map((m) => window.__pdfe.t("mode." + m)));
   const webBar = await c.eval(() => getComputedStyle(document.getElementById("mode-bar")).display);
   const byId = (ns, id) => ns.find((n) => n.id === id);
+  // 3b: every native control has a name, read in several places along the way
+  const unnamed = [], swept = [];
+  // a control cut off by a scrolling edge (under 40dp of it showing) shows no words: TalkBack scrolls it in first
+  const sweep = (where) => { const cs = frameControls(); swept.push([where, cs.length]);
+    for (const n of cs) { const [, , t, , bt] = (/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(n.bounds) || []).map(Number); if (!n.name && bt - t >= 40 * dpr) unnamed.push({ where, ...n }); } };
   const inside = (ns, box) => box ? ns.filter((n) => (n.text || n.desc) && n.y >= box.t && n.y <= box.b && n.x >= box.l && n.x <= box.r) : [];
   const inBar = (ns) => inside(ns, byId(ns, "frame-modebar")).filter((n) => n.text);
   const screenH = +(/Physical size: \d+x(\d+)/.exec(sh("wm size"))?.[1] || 0);
@@ -287,8 +439,6 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   if (seg?.was) await c.eval((l) => { const b = [...document.querySelectorAll("#ed-side .side-body button[aria-pressed]")].find((x) => (x.innerText || x.textContent || x.getAttribute("aria-label") || x.title || "").trim().replace(/\s+/g, " ") === l); b?.click(); return true; }, seg.was);
   await sleep(600);
 
-  // typing clears a field from both sides of the caret (backspaces and forward deletes): KEYCODE_MOVE_END is sometimes
-  // lost right after the field takes focus, leaving the caret where the tap put it
   // a field in the sheet: the selected item's X (the example's sheets have no text field; X is the page's
   // inputmode=decimal input). A new number typed natively reaches the page, and the field stays above the IME
   const xField = await c.eval(() => { const el = document.getElementById("f-x"); return el ? { old: el.value, want: String(Math.max(1, Math.round(parseFloat(el.value)) - 3)) } : null; });
@@ -297,9 +447,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
     const fieldNode = await tapInSheet((n) => n.cls === "android.widget.EditText" && n.text === xField.old);
     let imeTop = null;
     for (let i = 0; i < 20 && imeTop == null; i++) { await sleep(300); imeTop = sysBars().imeTop; }
-    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(xField.old.length + 2)}${"112 ".repeat(xField.old.length + 2)}`);
-    sh(`input text ${xField.want}`);
-    await sleep(800);
+    await typeNative(fieldNode, xField.want);
     const typed = uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === xField.want);
     sh("input keyevent 66");
     const got = await c.waitFor((w) => parseFloat(document.getElementById("f-x")?.value) === parseFloat(w), 4000, xField.want);
@@ -313,47 +461,57 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   check("frame: a field in the sheet", fieldOk, JSON.stringify(fieldInfo));
 
   // a field keeps what was typed while another control in the sheet acts (the page redraws the selection's sheet,
-  // with new refs), commits it once on done, and commits it when a web dialog opens over the sheet
-  await openInspector();
-  await sleep(1200);
-  await c.eval(() => { if (!window.__shellAct.__rec) { const o = window.__shellAct; window.__shellAct = (r, op, v) => { if (op === "commit") window.__commits.push([r, v]); return o(r, op, v); }; window.__shellAct.__rec = 1; } window.__commits = []; return true; });
+  // with new refs), commits it once on done, and commits it when a web dialog opens over the sheet. Each scenario starts
+  // from the editor with nothing selected, and puts the page back (its history, the selection) when it is done
+  const recordCommits = () => c.eval(() => { if (!window.__shellAct.__rec) { const o = window.__shellAct; window.__shellAct = (r, op, v) => { if (op === "commit") window.__commits.push([r, v]); return o(r, op, v); }; window.__shellAct.__rec = 1; } window.__commits = []; return window.__pdfe.S.history.length; });
+  const putBack = (h0) => c.eval(async (h) => { const P = window.__pdfe; for (let i = 0; i < 6 && P.S.history.length > h; i++) { P.undo(); await new Promise((r) => setTimeout(r, 200)); } P.select(null); P.closeSheet(); return P.S.history.length; }, h0);
   const typeInto = async (id, want) => {
     const old = await c.eval((i) => document.getElementById(i)?.value ?? null, id);
     const n = old != null && await tapInSheet((m) => m.cls === "android.widget.EditText" && m.text === old);
     for (let i = 0; i < 20 && sysBars().imeTop == null; i++) await sleep(300);
-    sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat((old || "").length + 2)}${"112 ".repeat((old || "").length + 2)}`);
-    sh(`input text ${want}`);
-    await sleep(800);
-    return !!n;
+    return typeNative(n, want);
   };
-  const w0 = await c.eval(() => document.getElementById("f-w").value), wWant = String(Math.round(parseFloat(w0)) + 2);
-  const wTyped = await typeInto("f-w", wWant);
-  const sw2 = await walkSide((n) => n.t === "swatches" ? n.items.find((i) => !i.on && i.label) || null : null);
-  const sw2Tap = sw2 && await tapInSheet((n) => n.text === sw2.label);
-  await sleep(1500);
-  const kept = uiNodes().some((n) => n.cls === "android.widget.EditText" && n.text === wWant);
-  sh("input keyevent 66");
-  const gotW = await c.waitFor((v) => parseFloat(document.getElementById("f-w")?.value) === parseFloat(v), 4000, wWant);
-  await sleep(1500);
-  const wCommits = (await c.eval(() => window.__commits)).filter(([, v]) => v === wWant).length;
-  if (sysBars().imeTop != null) sh("input keyevent KEYCODE_BACK");
-  await sleep(600);
-  check("frame: a sheet field keeps what was typed while the sheet redraws, and commits it once", wTyped && !!sw2Tap && kept && gotW && wCommits === 1,
-    JSON.stringify({ wWant, typed: wTyped, swatch: !!sw2Tap, kept, gotW, wCommits }));
-  const y0 = await c.eval(() => document.getElementById("f-y").value), yWant = String(Math.round(parseFloat(y0)) + 1);
-  const yTyped = await typeInto("f-y", yWant);
-  await c.eval(() => { document.getElementById("dlg-about").showModal(); return true; });
-  const gotY = await c.waitFor((v) => parseFloat(document.getElementById("f-y")?.value) === parseFloat(v), 4000, yWant);
-  await sleep(800);
-  const imeAfter = sysBars().imeTop;
-  await c.eval(() => { document.getElementById("dlg-about").close(); return true; });
-  if (imeAfter != null) sh("input keyevent KEYCODE_BACK");
-  await sleep(800);
-  check("frame: a sheet field commits when a web dialog opens over the sheet (and the keyboard goes)", yTyped && gotY && imeAfter == null, JSON.stringify({ yWant, typed: yTyped, gotY, imeAfter }));
-  // undo the swatch, W and Y
-  await c.eval(async () => { for (let i = 0; i < 3; i++) { window.__pdfe.undo(); await new Promise((r) => setTimeout(r, 200)); } return true; });
-  await c.eval(() => { window.__pdfe.select(null); window.__pdfe.closeSheet(); return true; });
-  await sleep(600);
+  const sheetFieldWithRedraw = async () => {
+    await openInspector();
+    await sleep(1200);
+    const h0 = await recordCommits();
+    const w0 = await c.eval(() => document.getElementById("f-w").value), wWant = String(Math.round(parseFloat(w0)) + 2);
+    const wTyped = await typeInto("f-w", wWant);
+    const sw2 = await walkSide((n) => n.t === "swatches" ? n.items.find((i) => !i.on && i.label) || null : null);
+    const sw2Tap = sw2 && await tapInSheet((n) => n.text === sw2.label);
+    await sleep(1500);
+    const kept = uiNodes().some((n) => n.cls === "android.widget.EditText" && n.text === wWant);
+    sh("input keyevent 66");
+    const gotW = await c.waitFor((v) => parseFloat(document.getElementById("f-w")?.value) === parseFloat(v), 4000, wWant);
+    await sleep(1500);
+    const wCommits = (await c.eval(() => window.__commits)).filter(([, v]) => v === wWant).length;
+    if (sysBars().imeTop != null) sh("input keyevent KEYCODE_BACK");
+    await sleep(600);
+    await putBack(h0);
+    await sleep(600);
+    return { ok: wTyped && !!sw2Tap && kept && gotW && wCommits === 1, info: { wWant, typed: wTyped, swatch: !!sw2Tap, kept, gotW, wCommits } };
+  };
+  const sheetFieldUnderWebDialog = async () => {
+    await openInspector();
+    await sleep(1200);
+    const h0 = await recordCommits();
+    const y0 = await c.eval(() => document.getElementById("f-y").value), yWant = String(Math.round(parseFloat(y0)) + 1);
+    const yTyped = await typeInto("f-y", yWant);
+    await c.eval(() => { document.getElementById("dlg-about").showModal(); return true; });
+    const gotY = await c.waitFor((v) => parseFloat(document.getElementById("f-y")?.value) === parseFloat(v), 4000, yWant);
+    await sleep(800);
+    const imeAfter = sysBars().imeTop;
+    await c.eval(() => { document.getElementById("dlg-about").close(); return true; });
+    if (imeAfter != null) sh("input keyevent KEYCODE_BACK");
+    await sleep(800);
+    await putBack(h0);
+    await sleep(600);
+    return { ok: yTyped && gotY && imeAfter == null, info: { yWant, typed: yTyped, gotY, imeAfter } };
+  };
+  let r = await sheetFieldWithRedraw();
+  check("frame: a sheet field keeps what was typed while the sheet redraws, and commits it once", r.ok, JSON.stringify(r.info));
+  r = await sheetFieldUnderWebDialog();
+  check("frame: a sheet field commits when a web dialog opens over the sheet (and the keyboard goes)", r.ok, JSON.stringify(r.info));
 
   // closing from either side: a drag down closes the page's sheet; the page closing its sheet hides the native one
   // (and nothing reopens it)
@@ -533,6 +691,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const nativeItems = inside(ns, menuBox).map((n) => n.text).filter(Boolean);
   const sheetVar1 = await nativeSheetVar();
   shot("15-frame-menu");
+  sweep("완료 menu");
   // outside the menu: the top bar's title, which isn't a control (a tap on the page could start a cover here)
   sh(`input tap ${Math.round(screenW * 0.25)} ${doneBtn ? doneBtn.y : 200}`);
   await sleep(1200);
@@ -639,36 +798,185 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   check("frame: a dialog that refuses to close stays up", refused.open && refused.sheet && thenClosed, JSON.stringify({ refused, thenClosed }));
 
   // typing in a dialog: each keystroke reaches the page's field (저장 checks the target as you type); nothing is saved
-  await c.eval(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
-  const saveOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000);
-  const name0 = await c.eval(() => document.getElementById("save-name").value);
-  dn = await dialogNodes();
-  const nameField = dn.ns.find((n) => n.cls === "android.widget.EditText" && n.text === name0 && n.r > n.l);
-  if (nameField) sh(`input tap ${nameField.x} ${nameField.y}`);
-  for (let i = 0; i < 20 && sysBars().imeTop == null; i++) await sleep(300);
-  sh(`input keyevent KEYCODE_MOVE_END ${"67 ".repeat(name0.length + 2)}${"112 ".repeat(name0.length + 2)}`);
-  sh("input text ab");
-  const typed = await c.waitFor(() => document.getElementById("save-name").value === "ab", 4000);
-  await sleep(600);
-  const imeTop = sysBars().imeTop, abField = uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === "ab");
-  shot("17-frame-dialog-field");
-  // the keyboard's done key puts the keyboard away; it doesn't press 저장 (the page saves on Enter only from fields it
-  // chose, and a field of several left blank would be saved blank)
-  await c.eval(() => { window.__saves = 0; window.__saveSpy = (e) => { window.__saves++; e.stopImmediatePropagation(); e.preventDefault(); };
-    document.getElementById("save-ok")?.addEventListener("click", window.__saveSpy, { capture: true }); return true; });
-  sh("input keyevent KEYCODE_ENTER");
-  await sleep(1200);
-  const doneKey = await c.eval(() => { document.getElementById("save-ok")?.removeEventListener("click", window.__saveSpy, { capture: true });
-    return { saves: window.__saves, open: !!document.querySelector("dialog#dlg-save[open]"), name: document.getElementById("save-name").value }; });
-  sh("input keyevent KEYCODE_BACK");
-  await sleep(800);
-  if (await c.eval(() => !!document.querySelector("dialog#dlg-save[open]"))) sh("input keyevent KEYCODE_BACK");
-  const saveClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-save[open]"), 3000);
-  if (!saveClosed) await c.eval(() => { document.getElementById("dlg-save").close(); return true; });
-  await sleep(900);
-  check("frame: a dialog field", saveOpen && !!nameField && typed && imeTop != null && !!abField && abField.b <= imeTop && saveClosed
+  const dialogField = async () => {
+    await c.eval(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
+    const saveOpen = await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000);
+    const name0 = await c.eval(() => document.getElementById("save-name").value);
+    // the sheet's box shows before it has settled: wait for the field itself
+    let nameField = null;
+    for (let i = 0; i < 10 && !nameField; i++) {
+      const dn = await dialogNodes();
+      nameField = dn.ns.find((n) => n.cls === "android.widget.EditText" && n.text === name0 && n.r > n.l);
+      if (!nameField) await sleep(400);
+    }
+    if (!nameField) {
+      // no keys without the field: Enter and Back would reach the editor (Back leaves the document)
+      await c.eval(() => { document.getElementById("dlg-save")?.close(); return true; });
+      await sleep(900);
+      return { ok: false, info: { saveOpen, name0, field: false } };
+    }
+    sh(`input tap ${nameField.x} ${nameField.y}`);
+    for (let i = 0; i < 20 && sysBars().imeTop == null; i++) await sleep(300);
+    await typeNative(nameField, "ab");
+    const typed = await c.waitFor(() => document.getElementById("save-name").value === "ab", 4000);
+    await sleep(600);
+    const imeTop = sysBars().imeTop, abField = uiNodes().find((n) => n.cls === "android.widget.EditText" && n.text === "ab");
+    shot("17-frame-dialog-field");
+    // the keyboard's done key puts the keyboard away; it doesn't press 저장 (the page saves on Enter only from fields it
+    // chose, and a field of several left blank would be saved blank)
+    await c.eval(() => { window.__saves = 0; window.__saveSpy = (e) => { window.__saves++; e.stopImmediatePropagation(); e.preventDefault(); };
+      document.getElementById("save-ok")?.addEventListener("click", window.__saveSpy, { capture: true }); return true; });
+    sh("input keyevent KEYCODE_ENTER");
+    await sleep(1200);
+    const doneKey = await c.eval(() => { document.getElementById("save-ok")?.removeEventListener("click", window.__saveSpy, { capture: true });
+      return { saves: window.__saves, open: !!document.querySelector("dialog#dlg-save[open]"), name: document.getElementById("save-name").value }; });
+    sh("input keyevent KEYCODE_BACK");
+    await sleep(800);
+    if (await c.eval(() => !!document.querySelector("dialog#dlg-save[open]"))) sh("input keyevent KEYCODE_BACK");
+    const saveClosed = await c.waitFor(() => !document.querySelector("dialog#dlg-save[open]"), 3000);
+    if (!saveClosed) await c.eval(() => { document.getElementById("dlg-save").close(); return true; });
+    await sleep(900);
+    return { ok: saveOpen && !!nameField && typed && imeTop != null && !!abField && abField.b <= imeTop && saveClosed
     && doneKey.saves === 0 && doneKey.open && doneKey.name === "ab",
-    JSON.stringify({ saveOpen, doneKey, name0, field: !!nameField, typed, imeTop, abField: abField && [abField.t, abField.b], saveClosed }));
+      info: { saveOpen, doneKey, name0, field: !!nameField, typed, imeTop, abField: abField && [abField.t, abField.b], saveClosed } };
+  };
+  r = await dialogField();
+  check("frame: a dialog field", r.ok, JSON.stringify(r.info));
+
+  // 3b: the three typing scenarios, five times each: what is typed reaches the page every time
+  const typingRuns = [];
+  for (let i = 0; i < 5; i++) {
+    for (const [name, fn] of [["redraw", sheetFieldWithRedraw], ["webDialog", sheetFieldUnderWebDialog], ["dialog", dialogField]]) {
+      const rr = await fn();
+      if (!rr.ok) typingRuns.push({ i, name, info: rr.info });
+    }
+  }
+  check("frame: typing reaches the page, five times over", typingRuns.length === 0, JSON.stringify({ failed: typingRuns.length, of: 15, runs: typingRuns }));
+
+  // 3b: the keyboard next to the sheet. While it is up the bottom bar and what floats step aside (the sheet gets the
+  // room); Back puts only the keyboard away and brings them back, the sheets stay open. The page resizes at most twice
+  // each way, and a number field gets a number keyboard
+  await c.eval(() => { window.__resizes = 0; if (!window.__resizeCount) { window.__resizeCount = true; addEventListener("resize", () => window.__resizes++); } return true; });
+  await openInspector();
+  await sleep(1200);
+  const xOld = await c.eval(() => document.getElementById("f-x")?.value ?? null);
+  ns = uiNodes();
+  // in the selection's sheet nothing floats (the sheet covers that room): the floating controls come back as they were
+  const kbBefore = { modebar: !!byId(ns, "frame-modebar"), floating: !!byId(ns, "frame-floating") };
+  await c.eval(() => { window.__resizes = 0; return true; });
+  const xNode = xOld != null && await tapInSheet((n) => n.cls === "android.widget.EditText" && n.text === xOld);
+  let kbTop = null;
+  for (let i = 0; i < 20 && kbTop == null; i++) { await sleep(300); kbTop = sysBars().imeTop; }
+  // something is typed before Back: Back sends it (the field lets go with the keyboard, as done would)
+  const xWant = xNode ? String(Math.round(parseFloat(xOld)) + 3) : null;
+  const xTyped = !!xNode && await typeNative(xNode, xWant);
+  await sleep(1200);
+  const resUp = await c.eval(() => window.__resizes);
+  ns = uiNodes();
+  const aside = { modebar: !!byId(ns, "frame-modebar"), floating: !!byId(ns, "frame-floating") };
+  await c.eval(() => { window.__resizes = 0; return true; });
+  sh("input keyevent KEYCODE_BACK");
+  let imeGone = false;
+  for (let i = 0; i < 7 && !imeGone; i++) { await sleep(300); imeGone = sysBars().imeTop == null; }
+  await sleep(1200);
+  const resDown = await c.eval(() => window.__resizes);
+  ns = uiNodes();
+  const kbBack = { modebar: !!byId(ns, "frame-modebar"), floating: !!byId(ns, "frame-floating"), sheet: !!sheetUp(ns),
+    pageSheet: await c.eval(() => document.getElementById("ed-side").classList.contains("open")) };
+  check("frame: the bars and floating controls step aside for the keyboard", !!xNode && kbTop != null && kbBefore.modebar && !aside.modebar && !aside.floating
+    && imeGone && kbBack.modebar && kbBack.floating === kbBefore.floating && kbBack.sheet && kbBack.pageSheet,
+    JSON.stringify({ tapped: !!xNode, kbTop, before: kbBefore, aside, imeGone, back: kbBack }));
+  check("frame: the keyboard resizes the page at most twice", kbTop != null && resUp <= 2 && resDown <= 2, JSON.stringify({ up: resUp, down: resDown }));
+  const xSent = xTyped && await c.waitFor((v) => parseFloat(document.getElementById("f-x")?.value) === parseFloat(v), 4000, xWant);
+  const xFocused = !!uiNodes().find((n) => n.cls === "android.widget.EditText" && n.focused);
+  check("frame: Back with the keyboard up sends what was typed", xTyped && xSent && !xFocused,
+    JSON.stringify({ xOld, xWant, xTyped, page: await c.eval(() => document.getElementById("f-x")?.value ?? null), stillFocused: xFocused }));
+  await c.eval(() => { window.__pdfe.select(null); window.__pdfe.closeSheet(); return true; });
+  await sleep(800);
+  // 쪽 이동 (the selection's sb-move) asks for a page number: its field gets a number keyboard (EditorInfo's class)
+  await c.eval(async () => { const P = window.__pdfe; P.select(P.S.overlays[0].id); await new Promise((r) => setTimeout(r, 500)); document.getElementById("sb-move").click(); return true; });
+  const mvOpen = await c.waitFor(() => !!document.getElementById("move-page")?.closest("dialog")?.open, 4000);
+  const mvVal = await c.eval(() => document.getElementById("move-page")?.value ?? "");
+  const mvDn = await dialogNodes();
+  const mvField = mvDn.in.find((n) => n.cls === "android.widget.EditText" && n.text === mvVal) || mvDn.in.find((n) => n.cls === "android.widget.EditText");
+  if (mvField) sh(`input tap ${mvField.x} ${mvField.y}`);
+  let mvIme = null;
+  for (let i = 0; i < 20 && mvIme == null; i++) { await sleep(300); mvIme = sysBars().imeTop; }
+  await sleep(500);
+  // the EditorInfo the keyboard is serving now (curEditorInfo), not the history after it
+  const served = /curEditorInfo:\s*inputType=0x([0-9a-f]+)/i.exec(sh("dumpsys input_method"));
+  const mvType = served ? parseInt(served[1], 16) : null;
+  if (mvIme != null) sh("input keyevent KEYCODE_BACK");
+  await sleep(600);
+  if (await c.eval(() => !!document.getElementById("move-page")?.closest("dialog")?.open)) sh("input keyevent KEYCODE_BACK");
+  const mvClosed = await c.waitFor(() => !document.getElementById("move-page")?.closest("dialog")?.open, 3000);
+  if (!mvClosed) await c.eval(() => { document.getElementById("move-page").closest("dialog").close(); return true; });
+  await c.eval(() => { window.__pdfe.select(null); return true; });
+  await sleep(800);
+  check("frame: a number field gets a number keyboard", mvOpen && !!mvField && mvIme != null && mvType != null && (mvType & 0xf) === 2,
+    JSON.stringify({ mvOpen, field: !!mvField, mvIme, mvType: mvType == null ? null : "0x" + mvType.toString(16) }));
+
+  // 3b: TalkBack. Each mode's panel at rest, the selection's sheet and the 저장 dialog sheet are swept for unnamed
+  // controls; a dimmed undo or redo says so; the sheet's handle names what a tap does, and does it
+  for (const m of ["sign", "cover", "pages", "check"]) {
+    await c.eval((id) => { document.querySelector(`#mode-bar [data-mode-btn="${id}"]`)?.click(); return true; }, m);
+    await sleep(1400);
+    sweep(`mode ${m}`);
+  }
+  await openInspector();
+  await sleep(1200);
+  sweep("selection sheet");
+  await c.eval(() => { window.__pdfe.select(null); window.__pdfe.closeSheet(); return true; });
+  await sleep(900);
+  await c.eval(() => { window.__pdfe.openSaveDialog({ check: true }); return true; });
+  if (await c.waitFor(() => !!document.querySelector("dialog#dlg-save[open]"), 4000)) {
+    await dialogNodes(); await sleep(900);
+    sweep("저장 dialog");
+  }
+  await c.eval(() => { document.getElementById("dlg-save")?.close(); return true; });
+  await sleep(900);
+
+  // one change: undo is live, redo dimmed (and says so)
+  const hist0 = await c.eval(async () => { const P = window.__pdfe; P.closeSheet(); const h = P.S.history.length;
+    await P.placeAsset([...P.S.assets.keys()][0], 0); await new Promise((r) => setTimeout(r, 300)); P.select(null);
+    return { h, undo: P.t("ed.undo"), redo: P.t("ed.redo") }; });
+  await sleep(1500);
+  const fl0 = frameControls();
+  const undoDim = fl0.find((n) => n.name === hist0.undo), redoDim = fl0.find((n) => n.name === hist0.redo);
+  const dimmed = { undo: undoDim ? undoDim.enabled : null, redo: redoDim ? redoDim.enabled : null };
+  await c.eval((h) => { const P = window.__pdfe; while (P.S.history.length > h) P.undo(); return true; }, hist0.h);
+  await sleep(600);
+  check("frame: dimmed undo or redo says so", dimmed.undo === true && dimmed.redo === false, JSON.stringify(dimmed));
+
+  // the handle: a mode's panel at rest that is taller than its rest opens all the way and back (a shorter one has
+  // nothing to open: its handle offers only to close)
+  const hLabels = await c.eval(() => ({ expand: window.__pdfe.t("sheet.expand"), shrink: window.__pdfe.t("sheet.shrink") }));
+  // the handle's words, as TalkBack reads them (Compose puts a merged node's description on a child)
+  const handleState = () => { const ns2 = uiNodes(); const h = byId(ns2, "frame-sheet-handle"), sh2 = byId(ns2, "frame-sheet");
+    return { desc: h ? frameControls().find((n) => n.id === "frame-sheet-handle")?.name ?? "" : null, h, top: sh2?.t ?? null }; };
+  const pageOpen = () => c.eval(() => document.getElementById("ed-side").classList.contains("open"));
+  let hMode = null, hs0 = null;
+  for (const m of ["sign", "cover", "pages", "check"]) {
+    await c.eval((id) => { document.querySelector(`#mode-bar [data-mode-btn="${id}"]`)?.click(); return true; }, m);
+    await sleep(600);
+    await c.eval(() => { if (!window.__pdfe.SHEET.side) window.__pdfe.openSheet(); return true; });
+    await sleep(1400);
+    const st = handleState();
+    if (st.desc === hLabels.expand) { hMode = m; hs0 = st; break; }
+  }
+  hs0 = hs0 || handleState();
+  const open0 = await pageOpen();
+  if (hs0.h) sh(`input tap ${hs0.h.x} ${hs0.h.y}`);
+  await sleep(1400);
+  const hs1 = handleState(), open1 = await pageOpen();
+  if (hs1.h) sh(`input tap ${hs1.h.x} ${hs1.h.y}`);
+  await sleep(1400);
+  const hs2 = handleState(), open2 = await pageOpen();
+  check("frame: the handle expands and shrinks the sheet", hs0.desc === hLabels.expand && hs1.desc === hLabels.shrink && hs2.desc === hLabels.expand
+    && hs0.top != null && hs1.top != null && hs1.top < hs0.top - 40 && Math.abs(hs2.top - hs0.top) <= 4 && open0 && open1 && open2,
+    JSON.stringify({ mode: hMode, labels: hLabels, rest: [hs0.desc, hs0.top], open: [hs1.desc, hs1.top], back: [hs2.desc, hs2.top], page: [open0, open1, open2] }));
+  await c.eval(() => { window.__pdfe.closeSheet(); return true; });
+  await sleep(800);
 
   // 3a: a dialog sheet follows a back swipe from the screen's edge (predictive back): it shrinks while the finger moves,
   // comes back whole when the swipe is cancelled (the page's Back doesn't run), and a finished swipe is the page's Back
@@ -805,6 +1113,7 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const atHome = await c.waitFor(() => window.__pdfe.S.view === "home", 5000);
   await sleep(900);
   ns = uiNodes();
+  sweep("Library");
   const lib = await c.eval(() => { return { lib: document.querySelector("#bb-lib span")?.textContent || "", open: window.__pdfe.t("open.new") }; });
   const libBar = byId(ns, "frame-librarybar");
   const libIn = inside(ns, libBar);
@@ -905,6 +1214,8 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
   const backHome = await c.waitFor(() => window.__pdfe.S.view === "home", 5000);
   check("frame: the system back key from the editor goes to the Library", backHome);
 
+  check("frame: every native control has a name", unnamed.length === 0 && swept.length >= 8 && swept.every(([, n]) => n > 0),
+    JSON.stringify({ swept, unnamed: unnamed.slice(0, 12) }));
   check("frame: no console errors in the frame section", !errorsIn("frame").length, errorsIn("frame"));
   // the rest of the run expects the example document in the editor. 3a: the Library bar (72dp) fades through to the
   // mode bar (64dp) without a size animation, so the page sees at most two resizes, not one per frame
@@ -1159,6 +1470,7 @@ async function main() {
   const frameOn = await c.eval(() => document.documentElement.classList.contains("native-shell"));
   check(`native frame ${EXPECT_FRAME ? "on (debug build)" : "off (--no-frame: built with -PsealworksFrame=false)"}`, frameOn === EXPECT_FRAME, `frame ${frameOn ? "on" : "off"}`);
   if (frameOn) await checkFrame(c, () => phase, (p) => { phase = p; }, errorsIn);
+  if (frameOn) c = await checkLargeFonts(c);
   // a phone at a fractional device pixel ratio has a fractional viewport (Flip4: 1005.71 px), which innerHeight truncates
   const modes = frameOn ? null : await c.eval(() => { const b = document.getElementById("mode-bar"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none", ids: [...b.querySelectorAll("[data-mode-btn]")].map((x) => x.dataset.modeBtn), h: Math.round(r.height), bottom: r.bottom, H: visualViewport ? visualViewport.height : innerHeight, more: !!document.querySelector("#btn-more")?.offsetParent }; });
   if (!frameOn) check("editor: the mode bar replaces the ⋮ menu (four modes, reachable, no ⋮)", modes.shown && modes.ids.join() === "sign,cover,pages,check" && modes.h >= 44 && modes.bottom <= modes.H + 0.5 && !modes.more, JSON.stringify(modes));

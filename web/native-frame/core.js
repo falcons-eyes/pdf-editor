@@ -35,6 +35,8 @@
       // the page's own layout: the phone layout (compact) and its side sheet
       compact: !!P.isCompact?.(), sideOpen: !!side?.classList.contains("open"), sideTitle: q("#ed-sheet-title")?.textContent || "",
       closeLabel: side?.querySelector(".sheet-close")?.getAttribute("aria-label") || "",
+      // the native sheet's handle, for TalkBack (3b): what a tap does
+      expandLabel: t("sheet.expand"), shrinkLabel: t("sheet.shrink"),
       // sign here mode (#kiosk): the page takes the whole screen, so the frame puts its own bars away
       kiosk: document.documentElement.classList.contains("ks-on"),
       // the selected item's quick actions (#sel-bar): shown while the sheet is closed

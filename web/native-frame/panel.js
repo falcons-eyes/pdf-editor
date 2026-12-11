@@ -6,6 +6,8 @@
   window.__framePanel = true;
   let seq = 0, last = "", timer = 0;
   const R = (el) => el ? (el.dataset.nref || (el.dataset.nref = String(++seq))) : null;
+  // the keyboard a field wants (3b): its inputmode, or an <input> type other than text (number, email, tel, url)
+  const KB = (i) => i ? (i.getAttribute("inputmode") || (i.tagName === "INPUT" && i.type && i.type !== "text" ? i.type : null)) : null;
   const T = (el) => el ? (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ") : "";
   const vis = (el) => el.getClientRects().length > 0;
   const thumbs = new Map();
@@ -82,7 +84,7 @@
     }) };
     if (tag === "TABLE") return { t: "table", items: [...el.rows].filter(vis).map((tr) => ({ t: "tr", items: [...tr.cells].map((td) => {
       const i = td.querySelector("input, textarea"), b = td.querySelector("button");
-      if (i) return { t: "input", ref: R(i), value: i.value, label: "", text: i.placeholder || i.getAttribute("aria-label") || null };
+      if (i) return { t: "input", ref: R(i), value: i.value, label: "", text: i.placeholder || i.getAttribute("aria-label") || null, kb: KB(i) };
       if (b) return btn(b);
       return { t: "text", text: td.querySelector(":scope > .sr-only:only-child") ? "" : T(td), hint: td.tagName === "TH" ? "1" : null };
     }) })) };
@@ -96,7 +98,7 @@
       return { t: "sel", src: thumb(el.querySelector("img")) || (el.querySelector(":scope > svg") ? svgSrc(el.querySelector(":scope > svg")) : null), ref: R(inp), value: inp ? inp.value : T(nm?.querySelector("strong")), meta: T(nm?.querySelector("span:last-child")) };
     }
     if (c.contains("fields")) return { t: "fields", items: [...el.querySelectorAll(".field")].filter(vis).map((f) => {
-      const i = f.querySelector("input"); return { t: "field", ref: R(i), label: T(f.querySelector("label")), value: i?.value ?? "", unit: T(f.querySelector(".unit")) }; }) };
+      const i = f.querySelector("input"); return { t: "field", ref: R(i), label: T(f.querySelector("label")), value: i?.value ?? "", unit: T(f.querySelector(".unit")), kb: KB(i) }; }) };
     if (c.contains("lib")) return { t: "assets", items: [...el.querySelectorAll(".tile")].map((tile) => ({ t: "asset",
       ref: R(tile.querySelector(".tile-main")), src: thumb(tile.querySelector("img")), label: T(tile.querySelector(".meta span")),
       meta: T(tile.querySelector(".tag")), alt: R(tile.querySelector(".tile-acts .x")), altLabel: tile.querySelector(".tile-acts .x")?.title || null, sample: !!tile.querySelector(".tag.sample") || null })) };
@@ -113,14 +115,14 @@
       for (const k of el.children) if (k !== s && vis(k)) { const n = node(k); if (n === undefined) walk(k, items); else if (n) items.push(n); }
       return { t: "group", ref: R(s), title: T(s?.firstElementChild) || T(s), hint: T(s?.querySelector(".save-more-on")) || null, on: el.open, items };
     }
-    if (c.contains("name-row")) { const i = el.querySelector("input"); return { t: "input", ref: R(i), value: i.value, label: T(i.labels?.[0]), text: i.placeholder || null, unit: T(el.querySelector(".ext")) || null }; }
+    if (c.contains("name-row")) { const i = el.querySelector("input"); return { t: "input", ref: R(i), value: i.value, label: T(i.labels?.[0]), text: i.placeholder || null, unit: T(el.querySelector(".ext")) || null, kb: KB(i) }; }
     if (c.contains("dir-row")) { const b = el.querySelector("button"); return { t: "dir", text: T(el.querySelector(".dir-box")), ref: R(b), label: T(b) }; }
     if (tag === "LABEL" && el.htmlFor && document.getElementById(el.htmlFor)) return null; // drawn with its input
     if (tag === "LABEL" && el.querySelector("input[type=checkbox]")) { const cb = el.querySelector("input[type=checkbox]");
       return { t: "toggle", ref: R(cb), text: T(el), label: T(el.querySelector("b")) || null, hint: T(el.querySelector("small")) || null, on: cb.checked, disabled: cb.disabled || null }; }
     if (tag === "BUTTON") return btn(el);
     if (tag === "TEXTAREA" || (tag === "INPUT" && !["checkbox", "radio", "range", "hidden", "file"].includes(el.type)))
-      return { t: "input", ref: R(el), value: el.value, label: T(el.labels?.[0]) || el.getAttribute("aria-label") || "", text: el.placeholder || null, multi: tag === "TEXTAREA" || null };
+      return { t: "input", ref: R(el), value: el.value, label: T(el.labels?.[0]) || el.getAttribute("aria-label") || "", text: el.placeholder || null, multi: tag === "TEXTAREA" || null, kb: KB(el) };
     if (tag === "SELECT") return { t: "select", ref: R(el), value: el.value, label: el.getAttribute("aria-label") || "",
       options: [...el.options].map((o) => ({ t: "opt", value: o.value, label: o.textContent })) };
     // a section of plain text and links (the Library's 서식, 저장 공간, about): still a head and its lines, not one paragraph

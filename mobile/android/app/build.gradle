@@ -112,6 +112,10 @@ dependencies {
     testImplementation 'org.json:json:20250517' // the real org.json for JVM unit tests (android.jar has only stubs)
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    // 3b: Compose UI tests (FrameA11yTest), versioned by the Compose BOM
+    androidTestImplementation platform("androidx.compose:compose-bom:$androidxComposeBomVersion")
+    androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
     implementation project(':capacitor-cordova-android-plugins')
 }
 
