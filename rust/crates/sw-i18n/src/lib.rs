@@ -2,8 +2,8 @@
 //!
 //! The strings live in `strings/ko.toml` and `strings/en.toml`, keyed exactly as the `STR` table in
 //! `web/pdf-editor.html` (a test checks that every key there is here, in both languages, with the same
-//! placeholders). Template syntax: see [`template`] (module docs). Keys ending in `@a` are Android wording and win over
-//! the plain key on Android.
+//! placeholders). Template syntax: see [`template`] (module docs). Keys ending in `@a` are the phone apps' wording and win
+//! over the plain key on Android and iOS; on iOS a key ending in `@i` wins over both.
 //!
 //! ```
 //! use sw_i18n::{t, t_on, Arg, Lang, Platform};
@@ -84,12 +84,13 @@ impl Lang {
 }
 
 /// Which wording to use: Finder and ⌘ on a Mac, 파일 탐색기 and Ctrl on Windows, the Files app, "this device" and touch
-/// wording (`@a` keys) on Android.
+/// wording (`@a` keys) on Android and iOS, and iOS's own (`@i` keys, e.g. 공유 for "show in folder") before those.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Platform {
     Mac,
     Windows,
     Android,
+    Ios,
 }
 
 impl Platform {
@@ -99,15 +100,18 @@ impl Platform {
             Platform::Windows
         } else if cfg!(target_os = "android") {
             Platform::Android
+        } else if cfg!(target_os = "ios") {
+            Platform::Ios
         } else {
             Platform::Mac
         }
     }
-    /// The key suffix of this platform's overrides, if it has any.
-    pub fn suffix(self) -> Option<&'static str> {
+    /// The key suffixes of this platform's overrides, the one that wins first.
+    pub fn suffixes(self) -> &'static [&'static str] {
         match self {
-            Platform::Android => Some("@a"),
-            _ => None,
+            Platform::Android => &["@a"],
+            Platform::Ios => &["@i", "@a"],
+            _ => &[],
         }
     }
 }
@@ -179,11 +183,13 @@ pub fn raw(lang: Lang, key: &str) -> Option<&'static str> {
     tables()[lang.idx()].get(key).map(String::as_str)
 }
 
-/// The template the platform would use: its override (`key@a` on Android) if there is one, else the key.
+/// The template the platform would use: its override (`key@a` on Android; `key@i`, then `key@a` on iOS) if there is
+/// one, else the key.
 pub fn lookup(platform: Platform, lang: Lang, key: &str) -> Option<&'static str> {
     platform
-        .suffix()
-        .and_then(|sfx| raw(lang, &format!("{key}{sfx}")))
+        .suffixes()
+        .iter()
+        .find_map(|sfx| raw(lang, &format!("{key}{sfx}")))
         .or_else(|| raw(lang, key))
 }
 
@@ -235,14 +241,14 @@ pub fn format_on(platform: Platform, lang: Lang, tpl: &str, args: &[(&str, Arg)]
 }
 
 /// Argument names a template reads (simple placeholders and plural/select variables), without the reserved ones
-/// ({fm}, {pc}, the Korean particles). Sorted, no duplicates.
+/// ({fm}, {pc}, {app}, the Korean particles). Sorted, no duplicates.
 pub fn arg_names(tpl: &str) -> Result<Vec<String>, ParseError> {
     let nodes = template::parse(tpl)?;
     let mut v = Vec::new();
     template::names(&nodes, &mut v);
     let mut v: Vec<String> = v
         .into_iter()
-        .filter(|n| *n != "fm" && *n != "pc" && !template::PARTICLES.iter().any(|(p, _, _)| p == n))
+        .filter(|n| *n != "fm" && *n != "pc" && *n != "app" && !template::PARTICLES.iter().any(|(p, _, _)| p == n))
         .map(str::to_string)
         .collect();
     v.sort();
@@ -329,6 +335,16 @@ mod tests {
     }
 
     #[test]
+    fn app_name() {
+        // {app} is Sealworks unless the shell passes its own name (the GitHub DMG's native Mac app)
+        assert_eq!(t_on(Platform::Mac, Lang::En, "dflt.ask", &[]), "Open PDFs in Sealworks from now on?");
+        assert_eq!(t_on(Platform::Mac, Lang::Ko, "dflt.ask", &[]), "다음부터 PDF를 열면 Sealworks로 바로 열리게 할까요?");
+        assert_eq!(t_on(Platform::Mac, Lang::En, "dflt.mac.btn", &args![app = "Sealworks Native"]), "Make Sealworks Native the default PDF app");
+        assert_eq!(t_on(Platform::Mac, Lang::Ko, "dflt.mac.btn", &args![app = "Sealworks Native"]), "Sealworks Native를 기본 PDF 앱으로");
+        assert!(arg_names("{app}{을} {name}").unwrap() == vec!["name".to_string()]);
+    }
+
+    #[test]
     fn android_overrides() {
         let mac = t_on(Platform::Mac, Lang::En, "verify.drop", &[]);
         let and = t_on(Platform::Android, Lang::En, "verify.drop", &[]);
@@ -336,6 +352,18 @@ mod tests {
         assert_eq!(and, raw(Lang::En, "verify.drop@a").unwrap());
         // keys with no override fall through
         assert_eq!(t_on(Platform::Android, Lang::En, "lib.name", &[]), "Library");
+    }
+
+    #[test]
+    fn ios_overrides() {
+        // iOS shares the phone wording, the Files app and "device" with Android
+        assert_eq!(t_on(Platform::Ios, Lang::En, "verify.drop", &[]), raw(Lang::En, "verify.drop@a").unwrap());
+        assert_eq!(t_on(Platform::Ios, Lang::Ko, "home.col.file", &[]), "저장한 파일 (파일 앱)");
+        assert_eq!(format_on(Platform::Ios, Lang::Ko, "{pc}{을}", &[]).unwrap(), "기기를");
+        // and its own words win: "show in folder" is the share sheet there
+        assert_eq!(t_on(Platform::Ios, Lang::Ko, "showIn", &[]), "공유");
+        assert_eq!(t_on(Platform::Android, Lang::Ko, "showIn", &[]), "파일 앱에서 보기");
+        assert_eq!(t_on(Platform::Mac, Lang::En, "showIn", &[]), "Show in Finder");
     }
 
     #[test]

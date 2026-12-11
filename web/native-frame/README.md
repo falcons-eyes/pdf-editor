@@ -24,7 +24,7 @@ Each file runs once per document; a second injection returns at once. They can b
 
 | Post | Value |
 |---|---|
-| `state` | JSON of the snapshot in `core.js`: title, modes, 완료, undo/redo, zoom, the phone layout's sheet (`compact`, `sideOpen`, `sideTitle`), the selection bar and the Library bar as buttons (`selBar`, `bottom`: `{id, ref, key, label, disabled, danger, on}`), the status line, `dark`. It carries every key any frame reads; the contract test lists them and reads the macOS `PageState` from its source |
+| `state` | JSON of the snapshot in `core.js`: title, modes, 완료, undo/redo, zoom, the phone layout's sheet (`compact`, `sideOpen`, `sideTitle`), the selection bar and the Library bar as buttons (`selBar`, `bottom`: `{id, ref, key, label, disabled, danger, on}`), the status line, sign here mode (`kiosk`), `dark`. It carries every key any frame reads; the contract test lists them and reads the macOS `PageState` from its source |
 | `scroll` | `{y, dy}` from `.stage` / `.home-main` |
 | `log` | page errors and rejections |
 | `panel` | `{side, open, mode, title, nodes}`. `mode` is the sheet's own mode (`lib` = resting), not the editor mode. An `asset` node's `alt` is its remove button, labelled `altLabel` (the page's own word) |
