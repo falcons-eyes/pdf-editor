@@ -220,6 +220,9 @@ async function run(layout, browser) {
     // save flow), or on pages before that flow its own menu. The state no longer lists what 완료 offers.
     const stNow = await last(page, "state", 0);
     check(tag("완료 is one press: the state lists no 완료 items"), !!stNow && !("doneItems" in stNow), stNow && Object.keys(stNow).filter((k) => k.startsWith("done")));
+    // 완료 is off while there is nothing to save (nothing placed, no page changed): place one item first, undone below
+    await page.evaluate(async () => { const { S, placeAsset } = window.__pdfe; await placeAsset([...S.assets.keys()][0], 0); });
+    await page.waitForFunction(() => !document.getElementById("btn-done").disabled, null, { timeout: 3000 });
     m0 = await mark(page);
     await page.evaluate(() => document.getElementById("btn-done").click());
     let m = null, dl = null;
@@ -235,6 +238,7 @@ async function run(layout, browser) {
       (!!m && m.items.some((i) => i.t === "item") && m.items.every((i) => i.t !== "item" || i.ref)) || (!!dl && !!dl.title),
       m ? { menu: m.items.map((i) => i.label) } : dl ? { dialog: dl.id } : "nothing mirrored");
     if (dl) await page.evaluate(() => document.getElementById("dlg-save")?.close());
+    await page.evaluate(() => window.__pdfe.undo());
     // a page menu closes through __shellMenu: 완료's where the page has one, otherwise ⋮ (#btn-more)
     if (!m) {
       m0 = await mark(page);
@@ -330,6 +334,9 @@ async function run(layout, browser) {
     // the user got somewhere first (opened a document while the Library loaded): __shellOpen leaves it be
     const ahead = await page.evaluate(async (id) => ({ r: window.__shellOpen ? await window.__shellOpen(id, "sign") : "no __shellOpen", view: window.__pdfe.S.view, mode: window.__pdfe.S.mode }), rid);
     check(tag("__shellOpen does nothing once something is open"), ahead.r === false && ahead.view === "editor" && ahead.mode === "pages", ahead);
+    // the Library keeps a record's last mode: leave six.pdf in 서명, or the next run opens it in 쪽 정리 with the page
+    // sorter already up (the adapter run's dialog and layer checks then start under it)
+    await page.evaluate(() => window.__pdfe.setMode("sign"));
     await page.evaluate(() => window.__pdfe.showHome());
     const unknown = await page.evaluate(async () => ({ r: window.__shellOpen ? await window.__shellOpen("no-such-record", "pages") : "no __shellOpen", view: window.__pdfe.S.view }));
     check(tag("__shellOpen with an unknown id leaves the Library as it is"), unknown.r === false && unknown.view === "home", unknown);
