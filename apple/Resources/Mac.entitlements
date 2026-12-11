@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- App Review 2.4.5(i): the app runs in the App Sandbox. -->
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+  <!-- Read/write what the person picks in an open or save panel: a PDF to open, an image or a .p12 to import,
+       a folder to save into, a PDF to save, a .p12 backup to export. -->
+  <key>com.apple.security.files.user-selected.read-write</key>
+  <true/>
+  <!-- App-scoped security bookmarks, so picked PDFs and folders stay reachable on the next launch. -->
+  <key>com.apple.security.files.bookmarks.app-scope</key>
+  <true/>
+  <!-- WebKit's own processes (WebContent, Networking) need outgoing connections in a sandboxed app, even for a page
+       served from inside the app: without it the web view stays blank. The page itself still reaches nothing outside
+       (its CSP allows only the app's own origin; nothing in Swift opens a connection). -->
+  <key>com.apple.security.network.client</key>
+  <true/>
+</dict>
+</plist>

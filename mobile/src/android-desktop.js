@@ -195,6 +195,38 @@ function onOpenFile(cb) {
   return () => { const i = openCallbacks.indexOf(cb); if (i >= 0) openCallbacks.splice(i, 1); };
 }
 
+/* ---------------- the default PDF app (desktop.defaultApp, kind "android") ---------------- */
+// check(): who opens a content:// PDF now (SealworksSystem.defaultPdfApp, never rejects for a resolution failure);
+// openSettings(pkg): that app's info page, where its defaults are cleared; trySample(pagePath): the page's sample,
+// written in the store, handed to the system with ACTION_VIEW and no package, so with no default Android shows
+// its chooser (한 번만 / 항상); onProof(cb): cb runs when that sample comes back to Sealworks (the open path doesn't
+// adopt it: not added to the library, the editor's document stays).
+const DEFAULT_STATES = new Set(["yes", "no", "unknown"]);
+const defaultApp = Object.freeze({
+  kind: "android",
+  check: async () => {
+    const r = await call(Sys.defaultPdfApp());
+    const state = DEFAULT_STATES.has(r?.state) ? r.state : "unknown";
+    return state === "no" && r?.pkg ? { state, other: { pkg: String(r.pkg), name: String(r.name || r.pkg) } } : { state };
+  },
+  openSettings: async (pkg) => { await call(Sys.openAppDetails({ pkg: typeof pkg === "string" ? pkg : "" })); },
+  trySample: async (pagePath) => {
+    const t = target(pagePath);
+    if (!("store" in t)) throw fsError("EPERM", `only a file in the app's store can be handed over: ${pagePath}`);
+    await call(Sys.viewStoreFile({ store: t.store }));
+  },
+  onProof: (cb) => {
+    if (typeof cb !== "function") throw fsError("EINVAL", "callback required");
+    const h = Files.addListener("defaultAppProof", () => { try { cb(); } catch (err) { console.error(err); } });
+    return () => { Promise.resolve(h).then((x) => x?.remove()).catch(() => {}); };
+  },
+});
+
+// Coming back from a translucent activity (the system's chooser) only resumes the app: the WebView sends neither
+// focus nor visibilitychange. A visible page gets the window "focus" it would get on desktop (the page checks the
+// default app again on it); after a full stop the WebView's own visibilitychange covers it.
+Sys.addListener("resume", () => { if (!document.hidden) window.dispatchEvent(new Event("focus")); });
+
 /* ---------------- back button ---------------- */
 // desktop.onBack(cb): cb() runs when the system back button (or gesture) is used; return (or resolve)
 // true when the page used it (closed a sheet/dialog, left the editor). Newest callback first; when
@@ -377,6 +409,7 @@ function build() {
     pathForFile: () => null,
     onOpenFile,
     onBack,
+    defaultApp,
     openExternal: async (url) => { await call(Sys.openExternal({ url: String(url) })); },
     seal,
     // the text of a scanned page (SealworksOcrPlugin, PaddleOCR on the device): { engine, width, height, text,
