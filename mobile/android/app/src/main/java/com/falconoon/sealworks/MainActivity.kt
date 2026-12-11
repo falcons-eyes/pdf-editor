@@ -1,14 +1,18 @@
 package com.falconoon.sealworks
 
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import com.falconoon.sealworks.frame.Frame
 import com.falconoon.sealworks.frame.FrameScreen
 import com.falconoon.sealworks.frame.FrameState
@@ -62,20 +66,34 @@ class MainActivity : BridgeActivity() {
     /**
      * The native frame (docs/superpowers/specs/2026-12-07-android-native-frame-design.md): Capacitor's WebView moves
      * out of its layout into Compose, which draws the bars the page hides. Runs before the page's first script, so
-     * SealworksSystem.info already reports nativeFrame to the shim.
+     * SealworksSystem.info already reports nativeFrame to the shim. The frame owns the system bars (Design 5): the
+     * window is edge to edge with transparent bars, and Capacitor's SystemBars no longer pads the window or the page.
      */
     private fun hostFrame() {
         val wv = bridge?.webView ?: return
         val f = Frame(run = { js -> wv.post { wv.evaluateJavascript(js, null) } })
         val ui = mutableStateOf(FrameState())
-        f.onChange = { ui.value = f.state }
+        val away = mutableStateOf(false)
+        f.onChange = { ui.value = f.state; away.value = f.barsAway }
         frame = f
+        // edge to edge, no contrast scrim under the navigation bar: the frame's bars paint behind both system bars
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION") window.statusBarColor = Color.TRANSPARENT
+        @Suppress("DEPRECATION") window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+        // SystemBars (installed in super.onCreate) pads the window or hands the page its insets: the frame does both now
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView, null)
+        window.decorView.setPadding(0, 0, 0, 0)
         (wv.parent as? ViewGroup)?.removeView(wv)
         // the activity's context (not the application's): the WebView takes the page's dark mode from it
         setContentView(ComposeView(this).apply {
-            // the WebView still gets the window insets, so the page keeps padding itself for the status bar
+            // the WebView still gets the window insets (the page's safe areas outside the frame's views, like loading)
             consumeWindowInsets = false
-            setContent { FrameTheme { FrameScreen(ui.value, wv) { id -> f.setMode(id) } } }
+            setContent { FrameTheme { FrameScreen(ui.value, away.value, wv, f) } }
         })
+        ViewCompat.requestApplyInsets(window.decorView)
     }
 }

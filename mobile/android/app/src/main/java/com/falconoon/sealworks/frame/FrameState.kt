@@ -4,9 +4,9 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * What the native frame reads from the page: the part of the shared state snapshot
- * (web/native-frame/core.js, posted as "state") that phase 1's mode bar needs. Labels are the
- * page's own (t()), so ko/en switching needs nothing here.
+ * What the native frame reads from the page: the chrome's part of the shared state snapshot
+ * (web/native-frame/core.js, posted as "state"). Labels are the page's own (t()), so ko/en
+ * switching needs nothing here.
  */
 data class FrameState(
     val view: String = "loading",
@@ -14,11 +14,30 @@ data class FrameState(
     val modes: List<Mode> = emptyList(),
     val modeLabel: String = "",
     val compact: Boolean = false,
+    val title: String = "",
+    val subtitle: String = "",
+    val doneLabel: String = "",
+    val doneDisabled: Boolean = false,
+    val doneHidden: Boolean = false,
+    val openLabel: String = "",
+    val backLabel: String = "",
+    val moreLabel: String = "",
+    val libLabel: String = "",
+    val libOpen: Boolean = false,
+    val verifyLabel: String = "",
+    val verifyShown: Boolean = false,
+    val sideOpen: Boolean = false,
 ) {
     data class Mode(val id: String, val label: String)
 
-    /** the page's phone layout in the editor: the native mode bar takes the place of #mode-bar */
-    val modeBarShown: Boolean get() = view == "editor" && compact && modes.isNotEmpty()
+    /**
+     * the native bars show in the editor and the Library while the page is in its phone layout (compact); the page's
+     * own are hidden meanwhile (html.native-chrome). Its wide layout (880px and up) keeps its own toolbar and panels
+     */
+    val chromeShown: Boolean get() = (view == "editor" || view == "home") && compact
+
+    /** the editor's modes: a bar or, in windows 600dp and wider, a rail (FrameScreen decides from the window) */
+    val modeBarShown: Boolean get() = chromeShown && view == "editor" && modes.isNotEmpty()
 
     companion object {
         /** null for anything that isn't a JSON object; a missing key keeps its default */
@@ -35,6 +54,19 @@ data class FrameState(
                 modes = modes,
                 modeLabel = o.optString("modeLabel", d.modeLabel),
                 compact = o.optBoolean("compact", d.compact),
+                title = o.optString("title", d.title),
+                subtitle = o.optString("subtitle", d.subtitle),
+                doneLabel = o.optString("doneLabel", d.doneLabel),
+                doneDisabled = o.optBoolean("doneDisabled", d.doneDisabled),
+                doneHidden = o.optBoolean("doneHidden", d.doneHidden),
+                openLabel = o.optString("openLabel", d.openLabel),
+                backLabel = o.optString("backLabel", d.backLabel),
+                moreLabel = o.optString("moreLabel", d.moreLabel),
+                libLabel = o.optString("libLabel", d.libLabel),
+                libOpen = o.optBoolean("libOpen", d.libOpen),
+                verifyLabel = o.optString("verifyLabel", d.verifyLabel),
+                verifyShown = o.optBoolean("verifyShown", d.verifyShown),
+                sideOpen = o.optBoolean("sideOpen", d.sideOpen),
             )
         }
     }

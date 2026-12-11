@@ -295,12 +295,37 @@ async function runAndroidAdapter(browser) {
     check(`${L}: ready first, then a state with the four modes`, posts[0]?.[0] === "frame" && posts[0]?.[2] === "ready"
       && posts.some(([n, t, m]) => n === "state" && t === "string" && m === 4), posts.slice(0, 4));
     check(`${L}: core and panel loaded, overlays not`, await page.evaluate(() => !!window.__frameCore && !!window.__framePanel && !window.__frameOverlays));
+    // native says it draws by setting html.native-chrome; until then (a script failed, native not drawing) the page
+    // keeps its own bars
+    const shown = (sel) => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).display !== "none"; };
+    const homeBar = await page.evaluate(`(${shown})("#bottombar")`);
     await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/six.pdf"]; });
     await page.click("#bb-open");
     await page.waitForFunction(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length === 6, null, { timeout: 10000 });
-    check(`${L}: the web mode bar is hidden`, await page.evaluate(() => getComputedStyle(document.getElementById("mode-bar")).display === "none"));
-    const sab = await page.evaluate(() => { document.documentElement.classList.add("native-modebar"); return getComputedStyle(document.documentElement).getPropertyValue("--sab").trim(); });
-    check(`${L}: native-modebar zeroes --sab`, sab === "0px", sab);
+    const modeBar = await page.evaluate(`(${shown})("#mode-bar")`);
+    check(`${L}: without native-chrome the page keeps its bars`, homeBar && modeBar, { bottombar: homeBar, modeBar });
+    // native not drawing still owns the window: the page's own bars clear the system bars the frame reports
+    const bare = await page.evaluate(() => {
+      const r = document.documentElement;
+      r.style.setProperty("--native-top", "24px"); r.style.setProperty("--native-bottom", "48px"); r.style.setProperty("--native-bar", "24px");
+      const probe = (v) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;top:0;width:1px;height:${v}`; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; };
+      return { sat: probe("var(--sat)"), sab: probe("var(--sab)"), chrome: r.classList.contains("native-chrome") };
+    });
+    check(`${L}: without native-chrome the page's safe areas are the system bars the frame reports`, !bare.chrome && bare.sat === 24 && bare.sab === 48, bare);
+    const chrome = await page.evaluate(() => {
+      const r = document.documentElement;
+      r.classList.add("native-chrome");
+      r.style.setProperty("--native-top", "80px"); r.style.setProperty("--native-bottom", "0px"); r.style.setProperty("--native-bar", "80px");
+      const gone = (sel) => { const e = document.querySelector(sel); return !e || getComputedStyle(e).display === "none"; };
+      const probe = (v) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;top:0;width:1px;height:${v}`; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; };
+      return { titlebar: document.querySelector(".titlebar").getBoundingClientRect().height, modeBar: gone("#mode-bar"), bottombar: gone("#bottombar"), status: gone(".status"),
+        sat: probe("var(--sat)"), sab: probe("var(--sab)"), page: document.querySelector(".pages .page")?.getBoundingClientRect().top,
+        main: document.getElementById("main").getBoundingClientRect().height, H: innerHeight };
+    });
+    check(`${L}: under native-chrome the page's bars are gone`, chrome.titlebar === 0 && chrome.modeBar && chrome.bottombar && chrome.status, chrome);
+    check(`${L}: the safe areas are the native bars`, chrome.sat === 80 && chrome.sab === 0 && chrome.page >= 92, chrome);
+    const homeH = await page.evaluate(async () => { window.__pdfe.showHome(); await new Promise((r) => setTimeout(r, 300)); return document.getElementById("home").getBoundingClientRect().height; });
+    check(`${L}: the editor and the Library fill the window without the page's bars`, Math.abs(chrome.main - chrome.H) <= 1 && Math.abs(homeH - chrome.H) <= 1, { main: chrome.main, home: homeH, H: chrome.H });
     check(`${L}: no page errors`, errors.length === 0, errors);
   } finally {
     await ctx.close();
