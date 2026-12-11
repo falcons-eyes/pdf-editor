@@ -283,8 +283,9 @@ class FrameTest {
         assertEquals(Triple(24, 48, 24), coveredInsets(chrome = false, topShown = false, bottomBar = true, statusDp = 24, navDp = 48))
     }
 
-    @Test fun frameIsOffInRelease() {
-        if (BuildConfig.BUILD_TYPE == "release") assertFalse(BuildConfig.NATIVE_FRAME)
+    // 2.0 ships the frame: every build type has it unless Gradle gets -PsealworksFrame=false (kept for one release)
+    @Test fun frameIsOnInEveryBuildUnlessSwitchedOff() {
+        assertEquals(System.getProperty("sealworksFrame") != "false", BuildConfig.NATIVE_FRAME)
     }
 
     // phase 2b: the sheet, the selection bar and the floating controls

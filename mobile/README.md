@@ -1,7 +1,7 @@
 # Sealworks for Android
 
 Capacitor 8 shell (Android only) for `web/pdf-editor.html`, the same offline page the desktop app ships.
-Package `com.falconoon.sealworks`, version 1.4.0 (versionCode 5), minSdk 26, target/compile SDK 36.
+Package `com.falconoon.sealworks`, version 2.0.0 (versionCode 6), minSdk 26, target/compile SDK 36.
 Design contract: `docs/design/android.md` (plus `seal-and-language.md`, `appstore-build.md`).
 
 ```sh
@@ -43,7 +43,7 @@ Everything in `docs/design/android.md`, with these values and additions:
 
 | member | Android |
 | --- | --- |
-| `standalone`, `platform`, `mobile`, `sandboxed`, `version` | `true`, `"android"`, `true`, `true`, `"1.4.0"` |
+| `standalone`, `platform`, `mobile`, `sandboxed`, `version` | `true`, `"android"`, `true`, `true`, `"2.0.0"` |
 | `links` | privacy `https://sealworks.falconoon.com/privacy/`, support `…/support/`, repo GitHub |
 | `fs.*` | store paths and document paths only (below); everything else rejects `EPERM`, `exists()` → `false`; `<store>/seal/…` → `EPERM`. Bytes cross the bridge as base64 in 3 MB chunks; a write reaches its target only when complete |
 | `dialog.open({kind})` | `ACTION_OPEN_DOCUMENT` (`pdf`, `image` = `image/*`, `cert` = PKCS#12 types), `kind: "folder"` = `ACTION_OPEN_DOCUMENT_TREE`; read+write persistable permission taken when the provider allows; `start` (a `/android/…` path) becomes `EXTRA_INITIAL_URI` |
@@ -144,7 +144,7 @@ settings alone; the real save-panel step leaves one small `real_saf_*.pdf` in th
 (`adb shell input motionevent`): place a stamp, tap to select, drag it into the next page (it lands under the
 finger) and, held at the screen's bottom edge, to a far page (the view scrolls; one undo step), touch and hold
 for the item's actions, "Move to page…", and the sizes a finger has to hit (handles, bottom bar, menu rows).
-With the native frame (debug builds) it reads the frame's own controls from a `uiautomator` dump: the mode bar,
+With the native frame it reads the frame's own controls from a `uiautomator` dump: the mode bar,
 undo/redo and 완료 by the names TalkBack reads, the item's actions as a native menu, "Move to page…" as a native
 sheet, and the quick actions stepping aside as the state the page posts to the frame. The document itself is
 still read over CDP. Screenshots go to `test/out/device/` (on a foldable, of the main display).
@@ -158,12 +158,14 @@ Debug-only test hook (like `PDFE_TEST_NO_DIALOGS` on desktop): `window.__sealwor
 FileProvider, read and written through the ContentResolver), open-with records the URI, confirmations
 pass. `testHook` rejects in release builds, and `__sealworksTest` exists only in debug builds.
 
-## Native frame (debug builds)
+## Native frame
 
 The page's chrome drawn natively with Jetpack Compose and Material 3, built in phases
 (`docs/superpowers/specs/2026-12-07-android-native-frame-design.md`; it ships as Sealworks 2.0, the same app).
-`BuildConfig.NATIVE_FRAME` is on in debug builds unless Gradle gets `-PsealworksFrame=false`, and always off in
-release builds, which stay today's app.
+`BuildConfig.NATIVE_FRAME` is on in every build, debug and release, unless Gradle gets `-PsealworksFrame=false`,
+which builds the 1.x app (the page draws its own chrome). The switch stays for one release, so 2.0 can go back to
+the 1.x chrome with a rebuild if the frame misbehaves on a phone; drop it in the release after.
+`FrameTest.frameIsOnInEveryBuildUnlessSwitchedOff` checks both build types against the switch.
 
 APK size with Compose (BOM `2026.03.00`: `material3`, `ui`, `foundation`, `activity-compose`), measured on the
 unsigned `assembleRelease` without the OCR models, R8 still off:
@@ -173,7 +175,7 @@ unsigned `assembleRelease` without the OCR models, R8 still off:
 | before Compose | 13,057,842 |
 | with Compose | 19,103,712 (+6,045,870, +46%) |
 
-Release builds carry the Compose code even with the frame off, since R8 is off; whether to turn R8 on (keep rules
+A `-PsealworksFrame=false` build still carries the Compose code, since R8 is off; whether to turn R8 on (keep rules
 for the plugins' reflection) is decided with these numbers.
 
 Phase 2a makes the top bar, the mode bar or rail, and the Library bar native. Phase 2b: the sheet, the selection bar

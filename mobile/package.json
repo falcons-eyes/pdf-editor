@@ -1,7 +1,7 @@
 {
   "name": "sealworks-mobile",
   "productName": "Sealworks",
-  "version": "1.4.0",
+  "version": "2.0.0",
   "description": "Sealworks for Android: the Sealworks page in a Capacitor shell",
   "private": true,
   "license": "SEE LICENSE IN ../LICENSE",
