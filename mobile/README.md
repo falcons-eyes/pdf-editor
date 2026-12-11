@@ -171,9 +171,16 @@ for the plugins' reflection) is decided with these numbers.
 Phase 2a makes the top bar, the mode bar or rail, and the Library bar native. Phase 2b: the sheet, the selection bar
 and the floating undo/redo, zoom and page number are native too, and the page's sheet stays laid out off screen so the
 mirror can read it. Phase 2c: the page's menus are Material menus, its dialogs bottom sheets and its toasts snackbars,
-all acting on the page's own; the signature pad and the page sorter (쪽 정리) stay the page's own until 2d, and the
-sealer until the mirror can tell a password field from a text field. In the page's wide layout (880px and wider, which has its own toolbar and side
-panels) native draws no bars yet, and the page's own bars clear the system bars the frame reports.
+all acting on the page's own; the sealer stays the page's own until the mirror can tell a password field from a text
+field. In the page's wide layout (880px and wider, which has its own toolbar and side panels) native draws no bars yet,
+and the page's own bars clear the system bars the frame reports.
+
+Phase 2d: the signature pad (직접 서명) and the page sorter (쪽 정리) are native sheets too. The pad hands each point of a
+stroke to the page's canvas as a pointer event (`__shellPad`), so the page smooths, keeps and saves the strokes as it
+always has; the stroke being drawn is painted natively until the page's picture comes back, so the line doesn't wait
+for the round trip. The pad is white with the page's ink in light and dark, and the sheet doesn't follow a stroke's
+drag. In 쪽 정리 each card has the page's thumbnail and its move, rotate and delete buttons, named by the page; a long
+press then drag moves a page, and the drop is the page's own drag and drop (`__shellPageDrop`, through `movePageTo`).
 
 Phase 3a: the frame learns of the page's changes as they happen (`core.js` reads the state on a DOM change, a resize or
 a colour scheme change, at most once per 32ms, with a read once a second as the fallback) instead of every 120ms, and

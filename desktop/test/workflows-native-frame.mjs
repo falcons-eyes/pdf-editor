@@ -483,23 +483,35 @@ async function runAndroidAdapter(browser) {
     const is = (a, d, m) => a.length > 0 && a[a.length - 1].dialog === d && a[a.length - 1].menu === m;
     check(`${L}: layer posts`, firstLayer?.dialog === false && firstLayer?.menu === false && is(dlgOn, true, false) && is(dlgOff, false, false) && is(menuOn, false, true) && is(menuOff, false, false),
       { firstLayer, dlgOn, dlgOff, menuOn, menuOff });
-    // 2c: overlays.js draws the page's menus, dialogs and toasts natively, except the pad and the page sorter (2d) and
-    // the sealer (its password fields would be plain text fields: panel.js doesn't say a field is a password)
-    const MIRROR = ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-find", "dlg-kit"];
+    // 2c: overlays.js draws the page's menus, dialogs and toasts natively; 2d adds the pad and the page sorter. The
+    // sealer stays the page's (its password fields would be plain text fields: panel.js doesn't say a field is a password)
+    const MIRROR = ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-find", "dlg-kit", "dlg-draw", "dlg-pages"];
     const ov = await page.evaluate(() => ({ loaded: window.__frameOverlays === true, mirror: [...(window.__frameConfig?.mirror || [])].sort() }));
-    check(`${L}: overlays.js loads after panel.js; dlg-draw, dlg-pages and dlg-sealer stay the page's`,
+    check(`${L}: the adapter mirrors the signature pad and the page sorter; dlg-sealer stays the page's`,
       ov.loaded && JSON.stringify(ov.mirror) === JSON.stringify([...MIRROR].sort()), ov);
     const dlgs = await page.evaluate(async () => {
       const pause = () => new Promise((r) => setTimeout(r, 500)); // the page animates a dialog in
       const look = (id) => { const d = document.getElementById(id); return { open: d.open, inert: d.inert, opacity: getComputedStyle(d).opacity }; };
       window.__pdfe.openAbout(); await pause();
       const about = look("dlg-about"); document.getElementById("dlg-about").close();
-      document.getElementById("dlg-pages").showModal(); await pause();
-      const pages = look("dlg-pages"); document.getElementById("dlg-pages").close();
-      return { about, pages };
+      document.getElementById("dlg-sealer").showModal(); await pause();
+      const sealer = look("dlg-sealer"); document.getElementById("dlg-sealer").close();
+      return { about, sealer };
     });
-    check(`${L}: a mirrored dialog is inert and see-through; dlg-pages is the page's own`,
-      dlgs.about.open && dlgs.about.inert === true && dlgs.about.opacity === "0" && dlgs.pages.open && !dlgs.pages.inert && dlgs.pages.opacity === "1", dlgs);
+    check(`${L}: a mirrored dialog is inert and see-through; dlg-sealer is the page's own`,
+      dlgs.about.open && dlgs.about.inert === true && dlgs.about.opacity === "0" && dlgs.sealer.open && !dlgs.sealer.inert && dlgs.sealer.opacity === "1", dlgs);
+    // 2d: the pad is a node of the mirrored dialog, with the canvas's ref and its size in CSS pixels
+    const padPost = await page.evaluate(async () => {
+      const k = window.__fp.length;
+      document.getElementById("dlg-draw").showModal(); await new Promise((r) => setTimeout(r, 600));
+      const posts = window.__fp.slice(k).filter((p) => p[0] === "dialog" && p[1].includes('"id":"dlg-draw"')).map((p) => JSON.parse(p[1]));
+      document.getElementById("dlg-draw").close(); await new Promise((r) => setTimeout(r, 300));
+      const find = (ns) => { for (const n of ns || []) { if (n?.t === "pad") return n; const m = find(n?.items); if (m) return m; } return null; };
+      const last = posts.pop();
+      const pad = last ? find(last.body) || find(last.nodes) : null;
+      return { posted: !!last, pad: pad && { ref: pad.ref, num: pad.num, max: pad.max } };
+    });
+    check(`${L}: the pad is a node in the mirrored dialog`, padPost.posted && !!padPost.pad?.ref && padPost.pad.num > 0 && padPost.pad.max > 0, padPost);
     const ovPosts = await page.evaluate(async () => {
       const pause = () => new Promise((r) => setTimeout(r, 200));
       const k = window.__fp.length, since = (n) => window.__fp.slice(k).filter((p) => p[0] === n).map((p) => p[1]);
