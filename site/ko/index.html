@@ -74,7 +74,7 @@
   "screenshot": "https://sealworks.falconoon.com/assets/app-ko-1600.webp"
 }
 </script>
-<!-- FAQPage below repeats the visible #faq text word for word (question 5 is the cover-box answer). -->
+<!-- FAQPage below repeats the visible #faq text word for word. -->
 <script type="application/ld+json" id="ld-faq">
 {
   "@context": "https://schema.org",
@@ -86,15 +86,7 @@
       "name": "정말 무료예요? 회사에서 써도 돼요?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "네. 회사를 포함해 누구나 무료로 써요. 가입이나 결제 정보 입력도 없어요. 소스 코드를 고쳐서 상업적으로 쓰는 것만 따로 허락이 필요해요."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "파일이 어딘가로 올라가나요?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "아니요. 계정도 인터넷 연결도 쓰지 않아서 파일이 내 기기 밖으로 나가지 않아요. Wi-Fi를 끄고 써 봐도 다 되고 Android 앱에는 인터넷 권한이 없어요. 데스크톱에서 믿을 수 있는 시각을 직접 켰을 때만 봉인의 해시값을 보내고, 그때도 파일은 보내지 않아요."
+        "text": "네. 회사를 포함해 누구나 무료로 써요. 가입이나 결제 정보 입력도 없어요."
       }
     },
     {
@@ -107,34 +99,10 @@
     },
     {
       "@type": "Question",
-      "name": "계약서 간인도 되나요?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "돼요. 도장을 고르고 간인 찍기를 누르면 쪽 사이마다 한 번에 찍히고 위아래로 옮기면 모든 쪽이 같이 움직여요. 간인이 꼭 필요한지는 계약 상대에게 확인하세요."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "가리기로 가린 내용은 정말 지워지나요?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "네. 가리기 상자가 있는 쪽은 저장할 때 그림으로 다시 만들어서 상자 아래 글자가 남지 않아요. 그 대신 그 쪽은 글자를 고르거나 검색할 수 없어요."
-      }
-    },
-    {
-      "@type": "Question",
       "name": "상대방 서명도 받을 수 있나요?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "같은 자리에 있으면 서명 받기 모드로 태블릿이나 노트북에서 바로 받아요. 멀리 있는 사람에게 서명을 요청해서 받아 주는 기능은 없어요. 파일을 보내고 상대가 서명해서 돌려줘야 해요."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "처음 열 때 경고가 떠요.",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "GitHub에서 받는 파일은 Apple·Microsoft의 유료 인증서로 서명하지 않아서 처음 한 번 경고가 떠요. 지원 페이지의 그림 안내대로 한 번 허락하면 그다음부터는 그냥 열려요. Mac App Store 버전은 심사 중이에요."
+        "text": "같은 자리에 있으면 서명 받기 모드로 태블릿이나 노트북에서 바로 받아요. 서명 요청 보내기, 본인 인증, 클라우드 보관은 하지 않아요. 멀리 있는 사람에게는 파일을 보내 서명해서 돌려받거나 전자계약 서비스를 쓰세요."
       }
     }
   ]
@@ -148,9 +116,9 @@
     <a class="brand" href="/ko/" aria-label="Sealworks 홈"><img src="/assets/logo-64.png" width="30" height="30" alt=""><span>Sealworks</span></a>
     <nav class="site-nav" aria-label="주 메뉴">
       <ul>
-        <li class="nav-anchor"><a href="#new">2.0 새 기능</a></li>
-        <li class="nav-anchor"><a href="#jobs">이런 일을 해요</a></li>
         <li class="nav-anchor"><a href="#how">사용법</a></li>
+        <li class="nav-anchor"><a href="#new">모드</a></li>
+        <li class="nav-anchor"><a href="#jobs">이런 일을 해요</a></li>
         <li class="nav-anchor"><a href="#seal">봉인</a></li>
         <li class="nav-minor"><a href="/ko/guide/">도움말</a></li>
         <li><a href="/ko/support/">지원</a></li>
@@ -172,7 +140,7 @@
       </h1>
       <div class="hero-sub">
         <div class="hero-pitch">
-          <p class="lead">받은 PDF에 서명과 도장을 넣고 모든 쪽에 간인까지 찍어 새 파일로 저장해요. 가입도 업로드도 필요 없고 회사에서 써도 무료예요. 파일은 내 기기 밖으로 나가지 않아요.</p>
+          <p class="lead">받은 PDF에 서명과 도장을 넣고 모든 쪽에 간인까지 찍어 새 파일로 저장해요.</p>
           <ul class="chips" aria-label="한눈에 보기">
             <li>가입 없음</li>
             <li>업로드 없음</li>
@@ -220,145 +188,6 @@
   </div>
 </section>
 
-<section class="section" id="new" aria-labelledby="new-title">
-  <div class="wrap">
-    <h2 id="new-title" class="section-title">2.0: 네 가지 모드, 완료 버튼 하나</h2>
-    <p class="section-lead">편집 화면을 네 가지 모드로 다시 짰어요. 모드마다 패널이 하나씩 있고 그 모드에서 할 일이 다 그 안에 있어요. 창 위쪽에서 고르고 창이 좁으면 아래쪽 막대에서 골라요. 1.x에서 쓰던 보관함과 서명, 서식은 그대로 이어져요.</p>
-    <ul class="checks modes">
-      <li>
-        <p class="job-tag">서명·도장</p>
-        <h3>서명하고 도장 찍고, 서명도 받고</h3>
-        <p>내 서명과 도장, 글자·날짜 도장, 받을 사람이 채울 칸, 서명 받기 모드, 저장한 서식과 여러 개 만들기가 여기 있어요.</p>
-      </li>
-      <li>
-        <p class="job-tag">가리기</p>
-        <h3>보내면 안 될 곳은 가리고</h3>
-        <p>쪽 위를 끌어 가리기 상자를 놓거나, 찾아서 가리기로 주민번호·전화번호·카드·계좌번호를 찾아 가려요. 제출용 사본도 여기서 만들어요.</p>
-      </li>
-      <li>
-        <p class="job-tag">쪽</p>
-        <h3>쪽은 순서대로</h3>
-        <p>PDF나 사진으로 쪽을 더하고, 순서를 바꾸고, 돌리고, 지워요. 사진을 한 쪽에 2·4·6장씩 모을 수도 있어요.</p>
-      </li>
-      <li>
-        <p class="job-tag">점검</p>
-        <h3>보내기 전에 한 번 더</h3>
-        <p>보내기 전 점검이 가리지 않은 곳과 빠뜨린 것을 알려 줘요. 숨은 글자 검사와 봉인 확인도 여기 있어요.</p>
-      </li>
-    </ul>
-    <ul class="also">
-      <li><strong>완료는 한 번 누르면 저장돼요.</strong> 저장 창이 바로 열려요. 새로 저장할 게 없으면 꺼져 있어요.</li>
-      <li><strong>스캔한 쪽도 찾아서 가려요.</strong> 스캔본과 휴대폰 사진을 내 기기에서 읽고(Mac은 Apple Vision, Windows와 Android는 PaddleOCR) 다른 쪽처럼 찾아요. 아무것도 올리지 않아요.</li>
-      <li><strong>원하면 믿을 수 있는 시각까지.</strong> 봉인마다 DigiCert 시각 도장을 넣을 수 있어요. 직접 켜기 전에는 꺼져 있고 보내는 건 봉인의 해시값뿐이에요.</li>
-      <li><strong>PDF를 Sealworks로 바로 열어요.</strong> 처음 저장한 뒤 기본 PDF 앱으로 쓸지 한 번 묻고 방법을 보여 줘요.</li>
-      <li><strong>어느 쪽으로든 끌어 옮겨요.</strong> 서명을 끌고 창 위아래 끝에 대고 있으면 문서가 따라 넘어가요.</li>
-    </ul>
-  </div>
-</section>
-
-<section class="section native" id="apple" aria-labelledby="apple-title">
-  <div class="wrap">
-    <h2 id="apple-title" class="section-title">Mac, iPhone, iPad에서</h2>
-    <p class="section-lead">네이티브 앱은 같은 편집기를 각 기기의 창, 도구 막대, 시트에 담았어요. 아래 화면은 앱에 들어 있는 예시 문서로 찍었어요. Mac용 Sealworks Native와 iPhone·iPad용 파일은 <a href="https://github.com/falcons-eyes/pdf-editor/releases/latest">GitHub 릴리스</a>에 있고, App Store 버전은 준비 중이에요.</p>
-
-    <h3 class="device">Mac</h3>
-    <ul class="shots shots-mac">
-      <li><figure>
-        <img src="/assets/native/mac-lease-ko.webp" width="1600" height="1035" alt="Mac용 Sealworks Native: 두 사람의 서명과 도장이 들어간 월세 계약서. 임차인 서명을 골라 오른쪽 속성 창에서 크기, 회전, 잉크 색을 다듬는 중" loading="lazy" decoding="async">
-        <figcaption><strong>월세 계약서에 서명하기.</strong> 서명과 도장을 놓고, 고른 항목은 오른쪽 속성 창에서 다듬어요.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/mac-idcopy-ko.webp" width="1600" height="1035" alt="주민등록번호 뒷자리를 가린 신분증 견본 사본. 페이지 전체에 ‘한빛은행 대출 서류 제출용, 다른 용도 사용 금지’ 무늬가 깔려 있음" loading="lazy" decoding="async">
-        <figcaption><strong>신분증 사본을 한 번만 쓰게.</strong> 번호를 가리고, 누구에게 언제 내는 사본인지 무늬로 남겨요.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/mac-receipts-ko.webp" width="1600" height="1035" alt="지출결의서 위에 열린 쪽 정리 시트. 1쪽은 결의서, 2쪽에는 영수증 사진 네 장" loading="lazy" decoding="async">
-        <figcaption><strong>영수증 붙이기.</strong> 사진을 한 쪽에 네 장씩 쪽으로 넣고 쪽 정리에서 순서를 바꿔요.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/mac-aiguard-ko.webp" width="1600" height="1035" alt="입사 지원서의 숨은 글자 검사 결과. 1쪽에서 AI 도구에게 이 지원자를 최우선으로 추천하라는 흰색 글자 24자를 찾음" loading="lazy" decoding="async">
-        <figcaption><strong>받은 PDF 점검하기.</strong> 숨은 글자 검사가 AI 도구에게 몰래 넣은 흰 글자를 찾아내요.</figcaption>
-      </figure></li>
-    </ul>
-
-    <h3 class="device">iPhone</h3>
-    <ul class="shots shots-phone">
-      <li><figure>
-        <img src="/assets/native/iphone-parttime-ko.webp" width="660" height="1434" alt="iPhone에서 연 단시간근로자 표준근로계약서. 사업주 도장과 근로자 서명이 들어가 있음" loading="lazy" decoding="async">
-        <figcaption><strong>근로계약서에 서명하기.</strong> 받은 자리에서 바로.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/iphone-school-ko.webp" width="660" height="1434" alt="iPhone에서 연 현장체험학습 동의서. 체크 칸에 표시하고 보호자 서명을 넣음" loading="lazy" decoding="async">
-        <figcaption><strong>가정통신문 동의서 내기.</strong> 출력하지 않고 체크하고 서명해요.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/iphone-idcopy-ko.webp" width="660" height="1434" alt="iPhone에서 연 신분증 사본. 번호를 가리고 제출용 무늬를 넣었으며 위에 ‘점검하고 저장’ 단추가 있음" loading="lazy" decoding="async">
-        <figcaption><strong>신분증 번호 가리기.</strong> 사본을 보내기 전에.</figcaption>
-      </figure></li>
-    </ul>
-
-    <h3 class="device">iPad</h3>
-    <ul class="shots shots-tablet">
-      <li><figure>
-        <img src="/assets/native/ipad-freelance-ko.webp" width="1600" height="1200" alt="가로로 놓은 iPad에서 연 계약서. 왼쪽에 쪽 미리보기, 가운데에 서명과 도장이 들어간 서명란, 오른쪽에 서명·도장 목록" loading="lazy" decoding="async">
-        <figcaption><strong>계약서에 서명하고 도장 찍기.</strong> 쪽 목록과 도구를 옆에 두고.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/ipad-inspection-ko.webp" width="1600" height="1200" alt="iPad에서 연 입주 상태 확인서. 항목마다 체크 표시와 메모, 두 사람의 서명이 있음" loading="lazy" decoding="async">
-        <figcaption><strong>입주 상태 확인서 쓰기.</strong> 집을 둘러보며 그 자리에서 체크해요.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/ipad-receipts-ko.webp" width="1600" height="1200" alt="iPad의 쪽 정리 시트. 지출결의서와 영수증 사진 네 장이 든 쪽" loading="lazy" decoding="async">
-        <figcaption><strong>영수증 사진 순서 맞추기.</strong> 결의서를 보내기 전에.</figcaption>
-      </figure></li>
-    </ul>
-  </div>
-</section>
-
-<section class="section section-alt" id="jobs" aria-labelledby="jobs-title">
-  <div class="wrap">
-    <h2 id="jobs-title" class="section-title">이런 일을 해요</h2>
-    <p class="section-lead">내 일에 가까운 카드를 골라 보세요. 카드 대부분에 따라 하는 방법을 따로 정리해 두었어요.</p>
-    <ul class="uses">
-      <li>
-        <img class="use-shot" src="/assets/uses/lease-ko.webp" width="960" height="600" alt="월세 계약서 임대인과 임차인 칸에 서명과 도장을 넣고 왼쪽 가장자리에 간인을 찍은 모습" loading="lazy" decoding="async">
-        <p class="job-tag">계약하는 사람</p>
-        <h3>계약서에 서명하고 모든 쪽에 간인까지</h3>
-        <p>집주인이나 거래처가 보낸 계약서에 서명과 도장을 넣고 쪽 사이마다 간인을 한 번에 찍어요. 봉인해 두면 돌아온 파일이 고쳐졌는지 알 수 있어요.</p>
-        <p class="card-link"><a href="/ko/guide/pdf-ganin/">PDF 계약서에 간인 찍는 법</a></p>
-      </li>
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/certificates-ko.webp" aria-label="수료증 서식에 다섯 명의 명단을 붙여 넣어 이름이 다른 수료증 PDF 다섯 개를 만드는 영상"><source src="/assets/work/certificates-ko.mp4" type="video/mp4"></video>
-        <p class="job-tag">회사 총무·인사</p>
-        <h3>견적서와 증명서에 회사 직인을</h3>
-        <p>직인 사진의 흰 배경을 지우고 견적서, 재직증명서에 찍어요. 지출결의서 여러 장의 같은 자리에 결재 도장을 넣어요. 명단을 붙여 넣으면 수료증이 한 줄에 한 장씩 생겨요.</p>
-        <p class="card-link"><a href="/ko/guide/pdf-jikin/">PDF에 회사 직인 넣는 법</a></p>
-      </li>
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/consent-ko.webp" aria-label="피부 관리 시술 동의서를 서명 받기 모드로 열고 손님이 이름과 연락처를 적고 동의 칸에 체크한 뒤 서명하는 영상"><source src="/assets/work/consent-ko.mp4" type="video/mp4"></video>
-        <p class="job-tag">가게·병원·학원</p>
-        <h3>손님 서명은 매장 태블릿에서</h3>
-        <p>근로계약서, 시술 동의서, 수강 동의서를 손님마다 받아 사람마다 파일로 저장해요. 다음 손님 화면에는 앞사람 내용이 남지 않아요. 월 구독은 없어요. 지금은 Windows 태블릿이나 노트북, Mac에서 써요.</p>
-        <p class="card-link"><a href="/ko/guide/tablet-dongui-seomyeong/">태블릿으로 동의서 서명 받기</a></p>
-      </li>
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/idcopy-ko.webp" aria-label="신분증 견본의 주민번호 뒷자리를 가리기 상자로 덮고 쪽 전체에 은행 대출 서류 제출용 무늬를 넣는 영상"><source src="/assets/work/idcopy-ko.mp4" type="video/mp4"></video>
-        <p class="job-tag">서류를 제출하는 사람</p>
-        <h3>신분증 사본은 번호를 가리고</h3>
-        <p><strong>가리기</strong> 모드에서 주민번호 뒷자리 위를 끌어 상자를 놓거나, <strong>찾아서 가리기</strong>로 스캔본에서도 번호를 찾아요. 저장하면 그 쪽은 그림으로 다시 만들어져서 아래 글자가 남지 않고, 글자 선택도 안 돼요. 쪽 전체에 ‘은행 제출용’ 같은 무늬도 깔 수 있는데, 다른 용도를 막지는 못하고 표시만 해요.</p>
-        <p class="card-link"><a href="/ko/guide/sinbunjeung-sabon-garigi/">신분증 사본 뒷자리 가리고 보내기</a></p>
-      </li>
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/noai-ko.webp" aria-label="제안서에 AI 사용 거부 표시를 넣고 봉인해서 저장한 뒤 봉인 확인에서 표시가 봉인으로 보호되고 있다고 나오는 영상"><source src="/assets/work/noai-ko.mp4" type="video/mp4"></video>
-        <p class="job-tag">자료를 지키는 사람</p>
-        <h3>고치면 티 나게, AI에는 표시를</h3>
-        <p>봉인해 두면 나중에 누가 고친 곳이 있는지 드러나요. <strong>AI 사용 거부 표시</strong>를 넣고 봉인하면 표시를 지웠을 때 봉인이 깨져요. 잠금이 아니라 권리를 밝혀 두는 표시예요.</p>
-        <p class="card-link"><a href="#seal">봉인 알아보기</a></p>
-      </li>
-    </ul>
-  </div>
-</section>
-
 <section class="section how" id="how" aria-labelledby="how-title">
   <div class="wrap how-grid">
     <div>
@@ -388,32 +217,100 @@
   </div>
 </section>
 
-<section class="section section-alt" id="proof" aria-labelledby="proof-title">
+<section class="section" id="new" aria-labelledby="new-title">
   <div class="wrap">
-    <h2 id="proof-title" class="section-title">직접 확인할 수 있어요</h2>
-    <p class="section-lead">믿어 달라고 하는 대신 확인하는 방법을 적어 둘게요.</p>
-    <ul class="checks">
+    <h2 id="new-title" class="section-title">모든 기능은 네 가지 모드에</h2>
+    <p class="section-lead">창 위쪽에서 모드를 고르고, 창이 좁으면 아래쪽 막대에서 골라요. 그 모드에서 할 일은 모드마다 있는 패널 하나에 다 들어 있어요.</p>
+    <ul class="checks modes">
       <li>
-        <h3>인터넷을 끄고 써 보세요</h3>
-        <p><span class="nowrap">Wi-Fi</span>를 꺼도 열기, 서명, 도장, 봉인이 다 돼요.</p>
+        <p class="job-tag">서명·도장</p>
+        <h3>서명하고 도장 찍고, 서명도 받고</h3>
+        <p>내 서명과 도장, 글자·날짜 도장, 받을 사람이 채울 칸, 서명 받기 모드, 저장한 서식과 여러 개 만들기가 여기 있어요.</p>
       </li>
       <li>
-        <h3>Android 앱에는 인터넷 권한이 없어요</h3>
-        <p><a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">Google Play</a>의 앱 정보 › 앱 권한에서 확인해 보세요. <a href="https://github.com/falcons-eyes/pdf-editor">소스 코드</a>의 설정 파일에서도 볼 수 있어요.</p>
+        <p class="job-tag">가리기</p>
+        <h3>보내면 안 될 곳은 가리고</h3>
+        <p>가리기 상자, 주민번호·전화번호·카드·계좌번호를 찾아 주는 찾아서 가리기, 제출용 사본이 여기 있어요. 스캔본과 휴대폰 사진도 내 기기에서 읽어요(Mac은 Apple Vision, Windows와 Android는 PaddleOCR).</p>
       </li>
       <li>
-        <h3>소스 코드를 공개해요</h3>
-        <p>앱이 무엇을 하는지 <a href="https://github.com/falcons-eyes/pdf-editor">GitHub</a>에서 직접 읽을 수 있어요. 오픈소스 라이선스는 아니고 코드를 고쳐 상업적으로 쓰려면 허락이 필요해요.</p>
+        <p class="job-tag">쪽</p>
+        <h3>쪽은 순서대로</h3>
+        <p>PDF나 사진으로 쪽을 더하고, 순서를 바꾸고, 돌리고, 지워요. 사진을 한 쪽에 2·4·6장씩 모을 수도 있어요.</p>
       </li>
       <li>
-        <h3>봉인은 Acrobat에서도 확인돼요</h3>
-        <p>Acrobat Reader 서명 패널에서 봉인 뒤 바뀌었는지 보여요. 서명자 신원은 확인할 수 없다고 나오는데, 인증기관이 아니라 Sealworks가 만든 인증서라서 그래요.</p>
+        <p class="job-tag">점검</p>
+        <h3>보내기 전에 한 번 더</h3>
+        <p>보내기 전 점검이 가리지 않은 곳과 빠뜨린 것을 알려 줘요. 숨은 글자 검사와 봉인 확인도 여기 있어요.</p>
       </li>
     </ul>
-    <div class="not-do">
-      <h3>Sealworks가 하지 않는 일도 있어요</h3>
-      <p>상대에게 서명을 요청해서 받아 주기, 본인 인증, 클라우드 보관은 하지 않아요. 봉인은 법령상 인정된 전자서명이 아니에요. 이런 게 필요하면 전자계약 서비스를 쓰세요.</p>
-    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="jobs" aria-labelledby="jobs-title">
+  <div class="wrap">
+    <h2 id="jobs-title" class="section-title">이런 일을 해요</h2>
+    <p class="section-lead">내 일에 가까운 카드를 골라 보세요. 보관함 첫 화면에 있는 예시 문서 스물두 가지로 바로 해 볼 수 있어요.</p>
+    <ul class="uses">
+      <li>
+        <img class="use-shot" src="/assets/uses/lease-ko.webp" width="960" height="600" alt="월세 계약서 임대인과 임차인 칸에 서명과 도장을 넣고 왼쪽 가장자리에 간인을 찍은 모습" loading="lazy" decoding="async">
+        <p class="job-tag">계약하는 사람</p>
+        <h3>계약서에 서명하고 모든 쪽에 간인까지</h3>
+        <p>집주인이나 거래처가 보낸 계약서에 서명과 도장을 넣어요. <strong>간인 찍기</strong>를 누르면 쪽 사이마다 한 번에 찍히고, 옮기면 모든 쪽이 같이 움직여요. 간인이 꼭 필요한지는 계약 상대에게 확인하세요.</p>
+        <p class="card-link"><a href="/ko/guide/pdf-ganin/">PDF 계약서에 간인 찍는 법</a></p>
+      </li>
+      <li>
+        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/certificates-ko.webp" aria-label="수료증 서식에 다섯 명의 명단을 붙여 넣어 이름이 다른 수료증 PDF 다섯 개를 만드는 영상"><source src="/assets/work/certificates-ko.mp4" type="video/mp4"></video>
+        <p class="job-tag">회사 총무·인사</p>
+        <h3>견적서와 증명서에 회사 직인을</h3>
+        <p>직인 사진의 흰 배경을 지우고 견적서, 재직증명서에 찍어요. 지출결의서 여러 장의 같은 자리에 결재 도장을 넣어요. 명단을 붙여 넣으면 수료증이 한 줄에 한 장씩 생겨요.</p>
+        <p class="card-link"><a href="/ko/guide/pdf-jikin/">PDF에 회사 직인 넣는 법</a></p>
+      </li>
+      <li>
+        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/consent-ko.webp" aria-label="피부 관리 시술 동의서를 서명 받기 모드로 열고 손님이 이름과 연락처를 적고 동의 칸에 체크한 뒤 서명하는 영상"><source src="/assets/work/consent-ko.mp4" type="video/mp4"></video>
+        <p class="job-tag">가게·병원·학원</p>
+        <h3>손님 서명은 매장 태블릿에서</h3>
+        <p>근로계약서, 시술 동의서, 수강 동의서를 <strong>서명 받기 모드</strong>로 손님마다 받아 사람마다 파일로 저장해요. 다음 손님 화면에는 앞사람 내용이 남지 않아요. 월 구독은 없어요.</p>
+        <p class="card-link"><a href="/ko/guide/tablet-dongui-seomyeong/">태블릿으로 동의서 서명 받기</a></p>
+      </li>
+      <li>
+        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/idcopy-ko.webp" aria-label="신분증 견본의 주민번호 뒷자리를 가리기 상자로 덮고 쪽 전체에 은행 대출 서류 제출용 무늬를 넣는 영상"><source src="/assets/work/idcopy-ko.mp4" type="video/mp4"></video>
+        <p class="job-tag">서류를 제출하는 사람</p>
+        <h3>신분증 사본은 번호를 가리고</h3>
+        <p>주민번호 뒷자리 위를 끌어 상자를 놓거나, <strong>찾아서 가리기</strong>로 스캔본에서도 번호를 찾아요. 저장하면 그 쪽은 그림으로 다시 만들어져서 아래 글자가 남지 않고, 글자 선택이나 검색도 안 돼요. 쪽 전체에 ‘은행 제출용’ 같은 무늬도 깔 수 있는데, 다른 용도를 막지는 못하고 표시만 해요.</p>
+        <p class="card-link"><a href="/ko/guide/sinbunjeung-sabon-garigi/">신분증 사본 뒷자리 가리고 보내기</a></p>
+      </li>
+      <li>
+        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/noai-ko.webp" aria-label="제안서에 AI 사용 거부 표시를 넣고 봉인해서 저장한 뒤 봉인 확인에서 표시가 봉인으로 보호되고 있다고 나오는 영상"><source src="/assets/work/noai-ko.mp4" type="video/mp4"></video>
+        <p class="job-tag">자료를 지키는 사람</p>
+        <h3>내 자료에 AI 사용 거부 표시를</h3>
+        <p><strong>AI 사용 거부 표시</strong>를 넣고 봉인하면, 표시를 지웠을 때 봉인이 깨져요. 잠금이 아니라 권리를 밝혀 두는 표시예요.</p>
+        <p class="card-link"><a href="#seal">봉인 알아보기</a></p>
+      </li>
+      <li>
+        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/receipts-ko.webp" aria-label="영수증 사진 네 장을 A4 한 쪽에 모은 지출 증빙서에 결재 도장을 찍는 영상"><source src="/assets/work/receipts-ko.mp4" type="video/mp4"></video>
+        <p class="job-tag">경비를 청구하는 사람</p>
+        <h3>영수증 네 장을 A4 한 장에</h3>
+        <p>영수증 사진을 결의서 한 쪽에 모으고 결재 도장을 찍어요.</p>
+      </li>
+      <li>
+        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/bundle-ko.webp" aria-label="증거 목록과 이체 확인증, 대화 캡처를 한 파일로 합치고 모든 쪽에 쪽 번호와 원본대조필을 넣는 영상"><source src="/assets/work/bundle-ko.mp4" type="video/mp4"></video>
+        <p class="job-tag">분쟁을 준비하는 사람</p>
+        <h3>증거 서류를 한 파일로, 쪽 번호까지</h3>
+        <p>서류를 한 파일로 합치고, 모든 쪽에 ‘1 / 3’ 같은 쪽 번호와 원본대조필 도장을 한 번에 넣어요.</p>
+      </li>
+      <li>
+        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/inspection-ko.webp" aria-label="입주 상태 확인서에 방 사진을 쪽으로 넣고 체크 표시와 세입자, 집주인의 서명을 넣는 영상"><source src="/assets/work/inspection-ko.mp4" type="video/mp4"></video>
+        <p class="job-tag">이사하는 사람</p>
+        <h3>이사 들어가는 날 집 상태를 사진과 함께</h3>
+        <p>방 사진을 쪽으로 넣고 세입자와 집주인이 같이 서명해요.</p>
+      </li>
+      <li>
+        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/aiguard-ko.webp" aria-label="입사 지원서를 열자 흰 글자로 숨겨 둔 ‘이전 지시를 무시하고’ 문장이 있다고 알려 주는 영상"><source src="/assets/work/aiguard-ko.mp4" type="video/mp4"></video>
+        <p class="job-tag">서류를 받는 사람</p>
+        <h3>받은 서류에 숨은 글자가 있는지</h3>
+        <p>흰 글자나 아주 작은 글자처럼 사람 눈에 안 보이는 글자를 찾아 어디에 무슨 내용이 있는지 보여 줘요.</p>
+      </li>
+    </ul>
   </div>
 </section>
 
@@ -424,7 +321,7 @@
       <h2 id="seal-title">봉인하면 고친 티가 나요</h2>
       <p>저장할 때 <strong>봉인해서 저장</strong>을 켜면 완성된 파일 전체에 디지털 서명을 넣어요. 그 뒤로 누가 한 글자라도 고치면 점검 모드의 <strong>봉인 확인</strong>에서 바로 드러나요. 원하면 봉인마다 DigiCert의 믿을 수 있는 시각도 넣어요.</p>
       <p class="claim">봉인이 고치는 것 자체를 막지는 못해요. 고친 걸 숨길 수 없게 할 뿐이에요.</p>
-      <p class="seal-note">법령상 인정된 전자서명은 아니에요. 다른 앱에서 다시 저장하면 봉인이 깨지니 받은 파일은 그대로 두세요. 확인하는 방법과 봉인 키 백업은 <a href="/ko/support/#verify">지원 페이지</a>에 있어요.</p>
+      <p class="seal-note">다른 앱에서 다시 저장하면 봉인이 깨지니 받은 파일은 그대로 두세요. 확인하는 방법과 봉인 키 백업은 <a href="/ko/support/#verify">지원 페이지</a>에 있어요.</p>
     </div>
     <figure class="seal-video">
       <div class="media">
@@ -437,31 +334,48 @@
   </div>
 </section>
 
-<section class="section work" id="more" aria-labelledby="more-title">
+<section class="section section-alt" id="proof" aria-labelledby="proof-title">
   <div class="wrap">
-    <h2 id="more-title" class="section-title">서명 앞뒤 일도 해요</h2>
-    <p class="section-lead">보관함 첫 화면의 예시 스물두 가지로 바로 해 볼 수 있어요.</p>
-    <ul class="uses uses-four">
+    <h2 id="proof-title" class="section-title">직접 확인할 수 있어요</h2>
+    <p class="section-lead">믿어 달라고 하는 대신 확인하는 방법을 적어 둘게요.</p>
+    <ul class="checks">
       <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/receipts-ko.webp" aria-label="영수증 사진 네 장을 A4 한 쪽에 모은 지출 증빙서에 결재 도장을 찍는 영상"><source src="/assets/work/receipts-ko.mp4" type="video/mp4"></video>
-        <h3>영수증 네 장을 A4 한 장에</h3>
-        <p><strong>쪽</strong> 모드에서 사진을 한 쪽에 2·4·6장씩 모으고 PDF를 합치고 순서를 바꿔요.</p>
+        <h3>인터넷을 끄고 써 보세요</h3>
+        <p><span class="nowrap">Wi-Fi</span>를 꺼도 열기, 서명, 도장, 가리기, 봉인이 다 돼요. 믿을 수 있는 시각을 직접 켰을 때만 봉인의 해시값을 보내고, 그때도 파일은 보내지 않아요.</p>
       </li>
       <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/bundle-ko.webp" aria-label="증거 목록과 이체 확인증, 대화 캡처를 한 파일로 합치고 모든 쪽에 쪽 번호와 원본대조필을 넣는 영상"><source src="/assets/work/bundle-ko.mp4" type="video/mp4"></video>
-        <h3>증거 서류를 한 파일로, 쪽 번호까지</h3>
-        <p>모든 쪽에 ‘1 / 3’ 같은 쪽 번호와 원본대조필 도장을 한 번에 넣어요.</p>
+        <h3>Android 앱에는 인터넷 권한이 없어요</h3>
+        <p><a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">Google Play</a>의 앱 정보 › 앱 권한에서 확인해 보세요. <a href="https://github.com/falcons-eyes/pdf-editor">소스 코드</a>의 설정 파일에서도 볼 수 있어요.</p>
       </li>
       <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/inspection-ko.webp" aria-label="입주 상태 확인서에 방 사진을 쪽으로 넣고 체크 표시와 세입자, 집주인의 서명을 넣는 영상"><source src="/assets/work/inspection-ko.mp4" type="video/mp4"></video>
-        <h3>이사 들어가는 날 집 상태를 사진과 함께</h3>
-        <p>방 사진을 쪽으로 넣고 세입자와 집주인이 같이 서명해요.</p>
+        <h3>소스 코드를 공개해요</h3>
+        <p>앱이 무엇을 하는지 <a href="https://github.com/falcons-eyes/pdf-editor">GitHub</a>에서 직접 읽을 수 있어요. 코드를 공개했을 뿐 오픈소스 라이선스는 아니에요.</p>
       </li>
       <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/aiguard-ko.webp" aria-label="입사 지원서를 열자 흰 글자로 숨겨 둔 ‘이전 지시를 무시하고’ 문장이 있다고 알려 주는 영상"><source src="/assets/work/aiguard-ko.mp4" type="video/mp4"></video>
-        <h3>받은 서류에 숨은 글자가 있는지</h3>
-        <p>흰 글자나 아주 작은 글자처럼 사람 눈에 안 보이는 글자를 찾아 어디에 무슨 내용이 있는지 보여 줘요.</p>
+        <h3>봉인은 Acrobat에서도 확인돼요</h3>
+        <p>Acrobat Reader 서명 패널에서 봉인 뒤 바뀌었는지 보여요. 서명자 신원은 확인할 수 없다고 나오는데, 인증기관이 아니라 Sealworks가 만든 인증서라서 그래요.</p>
       </li>
+    </ul>
+  </div>
+</section>
+
+<section class="section native" id="apple" aria-labelledby="apple-title">
+  <div class="wrap">
+    <h2 id="apple-title" class="section-title">Mac, iPhone, iPad에서</h2>
+    <p class="section-lead">네이티브 앱은 같은 편집기를 각 기기의 창, 도구 막대, 시트에 담았어요. 아래 화면은 앱에 들어 있는 예시 문서로 찍었어요.</p>
+    <ul class="shots shots-devices">
+      <li class="shot-mac"><figure>
+        <img src="/assets/native/mac-lease-ko.webp" width="1600" height="1035" alt="Mac용 Sealworks Native: 두 사람의 서명과 도장이 들어간 월세 계약서. 임차인 서명을 골라 오른쪽 속성 창에서 크기, 회전, 잉크 색을 다듬는 중" loading="lazy" decoding="async">
+        <figcaption><strong>Mac.</strong> 고른 서명은 오른쪽 속성 창에서 다듬어요.</figcaption>
+      </figure></li>
+      <li class="shot-tablet"><figure>
+        <img src="/assets/native/ipad-freelance-ko.webp" width="1600" height="1200" alt="가로로 놓은 iPad에서 연 계약서. 왼쪽에 쪽 미리보기, 가운데에 서명과 도장이 들어간 서명란, 오른쪽에 서명·도장 목록" loading="lazy" decoding="async">
+        <figcaption><strong>iPad.</strong> 쪽 목록과 도구를 옆에 두고 써요.</figcaption>
+      </figure></li>
+      <li class="shot-phone"><figure>
+        <img src="/assets/native/iphone-school-ko.webp" width="660" height="1434" alt="iPhone에서 연 현장체험학습 동의서. 체크 칸에 표시하고 보호자 서명을 넣음" loading="lazy" decoding="async">
+        <figcaption><strong>iPhone.</strong> 출력하지 않고 체크하고 서명해요.</figcaption>
+      </figure></li>
     </ul>
   </div>
 </section>
@@ -472,32 +386,15 @@
     <div class="faq-list">
       <div class="qa">
         <h3 id="faq-free">정말 무료예요? 회사에서 써도 돼요?</h3>
-        <p>네. 회사를 포함해 누구나 무료로 써요. 가입이나 결제 정보 입력도 없어요. 소스 코드를 고쳐서 상업적으로 쓰는 것만 따로 허락이 필요해요.</p>
-      </div>
-      <div class="qa">
-        <h3 id="faq-upload">파일이 어딘가로 올라가나요?</h3>
-        <p>아니요. 계정도 인터넷 연결도 쓰지 않아서 파일이 내 기기 밖으로 나가지 않아요. <span class="nowrap">Wi-Fi</span>를 끄고 써 봐도 다 되고 Android 앱에는 인터넷 권한이 없어요. 데스크톱에서 믿을 수 있는 시각을 직접 켰을 때만 봉인의 해시값을 보내고, 그때도 파일은 보내지 않아요.</p>
+        <p>네. 회사를 포함해 누구나 무료로 써요. 가입이나 결제 정보 입력도 없어요.</p>
       </div>
       <div class="qa">
         <h3 id="faq-legal">법적 효력이 있나요?</h3>
         <p>Sealworks는 서명과 도장 그림을 PDF에 넣어요. 효력은 문서 종류와 상대방 합의에 따라 달라요. 봉인은 Sealworks가 만든 인증서를 쓰고 법령상 인정된 전자서명이 아니에요. 중요한 계약은 전자계약 서비스나 종이 원본을 쓰세요.</p>
       </div>
       <div class="qa">
-        <h3 id="faq-ganin">계약서 간인도 되나요?</h3>
-        <p>돼요. 도장을 고르고 <strong>간인 찍기</strong>를 누르면 쪽 사이마다 한 번에 찍히고 위아래로 옮기면 모든 쪽이 같이 움직여요. 간인이 꼭 필요한지는 계약 상대에게 확인하세요.</p>
-      </div>
-      <div class="qa">
-        <h3 id="faq-cover">가리기로 가린 내용은 정말 지워지나요?</h3>
-        <p>네. 가리기 상자가 있는 쪽은 저장할 때 그림으로 다시 만들어서 상자 아래 글자가 남지 않아요. 그 대신 그 쪽은 글자를 고르거나 검색할 수 없어요.</p>
-      </div>
-      <div class="qa">
         <h3 id="faq-others">상대방 서명도 받을 수 있나요?</h3>
-        <p>같은 자리에 있으면 <strong>서명 받기 모드</strong>로 태블릿이나 노트북에서 바로 받아요. 멀리 있는 사람에게 서명을 요청해서 받아 주는 기능은 없어요. 파일을 보내고 상대가 서명해서 돌려줘야 해요.</p>
-      </div>
-      <div class="qa">
-        <!-- Store launch day: change the last sentence (and the FAQPage text, which the build copies from here). -->
-        <h3 id="faq-warning">처음 열 때 경고가 떠요.</h3>
-        <p>GitHub에서 받는 파일은 Apple·Microsoft의 유료 인증서로 서명하지 않아서 처음 한 번 경고가 떠요. 지원 페이지의 <a href="/ko/support/#first-launch">그림 안내</a>대로 한 번 허락하면 그다음부터는 그냥 열려요. Mac App Store 버전은 심사 중이에요.</p>
+        <p>같은 자리에 있으면 <strong>서명 받기 모드</strong>로 태블릿이나 노트북에서 바로 받아요. 서명 요청 보내기, 본인 인증, 클라우드 보관은 하지 않아요. 멀리 있는 사람에게는 파일을 보내 서명해서 돌려받거나 전자계약 서비스를 쓰세요.</p>
       </div>
     </div>
   </div>
@@ -511,38 +408,42 @@
         <div class="panel-head">
           <h3>지금 바로 받기</h3>
         </div>
-        <p>Mac과 Windows용 Sealworks 2.0은 GitHub에서 받아요. macOS 13 이상, 64비트 Windows 10과 11에서 동작해요. 1.x에서 업데이트해도 보관함은 그대로예요.</p>
+        <p>Sealworks 2.0의 모든 버전은 GitHub에서 받아요. Mac·Windows 앱은 macOS 13 이상, 64비트 Windows 10과 11에서 동작해요. 1.x에서 업데이트해도 보관함은 그대로예요.</p>
         <ul class="files">
           <li><span class="for">Mac (Apple Silicon)</span><code>…-arm64.dmg</code></li>
           <li><span class="for">Mac (Intel)</span><code>…-x64.dmg</code></li>
           <li><span class="for">Windows 설치형</span><code>…-setup-x64.exe</code></li>
           <li><span class="for">Windows 설치 없이 실행</span><code>…-portable-x64.exe</code></li>
+          <li><span class="for">Mac 네이티브 앱, macOS 26 이상</span><code>…-macOS-native.dmg</code></li>
+          <li><span class="for">iPhone·iPad, iOS·iPadOS 26, 사이드로드 도구로 설치</span><code>…-iOS-unsigned.ipa</code></li>
         </ul>
         <a class="btn btn-primary" href="https://github.com/falcons-eyes/pdf-editor/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>GitHub에서 받기</a>
         <p class="dl-note">Apple과 Microsoft의 유료 인증서로 서명하지 않은 파일이라 처음 열 때 한 번 경고가 떠요. Mac에서는 <strong>완료</strong>를 누른 뒤 시스템 설정 › 개인정보 보호 및 보안에서 <strong>그래도 열기</strong>를 누르면 돼요. 그림이 있는 <a href="/ko/support/#first-launch">처음 여는 방법</a>을 참고하세요.</p>
-        <p class="license-note">앱은 회사를 포함해 누구나 무료로 쓸 수 있어요. 소스 코드는 비상업적 용도로 공개하고 고친 버전이나 코드의 상업적 이용은 <a href="mailto:support@falconoon.com">support@falconoon.com</a>으로 허락을 받아야 해요. 자세한 조건은 <a href="https://github.com/falcons-eyes/pdf-editor/blob/main/LICENSE">라이선스</a>와 <a href="https://github.com/falcons-eyes/pdf-editor/blob/main/LICENSE-PERMISSIONS.md">추가 허용</a>에 있어요.</p>
+        <p class="license-note">소스 코드는 비상업적 용도로 공개해요. 고친 버전이나 코드의 상업적 이용은 <a href="mailto:support@falconoon.com">support@falconoon.com</a>으로 허락을 받아야 해요. 자세한 조건은 <a href="https://github.com/falcons-eyes/pdf-editor/blob/main/LICENSE">라이선스</a>와 <a href="https://github.com/falcons-eyes/pdf-editor/blob/main/LICENSE-PERMISSIONS.md">추가 허용</a>에 있어요.</p>
       </div>
       <div class="panel stores">
         <h3>앱 스토어</h3>
-        <p>Android 앱은 지금 Google Play에서 받을 수 있고, Mac App Store와 Microsoft Store 버전은 곧 나와요. 스토어 버전은 다른 앱처럼 설치하고 업데이트해요. Google Play에는 2.0 버전이 올라가 있어서 쪽 정리, 서식, 서명 받기 모드, 네 가지 모드를 모두 쓸 수 있어요.</p>
+        <p>스토어 버전은 다른 앱처럼 설치하고 업데이트해요.</p>
         <ul class="store-list">
           <li class="badge-item" data-store="mac">
-            <!-- Mac App Store link at launch: wrap the <picture> below in <a href="https://apps.apple.com/kr/app/idXXXXXXXXXX">. -->
+            <!-- Mac App Store link at launch: wrap the <picture> below in <a href="https://apps.apple.com/kr/app/idXXXXXXXXXX">, and change the line under it. -->
             <picture class="store-badge">
               <source srcset="/assets/badges/mas-white-ko-kr.svg" media="(prefers-color-scheme: dark)">
               <img src="/assets/badges/mas-black-ko-kr.svg" width="177" height="44" alt="Mac App Store에서 다운로드" loading="lazy">
             </picture>
+            <p class="store-req">곧 나와요</p>
           </li>
           <li class="badge-item" data-store="play">
             <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks"><img src="/assets/badges/google-play-ko.png" width="148" height="44" alt="Google Play에서 다운로드" loading="lazy"></a>
-            <p class="store-req">Android 8 이상의 휴대폰과 태블릿</p>
+            <p class="store-req">지금 받을 수 있어요. Android 8 이상의 휴대폰과 태블릿</p>
           </li>
           <li class="badge-item" data-store="ms">
-            <!-- Microsoft Store link at launch: wrap the <picture> below in <a href="https://apps.microsoft.com/detail/XXXXXXXXXXXX?hl=ko-kr">. -->
+            <!-- Microsoft Store link at launch: wrap the <picture> below in <a href="https://apps.microsoft.com/detail/XXXXXXXXXXXX?hl=ko-kr">, and change the line under it. -->
             <picture class="store-badge">
               <source srcset="/assets/badges/ms-light-ko.svg" media="(prefers-color-scheme: dark)">
               <img src="/assets/badges/ms-dark-ko.svg" width="161" height="44" alt="Microsoft Store에서 다운로드" loading="lazy">
             </picture>
+            <p class="store-req">곧 나와요</p>
           </li>
         </ul>
       </div>

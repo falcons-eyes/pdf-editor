@@ -300,8 +300,7 @@ html:lang(ko) .sig-stroke { bottom: -.1em; }
 .section-title:has(+ .section-lead) { margin-bottom: 14px; }
 .section-lead { max-width: 44em; color: var(--muted); font-size: 1.08rem; margin: 0 0 clamp(28px, 4vw, 44px); }
 video.use-shot { background: #fff; }
-@media (min-width: 1024px) { .uses-two, .uses-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1200px) { .uses-four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .uses-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ai-note { max-width: 52em; margin: clamp(24px, 3vw, 36px) 0 0; color: var(--muted); font-size: 1rem; line-height: 1.6; }
 .ai-note strong { color: var(--text); }
 
@@ -326,9 +325,6 @@ video.use-shot { background: #fff; }
 .checks h3 { font-size: 1.08rem; line-height: 1.4; margin-bottom: 6px; }
 .checks p { margin: 0; color: var(--muted); font-size: .98rem; line-height: 1.55; }
 @media (min-width: 760px) { .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
-.not-do { max-width: 52em; margin: clamp(24px, 3vw, 36px) 0 0; padding: 18px 22px; border: 1px solid var(--line-strong); background: transparent; border-radius: var(--radius-sm); color: var(--muted); }
-.not-do h3 { font-size: 1.08rem; margin-bottom: 6px; color: var(--text); }
-.not-do p { margin: 0; }
 
 /* landing FAQ: questions as h3, answers always visible (FAQPage JSON-LD repeats this text) */
 .faq-list { display: grid; gap: 0; max-width: 60em; border-top: 1px solid var(--line); }
@@ -492,23 +488,21 @@ th { font-weight: 650; background: var(--bg-alt); }
 .hero-new a { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; border: 1px solid var(--line-strong); border-radius: 999px; padding: 5px 14px; background: var(--surface); }
 .hero-new a:hover { color: var(--ink-hover); border-color: var(--ink); }
 .modes .job-tag { margin: 0 0 4px; }
-.also { max-width: 52em; margin: clamp(24px, 3vw, 36px) 0 0; padding: 0 0 0 1.2em; color: var(--muted); }
-.also li { margin: 8px 0; line-height: 1.55; }
-.also strong { color: var(--text); }
 
 /* 2.0 native apps: screenshots of the Mac, iPhone and iPad apps with the built-in example documents */
 .native { border-top: 1px solid var(--line); }
-.native h3.device { margin: 36px 0 14px; font-size: 1.2rem; }
 .shots { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
 .shots figure { margin: 0; }
 .shots img { display: block; width: 100%; height: auto; }
 .shots figcaption { margin-top: 10px; color: var(--muted); font-size: .95rem; line-height: 1.5; }
 .shots figcaption strong { color: var(--text); font-weight: 600; }
-/* the Mac shots are the window with its own rounded, see-through corners */
-.shots-mac img { filter: drop-shadow(0 10px 22px rgba(16, 22, 43, .16)); }
-.shots-phone { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 860px; }
-.shots-phone img { border-radius: 24px; border: 1px solid var(--line); box-shadow: var(--shot-shadow); }
-.shots-tablet img { border-radius: 16px; border: 1px solid var(--line); box-shadow: var(--shot-shadow); }
-@media (min-width: 640px) { .shots-phone { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 760px) { .shots-mac, .shots-tablet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1100px) { .shots-tablet { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* one shot per device in a row: Mac (the window with its own rounded, see-through corners), iPad, then iPhone */
+.shots-devices { align-items: start; }
+.shots-devices .shot-mac img { filter: drop-shadow(0 10px 22px rgba(16, 22, 43, .16)); }
+.shots-devices .shot-tablet img { border-radius: 16px; border: 1px solid var(--line); box-shadow: var(--shot-shadow); }
+.shots-devices .shot-phone img { border-radius: 24px; border: 1px solid var(--line); box-shadow: var(--shot-shadow); }
+.shots-devices .shot-phone { max-width: 240px; }
+@media (min-width: 760px) {
+  .shots-devices { grid-template-columns: minmax(0, 5fr) minmax(0, 4.3fr) minmax(0, 2fr); }
+  .shots-devices .shot-phone { max-width: none; }
+}
