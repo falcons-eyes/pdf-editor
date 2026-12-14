@@ -241,7 +241,7 @@ The native apps run the same editor inside each system's own windows, toolbars a
 | Mac, the new native app, macOS 26 or later (Apple silicon and Intel) | `Sealworks-2.0.3-macOS-native.dmg` |
 | iPhone or iPad, iOS or iPadOS 26 or later, through a sideloading tool | `Sealworks-2.0.3-iOS-unsigned.ipa` |
 
-[Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks) (Android 8 or later): available now, version 2.0. Mac App Store and Microsoft Store: coming soon. Store versions install and update like any other app.
+[Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks) (Android 8 or later): available now, version 2.0, with the same features as the desktop app except the trusted time (the Android app has no internet permission). Mac App Store and Microsoft Store: coming soon. Store versions install and update like any other app.
 
 > Not sure which Mac you have? Choose Apple menu › **About This Mac**. If it says `Chip  Apple M…`, you have Apple silicon. If it says `Processor  … Intel …`, you have an Intel Mac.
 
