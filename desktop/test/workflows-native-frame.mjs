@@ -80,6 +80,7 @@ const STATE_KEYS = [...new Set([...macKeys(),
   "doneHidden", "backLabel", "moreLabel", "zoomIn", "zoomOut", "pill", "selBar", "libLabel", "libOpen", "verifyLabel", "verifyShown", "dark", // Android Model.kt
   "modeLabel", "compact", "sideOpen", "sideTitle", "closeLabel", "bottom", // iOS spike PageState (branch spike/ios-native-shell)
   "railTip", // macOS spike PageState on branch spike/mac-native-shell (the thumbnail rail)
+  "kiosk", // sign here mode: Android FrameState.kt and iOS Shell.swift put their bars away while it is on
 ])];
 const BTN_KEYS = ["id", "ref", "key", "label", "disabled", "danger", "on"]; // selBar / bottom items: Android reads id, label, danger; iOS the rest
 
@@ -133,6 +134,16 @@ async function run(layout, browser) {
     check(tag("state carries every key the frames read, none null"), !!st && STATE_KEYS.every((k) => k in st && st[k] !== null), st ? STATE_KEYS.filter((k) => !(k in st) || st[k] === null) : "no state post");
     check(tag("Library bar buttons carry every field"), Array.isArray(st?.bottom) && st.bottom.every((b) => BTN_KEYS.every((k) => k in b)) && (layout === "desktop" || st.bottom.length > 0), st?.bottom);
     check(tag("home state"), st?.view === "home" && JSON.stringify(st.modes?.map((m) => m.id)) === '["sign","cover","pages","check"]', st && { view: st.view, modes: st.modes });
+    // sign here mode is html.ks-on (the page's ksMount / ksExit): the frames put their bars away while it is on
+    {
+      const m0 = await mark(page);
+      await page.evaluate(() => document.documentElement.classList.add("ks-on"));
+      const on = await last(page, "state", m0, (s) => s.kiosk === true);
+      const m1 = await mark(page);
+      await page.evaluate(() => document.documentElement.classList.remove("ks-on"));
+      const off = await last(page, "state", m1, (s) => s.kiosk === false);
+      check(tag("state: kiosk follows html.ks-on (sign here mode), on and off"), st?.kiosk === false && !!on && !!off, { first: st?.kiosk, on: !!on, off: !!off });
+    }
     check(tag("dialog.open untouched without __nativePick"), openBefore === "function" && await page.evaluate(async () => { await new Promise((r) => setTimeout(r, 300)); return window.__desk.dialog.open === window.__openBefore; }));
 
     // a toast: the page's own "open a document first", from placing an item with no document open

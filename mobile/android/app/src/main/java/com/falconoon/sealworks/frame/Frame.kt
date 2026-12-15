@@ -164,16 +164,23 @@ class Frame(
         onChange?.invoke()
     }
 
-    /** the page's mode button for [id]: false (and nothing run) outside the editor or for an unknown mode */
+    /**
+     * the page's mode button for [id]: false (and nothing run) outside the editor, for an unknown mode, or in sign here
+     * mode (a tap that lands as the bars go would change the editor's mode under the person signing)
+     */
     fun setMode(id: String): Boolean {
-        if (state.view != "editor" || state.modes.none { it.id == id }) return false
+        if (state.view != "editor" || state.kiosk || state.modes.none { it.id == id }) return false
         run("$NO_DIALOG document.querySelector(${JSONObject.quote("#mode-bar [data-mode-btn=\"$id\"]")})?.click(); void 0")
         return true
     }
 
-    /** clicks the page's own control [id]; only the ones the native bars stand in for */
+    /**
+     * clicks the page's own control [id]; only the ones the native bars stand in for, and none in sign here mode: the
+     * page's controls stay clickable from script under its full screen (완료 would open the save sheet, a way out
+     * without the staff PIN)
+     */
     fun press(id: String): Boolean {
-        if (id !in PRESSABLE) return false
+        if (id !in PRESSABLE || state.kiosk) return false
         if (id == "btn-done" || id == "btn-more") menuFrom = id to now()
         run("$NO_DIALOG document.getElementById(${JSONObject.quote(id)})?.click(); void 0")
         return true
@@ -258,7 +265,7 @@ class Frame(
 
     /** the top bar's back, like the system Back: an open web dialog closes first, then the editor goes to the Library */
     fun goHome(): Boolean {
-        if (state.view != "editor") return false
+        if (state.view != "editor" || state.kiosk) return false
         run("(function(){var d=[...document.querySelectorAll(\"dialog[open]\")].pop();if(d){if(d.dispatchEvent(new Event(\"cancel\",{cancelable:true})))d.close();return}window.__pdfe?.showHome()})(); void 0")
         return true
     }
