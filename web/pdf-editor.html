@@ -5774,9 +5774,9 @@ async function scanPage(pg, pageNo) {
   let tm = I, tlm = I, pathBox = null, bigImage = false;
   const stack = [], covers = [], runs = [];
   const fontMatrix = (name) => { try { const f = pg.commonObjs.has(name) ? pg.commonObjs.get(name) : pg.objs.has(name) ? pg.objs.get(name) : null; return Math.abs(f?.fontMatrix?.[0]) || 0.001; } catch { return 0.001; } };
-  const cover = (b, color, alpha) => {
+  const cover = (b, color, alpha, img = false) => {
     if (!b || !b.every(Number.isFinite)) return;
-    covers.push({ b, color, alpha });
+    covers.push({ b, color, alpha, img });
     if (!color && (b[2] - b[0]) * (b[3] - b[1]) >= pageArea * 0.5) bigImage = true;
   };
   const imageBox = () => boxOf([[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => mapply(st.ctm, x, y)));
@@ -5842,23 +5842,27 @@ async function scanPage(pg, pageNo) {
       case O.paintImageMaskXObject: case O.paintImageMaskXObjectGroup: case O.paintSolidColorImageMask: case O.paintImageMaskXObjectRepeat:
         cover(imageBox(), st.fill, st.fa); break;
       case O.paintImageXObject: case O.paintInlineImageXObject: case O.paintInlineImageXObjectGroup: case O.paintImageXObjectRepeat: case O.paintJpegXObject:
-        cover(imageBox(), null, st.fa); break;
+        cover(imageBox(), null, st.fa, true); break;
     }
   }
   // what each run looks like on paper
   const groups = new Map();
   const near = (c, bg) => Math.max(Math.abs(c[0] - bg[0]), Math.abs(c[1] - bg[1]), Math.abs(c[2] - bg[2]));
-  // the run's middle on a picture drawn before it: what a scan's or a photo's text layer looks like (a page of photos
-  // from 쪽 정리, where no one photo covers half the page). Still listed, as "maybe".
-  const onPicture = (r) => {
-    const cx = (r.bb[0] + r.bb[2]) / 2, cy = (r.bb[1] + r.bb[3]) / 2;
-    for (let k = 0; k < r.under; k++) { const c = covers[k]; if (!c.color && cx >= c.b[0] && cx <= c.b[2] && cy >= c.b[1] && cy <= c.b[3]) return true; }
+  // the run wholly on one opaque picture drawn before it, the picture a photo's size (at least 15% of the page): what
+  // a photo page's text layer looks like (쪽 정리 puts a photo on a page with margins, under half of it). A small decoy
+  // picture, a see-through one or text that runs off the picture's edge is still hidden text. Listed either way.
+  const onPhoto = (r) => {
+    for (let k = 0; k < r.under; k++) {
+      const c = covers[k], [x0, y0, x1, y1] = c.b;
+      if (c.img && !c.color && c.alpha >= 0.95 && (x1 - x0) * (y1 - y0) >= pageArea * 0.15
+        && r.bb[0] >= x0 - 1 && r.bb[1] >= y0 - 1 && r.bb[2] <= x1 + 1 && r.bb[3] <= y1 + 1) return true;
+    }
     return false;
   };
   for (const r of runs) {
     let kind = null;
     const fillPaint = [0, 2, 4, 6].includes(r.mode), strokePaint = [1, 2, 5, 6].includes(r.mode);
-    if (!fillPaint && !strokePaint) kind = bigImage || onPicture(r) ? "scan" : "invisible";
+    if (!fillPaint && !strokePaint) kind = bigImage || onPhoto(r) ? "scan" : "invisible";
     else if (r.bb[2] < vx0 - 0.5 || r.bb[0] > vx1 + 0.5 || r.bb[3] < vy0 - 0.5 || r.bb[1] > vy1 + 0.5) kind = "offpage";
     else if (r.ys < 1 || r.xs < 0.4) kind = "tiny";
     else {
