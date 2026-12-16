@@ -735,6 +735,16 @@ const nativeAddon = () => {
   const dir = path.join(__dirname, "..", "native"), own = path.join(dir, process.arch, "sw_ocr.node");
   return require(fs.existsSync(own) ? own : path.join(dir, "sw_ocr.node"));
 };
+// scan with the camera (S4): the addon's findPaper / flatten, when this build's addon has them (checked once, on the
+// page's first sync call; an older addon or none leaves desktop.scanFind / scanFlatten out of the page's API)
+let scanAddonCache;
+const scanAddon = () => {
+  if (scanAddonCache === undefined) {
+    try { const a = nativeAddon(); scanAddonCache = typeof a.findPaper === "function" && typeof a.flatten === "function" ? a : null; }
+    catch { scanAddonCache = null; }
+  }
+  return scanAddonCache;
+};
 const regQuery = (key, value) => new Promise((resolve, reject) => {
   require("node:child_process").execFile("reg", ["query", key, "/v", value], { windowsHide: true, timeout: 5000 }, (err, out) => {
     if (err) return reject(err);
@@ -767,7 +777,7 @@ function registerIpc() {
   ipcMain.on("pdfe:sync", (e, op, arg) => {
     if (!trusted(e)) { e.returnValue = null; return; }
     if (op === "info" && thawOnBoot) thawStore();
-    if (op === "info") e.returnValue = { version: app.getVersion(), platform: process.platform, arch: process.arch, mas: SANDBOXED, links: { ...LINKS }, defaultApp: defaultApp.kind };
+    if (op === "info") e.returnValue = { version: app.getVersion(), platform: process.platform, arch: process.arch, mas: SANDBOXED, links: { ...LINKS }, defaultApp: defaultApp.kind, scan: !!scanAddon() };
     else if (op === "toPage") { try { e.returnValue = paths.toPage(String(arg)); } catch { e.returnValue = null; } }
     else e.returnValue = null;
   });
@@ -846,6 +856,42 @@ function registerIpc() {
     const w = Array.isArray(words) ? words.filter((x) => typeof x === "string").slice(0, 30).map((x) => x.slice(0, 200)) : [];
     try { return await ocrRead(Buffer.from(png.buffer, png.byteOffset, png.byteLength), w); }
     catch (err) { throw fsError("EOCR", String(err?.message || err)); }
+  });
+
+  // desktop.scanFind / scanFlatten (scan with the camera, S4: docs/superpowers/specs/2026-12-16-scan-camera-design.md):
+  // the paper's four corners in a photo, and the photo flattened to them, for the page's corner sheet. The addon's
+  // findPaper / flatten (sw-ocr rectify) run off the main thread; the page sees them only when the addon has them.
+  // Failures come back as "ESCAN: failed: message".
+  const SCAN_MAX_IMG = 64 * 1024 * 1024; // a 48-megapixel phone photo is ~20 MB as JPEG
+  const scanBytes = (img) => {
+    if (!(img instanceof Uint8Array) || !img.length) throw fsError("EINVAL", "scan: the image must be bytes");
+    if (img.length > SCAN_MAX_IMG) throw fsError("EINVAL", "scan: the image is too large (more than 64 MB)");
+    const jpeg = img[0] === 0xff && img[1] === 0xd8, png = img[0] === 0x89 && img[1] === 0x50 && img[2] === 0x4e && img[3] === 0x47;
+    if (!jpeg && !png) throw fsError("EINVAL", "scan: the image must be a JPEG or a PNG");
+    return Buffer.from(img.buffer, img.byteOffset, img.byteLength);
+  };
+  // [[x, y] × 4] (or 8 numbers), clockwise from the top left, in the upright photo's pixels
+  const scanQuad = (q) => {
+    const flat = Array.isArray(q) && q.length === 4 && q.every((p) => Array.isArray(p) && p.length === 2) ? q.flat() : q;
+    if (!Array.isArray(flat) || flat.length !== 8 || !flat.every((v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e6))
+      throw fsError("EINVAL", "scan: the corners must be four [x, y] pairs of finite numbers");
+    return flat;
+  };
+  handle("pdfe:scan", async (op, img, quad, o) => {
+    const a = scanAddon(); if (!a) throw fsError("EUNAVAILABLE", "scan: the OCR addon has no findPaper / flatten");
+    if (op === "find") {
+      const buf = scanBytes(img);
+      let v; try { v = JSON.parse(await a.findPaper(buf)); } catch (err) { throw fsError("ESCAN", `failed: ${String(err?.message || err)}`); }
+      const ok = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+      return { width: +v?.width || 0, height: +v?.height || 0, quad: Array.isArray(v?.quad) && v.quad.length === 4 && v.quad.every(ok) ? v.quad : null };
+    }
+    if (op === "flatten") {
+      const buf = scanBytes(img), q = scanQuad(quad), opts = o && typeof o === "object" ? o : {};
+      const maxSide = Number.isInteger(opts.maxSide) ? Math.min(Math.max(opts.maxSide, 64), 8192) : 2400;
+      let out; try { out = await a.flatten(buf, q, opts.clean === true, maxSide); } catch (err) { throw fsError("ESCAN", `failed: ${String(err?.message || err)}`); }
+      return new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
+    }
+    throw fsError("EINVAL", `unknown operation ${op}`);
   });
 
   // desktop.seal: identity, sign, verify (the private key stays in this process)
