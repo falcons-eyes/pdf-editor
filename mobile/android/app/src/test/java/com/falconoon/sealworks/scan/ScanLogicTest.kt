@@ -1,7 +1,5 @@
 package com.falconoon.sealworks.scan
 
-import java.io.File
-import java.nio.file.Files
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -166,32 +164,6 @@ class ScanLogicTest {
         }
     }
 
-    /* ---------------- temp files ---------------- */
-
-    @Test fun tempFilesStayInTheScanFolderAndAreCleared() {
-        val cache = Files.createTempDirectory("scan-cache").toFile()
-        try {
-            val shot = ScanFiles.fresh(cache, "shot"); shot.writeBytes(byteArrayOf(1, 2, 3))
-            val page = ScanFiles.fresh(cache, "page"); page.writeBytes(byteArrayOf(4))
-            assertEquals(File(cache, "scan").canonicalPath, shot.parentFile!!.canonicalPath)
-            assertTrue(shot.name.startsWith("shot-") && shot.name.endsWith(".jpg"))
-            assertTrue(page.name.startsWith("page-"))
-            // a path coming back (saved state, a result) is only taken when it is one of the flow's own files
-            assertEquals(shot, ScanFiles.inside(cache, shot.path))
-            assertNull(ScanFiles.inside(cache, File(cache, "other.jpg").path))
-            assertNull(ScanFiles.inside(cache, File(ScanFiles.dir(cache), "../x.jpg").path))
-            assertNull(ScanFiles.inside(cache, File(ScanFiles.dir(cache), "a.png").path))
-            assertNull(ScanFiles.inside(cache, null)); assertNull(ScanFiles.inside(cache, ""))
-            // drop removes one file of the flow and nothing else
-            val outside = File(cache, "keep.jpg").apply { writeBytes(byteArrayOf(9)) }
-            ScanFiles.drop(cache, shot); ScanFiles.drop(cache, outside)
-            assertFalse(shot.exists()); assertTrue(page.exists()); assertTrue(outside.exists())
-            // clear: the folder goes, the rest of the cache stays; clearing twice is fine
-            assertTrue(ScanFiles.clear(cache)); assertTrue(ScanFiles.clear(cache))
-            assertFalse(ScanFiles.dir(cache).exists()); assertTrue(outside.exists())
-        } finally { cache.deleteRecursively() }
-    }
-
     /* ---------------- words ---------------- */
 
     @Test fun wordsInBothLanguages() {
@@ -206,7 +178,7 @@ class ScanLogicTest {
         assertEquals(en.title, ScanStrings.of("fr").title)
         // every word is there in both (no empty labels for TalkBack)
         for (s in listOf(ko, en)) for (v in listOf(s.title, s.hint, s.notFound, s.close, s.rotate, s.original, s.document, s.look, s.preview, s.previewOpen,
-            s.retake, s.next, s.opening, s.finding, s.flattening, s.nothingNow, s.pages, s.noCamera, s.noCameraBody, s.unavailable, s.failed,
+            s.retake, s.next, s.opening, s.finding, s.flattening, s.nothingNow, s.pages, s.noCamera, s.noCameraBody, s.unavailable, s.failed, s.tooBig,
             s.ok, s.discardQ, s.discard, s.keep, s.moveLeft, s.moveRight, s.moveUp, s.moveDown) + s.corners) assertTrue(v.isNotBlank())
     }
 

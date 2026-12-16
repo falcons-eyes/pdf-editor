@@ -2,8 +2,8 @@
 <!-- What the app hands other apps, one file per request, never the seal key (noBackupFilesDir) or anything else:
      - store/: a file of the app's own store the user opens in another app (read-only);
      - scan/ (cacheDir): the photo file the system camera app writes for a scan (ACTION_IMAGE_CAPTURE's EXTRA_OUTPUT,
-       read-write for that one capture). The folder holds only the scan flow's own photos and pages, and is emptied
-       when the flow ends (scan/ScanFiles.kt). -->
+       write-only for that one capture). The folder holds only the scan flows' own photos and pages, a folder per flow
+       (scan/<flow>/), each removed when its flow ends (scan/ScanFiles.kt). -->
 <paths>
     <files-path name="store" path="store/" />
     <cache-path name="scan" path="scan/" />

@@ -157,6 +157,9 @@ internal fun ScanScreen(m: ScanModel, t: ScanStrings, a: ScanActions) {
         ScanMessage.Failed -> AlertDialog(onDismissRequest = { a.messageSeen() }, modifier = Modifier.semantics { testTagsAsResourceId = true },
             confirmButton = { TextButton(onClick = { a.messageSeen() }, Modifier.testTag("scan-message-ok")) { Text(t.ok) } },
             text = { Text(t.failed) })
+        ScanMessage.TooBig -> AlertDialog(onDismissRequest = { a.messageSeen() }, modifier = Modifier.semantics { testTagsAsResourceId = true },
+            confirmButton = { TextButton(onClick = { a.messageSeen() }, Modifier.testTag("scan-message-ok")) { Text(t.ok) } },
+            text = { Text(t.tooBig) })
         null -> {}
     }
     if (m.askDiscard) AlertDialog(onDismissRequest = { a.keep() }, modifier = Modifier.semantics { testTagsAsResourceId = true },

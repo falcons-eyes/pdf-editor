@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds: main's paths (store/ and the scan flow's cacheDir/scan/, see main/res/xml/file_paths.xml), and
+<!-- Debug builds: main's paths (store/ and the scan flows' cacheDir/scan/, see main/res/xml/file_paths.xml), and
      filesDir/test-docs/, the stand-in for picked/created documents while the test hook is on
      (SealworksFilesPlugin.testHook), and the target of the VIEW/SEND intent test. -->
 <paths>

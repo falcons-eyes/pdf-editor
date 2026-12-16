@@ -1783,12 +1783,23 @@ async function checkScan(c) { // -> the CDP connection (a new one after the proc
   const jpeg = fromFixture ? fs.readFileSync(FIX) : Buffer.from(await c.eval(drawPaperPhoto), "base64");
   const local = path.join(OUT, "scan-photo.jpg");
   fs.writeFileSync(local, jpeg);
-  const push = (name) => {
-    adb("push", local, `/data/local/tmp/${name}`);
+  const push = (name, file = local) => {
+    adb("push", file, `/data/local/tmp/${name}`);
     sh(`cat /data/local/tmp/${name} | run-as ${PKG} sh -c 'mkdir -p files/test-docs && cat > files/test-docs/${name}'`);
     sh(`rm -f /data/local/tmp/${name}`);
   };
   push("scan-photo.jpg");
+  // a second photo, the first at 3/4 size (the retake after a process death must be this one, not the first)
+  const smaller = await c.eval(async (b64) => {
+    const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], { type: "image/jpeg" }));
+    const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * 0.75); cv.height = Math.round(bmp.height * 0.75);
+    cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+    const u = cv.toDataURL("image/jpeg", 0.9);
+    return { b64: u.slice(u.indexOf(",") + 1), w: cv.width, h: cv.height };
+  }, jpeg.toString("base64"));
+  const local2 = path.join(OUT, "scan-photo-small.jpg");
+  fs.writeFileSync(local2, Buffer.from(smaller.b64, "base64"));
+  push("scan-photo-small.jpg", local2);
   console.log(`     photo: ${fromFixture ? FIX : "drawn in the page (no fixture yet)"}, ${jpeg.length} bytes`);
 
   const byId = (id) => uiNodes().find((n) => n.id === id);
@@ -1826,7 +1837,45 @@ async function checkScan(c) { // -> the CDP connection (a new one after the proc
     return true;
   }, o);
   const result = async () => { await c.waitFor(() => window.__scan !== null, 30_000); return c.eval(() => window.__scan); };
-  const scanFiles = () => sh(`run-as ${PKG} sh -c 'ls cache/scan 2>/dev/null' || true`).trim();
+  // every file under cache/scan (each flow has a folder of its own there), as one line each
+  const scanFiles = () => sh(`run-as ${PKG} sh -c 'find cache/scan -type f 2>/dev/null' || true`).trim();
+  // the URI grants on the scan folder's files ({ uri, to: package, mode: 1 read | 2 write }), from the activity manager
+  const scanGrants = () => {
+    const lines = sh("dumpsys activity permissions").split("\n"), out = [];
+    lines.forEach((l, i) => {
+      const m = /UriPermission\{\w+ (content:\/\/\S+?\.fileprovider\/scan\/\S+)/.exec(l);
+      if (!m || !m[1].includes(`//${PKG}.fileprovider/`)) return;
+      out.push({ uri: m[1], to: /targetPkg=(\S+)/.exec(lines[i + 1] || "")?.[1], mode: parseInt(/mode=0x(\w+)/.exec(lines[i + 2] || "")?.[1] || "0", 16) });
+    });
+    return out;
+  };
+  const byDesc = (d) => uiNodes().find((n) => n.desc === d);
+  const waitDesc = async (d, ms = 20_000) => { const end = Date.now() + ms; while (Date.now() < end) { const n = byDesc(d); if (n) return n; await sleep(400); } return null; };
+  const appPid = () => sh(`pidof ${PKG} || true`).trim();
+  // the app's process dies while another app (the stand-in camera, a process of its own) is in front: am kill, as the
+  // system does for a process in the background; kill -9 if that didn't take
+  const killApp = async () => {
+    const pid = appPid();
+    c.close();
+    sh(`am kill ${PKG}`);
+    for (let i = 0; i < 20 && appPid() === pid; i++) await sleep(250);
+    if (appPid() === pid) sh(`run-as ${PKG} kill -9 ${pid}`);
+    for (let i = 0; i < 40 && appPid() === pid; i++) await sleep(250);
+    return !!pid && appPid() !== pid;
+  };
+  // back in the page after the app's process came back (a new WebView): the CDP connection and the page ready again
+  const reattach = async () => {
+    ({ c } = await attach());
+    await c.waitFor(() => !!window.__pdfe?.S && !!window.__sealworksTest, 60_000);
+  };
+  // the document open in the page ({ id, pages } or null), and whether a scanned page has landed since [was]: the
+  // recreated page may reopen the document it had (the page is added to it), or the page makes a new one
+  const openDoc = () => c.eval(() => (window.__pdfe.S.view === "editor" && window.__pdfe.S.rec ? { id: window.__pdfe.S.rec.id, pages: window.__pdfe.S.pages.length } : null));
+  const landedSince = (was, n) => c.waitFor((w, k) => {
+    const S = window.__pdfe.S;
+    if (S.view !== "editor" || window.__pdfeScan.SCAN.busy || !S.rec) return false;
+    return w && S.rec.id === w.id ? S.pages.length === w.pages + k : S.pages.length === k;
+  }, 120_000, was, n);
 
   try {
     // ---- two pages: found corners, a corner dragged, 문서, the next page turned, done ----
@@ -2001,6 +2050,148 @@ async function checkScan(c) { // -> the CDP connection (a new one after the proc
       check("scan: a word on the scanned sheet is found in the new document (OCR layer)", /^\d+\/\d+$/.test(found), found);
       check("scan: from the page's entry, 2 scanned pages land in a new document", landed, JSON.stringify(doc));
     }
+
+    // ---- a photo whose EXIF says "turned a quarter" (orientation 6): ExifInterface (the screen) and the image crate
+    // (Rust) both turn it upright, so the flow opens on it with the corners on the upright photo ----
+    // the photo's own EXIF (if any) out, an orientation-6 one in; its stored size from the frame header
+    const segs = [];
+    let rawW = 0, rawH = 0;
+    for (let i = 2; i + 4 <= jpeg.length && jpeg[i] === 0xff;) {
+      const m = jpeg[i + 1], len = jpeg.readUInt16BE(i + 2);
+      if (m >= 0xc0 && m <= 0xc2) { rawH = jpeg.readUInt16BE(i + 5); rawW = jpeg.readUInt16BE(i + 7); }
+      if (m === 0xda) { segs.push(jpeg.subarray(i)); break; }
+      if (!(m === 0xe1 && jpeg.subarray(i + 4, i + 8).toString("latin1") === "Exif")) segs.push(jpeg.subarray(i, i + 2 + len));
+      i += 2 + len;
+    }
+    const exif6 = Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+      0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, 0x00, 0x01, 0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00]), ...segs]);
+    const localExif = path.join(OUT, "scan-photo-exif6.jpg");
+    fs.writeFileSync(localExif, exif6);
+    push("scan-photo-exif6.jpg", localExif);
+    sh("logcat -c");
+    await start({ photos: ["scan-photo-exif6.jpg"] });
+    const exifUp = await waitId("scan-corner-0", 30_000); await idle();
+    const exifLog = (await waitLog(/^found |^find failed/, 30_000))[0] || "";
+    scanShot("scan-exif-turned");
+    check("scan: a photo turned by its EXIF opens upright (screen and Rust agree on its shape)", !!exifUp && exifLog.startsWith(`found ${rawH}x${rawW} `), `${exifLog}; stored ${rawW}x${rawH}, upright ${rawH}x${rawW}`);
+    sh("input keyevent KEYCODE_BACK"); await tapId("scan-discard");
+    await result();
+
+    // ---- the system camera gets the photo's file to write, not to read, and nothing once it is back ----
+    const camPkg = /packageName=(\S+)/.exec(sh("cmd package query-activities -a android.media.action.IMAGE_CAPTURE"))?.[1];
+    if (camPkg) {
+      await start({});
+      let g = [];
+      for (let i = 0; i < 40 && !(g = scanGrants()).length; i++) await sleep(300);
+      await sleep(1500);
+      scanShot("scan-system-camera");
+      check("scan: the camera app may write the photo's file, not read it", g.length === 1 && g[0].to === camPkg && g[0].mode === 2, JSON.stringify(g));
+      // back out of the camera (and any first-run question of its own) until the flow has answered
+      for (let i = 0; i < 4 && (await c.eval(() => window.__scan === null)); i++) { sh("input keyevent KEYCODE_BACK"); await sleep(1500); }
+      const rcam = await result();
+      check("scan: the camera cancelled with nothing taken -> [], and no grant on a scan file is left", Array.isArray(rcam?.pages) && !rcam.pages.length && !scanGrants().length, `${JSON.stringify(rcam)} ${JSON.stringify(scanGrants())}`);
+    } else check("scan: the emulator has a camera app (IMAGE_CAPTURE)", false);
+
+    // ---- the app's process dies while the camera is up (the stand-in camera, a process of its own) ----
+    // 1. a page in the strip, the camera up for the next one; the process dies; the camera is cancelled
+    sh("logcat -c");
+    const doc1 = await openDoc();
+    await start({ photos: ["scan-photo.jpg"], standIn: "scan-photo-small.jpg" });
+    await waitId("scan-corner-0", 30_000); await idle();
+    await tapId("scan-next");
+    const cam1 = await waitDesc("scan-standin-cancel", 60_000);
+    const page1 = scanFiles().split("\n").find((f) => /\/page-/.test(f)) || "";
+    const killed1 = await killApp();
+    check("scan: the app's process is killed while the camera is up", !!cam1 && killed1 && !!page1, `camera ${!!cam1}, killed ${killed1}, page ${page1}`);
+    sh("input keyevent KEYCODE_BACK"); // cancelled in the camera: the scan screen comes back in a new process
+    const kept = await waitId("scan-page-1", 30_000); await idle();
+    const restored1 = (await waitLog(/^restored /, 10_000))[0] || "";
+    scanShot("scan-restored-after-process-death");
+    check("scan: after the process died, cancelling the camera keeps the page already taken", !!kept && /^restored 1 page/.test(restored1) && scanFiles().includes(page1),
+      `${restored1 || "not restored"}; files: ${scanFiles().replace(/\s+/g, " ") || "none"}`);
+    // done: the page that asked died with the old process; the page arrives as pdfe:scanned, in a new document
+    await tapId("scan-done");
+    await reattach();
+    const landed1 = await landedSince(doc1, 1);
+    await sleep(1000);
+    scanShot("scan-landed-after-process-death");
+    check("scan: ... and Done delivers it to the new page as pdfe:scanned (into the document it reopened, or a new one)", landed1,
+      `before ${JSON.stringify(doc1)}, now ${JSON.stringify(await openDoc())}`);
+    check("scan: ... and no scan files are left once the page has it", await waitFor(() => scanFiles() === "", 10_000), scanFiles());
+    // 2. a photo being fixed, a retake up; the process dies; the camera takes the new photo
+    sh("logcat -c");
+    const doc2 = await openDoc();
+    await start({ photos: ["scan-photo.jpg"], standIn: "scan-photo-small.jpg" });
+    await waitId("scan-corner-0", 30_000); await idle();
+    await tapId("scan-retake");
+    const cam2 = await waitDesc("scan-standin-take", 60_000);
+    const killed2 = await killApp();
+    sh("logcat -c");
+    if (cam2) sh(`input tap ${cam2.x} ${cam2.y}`);
+    await waitLog(/^found /, 60_000); await waitId("scan-corner-0", 30_000); await idle();
+    await sleep(1500);
+    const found2 = log().filter((l) => /^found /.test(l));
+    const shots2 = scanFiles().split("\n").filter((f) => /\/shot-/.test(f));
+    check("scan: after the process died, the retake replaces the photo being fixed (and the old photo's file goes)",
+      killed2 && found2.length && found2.every((l) => l.startsWith(`found ${smaller.w}x${smaller.h} `)) && shots2.length === 1 && !!byId("scan-corner-0"),
+      `killed ${killed2}; ${found2.join(" / ") || "nothing found"}; shots ${shots2.length}; want ${smaller.w}x${smaller.h}`);
+    await tapId("scan-done");
+    await reattach();
+    const landed2 = await landedSince(doc2, 1);
+    check("scan: ... and Done delivers the new photo's page as pdfe:scanned", landed2 && await waitFor(() => scanFiles() === "", 10_000),
+      `before ${JSON.stringify(doc2)}, now ${JSON.stringify(await openDoc())}; files: ${scanFiles() || "none"}`);
+
+    // ---- a big batch: 30 colour photos of 12 MP, handed to the page a page at a time; a scan started at once after
+    // Done keeps its photo (each flow has a folder of its own) ----
+    const big = await c.eval(() => {
+      // a sheet of busy colour (high-entropy, like a colour photo at worst) on a darker desk: 4000 × 3000
+      const W = 4000, H = 3000, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const g = cv.getContext("2d"), img = g.createImageData(W, H), d = img.data;
+      let x = 12345;
+      const rnd = () => ((x = (x * 1103515245 + 12345) & 0x7fffffff) >> 16) & 255;
+      for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) {
+        const k = (y * W + i) * 4, paper = i > 500 && i < 3500 && y > 300 && y < 2700, base = paper ? 150 : 30;
+        d[k] = base + (rnd() % 100); d[k + 1] = base + (rnd() % 100); d[k + 2] = base + (rnd() % 100); d[k + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      const u = cv.toDataURL("image/jpeg", 0.95);
+      return u.slice(u.indexOf(",") + 1);
+    });
+    const localBig = path.join(OUT, "scan-big.jpg");
+    fs.writeFileSync(localBig, Buffer.from(big, "base64"));
+    push("scan-big.jpg", localBig);
+    console.log(`     big photo: ${fs.statSync(localBig).size} bytes`);
+    sh("logcat -c");
+    const N = +(process.env.SCAN_BIG_PAGES || 30); // ~80 MB of flattened colour pages: well over the old one-answer heap
+    await c.eval(async (n) => {
+      await window.__sealworksTest.Scan.testHook({ photos: Array(n).fill("scan-big.jpg") });
+      window.__big = null;
+      (await window.claude.use("desktop")).scanPages().then(
+        (v) => { window.__big = { n: v.length, jpegs: v.every((p) => p.jpeg.startsWith("/9j/")), bytes: Math.round(v.reduce((s, p) => s + p.jpeg.length * 0.75, 0)) }; },
+        (e) => { window.__big = { error: `${e.code}: ${e.message}` }; });
+      return true;
+    }, N);
+    for (let i = 1; i <= N; i++) {
+      await waitId("scan-corner-0", 90_000); await idle();
+      if (i < N) { await tapId("scan-next"); await waitFor(() => log().filter((l) => /^page \d+x\d+/.test(l)).length >= i, 90_000); }
+    }
+    await tapId("scan-done");
+    await waitLog(/^done, \d+ pages/, 120_000);
+    // the next scan, at once: the first flow's pages are still being handed over
+    await waitLog(/^handing over /, 1500);
+    sh("logcat -c");
+    await start({ photos: ["scan-photo.jpg"] });
+    const nextUp = await waitId("scan-corner-0", 60_000); await idle();
+    const nextLog = (await waitLog(/^found |^find failed/, 30_000))[0] || "";
+    await tapId("scan-done");
+    const rNext = await result();
+    await c.waitFor(() => window.__big !== null, 180_000);
+    const bigR = await c.eval(() => window.__big);
+    const oom = sh("logcat -d -b crash,main | grep -E 'OutOfMemoryError' || true").trim();
+    check(`scan: ${N} big colour pages reach the page, without running out of memory`, bigR?.n === N && bigR.jpegs && !oom, `${JSON.stringify(bigR)}${oom ? ` ${oom.split("\n")[0]}` : ""}`);
+    check("scan: a scan started right after Done keeps its photo (each flow has its own files)", !!nextUp && /^found /.test(nextLog) && rNext?.pages?.length === 1, `${nextLog}; ${JSON.stringify(rNext)}`);
+    check("scan: ... and no scan files are left once both are handed over", await waitFor(() => scanFiles() === "", 10_000), scanFiles());
 
     // ---- the process dies mid-flow (a page and a photo on disk): the next launch sweeps the files ----
     await start({ photos: ["scan-photo.jpg", "scan-photo.jpg"] });

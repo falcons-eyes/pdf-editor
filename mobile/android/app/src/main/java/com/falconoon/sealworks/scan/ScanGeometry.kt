@@ -26,6 +26,17 @@ internal object ScanGeometry {
     /** a quad must keep at least this share of the photo */
     const val MIN_AREA = 0.01f
 
+    /**
+     * The screen's copy of the photo ([sw] × [sh], turned upright by ExifInterface) has the shape of the photo Rust read
+     * ([w] × [h], turned upright by the image crate): the same way up and the same aspect, within the rounding of
+     * subsampling. Two readers of EXIF that disagree would put the corners on the wrong picture.
+     */
+    fun sameShape(w: Int, h: Int, sw: Int, sh: Int): Boolean {
+        if (w <= 0 || h <= 0 || sw <= 0 || sh <= 0) return false
+        val a = w.toDouble() / h
+        return abs(a - sw.toDouble() / sh) / a <= 0.02
+    }
+
     /** the four corners clockwise from the top-left (the corner nearest the origin), y down */
     fun order(pts: List<P>): List<P> {
         require(pts.size == 4) { "four corners" }

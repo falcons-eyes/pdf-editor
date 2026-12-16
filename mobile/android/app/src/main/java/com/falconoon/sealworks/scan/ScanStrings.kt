@@ -28,6 +28,8 @@ internal class ScanStrings private constructor(val ko: Boolean) {
         else "This device has no app that takes photos. Turn on or install a camera app, then try again."
     val unavailable = if (ko) "이 기기에서는 스캔을 쓸 수 없어요" else "Scanning isn't available on this device"
     val failed = if (ko) "이 사진을 펴지 못했어요. 다시 찍어 보세요." else "Couldn't flatten this photo. Try taking it again."
+    val tooBig = if (ko) "사진이 너무 커서 열 수 없어요 (64MB 넘음). 카메라 해상도를 낮춰 다시 찍어 보세요."
+        else "This photo is too large to open (over 64 MB). Lower the camera's resolution and take it again."
     val ok = if (ko) "확인" else "OK"
     val discardQ = if (ko) "스캔을 그만둘까요?" else "Stop scanning?"
     val discard = if (ko) "버리기" else "Discard"
