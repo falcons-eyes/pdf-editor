@@ -71,6 +71,9 @@ targets:
       - Shared
       - iOS
       - path: Resources/iOS.xcassets
+      # Info.plist's words in each language (NSCameraUsageDescription)
+      - path: Resources/iOS-InfoPlist
+        buildPhase: resources
       - path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: build/www

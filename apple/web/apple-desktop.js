@@ -47,7 +47,7 @@ async function native(plugin, method, args = {}) {
   try { return await h.postMessage({ plugin, method, args }); } catch (e) { throw normalize(e); }
 }
 const plugin = (name) => new Proxy({}, { get: (_t, method) => (args) => native(name, String(method), args) });
-const Files = plugin("Files"), SealFiles = plugin("Seal"), Sys = plugin("System"), Ocr = plugin("Ocr");
+const Files = plugin("Files"), SealFiles = plugin("Seal"), Sys = plugin("System"), Ocr = plugin("Ocr"), Scan = plugin("Scan");
 
 const listeners = new Map();
 function on(name, cb) {
@@ -148,6 +148,33 @@ function onOpenFile(cb) {
     Files.openReady().then((r) => (r?.paths || []).forEach(deliver)).catch(() => {});
   }
   return () => { const i = openCallbacks.indexOf(cb); if (i >= 0) openCallbacks.splice(i, 1); };
+}
+
+/* ---------------- scanning paper (docs/superpowers/specs/2026-12-16-scan-camera-design.md) ---------------- */
+// iPhone/iPad: VisionKit's document camera; Mac: Continuity Camera from a nearby iPhone or iPad (apple/Shared/Scan).
+// Either way the pages come back flattened: [{ jpeg: base64, w, h }], [] when the person cancels. Pages scanned with no
+// scanPages() call waiting (the Mac's File menu, the iPad's menu, a Mac scan that arrived after its call gave up) come
+// as the window event "pdfe:scanned" with detail the same list. Rejections: e.code "unavailable" | "EPERM" (camera access
+// turned off; VisionKit has already offered Settings) | "EBUSY" | "failed".
+const scanList = (r) => (Array.isArray(r) ? r : []).filter((p) => typeof p?.jpeg === "string" && p.jpeg)
+  .map((p) => ({ jpeg: p.jpeg, w: Number(p.w) || 0, h: Number(p.h) || 0 }));
+on("scanned", (d) => {
+  const list = scanList(d?.pages);
+  if (list.length) window.dispatchEvent(new CustomEvent("pdfe:scanned", { detail: list }));
+});
+function scanFor(supported) {
+  if (!supported) return {};
+  return {
+    scanPages: async () => {
+      try { return scanList(await Scan.pages()); }
+      catch (e) {
+        const m = String(e?.message || e), code = e?.code === "EBUSY" || e?.code === "EPERM" ? e.code : /^(unavailable|failed):/.exec(m)?.[1] || "failed";
+        const err = new Error(m.startsWith(`${code}:`) ? m : `${code}: ${m}`);
+        err.code = code;
+        throw err;
+      }
+    },
+  };
 }
 
 /* ---------------- the default PDF app (Mac: desktop.defaultApp, kind "mac") ---------------- */
@@ -273,7 +300,7 @@ const seal = {
 };
 
 /* ---------------- the desktop object ---------------- */
-let info = { platform: "darwin", version: "", appName: "Sealworks", lang: "en", debug: false, defaultApp: null, links: {} };
+let info = { platform: "darwin", version: "", appName: "Sealworks", lang: "en", debug: false, defaultApp: null, scan: false, links: {} };
 
 async function setLanguage(l) {
   if (l !== "ko" && l !== "en") throw fsError("EINVAL", `unsupported language: ${String(l)}`);
@@ -338,6 +365,8 @@ function build() {
     },
     setLanguage,
     ...defaultAppFor(info.defaultApp),
+    // only where a scanner works (System.info's scan): the page shows its scan buttons when this is there
+    ...scanFor(info.scan === true),
   };
 }
 
@@ -346,7 +375,7 @@ if (handler()) {
     try { info = { ...info, ...(await Sys.info()) }; } catch (e) { console.warn("System.info", e); }
     lang = info.lang === "ko" ? "ko" : "en";
     const desktop = Object.freeze(build());
-    if (info.debug) window.__sealworksTest = { Files, Sys, SealFiles, Ocr, startWorker };
+    if (info.debug) window.__sealworksTest = { Files, Sys, SealFiles, Ocr, Scan, scanList, startWorker };
     return desktop;
   })();
   Object.defineProperty(window, "claude", {

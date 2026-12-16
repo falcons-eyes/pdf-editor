@@ -57,7 +57,7 @@ extension Shell {
 
     static func menuSymbol(_ label: String) -> String? {
         let map: [(String, String)] = [
-            ("파일로 저장", "square.and.arrow.down"), ("Save as file", "square.and.arrow.down"), ("서식으로 저장", "doc.badge.gearshape"),
+            ("스캔", "doc.viewfinder"), ("Scan", "doc.viewfinder"), ("파일로 저장", "square.and.arrow.down"), ("Save as file", "square.and.arrow.down"), ("서식으로 저장", "doc.badge.gearshape"),
             ("여러 개", "square.stack"), ("Make many", "square.stack"), ("보내기 전", "checkmark.shield"),
             ("조정", "slider.horizontal.3"), ("Adjust", "slider.horizontal.3"), ("복제", "plus.square.on.square"), ("Duplicate", "plus.square.on.square"),
             ("가운데", "scope"), ("Center", "scope"), ("모든 쪽", "square.stack.3d.up"), ("옮기기", "arrow.right.doc.on.clipboard"),

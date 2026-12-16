@@ -50,6 +50,12 @@ struct FrameCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(shell.w("PDF 열기…", "Open PDF…")) { shell.key("o", code: "KeyO") }
                 .keyboardShortcut("o")
+            // VisionKit's document camera, where there is one: the pages reach the page as `pdfe:scanned` (into the open
+            // document, or a new one from the 보관함; the page decides)
+            if ScanPlugin.supported {
+                Button(shell.w("문서 스캔…", "Scan Document…")) { shell.core.scan.scanFromFrame() }
+                    .disabled(shell.state.view == "loading" || shell.state.kiosk)
+            }
             Button(shell.w("보관함", "Library")) { shell.key("h", code: "KeyH", shift: true) }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
         }

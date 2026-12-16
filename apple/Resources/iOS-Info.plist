@@ -22,6 +22,10 @@
   <string>$(MARKETING_VERSION)</string>
   <key>CFBundleVersion</key>
   <string>$(CURRENT_PROJECT_VERSION)</string>
+  <!-- scanning paper with VisionKit's document camera (desktop.scanPages); the words in each language are in
+       Resources/iOS-InfoPlist/<lang>.lproj/InfoPlist.strings -->
+  <key>NSCameraUsageDescription</key>
+  <string>Sealworks uses the camera to scan paper documents into PDF pages. The photos are processed on this iPhone or iPad and are never sent anywhere.</string>
   <key>LSRequiresIPhoneOS</key>
   <true/>
   <key>ITSAppUsesNonExemptEncryption</key>

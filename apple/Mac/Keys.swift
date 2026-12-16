@@ -96,6 +96,9 @@ struct ShellCommands: Commands {
             Button(shell.t(.addImage)) { shell.command("addImage") }.keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(!shell.inEditor)
             Button(shell.t(.openExample)) { shell.openExample() }.keyboardShortcut("e", modifiers: [.command, .shift])
+            // Continuity Camera: the pages go into the open document, or a new one from the 보관함 (the page decides)
+            Button(shell.t(.scanFromDeviceMenu)) { shell.scanFromMenu() }
+                .disabled(shell.state.view == "loading" || shell.state.kiosk)
             Divider()
             Button(shell.t(.library)) { shell.command("home") }.keyboardShortcut("h", modifiers: [.command, .shift])
                 .disabled(!shell.inEditor)
