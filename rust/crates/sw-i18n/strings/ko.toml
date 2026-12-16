@@ -1304,6 +1304,7 @@
 "scan.docName" = "스캔 {date}"
 "scan.added" = "스캔한 {n}쪽을 끝에 붙였어요."
 "scan.made" = "스캔한 {n}쪽으로 새 문서를 만들었어요."
+"scan.madeInstead" = "스캔한 {n}쪽을 열려 있던 문서에 붙이지 못해 새 문서로 만들었어요."
 "scan.fail" = "스캔하지 못했어요. 다시 해 주세요."
 "scan.cantRead" = "스캔한 쪽 하나를 읽지 못했어요."
 "flat.title" = "문서 펴기"

@@ -11,7 +11,9 @@ import AppKit
 /// `scan()` pops the frame's menu (`presentMenu`, apple/Mac) at the button. Nothing picked: `[]`. Something picked: it
 /// waits for the pages. AppKit says nothing when the person cancels on the phone, so a call that is still waiting when
 /// the next one starts is answered `[]`, and pages that arrive with no call waiting go to `unasked` (the page's
-/// `pdfe:scanned` event), never lost.
+/// `pdfe:scanned` event), never lost. This object answers the responder chain only while a scan of ours is under way
+/// (the menu is up, or a `scan()` waits): the rest of the time "Import from iPhone or iPad" aimed at the page (a text
+/// field's context menu, say) is the web view's own, and its picture never turns into pages.
 @MainActor final class MacScanner: NSObject, @preconcurrency NSServicesMenuRequestor {
     static let jpeg = NSPasteboard.PasteboardType("public.jpeg")
     static let heic = NSPasteboard.PasteboardType("public.heic")
@@ -24,20 +26,33 @@ import AppKit
     /// Whether the page takes scans now (not while it loads, not in sign here mode): the frame's.
     var accepting: () -> Bool = { true }
     private var pending: CheckedContinuation<[ScanPage], Error>?
+    /// The scan menu is up (`presentMenu` is running): AppKit asks who takes images back while it fills it in.
+    private var menuOpen = false
+    /// Whether a scan of ours is under way: the menu is up, or a `scan()` waits for the pages.
+    var scanning: Bool { menuOpen || pending != nil }
 
     func scan() async throws -> [ScanPage] {
         if let old = pending { pending = nil; old.resume(returning: []) }
         guard let presentMenu else { throw BridgeError("unavailable", "no window to scan into") }
         // the menu runs its own event loop: start it from the run loop, not from inside WebKit's message callback
-        let picked = await withCheckedContinuation { c in DispatchQueue.main.async { MainActor.assumeIsolated { c.resume(returning: presentMenu()) } } }
+        let picked = await withCheckedContinuation { c in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.menuOpen = true
+                    defer { self.menuOpen = false }
+                    c.resume(returning: presentMenu())
+                }
+            }
+        }
         guard picked else { return [] }
         print("scan: waiting for the device"); fflush(stdout)
         return try await withCheckedThrowingContinuation { pending = $0 }
     }
 
-    /// The responder chain's question (FrameWebView): this object takes images back, nothing is sent.
+    /// The responder chain's question (FrameWebView): this object takes images back, nothing is sent; only while a
+    /// scan of ours is under way (`scanning`), so Continuity Camera aimed at anything else in the page isn't taken.
     func requestor(sendType: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
-        guard sendType == nil || sendType?.rawValue.isEmpty == true, let r = returnType, Self.returnTypes.contains(r), accepting() else { return nil }
+        guard scanning, sendType == nil || sendType?.rawValue.isEmpty == true, let r = returnType, Self.returnTypes.contains(r), accepting() else { return nil }
         return self
     }
 

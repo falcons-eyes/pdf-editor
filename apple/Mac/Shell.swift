@@ -323,7 +323,9 @@ final class FrameWebView: WKWebView {
     weak var shell: Shell?
 
     /// Continuity Camera asks the responder chain who takes images back: the scan receiver (apple/Shared/Scan/
-    /// MacScanner.swift), so "Scan Documents" and "Take Photo" show for the page and their pages become pages.
+    /// MacScanner.swift) while a scan of ours is under way (the scan menu is up, or a scan waits for its pages), so
+    /// "Scan Documents" and "Take Photo" show in that menu and their pages become pages. Otherwise WebKit answers as it
+    /// would: an import aimed at a text field in the page stays the text field's.
     override func validRequestor(forSendType sendType: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
         if let r = shell?.core.scan.scanner.requestor(sendType: sendType, returnType: returnType) { return r }
         return super.validRequestor(forSendType: sendType, returnType: returnType)

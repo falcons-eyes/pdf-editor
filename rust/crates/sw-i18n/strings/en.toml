@@ -1304,6 +1304,7 @@
 "scan.docName" = "Scan {date}"
 "scan.added" = "{n, plural, one {Added 1 scanned page at the end.} other {Added {n} scanned pages at the end.}}"
 "scan.made" = "{n, plural, one {Made a new document from 1 scanned page.} other {Made a new document from {n} scanned pages.}}"
+"scan.madeInstead" = "{n, plural, one {Couldn't add the scanned page to the document that was open, so it's in a new document.} other {Couldn't add the {n} scanned pages to the document that was open, so they're in a new document.}}"
 "scan.fail" = "Couldn't scan. Please try again."
 "scan.cantRead" = "Couldn't read one of the scanned pages."
 "flat.title" = "Straighten"

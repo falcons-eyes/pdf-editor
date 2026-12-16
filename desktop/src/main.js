@@ -881,14 +881,15 @@ function registerIpc() {
     const a = scanAddon(); if (!a) throw fsError("EUNAVAILABLE", "scan: the OCR addon has no findPaper / flatten");
     if (op === "find") {
       const buf = scanBytes(img);
-      let v; try { v = JSON.parse(await a.findPaper(buf)); } catch (err) { throw fsError("ESCAN", `failed: ${String(err?.message || err)}`); }
+      let v; try { v = JSON.parse(await a.findPaper(buf)); } catch (err) { throw fsError("ESCAN", `failed: ${String(err?.message || err).replace(/^failed:\s*/, "")}`); }
       const ok = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
       return { width: +v?.width || 0, height: +v?.height || 0, quad: Array.isArray(v?.quad) && v.quad.length === 4 && v.quad.every(ok) ? v.quad : null };
     }
     if (op === "flatten") {
       const buf = scanBytes(img), q = scanQuad(quad), opts = o && typeof o === "object" ? o : {};
-      const maxSide = Number.isInteger(opts.maxSide) ? Math.min(Math.max(opts.maxSide, 64), 8192) : 2400;
-      let out; try { out = await a.flatten(buf, q, opts.clean === true, maxSide); } catch (err) { throw fsError("ESCAN", `failed: ${String(err?.message || err)}`); }
+      // 8000: the largest side the addon flattens to (sw-ocr-bridge MAX_FLAT_SIDE); more would be refused
+      const maxSide = Number.isInteger(opts.maxSide) ? Math.min(Math.max(opts.maxSide, 64), 8000) : 2400;
+      let out; try { out = await a.flatten(buf, q, opts.clean === true, maxSide); } catch (err) { throw fsError("ESCAN", `failed: ${String(err?.message || err).replace(/^failed:\s*/, "")}`); }
       return new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
     }
     throw fsError("EINVAL", `unknown operation ${op}`);

@@ -153,6 +153,11 @@ fn no_paper_is_null() {
 
 /// A PNG that says it is `w`×`h` (then an empty data chunk): enough for the header, nothing to decode.
 fn png_header(w: u32, h: u32) -> Vec<u8> {
+    png_header_as(w, h, 8, 2)
+}
+
+/// [`png_header`] with its bit depth and colour type (2: RGB, 6: RGBA).
+fn png_header_as(w: u32, h: u32, depth: u8, colour: u8) -> Vec<u8> {
     fn crc(data: &[u8]) -> u32 {
         let mut c = 0xFFFF_FFFFu32;
         for &b in data {
@@ -173,7 +178,7 @@ fn png_header(w: u32, h: u32) -> Vec<u8> {
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
     let mut ihdr = w.to_be_bytes().to_vec();
     ihdr.extend_from_slice(&h.to_be_bytes());
-    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+    ihdr.extend_from_slice(&[depth, colour, 0, 0, 0]);
     chunk(&mut out, b"IHDR", &ihdr);
     chunk(&mut out, b"IDAT", &[]);
     chunk(&mut out, b"IEND", &[]);
@@ -239,4 +244,83 @@ fn clean_drops_the_desk_left_at_the_edges() {
     assert!((dark as f32) < 0.02 * n as f32, "{dark} of {n} edge pixels are black: a frame round the page");
     let ink = flat.enumerate_pixels().filter(|(x, y, p)| !edge(*x, *y) && p[0] < 128).count();
     assert!(ink > 500, "the text inside stays ({ink} ink pixels)");
+}
+
+/// A 16-bit RGBA PNG at the pixel cap would decode to 400 MB, and the copies after it (turned upright, made RGBA) to
+/// about 1 GB, twice a page on Android (find, then flatten). It is refused from the header, before any pixels are
+/// decoded. An 8-bit RGBA one at the cap (200 MB) is still let through to the decoder.
+#[test]
+fn a_deep_png_at_the_cap_is_refused_before_decoding() {
+    let whole = [0.0, 0.0, 40.0, 0.0, 40.0, 40.0, 0.0, 40.0];
+    let deep = png_header_as(8192, 6400, 16, 6);
+    let e = find_paper_bytes(&deep).unwrap_err();
+    assert_eq!(e.code(), "failed", "{e}");
+    assert!(e.to_string().contains("memory"), "{e}");
+    let e = flatten_bytes(&deep, &whole, false, 2400).unwrap_err().to_string();
+    assert!(e.contains("memory"), "{e}");
+    // this one has no pixels: it fails in the decoder, not before it
+    let e = find_paper_bytes(&png_header_as(8192, 6400, 8, 6)).unwrap_err().to_string();
+    assert!(!e.contains("memory") && !e.contains("too large"), "{e}");
+}
+
+/// How the bridge read a photo before it was made lighter on memory: all of it decoded, turned upright, made RGBA.
+/// Finding and flattening must give the same results as on that (the work is now done on the stored pixels, with the
+/// corners mapped, and the corners found on a small copy).
+fn upright_the_old_way(bytes: &[u8]) -> RgbaImage {
+    use image::{ImageDecoder, ImageReader};
+    let mut dec = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().unwrap().into_decoder().unwrap();
+    let o = dec.orientation().unwrap();
+    let mut img = DynamicImage::from_decoder(dec).unwrap();
+    img.apply_orientation(o);
+    img.to_rgba8()
+}
+
+#[test]
+fn every_exif_orientation_finds_and_flattens_as_before() {
+    let (img, _) = paper_photo();
+    for o in 1..=8u16 {
+        let bytes = jpeg(&img, Some(o));
+        let up = upright_the_old_way(&bytes);
+        let (w, h, q) = parse(&find_paper_bytes(&bytes).unwrap());
+        assert_eq!((w, h), (up.width() as u64, up.height() as u64), "orientation {o}");
+        let old = sw_ocr::rectify::find_paper(&up).expect("the old way finds the paper");
+        near(&q.expect("a quad"), &old, 0.11);
+        // flattened with those corners: the same page
+        let out = flatten_bytes(&bytes, &flat8(&old), false, 700).unwrap();
+        let new = image::load_from_memory(&out).unwrap().to_rgb8();
+        let want = image::load_from_memory(&jpeg(&sw_ocr::rectify::flatten(&up, &old, 700), None)).unwrap().to_rgb8();
+        assert_eq!(new.dimensions(), want.dimensions(), "orientation {o}");
+        let diff: u64 = new.as_raw().iter().zip(want.as_raw()).map(|(a, b)| a.abs_diff(*b) as u64).sum();
+        let mean = diff as f64 / new.as_raw().len() as f64;
+        assert!(mean < 0.6, "orientation {o}: mean difference {mean}");
+    }
+}
+
+/// Android's turn button relies on the corner order: corner 0 of the list is the page's top-left, whichever corner of
+/// the photo it is. A list starting from the photo's top-right corner gives the page turned a quarter to the left.
+#[test]
+fn corner_zero_is_the_pages_top_left() {
+    let page = turned_left(&flatten_bytes(&png(&quarters()), &[60.0, 0.0, 60.0, 30.0, 0.0, 30.0, 0.0, 0.0], false, 2400).unwrap());
+    assert!(page, "the photo's top-right corner is the page's top-left");
+}
+
+/// Counter-clockwise corners are put clockwise without moving corner 0: the page is turned the same way, not mirrored.
+#[test]
+fn counter_clockwise_corners_keep_corner_zero() {
+    // top-right, top-left, bottom-left, bottom-right
+    let page = turned_left(&flatten_bytes(&png(&quarters()), &[60.0, 0.0, 0.0, 0.0, 0.0, 30.0, 60.0, 30.0], false, 2400).unwrap());
+    assert!(page, "corner 0 (the photo's top-right) is still the page's top-left");
+}
+
+/// 60 wide, 30 tall: dark in the top-left quarter only.
+fn quarters() -> RgbaImage {
+    RgbaImage::from_fn(60, 30, |x, y| if x < 30 && y < 15 { Rgba([20, 20, 20, 255]) } else { Rgba([240, 240, 240, 255]) })
+}
+
+/// The flattened [`quarters`] turned a quarter to the left: 30 wide, 60 tall, dark in the bottom-left quarter only.
+fn turned_left(jpeg: &[u8]) -> bool {
+    let flat = image::load_from_memory(jpeg).unwrap().to_rgba8();
+    assert_eq!(flat.dimensions(), (30, 60));
+    let dark = |x, y| flat.get_pixel(x, y)[0] < 80;
+    dark(7, 52) && !dark(7, 7) && !dark(22, 7) && !dark(22, 52)
 }

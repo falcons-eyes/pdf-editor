@@ -45,14 +45,20 @@ import VisionKit
     }
 
     func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-        let images = (0..<scan.pageCount).map { scan.imageOfPage(at: $0) }
-        print("scan: \(images.count) page(s)"); fflush(stdout)
+        let count = scan.pageCount
+        print("scan: \(count) page(s)"); fflush(stdout)
         controller.dismiss(animated: true)
         guard let c = pending else { return }
         pending = nil
-        // the camera goes away at once; the pages are made ready meanwhile (about a tenth of a second each)
+        // the camera goes away at once; the pages are made ready meanwhile (about a tenth of a second each), off the
+        // main thread and one at a time: each full-size page is loaded only when its turn comes and let go before the
+        // next (all of a 20-page scan at once would be hundreds of MB). The scan is only read from here on.
+        nonisolated(unsafe) let scan = scan
         Task.detached(priority: .userInitiated) {
-            c.resume(with: Result { try images.map(Self.encode) }.mapError { e in e as? BridgeError ?? BridgeError("failed", "\(e)") })
+            let result = Result {
+                try (0..<count).map { i in try autoreleasepool { try Self.encode(scan.imageOfPage(at: i)) } }
+            }
+            c.resume(with: result.mapError { e in e as? BridgeError ?? BridgeError("failed", "\(e)") })
         }
     }
 

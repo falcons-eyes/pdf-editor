@@ -2652,6 +2652,7 @@ const STR = {
   "scan.docName": ["스캔 {date}", "Scan {date}"],
   "scan.added": ["스캔한 {n}쪽을 끝에 붙였어요.", pl("Added 1 scanned page at the end.", "Added {n} scanned pages at the end.")],
   "scan.made": ["스캔한 {n}쪽으로 새 문서를 만들었어요.", pl("Made a new document from 1 scanned page.", "Made a new document from {n} scanned pages.")],
+  "scan.madeInstead": ["스캔한 {n}쪽을 열려 있던 문서에 붙이지 못해 새 문서로 만들었어요.", pl("Couldn't add the scanned page to the document that was open, so it's in a new document.", "Couldn't add the {n} scanned pages to the document that was open, so they're in a new document.")],
   "scan.fail": ["스캔하지 못했어요. 다시 해 주세요.", "Couldn't scan. Please try again."],
   "scan.cantRead": ["스캔한 쪽 하나를 읽지 못했어요.", "Couldn't read one of the scanned pages."],
   "flat.title": ["문서 펴기", "Straighten"],
@@ -6859,7 +6860,7 @@ async function drawPhotoText(out, page, ocr, b) {
    (Electron: desktop.scanFind / scanFlatten over the OCR addon). scanToPages makes them pages the S1 way: each is read
    (readPhotos) and becomes one A4 page (never the receipts grid) with its text as an invisible layer, at the end of
    the open document, or a new document ("스캔 2026-12-16 14.05.pdf") that opens ready to sign. Hidden in sign here mode. */
-const SCAN = { busy: false, chain: Promise.resolve() };
+const SCAN = { busy: false, chain: Promise.resolve(), waitMs: 60000 }; // waitMs: how long scans wait for a page edit to finish
 const SCAN_MAX_SIDE = 2400; // as pictureOf's single photo, and every platform's maxSide
 const SCAN_ICON = '<path d="M2.25 5.25v-1.5a1.5 1.5 0 0 1 1.5-1.5h1.5M10.75 2.25h1.5a1.5 1.5 0 0 1 1.5 1.5v1.5M13.75 10.75v1.5a1.5 1.5 0 0 1-1.5 1.5h-1.5M5.25 13.75h-1.5a1.5 1.5 0 0 1-1.5-1.5v-1.5"/><path d="M5.25 5.5h5.5M5.25 8h5.5M5.25 10.5h3.25"/>';
 const FLAT_ICON = '<path d="M3.25 3.5 12.25 2.5l1 10.75-10.5.5z"/><path d="M5.75 6h4.5M5.75 8.5h4.5" opacity=".6"/><circle cx="3.25" cy="3.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="12.25" cy="2.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="13.25" cy="13.25" r="1.25" fill="currentColor" stroke="none"/><circle cx="2.75" cy="13.75" r="1.25" fill="currentColor" stroke="none"/>';
@@ -6936,7 +6937,9 @@ async function scanImage({ bytes }) {
   try { return await pictureOf(url, SCAN_MAX_SIDE); } finally { URL.revokeObjectURL(url); }
 }
 // list: [{ bytes: JPEG, w, h }] → pages, one scan each: at the end of the open document, or a new document when none
-// is open (or newDoc). The scans are read first, as photos are (readPhotos: progress and a way to stop in a toast).
+// is open (or newDoc). The scans are read first, as photos are (readPhotos: progress and a way to stop in a toast),
+// once a page edit under way has finished. Scans are never dropped: if that document's pages stay busy past
+// SCAN.waitMs, or another document comes up while they're read, they become a new document and a toast says why.
 async function scanToPages(list, { newDoc = false } = {}) {
   if (KIOSK.on || !window.PDFLib) return null;
   const imgs = [];
@@ -6944,15 +6947,12 @@ async function scanToPages(list, { newDoc = false } = {}) {
     try { imgs.push(await scanImage(it || {})); } catch (e) { console.warn("a scan", e?.message || e); toast(t("scan.cantRead"), true); }
   }
   if (!imgs.length) return null;
-  const n = imgs.length;
-  if (!newDoc && S.doc && S.view === "editor") {
-    if (PAGES.busy) return null;
-    const doc = docKey();
-    await readPhotos(imgs);
-    if (docKey() !== doc) return null; // another document came up while reading
-    return applyPagePlan([...allPages(), ...imgs.map((im) => ({ imgs: [im], per: 1 }))], { focus: S.pages.length, done: t("scan.added", { n }), toastDone: true });
-  }
+  const n = imgs.length, into = !newDoc && S.doc && S.view === "editor" ? docKey() : null;
+  for (const until = Date.now() + SCAN.waitMs; PAGES.busy && Date.now() < until; ) await new Promise((r) => setTimeout(r, 100));
   await readPhotos(imgs);
+  if (into && docKey() === into && S.view === "editor" && !PAGES.busy)
+    return applyPagePlan([...allPages(), ...imgs.map((im) => ({ imgs: [im], per: 1 }))], { focus: S.pages.length, done: t("scan.added", { n }), toastDone: true });
+  const instead = !!into; // meant for the open document, which changed or stayed busy: a document of their own
   const name = cleanName(t("scan.docName", { date: scanStamp() }));
   let bytes;
   try {
@@ -6962,7 +6962,8 @@ async function scanToPages(list, { newDoc = false } = {}) {
     bytes = new Uint8Array(await out.save({ useObjectStreams: true }));
   } catch (e) { console.warn("scan → document", e); toast(t("pages.fail"), true); return null; }
   if (!(await openPdfBytes(bytes, name + ".pdf"))) return null;
-  toast(t("scan.made", { n }), { doc: true }); announce(t("scan.made", { n }));
+  const said = t(instead ? "scan.madeInstead" : "scan.made", { n });
+  toast(said, instead ? { doc: true, ms: 8000 } : { doc: true }); announce(said);
   return { pages: n };
 }
 // the platform's own scan flow (desktop.scanPages): [{ jpeg: base64, w, h }], [] when the person cancels. Nothing waits
@@ -6992,8 +6993,7 @@ function scanArrived(got, { newDoc = false } = {}) {
   if (!list.length) return Promise.resolve(null); // cancelled: nothing to do, nothing to say
   const run = SCAN.chain.then(async () => {
     if (KIOSK.on) return null;
-    for (let k = 0; k < 600 && PAGES.busy; k++) await new Promise((r) => setTimeout(r, 100)); // a page edit finishing first
-    SCAN.busy = true; syncScanBusy();
+    SCAN.busy = true; syncScanBusy(); // scanToPages waits for a page edit to finish first
     try { return await scanToPages(list, { newDoc: newDoc || !S.doc || S.view !== "editor" }); }
     finally { SCAN.busy = false; syncScanBusy(); }
   });
@@ -7069,12 +7069,16 @@ function flatLoad(it) {
       it.bytes = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/jpeg", 0.95))).arrayBuffer()); c.width = c.height = 0;
     }
     Object.assign(it, { bmp, w0: bmp.width, h0: bmp.height });
-    let found = null;
-    try { found = await scanFlatApi()?.scanFind(it.bytes); } catch (e) { console.warn("scanFind", e?.message || e); }
+    const find = async () => { try { return await scanFlatApi()?.scanFind(it.bytes); } catch (e) { console.warn("scanFind", e?.message || e); return null; } };
+    const same = (f) => f?.width === it.w0 && f?.height === it.h0;
+    let found = await find();
+    // the addon read the photo's orientation otherwise than the browser (a PNG's eXIf, an EXIF only one of them
+    // reads): its pixels aren't the ones shown, so neither its corners nor a flattening of these bytes would fit.
+    // From here on the photo goes as shown (drawn on a canvas: no EXIF), to finding now and to flattening later.
+    if (found && !same(found)) { it.bytes = await turnedJpeg({ ...it, rot: 0 }); found = await find(); }
     const q = found?.quad;
-    if (Array.isArray(q) && q.length === 4 && q.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) {
-      const kx = found.width > 0 ? it.w0 / found.width : 1, ky = found.height > 0 ? it.h0 / found.height : kx;
-      it.quad = q.map(([x, y]) => [clamp(x * kx, 0, it.w0), clamp(y * ky, 0, it.h0)]);
+    if (same(found) && Array.isArray(q) && q.length === 4 && q.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) {
+      it.quad = q.map(([x, y]) => [clamp(x, 0, it.w0), clamp(y, 0, it.h0)]);
       it.found = quadOk(it.quad, it.w0, it.h0);
     }
     if (!it.found) it.quad = insetQuad(it.w0, it.h0);
@@ -7283,7 +7287,7 @@ new ResizeObserver(() => { if (flatDlg.open) drawFlat(); }).observe(flatStage);
 $("#pg-scan").addEventListener("click", () => scanWithCamera());
 $("#pg-flat").addEventListener("click", () => pickToFlatten());
 window.__pdfeScan = {
-  SCAN, FLAT, scanToPages, scanWithCamera, sync: syncScanUi, jpegInfo, scanStamp,
+  SCAN, FLAT, PAGES, scanToPages, scanWithCamera, sync: syncScanUi, jpegInfo, scanStamp,
   flat: {
     pick: pickToFlatten, open: openFlatten, rotate: flatRotate, setClean: flatSetClean, confirm: flatConfirm, cancel: () => flatDlg.close(),
     next: () => flatShow(FLAT.i + 1), prev: () => flatShow(FLAT.i - 1),

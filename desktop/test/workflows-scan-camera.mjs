@@ -11,7 +11,10 @@
 //   - photos from disk straightened (desktop.scanFind / scanFlatten, Electron): the corner sheet shows the found
 //     corners, a corner is dragged (a loupe while dragging), moved with the arrow keys, never made concave; the
 //     document look and a quarter turn reach the flattening; several photos step back and forth; Esc changes
-//     nothing; the pages come out one photo each, read like any photo page; from the home it makes a new document
+//     nothing; the pages come out one photo each, read like any photo page; from the home it makes a new document;
+//     when the addon and the browser read a photo's orientation differently, both get the photo as shown
+//   - scans are never dropped: pages busy past the wait, or another document opened while they're read, and they
+//     become a new document with a toast saying so
 //   - with the real addon (desktop/native/sw_ocr.node exporting findPaper) and test/fixtures/scan/paper-photo.jpg:
 //     the sheet finds the paper, and the page comes out flattened, A4-shaped and upright (the real engine reads it)
 // Desktop mode (1360 × 900) and Android mode (412 × 880, touch) for the camera; desktop only for the corner sheet.
@@ -93,7 +96,7 @@ async function startServer() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pdfe-wf-scancam-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "throwaway home for test/workflows-scan-camera.mjs\n");
   for (const d of ["Documents", "Downloads", "Desktop", "Pictures"]) fs.mkdirSync(path.join(home, d), { recursive: true });
-  for (const n of ["notes-cam", "notes-event", "notes-cancel", "notes-flat", "notes-flat-esc", "notes-kiosk", "notes-shots"]) fs.writeFileSync(path.join(home, "Documents", `${n}.pdf`), await notesPdf(n));
+  for (const n of ["notes-cam", "notes-event", "notes-cancel", "notes-flat", "notes-flat-esc", "notes-kiosk", "notes-shots", "notes-orient", "notes-busy", "notes-switch-a", "notes-switch-b"]) fs.writeFileSync(path.join(home, "Documents", `${n}.pdf`), await notesPdf(n));
   fs.writeFileSync(path.join(home, "Pictures", "receipt.png"), png(1200, 900, (x, y) => [235 - (y % 20), 232, 228 - (x % 25)]));
   fs.writeFileSync(path.join(home, "Pictures", "second.png"), png(600, 800, (x, y) => [225, 230 - (x % 20), 236 - (y % 30)]));
   if (fs.existsSync(PAPER)) fs.copyFileSync(PAPER, path.join(home, "Pictures", "paper-photo.jpg"));
@@ -396,6 +399,48 @@ async function events(page, mode) {
   check("rejections: EPERM and EBUSY stay quiet, a failure is said", rej.EPERM === 0 && rej.EBUSY === 0 && rej.failed === 1, rej);
 }
 
+// scans are never dropped: a page edit that doesn't finish, or another document opened while the scans are read,
+// and they become a document of their own (with a toast that says why) instead of going nowhere
+const watchToasts = (page) => page.evaluate(() => { window.__toastsK = []; new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains("toast")) window.__toastsK.push(n.textContent); }).observe(document.body, { childList: true, subtree: true }); });
+async function busyFallback(page, mode) {
+  await openDoc(page, mode, "notes-busy.pdf");
+  await stubOcr(page); await stubCamera(page, 1); await watchToasts(page);
+  const docs0 = await page.evaluate(() => window.__pdfe.S.docs.length);
+  // a page edit that stays busy past the wait (shortened here from a minute)
+  await page.evaluate(() => { const X = window.__pdfeScan; X.SCAN.waitMs = 400; X.PAGES.busy = true; window.dispatchEvent(new CustomEvent("pdfe:scanned", { detail: window.__scanNext })); });
+  const made = await page.waitForFunction((d0) => window.__pdfe.S.docs.length === d0 + 1 && /^Scan /.test(window.__pdfe.S.doc?.name || "") && window.__pdfe.S.pages.length === 1, docs0, { timeout: 15000 }).then(() => true, () => false);
+  await page.evaluate(() => { const X = window.__pdfeScan; X.PAGES.busy = false; X.SCAN.waitMs = 60000; });
+  const toasts = await page.evaluate(() => window.__toastsK);
+  check("pages still busy after the wait: the scans become a new document, not nothing", made, await page.evaluate(() => ({ name: window.__pdfe.S.doc?.name, docs: window.__pdfe.S.docs.length })));
+  check("…and a toast says they couldn't go into the open document", toasts.some((x) => /Couldn't add the scanned page to the document that was open/.test(x)), toasts);
+  await openDoc(page, mode, "notes-busy.pdf", 1);
+  check("…which is as it was", await page.evaluate(() => window.__pdfe.S.pages.length === 1 && !window.__pdfe.S.history.length));
+}
+async function switchedWhileReading(page, mode) {
+  await openDoc(page, mode, "notes-switch-a.pdf");
+  await stubOcr(page); await stubCamera(page, 1); await watchToasts(page);
+  // the read waits until the test lets it go
+  await page.evaluate(() => {
+    const f = window.__pdfe.S.desktop.ocrPage; window.__reading = false;
+    const gate = new Promise((r) => { window.__gateOpen = r; });
+    window.__pdfe.S.desktop.ocrPage = async (png, w) => { window.__reading = true; await gate; return f(png, w); };
+    window.dispatchEvent(new CustomEvent("pdfe:scanned", { detail: window.__scanNext }));
+  });
+  await page.waitForFunction(() => window.__reading === true, null, { timeout: 15000 });
+  await openDoc(page, mode, "notes-switch-b.pdf"); // another document comes up while the scan is read
+  const docs0 = await page.evaluate(() => window.__pdfe.S.docs.length);
+  await page.evaluate(() => window.__gateOpen());
+  const made = await page.waitForFunction((d0) => window.__pdfe.S.docs.length === d0 + 1 && /^Scan /.test(window.__pdfe.S.doc?.name || "") && window.__pdfe.S.pages.length === 1, docs0, { timeout: 15000 }).then(() => true, () => false);
+  check("another document opened while the scans were read: they become a new document, not nothing", made, await page.evaluate(() => ({ name: window.__pdfe.S.doc?.name, docs: window.__pdfe.S.docs.length })));
+  if (made) check("…read, with their OCR layer", (await pageText(page, 0)).includes("Receipt total 14,000"));
+  const toasts = await page.evaluate(() => window.__toastsK);
+  check("…and a toast says why", toasts.some((x) => /Couldn't add the scanned page to the document that was open/.test(x)), toasts);
+  await openDoc(page, mode, "notes-switch-b.pdf", 1);
+  check("…the document opened meanwhile is as it was", await page.evaluate(() => window.__pdfe.S.pages.length === 1));
+  await openDoc(page, mode, "notes-switch-a.pdf", 1);
+  check("…and so is the one the scan started on", await page.evaluate(() => window.__pdfe.S.pages.length === 1));
+}
+
 /* ---------- photos straightened (S4, Electron) ---------- */
 const flat = (page) => page.evaluate(() => window.__pdfeScan.flat.state());
 const convex = (q) => q.every((p, i) => { const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 0; });
@@ -532,6 +577,58 @@ async function straighten(page, mode) {
   check("…named like a scan, ready to sign", await page.evaluate(() => /^Scan \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.pdf$/.test(window.__pdfe.S.doc.name) && window.__pdfe.S.mode === "sign"));
 }
 
+// the addon and the browser disagree about which way up a photo is (a PNG's eXIf, an EXIF one of them reads and
+// the other doesn't): the corners would be set on other pixels than the ones flattened. The sheet then sends the photo
+// as the browser shows it (drawn on a canvas: no EXIF) to finding and to flattening alike.
+async function orientationGuard(page, mode) {
+  await openDoc(page, mode, "notes-orient.pdf");
+  await page.evaluate(() => { delete window.__pdfe.S.desktop.scanPages; });
+  await stubOcr(page);
+  await page.evaluate(() => {
+    window.__findCalls = []; window.__flatCalls = [];
+    const S = window.__pdfe.S, info = window.__pdfeScan.jpegInfo;
+    // an addon that reads no EXIF: a JPEG's stored pixels, whatever its orientation says
+    const seen = async (bytes) => { const j = info(bytes); if (j) return { W: j.w, H: j.h, orient: j.orient }; const b = await createImageBitmap(new Blob([bytes])); return { W: b.width, H: b.height, orient: 1 }; };
+    S.desktop.scanFind = async (bytes) => { const s = await seen(bytes); window.__findCalls.push(s); const { W, H } = s; return { width: W, height: H, quad: [[0.1 * W, 0.1 * H], [0.9 * W, 0.12 * H], [0.88 * W, 0.9 * H], [0.12 * W, 0.88 * H]] }; };
+    S.desktop.scanFlatten = async (bytes, quad) => {
+      window.__flatCalls.push({ ...(await seen(bytes)), quad: JSON.parse(JSON.stringify(quad)) });
+      const c = document.createElement("canvas"); c.width = 500; c.height = 700; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 500, 700);
+      return new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9))).arrayBuffer());
+    };
+    window.__pdfeScan.sync();
+  });
+  // a portrait page stored sideways with EXIF orientation 6, as a phone writes it: 800 × 600 stored, 600 × 800 shown
+  const shown = await page.evaluate(async () => {
+    const c = document.createElement("canvas"); c.width = 800; c.height = 600;
+    const g = c.getContext("2d"); g.fillStyle = "#ddd"; g.fillRect(0, 0, 800, 600); g.fillStyle = "#222"; g.fillRect(40, 40, 200, 100);
+    const j = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9))).arrayBuffer());
+    const tiff = [0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0];
+    const app1 = [0xff, 0xe1, 0, 2 + 6 + tiff.length, 0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+    const bytes = new Uint8Array([...j.subarray(0, 2), ...app1, ...j.subarray(2)]);
+    window.__orientBytes = bytes;
+    const b = await createImageBitmap(new Blob([bytes]), { imageOrientation: "from-image" });
+    return { w: b.width, h: b.height, info: window.__pdfeScan.jpegInfo(bytes) };
+  });
+  check("fixture: the browser shows the sideways photo upright (600 × 800, EXIF 6)", shown.w === 600 && shown.h === 800 && shown.info?.orient === 6, shown);
+  await page.evaluate(() => window.__pdfeScan.flat.open([{ name: "sideways.jpg", bytes: window.__orientBytes }], { newDoc: false }));
+  await page.waitForFunction(() => window.__pdfeScan.flat.state()?.ready, null, { timeout: 15000 });
+  const s = await flat(page), fc = await page.evaluate(() => window.__findCalls);
+  check("the addon reads it the other way up: its corners are found again on the photo as shown (no EXIF)", s.w === 600 && s.h === 800 && s.found && fc.length === 2 && fc[0].orient === 6 && fc[1].orient === 1 && fc[1].W === 600 && fc[1].H === 800, { s, fc });
+  check("…and the corners are where that found them", Math.abs(s.quad[1][0] - 0.9 * 600) < 0.5 && Math.abs(s.quad[1][1] - 0.12 * 800) < 0.5, s.quad);
+  await page.evaluate(() => window.__pdfeScan.flat.confirm());
+  await waitPages(page, 2);
+  const fl = await page.evaluate(() => window.__flatCalls);
+  check("…and flattening gets the very pixels the corners were set on", fl.length === 1 && fl[0].orient === 1 && fl[0].W === 600 && fl[0].H === 800 && Math.abs(fl[0].quad[1][0] - 540) < 0.5 && Math.abs(fl[0].quad[1][1] - 96) < 0.5, fl);
+  // a photo both read the same way keeps its own bytes (found once, no canvas copy)
+  await page.evaluate(() => { window.__findCalls = []; window.__flatCalls = []; window.__shimDialogNext = ["~/Pictures/second.png"]; });
+  await panelBtn(page, "pages", "#mp-pages-flat");
+  await page.waitForFunction(() => window.__pdfeScan.flat.state()?.ready, null, { timeout: 15000 });
+  await page.evaluate(() => window.__pdfeScan.flat.confirm());
+  await waitPages(page, 3);
+  const same = await page.evaluate(() => ({ find: window.__findCalls, flat: window.__flatCalls.map((c) => ({ W: c.W, H: c.H })) }));
+  check("a photo both read alike: found once, its own pixels flattened", same.find.length === 1 && same.flat.length === 1 && same.flat[0].W === 600 && same.flat[0].H === 800, same);
+}
+
 /* ---------- the real addon ---------- */
 async function realAddon(page, mode) {
   let addon = null;
@@ -614,6 +711,8 @@ async function electronBridge() {
       out.badQuad = await err(() => d.scanFlatten(jpg, [[0, 0], [1, 0]], { clean: false, maxSide: 2400 }));
       out.nanQuad = await err(() => d.scanFlatten(jpg, [[0, 0], [1, 0], [1, NaN], [0, 1]], { clean: false, maxSide: 2400 }));
       out.big = await err(() => d.scanFind(new Uint8Array(64 * 1024 * 1024 + 1)));
+      // the largest side the addon takes is 8000: asked for more, main gives it 8000, never a number it refuses
+      if (out.find?.quad) for (const m of [8000, 8192, 20000]) out["max" + m] = await err(() => d.scanFlatten(jpg, out.find.quad, { clean: false, maxSide: m }));
       return out;
     });
     check("Electron: desktop.scanFind / scanFlatten are there, and the page offers straightening (no camera flow)", r.has && r.cls && r.cam === "undefined", r);
@@ -623,6 +722,7 @@ async function electronBridge() {
     check("Electron: a non-image is refused before the addon", /^EINVAL: .*JPEG or a PNG/.test(r.notImage), r.notImage);
     check("Electron: corners that aren't four finite pairs are refused", /^EINVAL: .*four \[x, y\]/.test(r.badQuad) && /^EINVAL/.test(r.nanQuad), [r.badQuad, r.nanQuad]);
     check("Electron: an image over 64 MB is refused", /^EINVAL: .*too large/.test(r.big), r.big);
+    check("Electron: maxSide above the addon's largest (8000) is brought down to it, not refused", r.max8000 === "resolved" && r.max8192 === "resolved" && r.max20000 === "resolved", [r.max8000, r.max8192, r.max20000]);
   } finally { await app.close(); fs.rmSync(home, { recursive: true, force: true }); }
 }
 
@@ -677,8 +777,9 @@ async function runMode(browser, mode) {
   const { ctx, page, errors } = await openApp(browser, srv.port, mode);
   try {
     prefix = `[${mode}] `;
-    const steps = [["entry points", entryPoints], ["camera", camera], ["cancel", cancel], ["new document", newDoc], ["scans that arrive", events]];
-    if (mode === "desktop") steps.push(["straighten", straighten], ["real addon", realAddon]);
+    const steps = [["entry points", entryPoints], ["camera", camera], ["cancel", cancel], ["new document", newDoc], ["scans that arrive", events],
+      ["pages busy too long", busyFallback], ["another document while reading", switchedWhileReading]];
+    if (mode === "desktop") steps.push(["straighten", straighten], ["orientation disagreement", orientationGuard], ["real addon", realAddon]);
     for (const [name, fn] of steps) {
       try { await fn(page, mode); }
       catch (e) {

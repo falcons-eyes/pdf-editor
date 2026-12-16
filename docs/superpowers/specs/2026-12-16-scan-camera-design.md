@@ -36,11 +36,18 @@ not a new product.
 - `pub fn find_paper_bytes(img: &[u8]) -> Result<String, BridgeError>` → JSON `{"width":W,"height":H,"quad":[[x,y]×4]|null}`.
 - `pub fn flatten_bytes(img: &[u8], quad: &[f32; 8], clean: bool, max_side: u32) -> Result<Vec<u8>, BridgeError>` → JPEG (q 90).
 - Input is JPEG or PNG. **EXIF orientation is applied first**; width/height/quad are in the upright image.
+- Corner order is the page's: corner 0 of the list becomes the flattened page's top-left, then clockwise. A list that
+  starts from another corner of the paper turns the page (Android's turn button relies on this). Counter-clockwise
+  corners are put clockwise keeping corner 0, so the page is never mirrored.
+- Memory: at most 50 MP, and refused from the header when the decoded pixels would pass 256 MB (a 16-bit PNG that
+  size). The photo is never turned or copied whole: corners are mapped onto the stored pixels, and finding works on
+  an 800 px copy made before turning.
 
 ### JNI — `libsw_ocr_jni.so`, Kotlin `object com.falconoon.sealworks.scan.ScanNative`
 - `@JvmStatic external fun nativeFindPaper(img: ByteArray): String`
 - `@JvmStatic external fun nativeFlatten(img: ByteArray, quad: FloatArray, clean: Boolean, maxSide: Int): ByteArray`
-- Errors: `RuntimeException` whose message starts with `"failed: "`.
+- Errors: `RuntimeException` whose message starts with `"failed: "`, or the Java exception a JNI call left pending
+  (an `OutOfMemoryError` making the result) as it is: nothing is thrown over it.
 
 ### napi — `sw_ocr.node`
 - `findPaper(img: Buffer): Promise<string>` (same JSON), `flatten(img: Buffer, quad: number[], clean: boolean, maxSide: number): Promise<Buffer>`.

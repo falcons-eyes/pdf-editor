@@ -1,7 +1,8 @@
 //! `libsw_ocr_jni.so` for the Android app's `SealworksOcrPlugin` (mobile/android/.../plugins): `nativeInit(modelsDir)`
 //! and `nativeReadPage(png, words) -> String` (the JSON of [`sw_ocr_bridge::read_png`]). The plugin calls them on
 //! its own worker thread. A failure throws `RuntimeException("<code>: <message>")`; a panic is caught and
-//! thrown the same way as "failed", never unwound into the JVM.
+//! thrown the same way as "failed", never unwound into the JVM. A Java exception a JNI call left pending (an
+//! OutOfMemoryError) is thrown as it is instead.
 //!
 //! And for the scan flow's `object com.falconoon.sealworks.scan.ScanNative`: `nativeFindPaper(img) -> String`
 //! ([`sw_ocr_bridge::find_paper_bytes`]) and `nativeFlatten(img, quad, clean, maxSide) -> ByteArray`
@@ -13,7 +14,13 @@ use jni::sys::{jboolean, jbyteArray, jint, jstring};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
+/// Throws `RuntimeException(msg)`, unless a JNI call on the way already left a Java exception pending (an
+/// OutOfMemoryError making the result, say): that one is what the caller gets. Throwing over it would take more JNI
+/// calls with an exception pending (finding RuntimeException's class), which ART's CheckJNI aborts the app for.
 fn throw(env: &mut JNIEnv, msg: &str) {
+    if env.exception_check().unwrap_or(true) {
+        return;
+    }
     let _ = env.throw_new("java/lang/RuntimeException", msg);
 }
 
@@ -93,5 +100,137 @@ pub extern "system" fn Java_com_falconoon_sealworks_scan_ScanNative_nativeFlatte
             throw(&mut env, &m);
             std::ptr::null_mut()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jni::objects::{JByteArray, JClass, JFloatArray, JObject, JThrowable};
+    use jni::sys::{jint, JavaVMInitArgs, JavaVMOption, JNI_OK, JNI_VERSION_1_8};
+    use jni::{JNIEnv, JavaVM};
+
+    /// libjvm of the JDK at JAVA_HOME, or the one /usr/libexec/java_home names.
+    fn libjvm() -> Option<std::path::PathBuf> {
+        let home = std::env::var_os("JAVA_HOME").map(std::path::PathBuf::from).or_else(|| {
+            let out = std::process::Command::new("/usr/libexec/java_home").output().ok()?;
+            out.status.success().then(|| std::path::PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
+        })?;
+        ["lib/server/libjvm.dylib", "lib/server/libjvm.so", "jre/lib/server/libjvm.so"].iter().map(|p| home.join(p)).find(|p| p.exists())
+    }
+
+    /// A JVM (one a process) with a small heap that JNI misuse is reported on (-Xcheck:jni: "JNI call made with
+    /// exception pending", which ART's CheckJNI on a phone aborts the app for).
+    fn jvm() -> JavaVM {
+        let lib = Box::leak(Box::new(unsafe { libloading::Library::new(libjvm().expect("a JDK")) }.unwrap()));
+        type Create = unsafe extern "system" fn(*mut *mut jni::sys::JavaVM, *mut *mut std::ffi::c_void, *mut std::ffi::c_void) -> jint;
+        let create: libloading::Symbol<Create> = unsafe { lib.get(b"JNI_CreateJavaVM\0") }.unwrap();
+        let mut opts: Vec<JavaVMOption> = [c"-Xrs", c"-Xcheck:jni", c"-Xmx24m", c"-XX:+UseSerialGC"]
+            .iter()
+            .map(|o| JavaVMOption { optionString: o.as_ptr() as *mut _, extraInfo: std::ptr::null_mut() })
+            .collect();
+        let mut args = JavaVMInitArgs { version: JNI_VERSION_1_8, nOptions: opts.len() as jint, options: opts.as_mut_ptr(), ignoreUnrecognized: 0 };
+        let (mut vm, mut env) = (std::ptr::null_mut(), std::ptr::null_mut());
+        assert_eq!(unsafe { create(&mut vm, &mut env, &mut args as *mut _ as *mut _) }, JNI_OK);
+        unsafe { JavaVM::from_raw(vm) }.unwrap()
+    }
+
+    /// The exception the call left pending, taken off (nothing allocated: the heap may be full).
+    fn take<'l>(env: &mut JNIEnv<'l>) -> Option<JThrowable<'l>> {
+        if !env.exception_check().unwrap() {
+            return None;
+        }
+        let e = env.exception_occurred().unwrap();
+        env.exception_clear().unwrap();
+        Some(e)
+    }
+
+    /// Its class name and message.
+    fn describe(env: &mut JNIEnv, e: &JThrowable) -> (String, String) {
+        let s = |env: &mut JNIEnv, o: JObject| -> String { if o.is_null() { String::new() } else { env.get_string(&o.into()).unwrap().into() } };
+        let class = env.get_object_class(e).unwrap();
+        let name = env.call_method(&class, "getName", "()Ljava/lang/String;", &[]).unwrap().l().unwrap();
+        let msg = env.call_method(e, "getMessage", "()Ljava/lang/String;", &[]).unwrap().l().unwrap();
+        (s(env, name), s(env, msg))
+    }
+
+    /// A 300 × 300 PNG of noise: its flattened JPEG is far larger than a few hundred bytes.
+    fn noise() -> Vec<u8> {
+        let mut x = 0x2545_f491u32;
+        let img = image::RgbImage::from_fn(300, 300, |_, _| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            image::Rgb([x as u8, (x >> 8) as u8, (x >> 16) as u8])
+        });
+        let mut out = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    /// What the child process runs (it owns the JVM and its -Xcheck:jni output).
+    fn child() {
+        let vm = jvm();
+        let mut env = vm.attach_current_thread_permanently().unwrap();
+        let flatten = |env: &mut JNIEnv, img, quad| {
+            let r = super::Java_com_falconoon_sealworks_scan_ScanNative_nativeFlatten(unsafe { env.unsafe_clone() }, JClass::from(JObject::null()), img, quad, 0, 2400);
+            assert!(r.is_null());
+        };
+        // a failure in Rust: thrown as RuntimeException("failed: ..")
+        let (img, quad) = (env.byte_array_from_slice(b"not an image").unwrap(), env.new_float_array(3).unwrap());
+        flatten(&mut env, img, quad);
+        let e = take(&mut env).expect("an exception");
+        let (class, msg) = describe(&mut env, &e);
+        assert_eq!(class, "java.lang.RuntimeException");
+        assert!(msg.starts_with("failed: "), "{msg}");
+        // a failure in Java: the heap is filled, so the JPEG's byte[] can't be made and OutOfMemoryError is pending
+        // when the call fails. That one reaches the caller, and nothing more is called on it.
+        let img = env.byte_array_from_slice(&noise()).unwrap();
+        let quad = env.new_float_array(8).unwrap();
+        env.set_float_array_region(&quad, 0, &[0.0, 0.0, 300.0, 0.0, 300.0, 300.0, 0.0, 300.0]).unwrap();
+        let (img, quad) = (env.new_global_ref(img).unwrap(), env.new_global_ref(quad).unwrap());
+        let mut fill = Vec::new();
+        let mut size = 1 << 20;
+        while size >= 64 {
+            match env.new_byte_array(size) {
+                Ok(a) => {
+                    fill.push(env.new_global_ref(&a).unwrap());
+                    env.delete_local_ref(a).unwrap();
+                }
+                Err(_) => {
+                    env.exception_clear().unwrap();
+                    size /= 2;
+                }
+            }
+        }
+        let (img_ref, quad_ref) = unsafe { (JByteArray::from_raw(img.as_obj().as_raw()), JFloatArray::from_raw(quad.as_obj().as_raw())) };
+        flatten(&mut env, img_ref, quad_ref);
+        let e = take(&mut env);
+        drop(fill); // room again to ask the exception what it is
+        let got = e.map(|e| describe(&mut env, &e));
+        assert_eq!(got.as_ref().map(|g| g.0.as_str()), Some("java.lang.OutOfMemoryError"), "{got:?}");
+        println!("child: done");
+    }
+
+    /// A failure throws RuntimeException("failed: .."), unless a Java exception is already pending (a JNI call on the
+    /// way failed with one): that one is what the caller gets, and no JNI call is made over it (looking up
+    /// RuntimeException to throw it would be one; ART's CheckJNI aborts the app on that).
+    #[test]
+    fn a_pending_java_exception_is_not_thrown_over() {
+        if std::env::var_os("SW_JNI_TEST_CHILD").is_some() {
+            return child();
+        }
+        if libjvm().is_none() {
+            eprintln!("skip: no JDK (libjvm) here");
+            return;
+        }
+        let me = std::env::current_exe().unwrap();
+        let out = std::process::Command::new(me)
+            .args(["--exact", "tests::a_pending_java_exception_is_not_thrown_over", "--nocapture", "--test-threads=1"])
+            .env("SW_JNI_TEST_CHILD", "1")
+            .output()
+            .unwrap();
+        let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        assert!(out.status.success() && text.contains("child: done"), "{text}");
+        assert!(!text.contains("exception pending"), "a JNI call was made with an exception pending:\n{text}");
     }
 }
