@@ -1810,7 +1810,18 @@ async function checkScan(c) { // -> the CDP connection (a new one after the proc
     await window.__sealworksTest.Scan.testHook(opts);
     window.__scan = null;
     (await window.claude.use("desktop")).scanPages().then(
-      (v) => { window.__scan = { pages: v.map((p) => ({ w: p.w, h: p.h, len: p.jpeg.length, jpeg: p.jpeg.slice(0, 4) })) }; },
+      async (v) => {
+        // how much of each page is ink (dark pixels): a flattened sheet of text has some, a blank page none
+        const ink = async (b64) => {
+          const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], { type: "image/jpeg" }));
+          const cv = new OffscreenCanvas(bmp.width, bmp.height), g = cv.getContext("2d"); g.drawImage(bmp, 0, 0);
+          const d = g.getImageData(0, 0, bmp.width, bmp.height).data; let n = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 100) n++;
+          return n / (d.length / 4);
+        };
+        window.__scanJpegs = v.map((p) => p.jpeg);
+        window.__scan = { pages: await Promise.all(v.map(async (p) => ({ w: p.w, h: p.h, len: p.jpeg.length, jpeg: p.jpeg.slice(0, 4), ink: await ink(p.jpeg) }))) };
+      },
       (e) => { window.__scan = { error: `${e.code}: ${e.message}` }; });
     return true;
   }, o);
@@ -1894,6 +1905,8 @@ async function checkScan(c) { // -> the CDP connection (a new one after the proc
     const [w1, h1] = (/page (\d+)x(\d+)/.exec(p1) || []).slice(1).map(Number);
     check("scan: the page gets 2 flattened JPEGs from desktop.scanPages()", r?.pages?.length === 2 && r.pages.every((p) => p.jpeg === "/9j/" && p.w > 100 && p.h > 100 && p.len > 1000), JSON.stringify(r));
     // the photo is of an upright sheet: the first page comes out portrait, the turned second one landscape
+    for (const [i, b64] of (await c.eval(() => window.__scanJpegs || [])).entries()) fs.writeFileSync(path.join(SHOTS, `scan-result-${i}.jpg`), Buffer.from(b64, "base64"));
+    check("scan: each flattened page has the sheet's ink on it, not a blank page", r?.pages?.length === 2 && r.pages.every((p) => p.ink > 0.004), JSON.stringify(r?.pages?.map((p) => p.ink)));
     check("scan: long side at most 2400, and the turned page comes out turned", r?.pages?.every((p) => Math.max(p.w, p.h) <= 2400) && r.pages[0].w === w1 && r.pages[0].h === h1 && h1 > w1 && r.pages[1].w > r.pages[1].h, `${p1} / ${p2}`);
     check("scan: no scan files are left once the page has the pages", (await waitFor(() => scanFiles() === "", 5000)), scanFiles());
 
@@ -1974,7 +1987,18 @@ async function checkScan(c) { // -> the CDP connection (a new one after the proc
       await tapId("scan-done");
       const landed = await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length === 2 && !window.__pdfeScan.SCAN.busy, 120_000);
       const doc = await c.eval(() => ({ view: window.__pdfe.S.view, pages: window.__pdfe.S.pages.length, name: window.__pdfe.S.rec?.name || window.__pdfe.S.doc?.name || null }));
+      // the pages carry the photo and its OCR text: the find bar finds a word from the sheet
+      const found = await c.eval(async () => {
+        window.__pdfeFindBar.open();
+        const q = document.getElementById("fbar-q"); q.value = "CONTRACT"; q.dispatchEvent(new Event("input", { bubbles: true }));
+        for (let i = 0; i < 60 && !/\d+\/\d+/.test(document.getElementById("fbar-count")?.textContent || ""); i++) await new Promise((r) => setTimeout(r, 250));
+        const count = document.getElementById("fbar-count")?.textContent.trim() || "";
+        window.__pdfeFindBar.close();
+        return count;
+      });
+      await sleep(1500);
       scanShot("scan-landed-in-document");
+      check("scan: a word on the scanned sheet is found in the new document (OCR layer)", /^\d+\/\d+$/.test(found), found);
       check("scan: from the page's entry, 2 scanned pages land in a new document", landed, JSON.stringify(doc));
     }
 
