@@ -190,6 +190,47 @@ pub fn clean_scan(img: &RgbaImage) -> RgbaImage {
     out
 }
 
+/// `img` (black and white, as [`clean_scan`] makes it) without the black that runs in from its edges: a strip of desk
+/// or shadow left inside corners set a little wide would otherwise frame the page in thick black. Black pixels joined
+/// to the edge (4-connected) turn white, but only within `band` of the shorter side from the edge, so ink that merely
+/// comes near the edge stays, and so does anything further in.
+pub fn clear_edges(img: &mut RgbaImage, band: f32) {
+    let (w, h) = img.dimensions();
+    if w == 0 || h == 0 {
+        return;
+    }
+    let b = ((w.min(h) as f32 * band).ceil() as u32).max(1);
+    let near = |x: u32, y: u32| x < b || y < b || x + b >= w || y + b >= h;
+    let dark = |img: &RgbaImage, x: u32, y: u32| img.get_pixel(x, y)[0] < 128;
+    let mut stack: Vec<(u32, u32)> = Vec::new();
+    for x in 0..w {
+        stack.push((x, 0));
+        stack.push((x, h - 1));
+    }
+    for y in 0..h {
+        stack.push((0, y));
+        stack.push((w - 1, y));
+    }
+    while let Some((x, y)) = stack.pop() {
+        if !near(x, y) || !dark(img, x, y) {
+            continue;
+        }
+        img.put_pixel(x, y, image::Rgba([255, 255, 255, 255]));
+        if x > 0 {
+            stack.push((x - 1, y));
+        }
+        if y > 0 {
+            stack.push((x, y - 1));
+        }
+        if x + 1 < w {
+            stack.push((x + 1, y));
+        }
+        if y + 1 < h {
+            stack.push((x, y + 1));
+        }
+    }
+}
+
 /// The grey level that best splits `px` into two classes (Otsu: the largest between-class variance); 0 for an
 /// image of one level, so it all reads as paper.
 fn otsu(px: &[u8]) -> u8 {

@@ -4,6 +4,9 @@
 //! The read is the one the bench measures: [`Pipeline::run_photo`] with the number candidates of
 //! [`sw_ocr::numbers`], then the confirmed re-reads spliced into the text. Vision on Apple platforms, PaddleOCR
 //! elsewhere; the engine is made on first use and kept.
+//!
+//! Scanning with the camera (spec `docs/superpowers/specs/2026-12-16-scan-camera-design.md`) needs no engine:
+//! [`find_paper_bytes`] finds the paper's corners in a photo and [`flatten_bytes`] warps it flat to a JPEG.
 
 use image::RgbaImage;
 use std::path::PathBuf;
@@ -139,6 +142,108 @@ fn read_png_inner(png: &[u8], words: &[String]) -> Result<String, BridgeError> {
     let boxes = text.boxes.iter().map(|b| b.map(|q| [q.quad[0][0], q.quad[0][1], q.quad[1][0], q.quad[1][1], q.quad[2][0], q.quad[2][1], q.quad[3][0], q.quad[3][1]])).collect();
     let json = PageJson { engine: engine.name(), width: img.width(), height: img.height(), text: &text.text, boxes };
     serde_json::to_string(&json).map_err(|e| BridgeError::Failed(e.to_string()))
+}
+
+/// Photos with more pixels than this are refused (about 50 MP: the largest phone cameras).
+const MAX_PIXELS: u64 = 50 * 1024 * 1024;
+/// The largest `max_side` a flattened page may ask for.
+const MAX_FLAT_SIDE: u32 = 8000;
+
+/// A camera photo (JPEG or PNG) decoded and turned upright by its EXIF orientation. Its size is checked from the
+/// header, before any pixels are decoded.
+fn decode_photo(bytes: &[u8]) -> Result<RgbaImage, BridgeError> {
+    use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
+    if bytes.is_empty() {
+        return Err(BridgeError::Failed("no image (0 bytes)".into()));
+    }
+    let reader = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| BridgeError::Failed(format!("not an image: {e}")))?;
+    if !matches!(reader.format(), Some(ImageFormat::Jpeg | ImageFormat::Png)) {
+        return Err(BridgeError::Failed("not a JPEG or PNG".into()));
+    }
+    let mut dec = reader.into_decoder().map_err(|e| BridgeError::Failed(format!("not an image: {e}")))?;
+    let (w, h) = dec.dimensions();
+    if w == 0 || h == 0 {
+        return Err(BridgeError::Failed("an empty image".into()));
+    }
+    if w as u64 * h as u64 > MAX_PIXELS {
+        return Err(BridgeError::Failed(format!("the photo is too large ({w}×{h}; at most 50 MP)")));
+    }
+    let orientation = dec.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut img = DynamicImage::from_decoder(dec).map_err(|e| BridgeError::Failed(format!("not an image: {e}")))?;
+    img.apply_orientation(orientation);
+    Ok(img.to_rgba8())
+}
+
+#[derive(serde::Serialize)]
+struct PaperJson {
+    width: u32,
+    height: u32,
+    quad: Option<[[f32; 2]; 4]>,
+}
+
+/// The paper in a photo (JPEG or PNG, EXIF orientation applied first) as JSON:
+/// `{"width","height","quad":[[x,y] × 4] | null}`, corners clockwise from the top-left, in the upright photo's
+/// pixels ([`sw_ocr::rectify::find_paper`]).
+pub fn find_paper_bytes(img: &[u8]) -> Result<String, BridgeError> {
+    guard(|| {
+        let img = decode_photo(img)?;
+        let quad = sw_ocr::rectify::find_paper(&img).map(|q| q.map(|p| p.map(|v| (v * 10.0).round() / 10.0)));
+        serde_json::to_string(&PaperJson { width: img.width(), height: img.height(), quad }).map_err(|e| BridgeError::Failed(e.to_string()))
+    })
+}
+
+/// The corners as a quad the warp can take: finite, within the photo grown by its own size on every side, convex
+/// and not tiny. Counter-clockwise corners (top-left, bottom-left, ..) are turned clockwise, so the page is
+/// never mirrored.
+fn checked_quad(quad: &[f32; 8], w: u32, h: u32) -> Result<sw_ocr::Quad, BridgeError> {
+    if quad.iter().any(|v| !v.is_finite()) {
+        return Err(BridgeError::Failed("the corners are not numbers".into()));
+    }
+    let (wf, hf) = (w as f32, h as f32);
+    let mut q = [[quad[0], quad[1]], [quad[2], quad[3]], [quad[4], quad[5]], [quad[6], quad[7]]];
+    if q.iter().any(|p| p[0] < -wf || p[0] > 2.0 * wf || p[1] < -hf || p[1] > 2.0 * hf) {
+        return Err(BridgeError::Failed("the corners are far outside the photo".into()));
+    }
+    let turns: Vec<f32> = (0..4)
+        .map(|i| {
+            let (a, b, c) = (q[i], q[(i + 1) % 4], q[(i + 2) % 4]);
+            (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+        })
+        .collect();
+    let area: f32 = (0..4).map(|i| q[i][0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * q[i][1]).sum::<f32>() / 2.0;
+    if !(turns.iter().all(|&z| z > 0.0) || turns.iter().all(|&z| z < 0.0)) || area.abs() < 16.0 {
+        return Err(BridgeError::Failed("the corners do not make a four-sided shape".into()));
+    }
+    // y runs down: clockwise on screen is a positive area
+    if area < 0.0 {
+        q.swap(1, 3);
+    }
+    Ok(q)
+}
+
+/// The photo (JPEG or PNG, EXIF orientation applied first) inside `quad` (x0, y0, .. x3, y3: clockwise from the
+/// top-left, upright pixels) warped flat, its long side at most `max_side` (1..=8000), as a JPEG (quality 90).
+/// `clean` gives the black-and-white document look ([`sw_ocr::pipeline::clean_scan`]).
+pub fn flatten_bytes(img: &[u8], quad: &[f32; 8], clean: bool, max_side: u32) -> Result<Vec<u8>, BridgeError> {
+    guard(|| {
+        if max_side == 0 || max_side > MAX_FLAT_SIDE {
+            return Err(BridgeError::Failed(format!("max side {max_side} is out of range (1 to {MAX_FLAT_SIDE})")));
+        }
+        let img = decode_photo(img)?;
+        let q = checked_quad(quad, img.width(), img.height())?;
+        let mut flat = sw_ocr::rectify::flatten(&img, &q, max_side);
+        if clean {
+            flat = sw_ocr::pipeline::clean_scan(&flat);
+            // a strip of desk inside the corners would be a thick black frame on the page
+            sw_ocr::pipeline::clear_edges(&mut flat, 0.06);
+        }
+        let rgb = image::DynamicImage::ImageRgba8(flat).to_rgb8();
+        let mut out = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
+            .encode_image(&rgb)
+            .map_err(|e| BridgeError::Failed(format!("could not write the JPEG: {e}")))?;
+        Ok(out)
+    })
 }
 
 #[cfg(test)]
