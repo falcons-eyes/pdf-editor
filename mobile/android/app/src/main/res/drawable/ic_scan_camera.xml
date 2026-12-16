@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the scan screen's "next page" (a camera): hand-drawn in the page's stroke style -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:strokeColor="#FF000000" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M4,8 H7.5 L9,5.5 H15 L16.5,8 H20 V19 H4 Z M12,10 A3.5,3.5 0 1,1 12,17 A3.5,3.5 0 1,1 12,10 Z" />
+</vector>

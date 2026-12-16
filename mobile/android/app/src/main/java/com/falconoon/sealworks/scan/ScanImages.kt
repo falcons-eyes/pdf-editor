@@ -1,0 +1,64 @@
+package com.falconoon.sealworks.scan
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+/**
+ * Bitmaps for the screen only: a 12–50 MP photo is never decoded whole on the Java heap. Rust reads the full photo
+ * itself (from its bytes) to find and flatten.
+ */
+internal object ScanImages {
+    /** the long side of the photo as the screen holds it (the magnifier zooms into this copy) */
+    const val SHOWN_SIDE = 2048
+
+    /** how much to subsample a [w] × [h] picture (a power of two) so its long side is at most [side] */
+    fun sampleFor(w: Int, h: Int, side: Int): Int {
+        var s = 1
+        while (maxOf(w, h) / s > side) s *= 2
+        return s
+    }
+
+    /** [f] decoded at most [side] on its long side and turned upright by its EXIF orientation; null if it isn't a picture */
+    fun shown(f: File, side: Int = SHOWN_SIDE): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, o)
+        if (o.outWidth <= 0 || o.outHeight <= 0) return null
+        val bmp = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(o.outWidth, o.outHeight, side) }) ?: return null
+        val orientation = try { ExifInterface(f.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) } catch (e: Exception) { ExifInterface.ORIENTATION_NORMAL }
+        val m = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { m.setRotate(90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> { m.setRotate(-90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.setRotate(-90f)
+            else -> return bmp
+        }
+        return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true).also { if (it !== bmp) bmp.recycle() }
+    }
+
+    /** [b] turned [turns] quarter turns clockwise (b itself for none) */
+    fun turned(b: Bitmap, turns: Int): Bitmap {
+        val t = ((turns % 4) + 4) % 4
+        if (t == 0) return b
+        return Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { setRotate(90f * t) }, true)
+    }
+
+    fun jpeg(b: Bitmap, quality: Int): ByteArray = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+
+    /** a JPEG's size without decoding it */
+    fun size(bytes: ByteArray): Pair<Int, Int> {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        return o.outWidth to o.outHeight
+    }
+
+    /** a small copy of a JPEG for the strip */
+    fun thumb(f: File, side: Int = 240): Bitmap? = shown(f, side)
+}

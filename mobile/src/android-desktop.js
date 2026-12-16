@@ -13,6 +13,7 @@ const Files = registerPlugin("SealworksFiles");
 const SealFiles = registerPlugin("SealworksSeal");
 const Sys = registerPlugin("SealworksSystem");
 const Ocr = registerPlugin("SealworksOcr");
+const Scan = registerPlugin("SealworksScan"); // scan with the camera (ScanActivity, native)
 const Frame = registerPlugin("SealworksFrame"); // the native frame (debug builds; src/android-frame.js)
 
 const STORE = "~/Library/Application Support/PDF Editor";
@@ -364,6 +365,22 @@ const seal = {
   verify: async (pdf) => sealCall("verify", await bytesOf(pdf)),
 };
 
+/* ---------------- scan with the camera ---------------- */
+const SCAN_CODES = new Set(["unavailable", "failed"]);
+async function scanPages() {
+  let r;
+  try { r = await Scan.scanPages(); }
+  catch (e) {
+    const m = String(e?.message || e), code = SCAN_CODES.has(e?.code) ? e.code : /^(unavailable|failed):/.exec(m)?.[1] || "failed";
+    const err = new Error(m.startsWith(`${code}:`) ? m : `${code}: ${m}`);
+    err.code = code;
+    throw err;
+  }
+  return (Array.isArray(r?.pages) ? r.pages : [])
+    .filter((p) => typeof p?.jpeg === "string" && p.jpeg)
+    .map((p) => ({ jpeg: p.jpeg, w: Number(p.w) || 0, h: Number(p.h) || 0 }));
+}
+
 /* ---------------- the desktop object ---------------- */
 let info = { version: "", lang: "en", debug: false };
 let desktop = null;
@@ -424,6 +441,10 @@ function build() {
         throw err;
       }
     },
+    // scan with the camera (SealworksScanPlugin: the system camera, the corners, 원본 / 문서, next page or done), present
+    // only where the plugin is: [{ jpeg: base64, w, h }] in the order taken, [] when cancelled; rejects with
+    // e.code "unavailable" (the scan library did not load) or "failed"
+    ...(Capacitor.isPluginAvailable("SealworksScan") ? { scanPages } : {}),
     setLanguage,
     // the native frame around the page (a debug build whose activity hosts it): src/android-frame.js starts the
     // shared mirror scripts when this is set, and posts their messages through framePost
@@ -437,7 +458,7 @@ if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
     try { info = { ...info, ...(await Sys.info()) }; } catch (e) { console.warn("SealworksSystem.info", e); }
     lang = info.lang === "ko" ? "ko" : "en";
     desktop = Object.freeze(build());
-    if (info.debug) window.__sealworksTest = { Files, Sys, SealFiles, startWorker };
+    if (info.debug) window.__sealworksTest = { Files, Sys, SealFiles, Scan, startWorker };
     return desktop;
   })();
   Object.defineProperty(window, "claude", {

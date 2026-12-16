@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the app's own store is shareable, one file at a time, when the user asks to open it in
-     another app. Never the seal key (noBackupFilesDir) or anything else. -->
+<!-- What the app hands other apps, one file per request, never the seal key (noBackupFilesDir) or anything else:
+     - store/: a file of the app's own store the user opens in another app (read-only);
+     - scan/ (cacheDir): the photo file the system camera app writes for a scan (ACTION_IMAGE_CAPTURE's EXTRA_OUTPUT,
+       read-write for that one capture). The folder holds only the scan flow's own photos and pages, and is emptied
+       when the flow ends (scan/ScanFiles.kt). -->
 <paths>
     <files-path name="store" path="store/" />
+    <cache-path name="scan" path="scan/" />
 </paths>

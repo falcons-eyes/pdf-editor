@@ -24,6 +24,7 @@ import com.falconoon.sealworks.plugins.SealworksFramePlugin
 import com.falconoon.sealworks.plugins.SealKeys
 import com.falconoon.sealworks.plugins.SealworksFilesPlugin
 import com.falconoon.sealworks.plugins.SealworksOcrPlugin
+import com.falconoon.sealworks.plugins.SealworksScanPlugin
 import com.falconoon.sealworks.plugins.SealworksSealPlugin
 import com.falconoon.sealworks.plugins.SealworksSystemPlugin
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -45,6 +46,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(SealworksSealPlugin::class.java)
         registerPlugin(SealworksSystemPlugin::class.java)
         registerPlugin(SealworksOcrPlugin::class.java)
+        registerPlugin(SealworksScanPlugin::class.java)
         if (BuildConfig.NATIVE_FRAME) registerPlugin(SealworksFramePlugin::class.java)
         // recreated (the activity or its process was dropped in the background): the intent it was created with was
         // handled then, so a PDF sent to the app doesn't open again; a new one comes through onNewIntent. With the
