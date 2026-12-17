@@ -5,7 +5,8 @@
 #   docs/tools/render.sh shots        # only the still screenshots (shoot.cjs + compose.cjs), no demo or seal recordings
 #   docs/tools/render.sh appstore     # only the Mac App Store screenshots -> docs/appstore/screenshots/<l>/ (2880x1800, no alpha)
 #   docs/tools/render.sh play         # only the Google Play graphics -> mobile/store/play/ (phone 1080x1920, tablet 1440x2560,
-#                                     #   feature 1024x500; the page in its Android mode, framed with captions; play-shots.cjs)
+#                                     #   feature 1024x500): frames the real app's captures from mobile/scripts/play-shots.mjs
+#                                     #   (an emulator, the debug build) with captions; play-shots.cjs
 #   docs/tools/render.sh uses         # only the website's situation cards -> site/assets/uses/<id>-<l>.webp (uses-shots.cjs)
 #   docs/tools/render.sh workflows [id …]   # only the 1.3 example clips -> docs/media/workflows/<id>-<l>.mp4 + .webp poster
 #                                     #   (workflows-demo.cjs; ids: idcopy receipts certificates bundle aiguard noai inspection consent)
@@ -23,6 +24,7 @@ PORT="${PORT:-4320}"
 LANGS="${LANGS:-en ko}"
 [ -d node_modules ] || npm ci
 if [ "${1:-all}" = compose ]; then node compose.cjs $LANGS; exit 0; fi
+if [ "${1:-all}" = play ]; then for l in $LANGS; do node play-shots.cjs "$l"; done; exit 0; fi
 FAKE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/pdfe-readme-home.XXXXXX")"
 touch "$FAKE_HOME/.pdfe-fake-home"
 export FAKE_HOME PDFE_URL="http://localhost:$PORT/?desktop=1&standalone=1" FFMPEG="${FFMPEG:-ffmpeg}"
@@ -31,7 +33,6 @@ SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true; rm -rf "$FAKE_HOME"' EXIT
 for _ in $(seq 50); do curl -fs "http://localhost:$PORT/" >/dev/null && break; sleep 0.2; done
 if [ "${1:-all}" = appstore ]; then for l in $LANGS; do node appstore-shots.cjs "$l"; done; exit 0; fi
-if [ "${1:-all}" = play ]; then for l in $LANGS; do node play-shots.cjs "$l"; done; exit 0; fi
 if [ "${1:-all}" = uses ]; then for l in $LANGS; do node uses-shots.cjs "$l"; done; exit 0; fi
 if [ "${1:-all}" = shots ]; then for l in $LANGS; do node shoot.cjs "$l"; done; node compose.cjs $LANGS; exit 0; fi
 if [ "${1:-all}" = workflows ]; then shift; for l in $LANGS; do node workflows-demo.cjs "$l" ${@+"$@"}; done; exit 0; fi

@@ -1,181 +1,57 @@
-// Google Play listing graphics from the real app UI in its Android mode (the dev server's &os=android&mobile=1 shim:
-// touch layout, bottom sheet, Files-app wording), framed with a caption on the Sealworks navy background.
-//   docs/tools/render.sh play          (both languages; starts the dev server on a throwaway fake home)
-//   node play-shots.cjs en|ko          (with FAKE_HOME and PDFE_URL set the way render.sh sets them)
-// Writes mobile/store/play/ (sizes are what the listing was set up with; 24-bit PNG, no alpha):
-//   phone-<l>-1-editor   1080x1920  the lease with signature, stamp, 간인 and date (en: signature, initials, date)
-//   phone-<l>-2-library             the Library with the example gallery open
-//   phone-<l>-3-draw                drawing a signature with a finger
-//   phone-<l>-4-seal                the save dialog with "Seal and save" on, for the signed settlement agreement
-//   phone-<l>-5-verify              Verify seal on that saved agreement: "Seal intact"
-//   tablet-<l>-1-editor  1440x2560  the school form with check marks, signature and date
-//   tablet-<l>-2-library            the Library with the example gallery open
-//   tablet-<l>-3-seal               the save dialog with "Seal and save" on
-//   feature-<l>          1024x500   the app icon (docs/brand/sealworks-icon.svg), name, line, and the phone editor shot
-// Raw captures go to docs/tools/out/play-<l>/. Documents are the app's own examples (lib.cjs seed()); all names made up.
+// Google Play listing graphics for 2.0: screenshots of the real Android app (the native frame), framed with a caption
+// on the Sealworks navy background.
+//   1. mobile/scripts/play-shots.mjs --serial emulator-<port>   captures docs/tools/out/play-<l>/<kind>-<scene>.png
+//      (the debug build on an emulator, the app's own example documents; status bar cropped off)
+//   2. node play-shots.cjs en|ko                                frames them (run from docs/tools)
+// Writes mobile/store/play/ (24-bit PNG, no alpha):
+//   phone-<l>-1-ganin     1080x1920  the lease: signatures, stamps and the 간인 on the page edge (en: initials)
+//   phone-<l>-2-jikin                the quote with the company stamp
+//   phone-<l>-3-cover                the ID copy in 가리기: the copy-for-one-use bar, the cover box, the pattern
+//   phone-<l>-4-receipts             four receipt photos on one page, in 쪽
+//   phone-<l>-5-verify               Verify seal on the sealed agreement: "Seal intact"
+//   tablet-<l>-1-ganin    1440x2560  the lease on a tablet
+//   tablet-<l>-3-cover               the ID copy on a tablet
+//   tablet-<l>-4-receipts            the receipts on a tablet
+//   feature-<l>           1024x500   the app icon (docs/brand/sealworks-icon.svg), name, line, and the phone 간인 shot
+// Sign here mode isn't shown: on Android 2.0 the frame's bars stay over it.
 const fs = require("fs");
 const path = require("path");
 const sharp = require("sharp");
-const { ROOT, OUT, LANG, SC, URL_APP, base, wipeFakeHome, launch, officeTimezone, openApp, seed, drawSignature, sleep } = require("./lib.cjs");
+const { ROOT, OUT, LANG, launch } = require("./lib.cjs");
 
 const DEST = path.join(ROOT, "mobile", "store", "play");
 const RAW = path.join(OUT, "play-" + LANG);
-const APP = (() => { const u = new URL(URL_APP); for (const [k, v] of [["desktop", "1"], ["standalone", "1"], ["sandboxed", "1"], ["os", "android"], ["mobile", "1"]]) u.searchParams.set(k, v); return u.href; })();
-const DPR = 3;
-// CSS viewports chosen so the capture fills the frame's screen exactly (see FRAME): a 412 pt wide phone, an 800 pt tablet
-const PHONE = { width: 412, height: 797 }, TABLET = { width: 800, height: 1280 };
-// canvas, caption box, device body and screen (px of the output image)
+// canvas, caption box, and the device: its top, bottom margin and bezel; its width follows the capture's shape so the
+// whole screen shows, from the top bar to the mode bar
 const FRAME = {
-  phone: { W: 1080, H: 1920, pad: 80, top: 150, h1: 72, sub: 38, dev: { x: 130, y: 380, w: 820, h: 1640, r: 66, bezel: 16 } },
-  tablet: { W: 1440, H: 2560, pad: 112, top: 190, h1: 92, sub: 46, dev: { x: 112, y: 500, w: 1216, h: 1924, r: 72, bezel: 18 } },
+  phone: { W: 1080, H: 1920, pad: 80, top: 120, h1: 70, sub: 38, dev: { y: 330, bottom: 64, r: 60, bezel: 16 } },
+  tablet: { W: 1440, H: 2560, pad: 112, top: 160, h1: 92, sub: 46, dev: { y: 440, bottom: 80, r: 64, bezel: 18 } },
 };
 
 // Captions: Korean in 해요체, one short sentence each, no Hanja; English mirrors it.
 const TXT = {
   ko: {
     phone: {
-      "1-editor": ["출력 없이 계약서에 서명해요", "서명과 도장을 놓고 쪽마다 간인도 찍어요"],
-      "2-library": ["예시로 바로 해 봐요", "월세 계약서부터 학교 동의서까지 눌러서 열어 보세요"],
-      "3-draw": ["손가락으로 서명을 그려요", "한 번 그려 두면 다음 문서에도 바로 써요"],
-      "4-seal": ["보내기 전에 봉인해요", "봉인한 뒤 누가 고치면 바로 드러나요"],
-      "5-verify": ["받은 그대로인지 확인해요", "봉인 확인을 누르면 몇 초 만에 알 수 있어요"],
+      "1-ganin": ["계약서 간인, 출력 없이", "서명과 도장을 넣고 모든 쪽에 간인까지 찍어요"],
+      "2-jikin": ["견적서에 회사 직인을", "도장 사진의 흰 배경은 지우고 찍어요"],
+      "3-cover": ["신분증 번호는 가리고 보내요", "찾아서 가리기가 번호를 찾아 줘요"],
+      "4-receipts": ["영수증 네 장을 한 쪽에", "사진을 A4 한 쪽에 2장, 4장, 6장씩 모아요"],
+      "5-verify": ["봉인하면 고친 티가 나요", "봉인 확인으로 바뀌었는지 바로 알 수 있어요"],
     },
-    tablet: {
-      "1-editor": ["동의서에 체크하고 서명해요", "사진 찍어 보내지 말고 깔끔하게 보내요"],
-      "2-library": ["보관함에서 이어서 작업해요", "비슷한 상황의 예시도 바로 열어 볼 수 있어요"],
-      "3-seal": ["보내기 전에 봉인해요", "봉인한 뒤 누가 고치면 바로 드러나요"],
-    },
-    feature: ["PDF에 서명하고 봉인까지 해요", "계정 없이 내 기기 안에서만 처리해요"],
+    feature: ["PDF에 서명·직인·간인, 가리기까지", "가입 없이, 파일은 기기 밖으로 나가지 않아요"],
   },
   en: {
     phone: {
-      "1-editor": ["Sign a lease, no printer", "Add your signature and initial every page."],
-      "2-library": ["Start from an example", "From leases to school forms, open one and try it."],
-      "3-draw": ["Draw your signature", "Draw it once and reuse it on the next document."],
-      "4-seal": ["Seal it before you send it", "If anyone edits it later, it shows right away."],
-      "5-verify": ["Check it's what you sent", "Verify seal tells you in seconds."],
+      "1-ganin": ["Sign a lease, no printer", "Sign, stamp and initial every page."],
+      "2-jikin": ["Your company stamp on a quote", "Stamp from a photo, white paper removed."],
+      "3-cover": ["Cover the ID number first", "Find and cover looks for the numbers for you."],
+      "4-receipts": ["Four receipts on one page", "Put 2, 4 or 6 photos on an A4 page."],
+      "5-verify": ["A seal shows any later change", "Verify seal tells you in seconds."],
     },
-    tablet: {
-      "1-editor": ["Tick and sign the school form", "No more phone photos of a paper form."],
-      "2-library": ["Pick up where you left off", "Or open an example that looks like your situation."],
-      "3-seal": ["Seal it before you send it", "If anyone edits it later, it shows right away."],
-    },
-    feature: ["Sign, stamp and seal PDFs", "No account. Your files stay on your device."],
+    feature: ["Sign, stamp and redact PDFs", "No account. Your files stay on your device."],
   },
 }[LANG];
-
-// ---------- capture ----------
-async function capture(page, name) {
-  await page.evaluate(() => { document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); document.activeElement?.blur?.(); });
-  await sleep(200);
-  fs.mkdirSync(RAW, { recursive: true });
-  const file = path.join(RAW, name + ".png");
-  await page.screenshot({ path: file });
-  return file;
-}
-
-async function shoot(browser) {
-  wipeFakeHome();
-  const ctx = await browser.newContext({ viewport: PHONE, deviceScaleFactor: DPR, isMobile: true, hasTouch: true, colorScheme: "light",
-    locale: LANG === "ko" ? "ko-KR" : "en-US", timezoneId: officeTimezone() });
-  await ctx.addInitScript((l) => { try { localStorage.setItem("pdfe.lang", l); } catch {} }, LANG);
-  const page = await ctx.newPage();
-  page.on("pageerror", (e) => console.warn("[pageerror]", e.message));
-  await openApp(page, APP);
-  if (!(await page.evaluate(() => document.documentElement.classList.contains("is-android")))) throw new Error("the page is not in its Android mode");
-  await seed(page);
-  // no sealer identity yet: the first "Seal and save" asks for the name (on a phone the dialog's one-line
-  // "Sealed by … Manage…" row for an existing identity is wider than the screen)
-
-  const P = (fn, arg) => page.evaluate(fn, arg);
-  const openDoc = async (name) => {
-    await P(() => window.__pdfe.closeSheet(false));
-    await P((n) => window.__pdfe.openRecord(window.__pdfe.S.docs.find((d) => d.name === n)), name); await sleep(1400);
-  };
-  // put page i's point at fraction f of its height in the middle of the visible stage
-  const scrollTo = (i, f) => P(([i, f]) => {
-    const S = window.__pdfe.S, st = document.querySelector("#stage"), p = S.pages[i];
-    st.scrollTop = p.el.offsetTop + p.el.offsetHeight * f - st.clientHeight / 2;
-  }, [i, f]);
-  const fitWidth = async () => { // the phone has no fit button any more: ⌘9 is the fit-to-width command
-    await P(() => { if (window.__pdfe.S.fit !== "width") document.dispatchEvent(new KeyboardEvent("keydown", { key: "9", metaKey: true, bubbles: true })); window.__pdfe.select(null); }); await sleep(800);
-  };
-  const closeDialogs = () => P(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
-  // the Library with the example gallery open; scrolled so the last document card starts at the top (phone),
-  // or from the top (tablet, where documents and gallery fit)
-  const library = async (fromLastDoc) => {
-    await page.mouse.move(0, 0); // no hover left on a card by an earlier click
-    await P(() => { window.__pdfe.closeSheet(false); window.__pdfe.showHome(); }); await sleep(1200);
-    await P(() => { const b = document.querySelector("#ex-toggle"); if (b && b.getAttribute("aria-expanded") === "false") b.click(); });
-    await sleep(500);
-    await P((fromLastDoc) => {
-      const sc = document.querySelector("#home-main"); sc.scrollTop = 0;
-      const t = document.querySelector("#doc-list > :last-child");
-      if (fromLastDoc && t) sc.scrollTop = t.getBoundingClientRect().top - sc.getBoundingClientRect().top - 12;
-    }, fromLastDoc);
-    await sleep(600);
-  };
-  const D = SC.docs, shots = {};
-
-  // phone 1: the lease, page 2 in view (signatures and stamps, 간인 or initials on the page edge, date)
-  // a little closer than fit-width, the page's left edge (where the 간인 sits) kept in view
-  await openDoc(base(D.lease)); await fitWidth();
-  await P(() => window.__pdfe.setZoom(window.__pdfe.S.zoom * 1.22)); await sleep(800);
-  await scrollTo(1, 0.3);
-  await P(() => { const st = document.querySelector("#stage"), p = window.__pdfe.S.pages[1].el; st.scrollLeft = p.offsetLeft - 6; });
-  await sleep(700);
-  shots["phone-1-editor"] = await capture(page, "phone-1-editor");
-
-  // phone 3: drawing a signature with a finger, over the agreement (cancelled afterwards)
-  await openDoc(base(D.agreement)); await fitWidth();
-  await P(() => window.__pdfe.openSheet("editor", "lib")); await sleep(600);
-  await page.locator('#main .add-btn[data-add="draw"]').click(); await sleep(600);
-  await drawSignature(page); await sleep(300);
-  shots["phone-3-draw"] = await capture(page, "phone-3-draw");
-  await closeDialogs(); await P(() => window.__pdfe.closeSheet(false)); await sleep(400);
-
-  // phone 4: the save dialog for the agreement, "Seal and save" on
-  await scrollTo(0, 0.5); await sleep(300);
-  await P(() => { window.__pdfe.S.prefs.sealOnSave = true; });
-  await P(() => window.__pdfe.openSaveDialog()); await sleep(1000);
-  await page.locator("#save-seal-name").fill(SC.sealer.name);
-  await page.locator("#save-seal-org").fill(SC.sealer.org);
-  await P(() => { const d = document.querySelector("dialog[open] .dlg-body"); if (d) d.scrollLeft = 0; }); await sleep(300);
-  shots["phone-4-seal"] = await capture(page, "phone-4-seal");
-
-  // tablet 3: the same dialog on a tablet
-  await page.setViewportSize(TABLET); await sleep(1200);
-  shots["tablet-3-seal"] = await capture(page, "tablet-3-seal");
-  // save it (the Files app's save panel answers with ~/Documents/<name>)
-  await page.locator("#save-ok").click(); await sleep(2000);
-  const sealed = await P(() => !!window.__pdfeLastExport && window.__pdfe.S.rec?.export?.sealed != null);
-  if (!sealed) console.warn(`${LANG}: the agreement may not have been sealed`);
-
-  // tablet 1: the school form (check marks, signature, date)
-  await openDoc(base(D.school)); await fitWidth();
-  await scrollTo(0, 0.5); await sleep(700);
-  shots["tablet-1-editor"] = await capture(page, "tablet-1-editor");
-
-  // tablet 2: the Library, example gallery open
-  await library(false);
-  shots["tablet-2-library"] = await capture(page, "tablet-2-library");
-
-  // phone 2: the Library on the phone
-  await page.setViewportSize(PHONE); await sleep(1200);
-  await library(true);
-  shots["phone-2-library"] = await capture(page, "phone-2-library");
-
-  // phone 5: Verify seal on the saved agreement
-  await P(async () => {
-    const x = window.__pdfe, r = x.S.docs.find((d) => d.export?.sealed);
-    x.openVerify();
-    await x.verifyBytes(new Uint8Array(window.__pdfeLastExport), r.export.path.slice(r.export.path.lastIndexOf("/") + 1));
-  });
-  await sleep(800);
-  shots["phone-5-verify"] = await capture(page, "phone-5-verify");
-  await ctx.close();
-  return shots;
-}
+TXT.tablet = TXT.phone;
 
 // ---------- compose ----------
 const FONTS = (() => {
@@ -200,13 +76,13 @@ p.sub { position: relative; color: #c6cff3; font-weight: 400; line-height: 1.35;
 // shrink a caption line until it fits its width
 const FIT = `<script>document.fonts.ready.then(() => { for (const e of document.querySelectorAll("[data-fit]")) { let s = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > e.clientWidth && s > 10) e.style.fontSize = (s -= 1) + "px"; } document.body.dataset.ready = 1; });</script>`;
 
-function framed(kind, img, [h1, sub]) {
-  const F = FRAME[kind], d = F.dev, sw = d.w - 2 * d.bezel;
-  return { W: F.W, H: F.H, html: `<div class="c" style="width:${F.W}px;height:${F.H}px">
-  <h1 data-fit style="margin:${F.top}px ${F.pad}px 0;font-size:${F.h1}px;overflow:hidden">${esc(h1)}</h1>
-  <p class="sub" data-fit style="margin:${Math.round(F.h1 * 0.36)}px ${F.pad}px 0;font-size:${F.sub}px;overflow:hidden">${esc(sub)}</p>
-  <div class="dev" style="left:${d.x}px;top:${d.y}px;width:${d.w}px;height:${d.h}px;border-radius:${d.r}px"></div>
-  <div class="scr" style="left:${d.x + d.bezel}px;top:${d.y + d.bezel}px;width:${sw}px;height:${d.h - 2 * d.bezel}px;border-radius:${d.r - d.bezel}px"><img src="${img}"></div>
+function framed(kind, img, ratio, [h1, sub]) {
+  const F = FRAME[kind], d = F.dev, dh = F.H - d.y - d.bottom, sh = dh - 2 * d.bezel, sw = Math.round(sh / ratio), dw = sw + 2 * d.bezel, dx = Math.round((F.W - dw) / 2);
+  return { W: F.W, H: F.H, sw, html: `<div class="c" style="width:${F.W}px;height:${F.H}px">
+  <h1 data-fit style="margin:${F.top}px ${F.pad}px 0;font-size:${F.h1}px;overflow:hidden;text-align:center">${esc(h1)}</h1>
+  <p class="sub" data-fit style="margin:${Math.round(F.h1 * 0.36)}px ${F.pad}px 0;font-size:${F.sub}px;overflow:hidden;text-align:center">${esc(sub)}</p>
+  <div class="dev" style="left:${dx}px;top:${d.y}px;width:${dw}px;height:${dh}px;border-radius:${d.r}px"></div>
+  <div class="scr" style="left:${dx + d.bezel}px;top:${d.y + d.bezel}px;width:${sw}px;height:${sh}px;border-radius:${d.r - d.bezel}px"><img src="${img}"></div>
 </div>` };
 }
 
@@ -216,9 +92,9 @@ function feature(img, [line, sub]) {
   <h1 style="position:absolute;left:72px;top:236px;font-size:72px;line-height:1;letter-spacing:-0.02em">Sealworks</h1>
   <p class="sub" data-fit style="position:absolute;left:72px;top:330px;width:520px;font-size:32px;color:#fff;font-weight:500;overflow:hidden">${esc(line)}</p>
   <p class="sub" data-fit style="position:absolute;left:72px;top:384px;width:520px;font-size:21px;overflow:hidden">${esc(sub)}</p>
-  <div style="position:absolute;left:640px;top:58px;width:336px;height:640px;transform:rotate(-7deg);transform-origin:50% 0">
-    <div class="dev" style="left:0;top:0;width:336px;height:640px;border-radius:40px"></div>
-    <div class="scr" style="left:10px;top:10px;width:316px;height:620px;border-radius:30px"><img src="${img}"></div>
+  <div style="position:absolute;left:640px;top:58px;width:336px;height:682px;transform:rotate(-7deg);transform-origin:50% 0">
+    <div class="dev" style="left:0;top:0;width:336px;height:682px;border-radius:40px"></div>
+    <div class="scr" style="left:10px;top:10px;width:316px;height:662px;border-radius:30px"><img src="${img}"></div>
   </div>
 </div>` };
 }
@@ -251,15 +127,16 @@ async function screenImage(file, width) {
 
 (async () => {
   fs.mkdirSync(DEST, { recursive: true });
+  const shots = Object.fromEntries(fs.readdirSync(RAW).filter((f) => /^(phone|tablet)-\d-[a-z]+\.png$/.test(f)).map((f) => [f.slice(0, -4), path.join(RAW, f)]));
+  if (!shots["phone-1-ganin"]) throw new Error(`no captures in ${RAW}: run mobile/scripts/play-shots.mjs first`);
   const browser = await launch();
-  const shots = process.argv.includes("--compose-only")
-    ? Object.fromEntries(fs.readdirSync(RAW).filter((f) => /^(phone|tablet)-\d-[a-z]+\.png$/.test(f)).map((f) => [f.slice(0, -4), path.join(RAW, f)]))
-    : await shoot(browser);
   for (const [key, file] of Object.entries(shots)) {
     const [kind, ...rest] = key.split("-"), scene = rest.join("-");
-    const F = FRAME[kind], img = await screenImage(file, F.dev.w - 2 * F.dev.bezel);
-    await render(browser, framed(kind, img, TXT[kind][scene]), path.join(DEST, `${kind}-${LANG}-${scene}.png`));
+    if (!TXT[kind][scene]) throw new Error(`no caption for ${key}`);
+    const m = await sharp(file).metadata(), spec = framed(kind, "", m.height / m.width, TXT[kind][scene]);
+    const img = await screenImage(file, spec.sw);
+    await render(browser, framed(kind, img, m.height / m.width, TXT[kind][scene]), path.join(DEST, `${kind}-${LANG}-${scene}.png`));
   }
-  await render(browser, feature(await screenImage(shots["phone-1-editor"], 316 * 2), TXT.feature), path.join(DEST, `feature-${LANG}.png`), 2);
+  await render(browser, feature(await screenImage(shots["phone-1-ganin"], 316 * 2), TXT.feature), path.join(DEST, `feature-${LANG}.png`), 2);
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
