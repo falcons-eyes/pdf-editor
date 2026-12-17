@@ -18,10 +18,10 @@ const shim = html.indexOf('<script src="android-desktop.js"></script>');
 const adapter = html.indexOf('<script src="android-frame.js"></script>');
 const firstPage = html.slice(Math.max(shim, adapter) + 1).search(/<script\b(?![^>]*src="android-)(?![^>]*type="application\/json")/i);
 check("index.html: the shim, then the adapter, before the page's scripts", shim >= 0 && adapter > shim && firstPage >= 0, `shim ${shim}, adapter ${adapter}`);
-for (const f of ["core.js", "panel.js"]) {
+// overlays.js too: the adapter loads it since phase 2c (menus, dialogs, toasts)
+for (const f of ["core.js", "panel.js", "overlays.js"]) {
   check(`www/native-frame/${f} is web/native-frame/${f} as is`, same(path.join(WWW, "native-frame", f), path.join(ROOT, "web", "native-frame", f)));
 }
-check("www/native-frame/overlays.js is not shipped in phase 1", !fs.existsSync(path.join(WWW, "native-frame", "overlays.js")));
 check("www/android-frame.js is mobile/src/android-frame.js as is", same(path.join(WWW, "android-frame.js"), path.join(MOBILE, "src", "android-frame.js")));
 // the CSP build-www.mjs writes (read from its source: importing it would run the build)
 const cspSrc = /export const CSP = (\[[\s\S]*?\])\.join\("; "\);/.exec(fs.readFileSync(path.join(MOBILE, "scripts", "build-www.mjs"), "utf8"))?.[1];
