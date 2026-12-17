@@ -1101,6 +1101,15 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
 .find-mark { position: absolute; transform-origin: center; pointer-events: none; box-sizing: border-box; border: 2px dashed var(--seal); background: color-mix(in oklab, var(--seal) 14%, transparent); border-radius: 2px; z-index: 3; }
 .find-mark.off { border-color: var(--muted); background: transparent; opacity: .7; }
 .find-mark.cur { outline: 3px solid color-mix(in oklab, var(--seal) 45%, transparent); outline-offset: 3px; animation: find-flash 1.1s ease-out 2; }
+/* the find bar (⌘F): over the pages' top right, where it stays while they scroll; matches marked on the pages */
+.fbar-wrap { position: sticky; top: 8px; left: 0; z-index: 8; height: 0; display: flex; align-items: flex-start; justify-content: flex-end; padding: 0 14px; pointer-events: none; }
+.fbar { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: calc(100% - 8px); padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 6px 22px rgba(10, 14, 30, .18); }
+.fbar .search { min-width: 0; width: 220px; margin-right: 4px; }
+.fbar-status { min-width: 3.5em; padding: 0 6px; text-align: center; font-family: var(--font-num); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.fbar-note { flex-basis: 100%; margin: 4px 4px 0; font-size: 12px; color: var(--muted); }
+.fbar-mark { position: absolute; pointer-events: none; z-index: 3; border-radius: 2px; background: color-mix(in oklab, #f5c400 40%, transparent); }
+.fbar-mark.cur { background: color-mix(in oklab, #ff8a00 45%, transparent); outline: 2px solid #e67700; outline-offset: 1px; }
+@media (max-width: 879px), (pointer: coarse) and (max-height: 520px) { .fbar-wrap { padding: 0 8px; } .fbar .search { width: auto; flex: 1 1 140px; } .fbar .btn.icon { width: 40px; height: 40px; } }
 @keyframes find-flash { 50% { outline-color: transparent; } }
 dialog.find-dlg, dialog.kit-dlg { width: min(640px, calc(100vw - 32px)); }
 .find-dlg .dlg-body, .kit-dlg .dlg-body { display: flex; flex-direction: column; gap: 12px; max-height: min(72vh, 760px); overflow-y: auto; }
@@ -1299,6 +1308,16 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     <nav class="rail" id="rail" data-i18n-label="ed.pages"><div class="thumbs" id="thumbs"></div></nav>
     <main class="stage" id="stage" tabindex="0" data-i18n-label="ed.document">
       <h1 class="sr-only" id="ed-h1"></h1>
+      <div class="fbar-wrap" id="fbar" role="search" data-i18n-label="fbar.label" hidden>
+        <div class="fbar">
+          <label class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><input id="fbar-q" type="search" data-i18n-ph="fbar.label" data-i18n-label="fbar.label" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+          <span class="fbar-status" role="status" aria-live="polite" aria-atomic="true"><span id="fbar-count" aria-hidden="true"></span><span class="sr-only" id="fbar-sr"></span></span>
+          <button class="btn icon" id="fbar-prev" type="button" data-i18n-tip="fbar.prev" data-i18n-label="fbar.prev"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg></button>
+          <button class="btn icon" id="fbar-next" type="button" data-i18n-tip="fbar.next" data-i18n-label="fbar.next"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+          <button class="btn icon" id="fbar-close" type="button" data-i18n-tip="fbar.close" data-i18n-label="fbar.close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></svg></button>
+          <p class="fbar-note" id="fbar-note" hidden></p>
+        </div>
+      </div>
       <div class="sample-bar" id="sample-bar" hidden>
         <span data-i18n-rich="sample.bar"></span>
         <button class="btn primary" id="btn-open-2" data-i18n="open.new"></button>
@@ -2547,6 +2566,16 @@ const STR = {
   "find.draw": ["직접 그리기", "Draw a box"],
   "find.scope.ocr": ["PDF에 글자로 들어 있는 번호와 낱말을 찾고, 글자가 없는 스캔한 쪽은 글자를 읽어서 찾습니다. 찾은 곳은 하나씩 확인한 뒤에만 가립니다.", "Numbers and words stored as text in the PDF are found, and scanned pages without text are read to find them. Nothing is covered until you've looked at each one."],
   "find.reading": ["스캔한 쪽을 읽는 중 ({i}/{n})", "Reading scanned pages ({i} of {n})"],
+  // photos become searchable pages; the find bar (spec 2026-12-15-ocr-search)
+  "photo.reading": ["사진 속 글자를 읽는 중 ({i}/{n})", "Reading photos ({i} of {n})"],
+  "fbar.label": ["문서에서 찾기", "Find in document"],
+  "fbar.menu": ["찾기", "Find"],
+  "fbar.prev": ["이전 찾은 곳", "Previous match"],
+  "fbar.next": ["다음 찾은 곳", "Next match"],
+  "fbar.close": ["찾기 닫기", "Close find"],
+  "fbar.count": ["{n}개 중 {i}번째", "{i} of {n}"],
+  "fbar.none": ["찾은 곳이 없어요", "No matches"],
+  "fbar.skipped": ["{list}쪽은 글자가 없어 찾지 못했어요", pl("Page {list} has no text, so it wasn't searched", "Pages {list} have no text, so they weren't searched")],
   "find.stop": ["그만 읽기", "Stop reading"],
   "find.stopped": ["읽기를 멈췄습니다. 이미 읽은 쪽은 기억해 둡니다.", "Stopped. Pages already read are remembered."],
   "find.ocr": ["읽어서 찾음", "Read from the scan"],
@@ -3447,6 +3476,7 @@ function showHome() {
   autosave.flush();
   if (S.doc?.isSample && S.doc.exampleId !== "freelance") makeSampleAssets().then(syncLibrary).catch(() => {}); // back to the first example's items
   S.view = "home"; document.documentElement.dataset.view = "home"; closeMenu(false); closeSheet(false); syncSelBar(); stopCoverDraw(); closeDocToasts();
+  window.__pdfeFindBar?.close(false);
   $("#home").hidden = false; $("#main").hidden = true; $("#tb-editor").hidden = true; $("#btn-back").hidden = true; $("#btn-done").hidden = true; $("#btn-verify-text").hidden = false;
   syncWindowTitle();
   applySide(); syncDocTitle(); renderHome(); syncStatus(); refreshFileChecks();
@@ -3956,6 +3986,7 @@ function handleBack() {
     dlg.close(); return true;
   }
   if (SHEET.side) { closeSheet(); return true; }
+  if (window.__pdfeFindBar?.state().open) { window.__pdfeFindBar.close(); return true; } // the find bar
   if (S.view === "editor") { showHome(); $("#home-main").focus?.({ preventScroll: true }); return true; }
   return false;
 }
@@ -4274,6 +4305,7 @@ function syncOverlays(positionsOnly = false) {
     syncDone();
   }
   if (window.__pdfeSend) syncFindMarks(); // 1.4 find and cover: the proposed boxes
+  window.__pdfeFindBar?.sync(); // the find bar's marks
 }
 function select(id) { if (S.sel === id) return; S.sel = id; syncOverlays(); syncInspector(); }
 // "Signature ‘Jordan Lee’, page 2": what a screen reader says for a placed item
@@ -5742,9 +5774,9 @@ async function scanPage(pg, pageNo) {
   let tm = I, tlm = I, pathBox = null, bigImage = false;
   const stack = [], covers = [], runs = [];
   const fontMatrix = (name) => { try { const f = pg.commonObjs.has(name) ? pg.commonObjs.get(name) : pg.objs.has(name) ? pg.objs.get(name) : null; return Math.abs(f?.fontMatrix?.[0]) || 0.001; } catch { return 0.001; } };
-  const cover = (b, color, alpha) => {
+  const cover = (b, color, alpha, img = false) => {
     if (!b || !b.every(Number.isFinite)) return;
-    covers.push({ b, color, alpha });
+    covers.push({ b, color, alpha, img });
     if (!color && (b[2] - b[0]) * (b[3] - b[1]) >= pageArea * 0.5) bigImage = true;
   };
   const imageBox = () => boxOf([[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => mapply(st.ctm, x, y)));
@@ -5810,16 +5842,27 @@ async function scanPage(pg, pageNo) {
       case O.paintImageMaskXObject: case O.paintImageMaskXObjectGroup: case O.paintSolidColorImageMask: case O.paintImageMaskXObjectRepeat:
         cover(imageBox(), st.fill, st.fa); break;
       case O.paintImageXObject: case O.paintInlineImageXObject: case O.paintInlineImageXObjectGroup: case O.paintImageXObjectRepeat: case O.paintJpegXObject:
-        cover(imageBox(), null, st.fa); break;
+        cover(imageBox(), null, st.fa, true); break;
     }
   }
   // what each run looks like on paper
   const groups = new Map();
   const near = (c, bg) => Math.max(Math.abs(c[0] - bg[0]), Math.abs(c[1] - bg[1]), Math.abs(c[2] - bg[2]));
+  // the run wholly on one opaque picture drawn before it, the picture a photo's size (at least 15% of the page): what
+  // a photo page's text layer looks like (쪽 정리 puts a photo on a page with margins, under half of it). A small decoy
+  // picture, a see-through one or text that runs off the picture's edge is still hidden text. Listed either way.
+  const onPhoto = (r) => {
+    for (let k = 0; k < r.under; k++) {
+      const c = covers[k], [x0, y0, x1, y1] = c.b;
+      if (c.img && !c.color && c.alpha >= 0.95 && (x1 - x0) * (y1 - y0) >= pageArea * 0.15
+        && r.bb[0] >= x0 - 1 && r.bb[1] >= y0 - 1 && r.bb[2] <= x1 + 1 && r.bb[3] <= y1 + 1) return true;
+    }
+    return false;
+  };
   for (const r of runs) {
     let kind = null;
     const fillPaint = [0, 2, 4, 6].includes(r.mode), strokePaint = [1, 2, 5, 6].includes(r.mode);
-    if (!fillPaint && !strokePaint) kind = bigImage ? "scan" : "invisible";
+    if (!fillPaint && !strokePaint) kind = bigImage || onPhoto(r) ? "scan" : "invisible";
     else if (r.bb[2] < vx0 - 0.5 || r.bb[0] > vx1 + 0.5 || r.bb[3] < vy0 - 0.5 || r.bb[1] > vy1 + 0.5) kind = "offpage";
     else if (r.ys < 1 || r.xs < 0.4) kind = "tiny";
     else {
@@ -6583,6 +6626,9 @@ async function imagesToPages(items) {
     catch { toast(t("img.cantRead", { name: it.name || t("img.default") }), true); }
   }
   if (!imgs.length) return;
+  const doc = docKey();
+  await readPhotos(imgs);
+  if (docKey() !== doc) return; // another document came up while reading
   const sheets = []; for (let i = 0; i < imgs.length; i += per) sheets.push(imgs.slice(i, i + per));
   return applyPagePlan([...allPages(), ...sheets.map((imgs) => ({ imgs, per }))], { focus: S.pages.length, done: t("pages.added", { n: sheets.length }), toastDone: true });
 }
@@ -6605,15 +6651,95 @@ function sheetGrid(imgs, per) {
   return opts.reduce((best, g) => (area(g) > area(best) ? g : best));
 }
 async function addPicturePage(out, imgs, per) {
-  const [W, H] = A4, page = out.addPage([W, H]);
-  const [cols, rows] = sheetGrid(imgs, per);
-  const cw = (W - 2 * PAGE_MARGIN - (cols - 1) * SHEET_GAP) / cols, ch = (H - 2 * PAGE_MARGIN - (rows - 1) * SHEET_GAP) / rows;
+  const [, H] = A4, page = out.addPage(A4), at = picBoxes(imgs, per);
   for (let k = 0; k < imgs.length; k++) {
-    const im = imgs[k], emb = await out.embedJpg(im.bytes), c = k % cols, r = Math.floor(k / cols);
-    const s = Math.min(cw / im.w, ch / im.h), w = im.w * s, h = im.h * s;
-    const x = PAGE_MARGIN + c * (cw + SHEET_GAP) + (cw - w) / 2, top = PAGE_MARGIN + r * (ch + SHEET_GAP) + (ch - h) / 2;
-    page.drawImage(emb, { x, y: H - top - h, width: w, height: h });
+    const im = imgs[k], b = at[k], emb = await out.embedJpg(im.bytes);
+    page.drawImage(emb, { x: b.x, y: H - b.y - b.h, width: b.w, height: b.h });
+    if (im.ocr) {
+      try { await drawPhotoText(out, page, im.ocr, b); }
+      catch (e) { console.warn("photo text layer", e); } // the photo is the page; its text is a help
+    }
   }
+}
+
+/* ---------- photos become searchable pages (spec 2026-12-15-ocr-search) ----------
+   Before 쪽 정리 makes pages of photos, each is read through the app's OCR (desktop.ocrPage, as find and cover reads a
+   scan) and the page is made with the text over the photo as an invisible layer (render mode 3), one line at a time.
+   The text is then in the document itself: it follows the page when it moves or turns, is in the Library's copy and
+   in every saved file, and search, copy and screen readers find it. Without an engine the pages are made as before.
+   A page that gets a cover box is saved as a picture and loses the layer, like any text under a box. */
+// imgs (pictureOf) → each read photo gets .ocr = { text, boxes } (photo pixels). Progress in a toast with a way to
+// stop: the pages are then made with what was read so far.
+async function readPhotos(imgs) {
+  if (!ocrBridge() || PAGES.busy) return;
+  const ctl = new AbortController(), stopped = new Promise((r) => ctl.signal.addEventListener("abort", () => r(null), { once: true }));
+  let close = null;
+  syncPagesBusy(true);
+  try {
+    for (let i = 0; i < imgs.length && !ctl.signal.aborted && ocrBridge(); i++) {
+      close?.(); close = toast(t("photo.reading", { i: i + 1, n: imgs.length }), { ms: 120000, actions: [{ label: t("find.stop"), fn: () => ctl.abort() }] });
+      const r = await Promise.race([readPhoto(imgs[i]), stopped]);
+      if (r) imgs[i].ocr = r;
+    }
+  } finally { close?.(); syncPagesBusy(false); }
+}
+// one photo ({ bytes: JPEG, w, h }) → { text, boxes } in its own pixels, or null (nothing read, the read failed)
+async function readPhoto(im) {
+  const read = ocrBridge(); if (!read) return null;
+  try {
+    const bmp = await createImageBitmap(new Blob([im.bytes], { type: "image/jpeg" }));
+    const c = canvasOf(im.w, im.h), g = c.getContext("2d", { alpha: false });
+    g.drawImage(bmp, 0, 0, im.w, im.h); bmp.close?.();
+    const png = pngBytes(c); c.width = c.height = 0;
+    const v = await read(png, []);
+    const kx = v?.width > 0 ? im.w / v.width : 1, ky = v?.height > 0 ? im.h / v.height : kx, text = String(v?.text || "");
+    const boxes = Array.from(text, (ch, k) => (Array.isArray(v.boxes?.[k]) && v.boxes[k].length === 8 && v.boxes[k].every(Number.isFinite) ? v.boxes[k].map((x, j) => x * (j % 2 ? ky : kx)) : null));
+    return text.trim() ? { text, boxes } : null;
+  } catch (e) {
+    if (/^unavailable:/.test(String(e?.message))) OCR.off = true;
+    console.warn("reading a photo", e?.message || e);
+    return null;
+  }
+}
+// the read text in lines of { c, q } (a char, its box or null), without the blank ends of each line
+function photoLines({ text, boxes }) {
+  const lines = []; let cur = [];
+  const end = () => {
+    const blank = (x) => !x.q || !x.c.trim();
+    while (cur.length && blank(cur[0])) cur.shift();
+    while (cur.length && blank(cur[cur.length - 1])) cur.pop();
+    if (cur.length) lines.push(cur);
+    cur = [];
+  };
+  Array.from(text).forEach((c, k) => { if (c === "\n" || c === "\r") end(); else cur.push({ c: /[\u0000-\u001f\u007f-\u009f]/.test(c) ? " " : c, q: boxes[k] }); });
+  end();
+  return lines;
+}
+// HYGoThic-Medium's descent (120 of 1000): the baseline sits that far above the bottom of the read boxes
+const PHOTO_DESCENT = 0.12;
+// the text over the photo at b (picBoxes: page points, y down, s points a pixel), invisible: each line starts at its
+// first char's bottom left, runs to its last char's bottom right (a slanted photo gives a slanted line), is as tall
+// as its chars and squeezed (Tz) to the width it has in the photo. Fonts as the pattern's (wmPdfRuns).
+async function drawPhotoText(out, page, ocr, b) {
+  const L = window.PDFLib, H = page.getHeight(), keys = new Map();
+  const at = (x, y) => [b.x + x * b.s, H - (b.y + y * b.s)]; // photo pixels → PDF space (y up)
+  const ops = [];
+  for (const ln of photoLines(ocr)) {
+    const qs = ln.filter((x) => x.q).map((x) => x.q);
+    const A = at(qs[0][6], qs[0][7]), Z = at(qs[qs.length - 1][4], qs[qs.length - 1][5]);
+    const len = Math.hypot(Z[0] - A[0], Z[1] - A[1]), size = (qs.reduce((n, q) => n + Math.hypot(q[6] - q[0], q[7] - q[1]), 0) / qs.length) * b.s;
+    if (!(len > 0.5) || !(size > 0.5)) continue;
+    let line;
+    try { line = await wmPdfRuns(out, ln.map((x) => x.c).join("")); } catch { continue; } // a char Helvetica can't write
+    const natural = line.width(size); if (!(natural > 0)) continue;
+    const cos = (Z[0] - A[0]) / len, sin = (Z[1] - A[1]) / len, rise = PHOTO_DESCENT * size;
+    ops.push(L.setCharacterSqueeze(clamp((100 * len) / natural, 1, 1000)), L.setTextMatrix(cos, sin, -sin, cos, A[0] - sin * rise, A[1] + cos * rise));
+    for (const run of line.runs) {
+      if (!keys.has(run.ref)) keys.set(run.ref, page.node.newFontDictionary("SwOcr", run.ref));
+      ops.push(L.setFontAndSize(keys.get(run.ref), size), L.showText(run.enc));
+    }
+  }
+  if (ops.length) page.pushOperators(L.pushGraphicsState(), L.beginText(), L.setTextRenderingMode(L.TextRenderingMode.Invisible), ...ops, L.endText(), L.popGraphicsState());
 }
 // "1-3, 5" (or 1~3) → page indices in order; null = every page; false = not understood
 function parseRange(str, n) {
@@ -6985,6 +7111,7 @@ window.addEventListener("keydown", (e) => {
   else if (mod && k === "8") cmd = "fitPage";
   else if (mod && e.code === "Backslash") cmd = e.altKey ? "toggleSide" : "toggleRail";
   else if (mod && k === "d" && !typing) cmd = "duplicate";
+  else if (mod && k === "f" && !e.altKey && !e.shiftKey) cmd = "findText"; // the find bar (it may be open: back to its words)
   if (cmd) { e.preventDefault(); runCommand(cmd); return; }
   if (typing || mod || S.view !== "editor") return;
   if ((k === "backspace" || k === "delete") && S.sel) { e.preventDefault(); deleteSel(); return; }
@@ -9116,6 +9243,8 @@ function sendMenu() {
     ] },
     { role: "editMenu" },
     { label: t("menu.view"), submenu: [
+      { label: t("fbar.menu"), accelerator: "CmdOrCtrl+F", click: () => runCommand("findText") },
+      { type: "separator" },
       { label: t("menu.zoomIn"), accelerator: "CmdOrCtrl+=", click: () => runCommand("zoomIn") },
       { label: t("menu.zoomOut"), accelerator: "CmdOrCtrl+-", click: () => runCommand("zoomOut") },
       { label: t("menu.actual"), accelerator: "CmdOrCtrl+0", click: () => runCommand("actual") },
@@ -11930,6 +12059,112 @@ function renderKitEntry() {
 Object.assign(PICONS, { find: '<circle cx="6.75" cy="6.75" r="4.25"/><path d="m10 10 3.75 3.75"/><rect x="4.25" y="5.75" width="5" height="2" rx=".4" fill="currentColor"/>' });
 Object.assign(COMMANDS, { findCover: openFind, presend: () => openSaveDialog({ check: true }), kit: () => openKit() });
 EDITOR_ONLY.add("findCover"); EDITOR_ONLY.add("presend");
+
+/* ================================================================
+   Find in the document (⌘F / Ctrl+F; spec 2026-12-15-ocr-search). A bar over the pages finds words in every page's
+   text: text layers, the invisible text of photo pages (쪽 정리 reads photos as it makes their pages) and what was
+   read from scans this session (찾아서 가리기, the copy for one use). Typing never starts a read: scans not read yet
+   are named under the field. The matches are marked on the pages and the current one is scrolled into view; Enter
+   and Shift+Enter (or the arrows) step through them, Esc closes the bar and focus goes back where it was.
+   Native frames: window.__pdfeFindBar.open() / close() / next() / prev() / state() (see the spec).
+   ================================================================ */
+const FBAR = { q: "", hits: [], cur: -1, gen: 0, timer: 0, back: null, pages: null, doc: null, skipped: [], drawn: null };
+const fbarEl = $("#fbar"), fbarQ = $("#fbar-q"), fbarMarks = [];
+const fbarOpen = () => !fbarEl.hidden;
+function openFindBar() {
+  if (!S.doc || S.view !== "editor" || KIOSK.on) return;
+  if (!fbarOpen()) {
+    const a = document.activeElement;
+    FBAR.back = a && a !== document.body && !fbarEl.contains(a) ? a : null;
+    fbarEl.hidden = false;
+  }
+  fbarQ.focus({ preventScroll: true }); fbarQ.select();
+  runFindBar();
+}
+function closeFindBar(refocus = true) {
+  if (!fbarOpen()) return;
+  fbarEl.hidden = true; clearTimeout(FBAR.timer); FBAR.gen++;
+  Object.assign(FBAR, { hits: [], cur: -1, skipped: [] }); syncFindBarMarks();
+  $("#fbar-count").textContent = ""; $("#fbar-sr").textContent = "";
+  const back = FBAR.back; FBAR.back = null;
+  if (refocus && S.view === "editor") (back?.isConnected && back.offsetParent !== null ? back : stage).focus({ preventScroll: true });
+}
+// the words → the matches (in page order), the current one the first on or after the page in view
+async function runFindBar() {
+  clearTimeout(FBAR.timer);
+  const gen = ++FBAR.gen, q = fbarQ.value.trim();
+  Object.assign(FBAR, { q, doc: docKey(), pages: S.pages });
+  let res = { matches: [], noText: [], ocrPending: [] };
+  if (q) {
+    try { res = await findInPages(S.pages, { kinds: [], words: [q] }); } // no ocr: "run", so nothing is read
+    catch (e) { console.warn("find bar", e); }
+  }
+  if (gen !== FBAR.gen || !fbarOpen()) return;
+  FBAR.hits = res.matches;
+  FBAR.skipped = [...res.noText, ...(res.ocrPending || [])].sort((a, b) => a - b);
+  const from = FBAR.hits.findIndex((m) => m.page >= S.cur);
+  FBAR.cur = FBAR.hits.length ? Math.max(0, from) : -1;
+  syncFindBar(); showFindBarHit();
+}
+function stepFindBar(d) {
+  if (fbarQ.value.trim() !== FBAR.q) { runFindBar(); return; } // typed since the last search: that one first
+  const n = FBAR.hits.length; if (!n) return;
+  FBAR.cur = (FBAR.cur + d + n) % n;
+  syncFindBar(); showFindBarHit();
+}
+function syncFindBar() {
+  const n = FBAR.hits.length, i = FBAR.cur + 1;
+  $("#fbar-count").textContent = !FBAR.q ? "" : n ? `${i}/${n}` : t("fbar.none");
+  $("#fbar-sr").textContent = !FBAR.q ? "" : n ? t("fbar.count", { i, n }) : t("fbar.none");
+  const note = $("#fbar-note"), skipped = FBAR.q ? FBAR.skipped : [];
+  note.hidden = !skipped.length; note.textContent = skipped.length ? t("fbar.skipped", { list: pageList(skipped), n: skipped.length }) : "";
+  $("#fbar-prev").disabled = $("#fbar-next").disabled = !n;
+  syncFindBarMarks();
+}
+// the marks on the pages (redrawn only when the matches, the current one, the zoom or the pages change)
+function syncFindBarMarks() {
+  const want = fbarOpen() && S.view === "editor" && FBAR.pages === S.pages ? FBAR.hits : [];
+  const key = want.length ? [want, FBAR.cur, S.zoom, S.pages] : null;
+  if (key && FBAR.drawn && FBAR.drawn.every((x, k) => x === key[k])) return;
+  FBAR.drawn = key;
+  for (const n of fbarMarks.splice(0)) n.remove();
+  want.slice(0, 2000).forEach((m, k) => {
+    const layer = S.pages[m.page]?.layer; if (!layer) return;
+    for (const b of m.boxes) {
+      const n = el("div", { class: "fbar-mark" + (k === FBAR.cur ? " cur" : ""), "aria-hidden": "true" });
+      styleOverlay({ ...b, rot: 0, opacity: 1 }, n); layer.append(n); fbarMarks.push(n);
+    }
+  });
+}
+// the current match in view, clear of the bar
+function showFindBarHit() {
+  const m = FBAR.hits[FBAR.cur], p = m && S.pages[m.page]; if (!p) return;
+  const z = S.zoom, b = m.box, top = p.el.offsetTop + b.y * z, left = p.el.offsetLeft + b.x * z, h = b.h * z, w = b.w * z;
+  const clear = fbarEl.querySelector(".fbar").offsetHeight + 16;
+  if (top < stage.scrollTop + clear || top + h > stage.scrollTop + stage.clientHeight - 16) stage.scrollTop = Math.max(0, top + h / 2 - stage.clientHeight / 2);
+  if (left < stage.scrollLeft || left + w > stage.scrollLeft + stage.clientWidth) stage.scrollLeft = Math.max(0, left + w / 2 - stage.clientWidth / 2);
+}
+fbarQ.addEventListener("input", () => { clearTimeout(FBAR.timer); FBAR.timer = setTimeout(runFindBar, 160); });
+fbarQ.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.keyCode === 229) return; // a Korean syllable being composed: its Enter is the IME's
+  if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); stepFindBar(e.shiftKey ? -1 : 1); }
+});
+fbarEl.addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closeFindBar(); } });
+$("#fbar-prev").addEventListener("click", () => stepFindBar(-1));
+$("#fbar-next").addEventListener("click", () => stepFindBar(1));
+$("#fbar-close").addEventListener("click", () => closeFindBar());
+// after the overlays sync (zoom, a page edit, another document): marks follow, a rebuilt document is searched again
+function syncFindBarState() {
+  if (!fbarOpen()) return;
+  if (S.view !== "editor" || !S.doc || FBAR.doc !== docKey()) { closeFindBar(false); return; }
+  if (FBAR.pages !== S.pages) { FBAR.pages = S.pages; clearTimeout(FBAR.timer); FBAR.timer = setTimeout(runFindBar, 0); return; }
+  syncFindBarMarks();
+}
+Object.assign(COMMANDS, { findText: openFindBar }); EDITOR_ONLY.add("findText");
+window.__pdfeFindBar = {
+  open: openFindBar, close: (refocus = true) => closeFindBar(refocus), next: () => stepFindBar(1), prev: () => stepFindBar(-1), sync: syncFindBarState,
+  state: () => ({ open: fbarOpen(), q: FBAR.q, n: FBAR.hits.length, cur: FBAR.cur, skipped: [...FBAR.skipped] }),
+};
 
 /* ---------- the panel of each editing mode (right panel on a desktop, the bottom sheet on a phone) ---------- */
 {
