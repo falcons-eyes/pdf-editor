@@ -241,7 +241,7 @@ macOS의 밝은 화면과 어두운 화면입니다. Windows 앱도 배치가 �
 | Mac 새 네이티브 앱, macOS 26 이상 (Apple Silicon과 Intel) | `Sealworks-2.0.3-macOS-native.dmg` |
 | iPhone·iPad, iOS·iPadOS 26 이상, 사이드로드 도구로 설치 | `Sealworks-2.0.3-iOS-unsigned.ipa` |
 
-[Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks)(Android 8 이상): 지금 받을 수 있습니다. 1.2 버전이라 1.3 이후 기능은 아직 없습니다. Mac App Store, Microsoft Store: 곧 나옵니다. 스토어 버전은 다른 앱처럼 설치하고 업데이트합니다.
+[Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks)(Android 8 이상): 지금 받을 수 있습니다. 2.0 버전이고, 믿을 수 있는 시각만 빼면 데스크톱 앱과 기능이 같습니다(Android 앱에는 인터넷 권한이 없습니다). Mac App Store, Microsoft Store: 곧 나옵니다. 스토어 버전은 다른 앱처럼 설치하고 업데이트합니다.
 
 > 내 Mac이 어느 쪽인지 모르겠다면: 화면 왼쪽 위 사과 메뉴 › **이 Mac에 관하여**에서 `칩`이 Apple M…이면 Apple Silicon, `프로세서`가 Intel…이면 Intel입니다.
 
