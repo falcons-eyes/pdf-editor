@@ -14,7 +14,7 @@
 //     nothing; the pages come out one photo each, read like any photo page; from the home it makes a new document;
 //     when the addon and the browser read a photo's orientation differently, both get the photo as shown
 //   - scans are never dropped: pages busy past the wait, or another document opened while they're read, and they
-//     become a new document with a toast saying so
+//     become a new document with a toast saying so, read like any scan (their OCR layer, found by the find bar)
 //   - with the real addon (desktop/native/sw_ocr.node exporting findPaper) and test/fixtures/scan/paper-photo.jpg:
 //     the sheet finds the paper, and the page comes out flattened, A4-shaped and upright (the real engine reads it)
 // Desktop mode (1360 × 900) and Android mode (412 × 880, touch) for the camera; desktop only for the corner sheet.
@@ -353,8 +353,8 @@ async function newDoc(page, mode) {
   await page.evaluate(() => window.__pdfe.setLang("en"));
 }
 
-// scans no scanPages() call waits for (window event "pdfe:scanned": the Mac's File menu, the iPad's menu, a late
-// Continuity scan); a pending scanPages() locks nothing; rejections: EPERM and EBUSY quiet, the rest said
+// scans no scanPages() call waits for (window event "pdfe:scanned": the Mac's File menu, the iPad's menu); a pending
+// scanPages() locks nothing; rejections: EPERM and EBUSY quiet, the rest said
 async function events(page, mode) {
   await openDoc(page, mode, "notes-event.pdf");
   await stubOcr(page); await stubCamera(page, 1);
@@ -404,15 +404,29 @@ async function events(page, mode) {
 const watchToasts = (page) => page.evaluate(() => { window.__toastsK = []; new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains("toast")) window.__toastsK.push(n.textContent); }).observe(document.body, { childList: true, subtree: true }); });
 async function busyFallback(page, mode) {
   await openDoc(page, mode, "notes-busy.pdf");
-  await stubOcr(page); await stubCamera(page, 1); await watchToasts(page);
+  // the second of two shots: once read, its document must not come out byte for byte like the next step's (the
+  // Library knows a document by its bytes)
+  await stubOcr(page); await stubCamera(page, 2); await watchToasts(page);
   const docs0 = await page.evaluate(() => window.__pdfe.S.docs.length);
   // a page edit that stays busy past the wait (shortened here from a minute)
-  await page.evaluate(() => { const X = window.__pdfeScan; X.SCAN.waitMs = 400; X.PAGES.busy = true; window.dispatchEvent(new CustomEvent("pdfe:scanned", { detail: window.__scanNext })); });
+  await page.evaluate(() => { const X = window.__pdfeScan; X.SCAN.waitMs = 400; X.PAGES.busy = true; window.dispatchEvent(new CustomEvent("pdfe:scanned", { detail: window.__scanNext.slice(1) })); });
   const made = await page.waitForFunction((d0) => window.__pdfe.S.docs.length === d0 + 1 && /^Scan /.test(window.__pdfe.S.doc?.name || "") && window.__pdfe.S.pages.length === 1, docs0, { timeout: 15000 }).then(() => true, () => false);
   await page.evaluate(() => { const X = window.__pdfeScan; X.PAGES.busy = false; X.SCAN.waitMs = 60000; });
   const toasts = await page.evaluate(() => window.__toastsK);
   check("pages still busy after the wait: the scans become a new document, not nothing", made, await page.evaluate(() => ({ name: window.__pdfe.S.doc?.name, docs: window.__pdfe.S.docs.length })));
   check("…and a toast says they couldn't go into the open document", toasts.some((x) => /Couldn't add the scanned page to the document that was open/.test(x)), toasts);
+  // read like any scan: the new document's page carries its OCR layer, and the find bar finds a word of it
+  if (made) {
+    const ocr = await page.evaluate(() => window.__ocrCalls.length);
+    check("…read while the pages were busy, with their OCR layer", ocr === 1 && (await pageText(page, 0)).includes("Receipt total 14,000"), { ocr, text: await pageText(page, 0) });
+    await page.evaluate(() => window.__pdfeFindBar.open());
+    await page.waitForFunction(() => !document.getElementById("fbar").hidden, null, { timeout: 5000 });
+    await page.fill("#fbar-q", "새솔");
+    await page.waitForFunction(() => document.getElementById("fbar-count")?.textContent.trim() === "1/1", null, { timeout: 8000 }).catch(() => {});
+    const fb = await page.evaluate(() => ({ count: document.getElementById("fbar-count").textContent.trim(), pages: [...document.querySelectorAll(".fbar-mark")].map((n) => +n.closest(".page")?.dataset.i) }));
+    check("…and the find bar finds it by its text", fb.count === "1/1" && JSON.stringify(fb.pages) === "[0]", fb);
+    await page.evaluate(() => window.__pdfeFindBar.close());
+  }
   await openDoc(page, mode, "notes-busy.pdf", 1);
   check("…which is as it was", await page.evaluate(() => window.__pdfe.S.pages.length === 1 && !window.__pdfe.S.history.length));
 }

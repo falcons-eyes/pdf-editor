@@ -6782,19 +6782,21 @@ async function addPicturePage(out, imgs, per) {
    in every saved file, and search, copy and screen readers find it. Without an engine the pages are made as before.
    A page that gets a cover box is saved as a picture and loses the layer, like any text under a box. */
 // imgs (pictureOf) → each read photo gets .ocr = { text, boxes } (photo pixels). Progress in a toast with a way to
-// stop: the pages are then made with what was read so far.
-async function readPhotos(imgs) {
-  if (!ocrBridge() || PAGES.busy) return;
+// stop: the pages are then made with what was read so far. The open document's pages wait meanwhile (PAGES.busy), so
+// it reads nothing while a page edit is under way; `lock: false` reads without them, for pages that won't go into the
+// open document (scans that become a document of their own because its pages stayed busy).
+async function readPhotos(imgs, { lock = true } = {}) {
+  if (!ocrBridge() || (lock && PAGES.busy)) return;
   const ctl = new AbortController(), stopped = new Promise((r) => ctl.signal.addEventListener("abort", () => r(null), { once: true }));
   let close = null;
-  syncPagesBusy(true);
+  if (lock) syncPagesBusy(true);
   try {
     for (let i = 0; i < imgs.length && !ctl.signal.aborted && ocrBridge(); i++) {
       close?.(); close = toast(t("photo.reading", { i: i + 1, n: imgs.length }), { ms: 120000, actions: [{ label: t("find.stop"), fn: () => ctl.abort() }] });
       const r = await Promise.race([readPhoto(imgs[i]), stopped]);
       if (r) imgs[i].ocr = r;
     }
-  } finally { close?.(); syncPagesBusy(false); }
+  } finally { close?.(); if (lock) syncPagesBusy(false); }
 }
 // one photo ({ bytes: JPEG, w, h }) → { text, boxes } in its own pixels, or null (nothing read, the read failed)
 async function readPhoto(im) {
@@ -6939,7 +6941,9 @@ async function scanImage({ bytes }) {
 // list: [{ bytes: JPEG, w, h }] → pages, one scan each: at the end of the open document, or a new document when none
 // is open (or newDoc). The scans are read first, as photos are (readPhotos: progress and a way to stop in a toast),
 // once a page edit under way has finished. Scans are never dropped: if that document's pages stay busy past
-// SCAN.waitMs, or another document comes up while they're read, they become a new document and a toast says why.
+// SCAN.waitMs, or another document comes up while they're read, they become a new document and a toast says why. Read
+// either way: pages that stay busy don't hold the reading up (it goes on without them), so that document's pages are
+// as searchable as any scan's.
 async function scanToPages(list, { newDoc = false } = {}) {
   if (KIOSK.on || !window.PDFLib) return null;
   const imgs = [];
@@ -6949,8 +6953,9 @@ async function scanToPages(list, { newDoc = false } = {}) {
   if (!imgs.length) return null;
   const n = imgs.length, into = !newDoc && S.doc && S.view === "editor" ? docKey() : null;
   for (const until = Date.now() + SCAN.waitMs; PAGES.busy && Date.now() < until; ) await new Promise((r) => setTimeout(r, 100));
-  await readPhotos(imgs);
-  if (into && docKey() === into && S.view === "editor" && !PAGES.busy)
+  const stuck = PAGES.busy; // still busy: these go into a document of their own, read without waiting on those pages
+  await readPhotos(imgs, { lock: !stuck });
+  if (into && !stuck && docKey() === into && S.view === "editor" && !PAGES.busy)
     return applyPagePlan([...allPages(), ...imgs.map((im) => ({ imgs: [im], per: 1 }))], { focus: S.pages.length, done: t("scan.added", { n }), toastDone: true });
   const instead = !!into; // meant for the open document, which changed or stayed busy: a document of their own
   const name = cleanName(t("scan.docName", { date: scanStamp() }));
@@ -7000,8 +7005,8 @@ function scanArrived(got, { newDoc = false } = {}) {
   SCAN.chain = run.catch(() => null);
   return run;
 }
-// scans no scanPages() call waits for (the Mac's File menu, the iPad's menu, a Continuity scan that came late): into the
-// open document, or a new one when none is open
+// scans no scanPages() call waits for (the Mac's File menu, the iPad's menu): into the open document, or a new one when
+// none is open. (A Mac's Continuity scan that comes in after a later scan began is dropped there, never sent here.)
 window.addEventListener("pdfe:scanned", (e) => { if (!KIOSK.on) scanArrived(e.detail); });
 
 /* ---------- the corner sheet (S4: photos from disk, straightened) ----------
