@@ -100,13 +100,20 @@ targets:
         Debug:
           PRODUCT_BUNDLE_IDENTIFIER: com.falconoon.sealworks.dev
           CODE_SIGN_STYLE: Automatic
+          # a development copy never claims PDFs, as on the Mac (SealworksMac above); Release keeps iOS-Info.plist
+          INFOPLIST_FILE: $(DERIVED_FILE_DIR)/iOS-Info-Debug.plist
         Release:
           PRODUCT_BUNDLE_IDENTIFIER: com.falconoon.sealworks
           CODE_SIGN_STYLE: Automatic
-    postBuildScripts:
-      - name: "Debug: no PDF document types"
+    preBuildScripts:
+      # Debug's Info.plist source: iOS-Info.plist without CFBundleDocumentTypes, declared as this script's output so
+      # Info.plist processing waits for it (see SealworksMac's script above)
+      - name: "Debug Info.plist: no PDF document types"
         script: |
-          if [ "$CONFIGURATION" = "Debug" ]; then
-            /usr/libexec/PlistBuddy -c "Delete :CFBundleDocumentTypes" "$TARGET_BUILD_DIR/$INFOPLIST_PATH" 2>/dev/null || true
-          fi
-        basedOnDependencyAnalysis: false
+          set -e
+          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleDocumentTypes" "$SCRIPT_OUTPUT_FILE_0" 2>/dev/null || true
+        inputFiles:
+          - $(SRCROOT)/Resources/iOS-Info.plist
+        outputFiles:
+          - $(DERIVED_FILE_DIR)/iOS-Info-Debug.plist
