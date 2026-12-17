@@ -122,6 +122,21 @@ async function personalPdf() {
   doc.addPage([595.28, 841.89]).drawImage(img, { x: 60, y: 400, width: 450, height: 300 }); // a photo page: no text at all
   return doc.save();
 }
+// S5: the numbers announced when a file opens (registration, card, passport), a phone that isn't, a second page
+async function suggestPdf() {
+  const doc = await PDFDocument.create({ updateMetadata: false }), font = await doc.embedFont(StandardFonts.Helvetica);
+  const lines = (p, ls) => ls.forEach((s, k) => p.drawText(s, { x: 60, y: 770 - k * 30, size: 14, font }));
+  lines(doc.addPage([595.28, 841.89]), [`Resident registration no. ${SECRET.rrn}`, `Card ${SECRET.card}`, `Passport no. ${SECRET.passport}`, `Mobile ${SECRET.mobile}`]);
+  lines(doc.addPage([595.28, 841.89]), ["Registration no. 850505-2345678"]);
+  return doc.save();
+}
+// a registration number on page 2 only: page edits while the suggestion is up
+async function movePdf() {
+  const doc = await PDFDocument.create({ updateMetadata: false }), font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage([595.28, 841.89]).drawText("Cover letter, nothing personal.", { x: 60, y: 770, size: 14, font });
+  doc.addPage([595.28, 841.89]).drawText("Registration no. 910202-1345678", { x: 60, y: 770, size: 14, font });
+  return doc.save();
+}
 async function plainPdf() {
   const doc = await PDFDocument.create({ updateMetadata: false }), font = await doc.embedFont(StandardFonts.Helvetica);
   doc.addPage([595.28, 841.89]).drawText("Meeting notes, nothing personal in here.", { x: 60, y: 770, size: 14, font });
@@ -162,6 +177,8 @@ async function startServer() {
   for (const d of ["Documents", "Downloads", "Desktop", "Pictures", "Documents/Copies", "Documents/Bank"]) fs.mkdirSync(path.join(home, d), { recursive: true });
   fs.writeFileSync(path.join(home, "Documents", "personal.pdf"), await personalPdf());
   fs.writeFileSync(path.join(home, "Documents", "plain.pdf"), await plainPdf());
+  fs.writeFileSync(path.join(home, "Documents", "suggest.pdf"), await suggestPdf());
+  fs.writeFileSync(path.join(home, "Documents", "move.pdf"), await movePdf());
   fs.writeFileSync(path.join(home, "Pictures", "idfront.png"), png(860, 540, (x, y) => [225 - (y % 30), 232, 240 - (x % 25)]));
   const proc = await startDevServer({ root: ROOT, port, home, ready: "/vendor/pdfjs/LICENSE.txt", tries: 50, every: 100 });
   return { port, home, stop: () => { proc.kill(); fs.rmSync(home, { recursive: true, force: true }); } };
@@ -351,6 +368,96 @@ async function splitNumbers(page) {
 }
 
 /* ---------- 2. find and cover on a PDF, the saved file, the check, a box off its number ---------- */
+/* ---------- 0. S5: when a file opens, its registration, card and passport numbers are announced ---------- */
+const suggestToast = (page) => page.evaluate(() => [...document.querySelectorAll(".toast span")].map((s) => s.textContent).find((x) => /Cover them\?/.test(x)) || "");
+async function openDoc(page, android, file, pages) {
+  await clearToasts(page);
+  await page.evaluate((f) => { window.__shimDialogNext = [f]; }, `~/Documents/${file}`);
+  await homeOpen(page, android);
+  await page.waitForFunction(([f, n]) => window.__pdfe.S.doc?.name === f && window.__pdfe.S.pages.length === n && window.__pdfe.S.view === "editor", [file, pages], { timeout: 20000 });
+}
+async function openSuggest(page, mode, home) {
+  const android = mode === "android";
+  const kinds0 = await page.evaluate(() => JSON.stringify(window.__pdfeSend.FIND.kinds = ["email", "rrn"])); // the person's last choice in the dialog
+  await openDoc(page, android, "suggest.pdf", 2);
+  await page.waitForFunction(() => [...document.querySelectorAll(".toast span")].some((s) => /Cover them\?/.test(s.textContent)), null, { timeout: 5000 }).catch(() => {});
+  const msg = await suggestToast(page);
+  check("open: the numbers are announced", /Resident registration number: 2/.test(msg) && /Card number: 1/.test(msg) && /Passport number: 1/.test(msg) && !/Mobile/i.test(msg), msg);
+  shots.push(await shot(page, `${mode}-open-suggest`));
+  await page.locator(".toast", { hasText: "Cover them?" }).locator("button").click().catch(() => {});
+  await page.waitForFunction(() => window.__pdfeSend.FIND.step === "review" && document.getElementById("dlg-find").open, null, { timeout: 5000 }).catch(() => {});
+  const f = await findState(page);
+  check("open: Cover opens the review with all four found and checked", JSON.stringify([...f.kinds].sort()) === JSON.stringify(["card", "passport", "rrn", "rrn"]) && f.sel === 4, f);
+  check("open: in 가리기 mode", await page.evaluate(() => window.__pdfe.S.mode === "cover"));
+  check("open: find's own choices are left alone", await page.evaluate(() => JSON.stringify(window.__pdfeSend.FIND.kinds)) === kinds0);
+  await page.evaluate(() => { window.__pdfeSend.FIND.kinds = null; });
+  if (f.step === "review") { await page.click("#find-apply"); await page.waitForFunction(() => !document.getElementById("dlg-find").open); }
+  await page.evaluate(async () => { await new Promise((r) => setTimeout(r, 700)); });
+  // all covered: reopened, nothing to say
+  await openDoc(page, android, "suggest.pdf", 2);
+  await sleep(2500);
+  check("open: a document with every number covered says nothing", !(await suggestToast(page)), await toastText(page));
+  // a document without them says nothing
+  await openDoc(page, android, "plain.pdf", 1);
+  await sleep(2500);
+  check("open: a document without those numbers says nothing", !(await suggestToast(page)), await toastText(page));
+  // turned off in find and cover's dialog
+  await openFindDlg(page, android);
+  check("open: find and cover's dialog has the switch, on", await page.isChecked("#find-onopen"));
+  await page.click("#find-onopen");
+  check("open: unchecking it keeps the choice", await page.evaluate(() => window.__pdfe.S.prefs.findOnOpen === false));
+  await closeDlg(page, "dlg-find");
+  await openDoc(page, android, "personal.pdf", 3);
+  await sleep(2500);
+  check("open: turned off, nothing is announced", !(await suggestToast(page)), await toastText(page));
+  await openFindDlg(page, android);
+  await page.click("#find-onopen");
+  check("open: checking it again turns it back on", await page.evaluate(() => window.__pdfe.S.prefs.findOnOpen !== false));
+  await closeDlg(page, "dlg-find");
+  // another document opened at once: neither speaks
+  await openDoc(page, android, "plain.pdf", 1);
+  await page.evaluate(() => { window.__pdfeSend.SUGGEST.asked.clear(); });
+  await clearToasts(page);
+  await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/personal.pdf"]; });
+  await homeOpen(page, android);
+  await page.waitForFunction(() => window.__pdfe.S.doc?.name === "personal.pdf");
+  await openDoc(page, android, "plain.pdf", 1);
+  await sleep(2500);
+  check("open: a document left at once is not announced over the next", !(await suggestToast(page)), await toastText(page));
+  // pages moved while the suggestion is up: the review shows where the number is now
+  await openDoc(page, android, "move.pdf", 2);
+  await page.waitForFunction(() => [...document.querySelectorAll(".toast span")].some((s) => /Cover them\?/.test(s.textContent)), null, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => window.__pdfe.applyPagePlan([{ from: 1 }, { from: 0 }]));
+  await page.waitForFunction(() => window.__pdfe.S.pages.length === 2 && !document.querySelector("#btn-done .spinner"), null, { timeout: 10000 });
+  await sleep(2000);
+  const moved = page.locator(".toast", { hasText: "Cover them?" });
+  check("open: after a page edit one suggestion is shown, not a stale one", await moved.count() === 1, await toastText(page));
+  await moved.locator("button").first().click().catch(() => {});
+  await page.waitForFunction(() => window.__pdfeSend.FIND.step === "review", null, { timeout: 5000 }).catch(() => {});
+  const mp = await page.evaluate(() => window.__pdfeSend.FIND.res?.matches.map((m) => m.page) || []);
+  check("open: after a page edit its review points at the page the number is on now", JSON.stringify(mp) === "[0]", mp);
+  await page.evaluate(() => document.getElementById("dlg-find").close());
+  // once the suggestion has gone, a page edit doesn't bring it back
+  await page.evaluate(() => { window.__pdfeSend.SUGGEST.asked.clear(); });
+  await openDoc(page, android, "plain.pdf", 1);
+  await openDoc(page, android, "move.pdf", 2);
+  await page.waitForFunction(() => [...document.querySelectorAll(".toast span")].some((s) => /Cover them\?/.test(s.textContent)), null, { timeout: 5000 }).catch(() => {});
+  await clearToasts(page); // as when it times out
+  await page.evaluate(() => window.__pdfe.applyPagePlan([{ from: 1 }, { from: 0 }]));
+  await sleep(2500);
+  check("open: a suggestion that has gone doesn't come back after a page edit", !(await suggestToast(page)), await toastText(page));
+  // an example says nothing (it has its own pointer)
+  await page.evaluate(() => { window.__pdfe.S.prefs.examplesOpen = true; window.__pdfe.showHome(); });
+  await sleep(400);
+  await clearToasts(page);
+  await page.locator('#examples .ex-card[data-ex="payslip"]').scrollIntoViewIfNeeded();
+  await page.locator('#examples .ex-card[data-ex="payslip"]').click();
+  await page.waitForFunction(() => window.__pdfe.S.doc?.exampleId === "payslip", null, { timeout: 20000 });
+  await sleep(2500);
+  check("open: an example says nothing", !(await suggestToast(page)), await toastText(page));
+  await clearToasts(page);
+}
+
 async function findAndCover(page, mode, home) {
   const android = mode === "android";
   await page.evaluate(() => { window.__shimDialogNext = ["~/Documents/personal.pdf"]; });
@@ -734,7 +841,7 @@ async function runMode(browser, mode) {
   const { ctx, page, errors } = await openApp(browser, srv.port, mode);
   try {
     prefix = `[${mode}] `;
-    for (const [name, fn] of [["patterns", patterns], ["split numbers", splitNumbers], ["find and cover", findAndCover], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
+    for (const [name, fn] of [["patterns", patterns], ["split numbers", splitNumbers], ["open suggestion", openSuggest], ["find and cover", findAndCover], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
       try { await fn(page, mode, srv.home); }
       catch (e) { check(`${name}: ran to the end`, false, String(e?.message || e).split("\n").slice(0, 2).join(" | ") + " @ " + (String(e?.stack || "").match(/workflows-before-send\.mjs:(\d+)/)?.[1] || "?"));
         await page.evaluate(() => window.__pdfe.setLang("en")).catch(() => {}); await page.keyboard.press("Escape").catch(() => {}); await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); }).catch(() => {}); }

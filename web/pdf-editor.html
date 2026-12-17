@@ -2627,6 +2627,10 @@ const STR = {
   "find.k.draft": ["초안 표시", "Draft label"],
   "find.back": ["주민등록번호는 뒷자리만 가리기", "Cover only the back half of registration numbers"],
   "find.back.d": ["앞 여섯 자리(생년월일)는 남기고 뒤 일곱 자리만 가립니다.", "The first six digits (the date of birth) stay and the last seven are covered."],
+  "find.onOpen": ["파일을 열 때 알려 주기", "Tell me when a file opens"],
+  "find.onOpen.d": ["파일을 열면 주민·외국인등록번호, 카드번호, 여권번호를 찾아서 있으면 알려 줍니다.", "When a file opens, registration, card and passport numbers in its text are looked for, and you're told if there are any."],
+  "open.ids": ["{list}을 찾았어요. 가릴까요?", "Found: {list}. Cover them?"],
+  "open.ids.cover": ["가리기", "Cover"],
   "find.words": ["직접 넣는 낱말", "Your own words"],
   "find.words.ph": ["예: 홍길동, 연봉, 한빛상사", "e.g. Jordan Lee, salary, Northwind"],
   "find.words.hint": ["쉼표로 나눠 여러 개 넣을 수 있습니다. 이름이나 주소처럼 모양이 정해지지 않은 것은 여기에 넣어야 찾습니다.", "Separate several with commas. Names, addresses and anything else without a fixed shape are only found if you type them here."],
@@ -3054,6 +3058,7 @@ function toast(msg, opts = {}) {
   for (const ev of ["pointerleave", "focusout"]) t.addEventListener(ev, arm);
   toastHost().append(t);
   arm();
+  close.el = t; // whether it's still up: close.el.isConnected
   return close;
 }
 
@@ -4217,6 +4222,7 @@ async function openPdfBytes(bytes, name, { sample = false, sampleLang = null, ex
   showEditor();
   layoutPages(); syncOverlays(); syncInspector(); syncUndo();
   scheduleHiddenScan(bytes, { sample }); // 1.3 seal: hidden text check, a gentle notice only when something is found
+  if (window.__pdfeSend) scheduleIdSuggest({ sample, edit: !!keep }); // S5: registration, card and passport numbers, said once
   if (window.__pdfeSend) syncKitBar(); // 1.4 copy for one use: its bar only on its document
   if (!keep) scheduleFormMatch({ sample }); // 1.3 forms: offer a saved form for the same document
   return true;
@@ -12088,6 +12094,43 @@ function openFindReview(res, opts) {
   if (!findDlg.open) findDlg.showModal();
   requestAnimationFrame(() => $("#find-sum")?.focus({ preventScroll: true }));
 }
+/* ---------- S5: when a file opens (spec 2026-12-17-open-id-suggest) ----------
+   Registration, card and passport numbers in the pages' text are looked for with find and cover's own matcher (no OCR at
+   open: a page without text is left alone). Numbers under a cover box or kept on purpose don't count. If any are left a
+   toast says how many, once per document this session; its button opens find and cover's review with them checked.
+   A page edit rebuilds the document: a toast still up is taken down and said again from the new pages (its matches
+   had the old page numbers); with none up, the edited document isn't read again. */
+const OPEN_KINDS = ["rrn", "frn", "card", "passport"];
+const SUGGEST = { token: 0, asked: new Set(), up: null }; // up: { key, close } of the toast on screen
+function scheduleIdSuggest({ sample = false, edit = false } = {}) {
+  const token = ++SUGGEST.token, up = SUGGEST.up?.close.el.isConnected ? SUGGEST.up : null; // a newer document (or an example) makes a pending one say nothing
+  SUGGEST.up = null;
+  if (up) { up.close(); if (edit) SUGGEST.asked.delete(up.key); }
+  if (sample || S.prefs.findOnOpen === false || (edit && !up)) return;
+  setTimeout(async () => {
+    const key = docKey(), live = () => token === SUGGEST.token && docKey() === key && S.view === "editor";
+    if (!key || !live() || SUGGEST.asked.has(key) || S.prefs.findOnOpen === false) return;
+    const opts = { kinds: OPEN_KINDS, back: !!S.prefs.findBack, words: [] };
+    let res; try { res = await findInPages(S.pages, opts); } catch (e) { console.warn("open: find", e); return; }
+    if (!live() || SUGGEST.asked.has(key)) return;
+    findForDoc();
+    res.matches = res.matches.filter((m) => !keptOnPurpose(m));
+    const open = res.matches.filter((m) => !isCoveredIn(m, S.overlays));
+    if (!open.length) return;
+    SUGGEST.asked.add(key);
+    const close = toast(t("open.ids", { list: kindCounts(open) }), { ms: 12000, doc: true, actions: [{ label: t("open.ids.cover"), fn: () => openSuggestReview(res, opts, key, token) }] });
+    SUGGEST.up = { key, close };
+  }, 900);
+}
+function openSuggestReview(res, opts, key, token) {
+  SUGGEST.up = null;
+  if (token !== SUGGEST.token || !S.doc || docKey() !== key || S.view !== "editor") return;
+  if (S.mode !== "cover") setMode("cover");
+  findForDoc();
+  res.matches = res.matches.filter((m) => !keptOnPurpose(m)); // kept on purpose since the toast: left out
+  for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays); // boxes drawn since the toast count as covered
+  openFindReview(res, opts);
+}
 function endReview() {
   if (FIND.step === "review") { FIND.step = "setup"; FIND.res = null; FIND.focusId = null; }
   syncFindMarks();
@@ -12116,6 +12159,7 @@ function renderFindSetup(body, foot) {
     el("label", { class: "toggle find-back" }, el("input", { type: "checkbox", id: "find-back", checked: FIND.back || null, onchange: (e) => { FIND.back = e.target.checked; } }), el("span", {}, el("b", { text: t("find.back") }), el("small", { text: t("find.back.d") }))),
     el("label", { class: "fld-label", for: "find-words", text: t("find.words") }), words,
     el("p", { class: "hint", id: "find-words-hint", style: "margin:0", text: t("find.words.hint") }),
+    el("label", { class: "toggle find-back find-onopen" }, el("input", { type: "checkbox", id: "find-onopen", checked: S.prefs.findOnOpen !== false || null, onchange: (e) => { S.prefs.findOnOpen = e.target.checked; persistPrefs(); } }), el("span", {}, el("b", { text: t("find.onOpen") }), el("small", { text: t("find.onOpen.d") }))),
     FIND.msg ? el("p", { class: "save-msg warn", role: "alert", text: FIND.msg }) : null);
   add(foot, el("span", { class: "grow" }), el("button", { class: "btn", type: "button", "data-close": "" }, t("dlg.cancel")),
     el("button", { class: "btn primary", type: "button", id: "find-go", onclick: runFind }, t("find.go")));
@@ -12803,7 +12847,7 @@ function syncSendText() {
   if (kitDlg.open) renderKit();
   if ($("#dlg-save").open) renderPreCheck();
 }
-window.__pdfeSend = { FIND, KIT, PRE, AFTER, OCR, openFindWith, findInText, findSplit, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, drawByHand, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
+window.__pdfeSend = { FIND, SUGGEST, OPEN_KINDS, scheduleIdSuggest, KIT, PRE, AFTER, OCR, openFindWith, findInText, findSplit, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, drawByHand, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
   afterSaveCheck, preItems: () => (PRE.raw ? preItems() : null), preRaw, syncSaveCheck, renderPreCheck, isCoveredIn, docKey };
 
 /* ================================================================
