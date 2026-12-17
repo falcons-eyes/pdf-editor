@@ -8,8 +8,9 @@ import Foundation
 ///   Mac: Continuity Camera, "Scan Documents" / "Take Photo" on a nearby iPhone or iPad, from a menu the frame pops at
 ///     the button [MacScanner].
 /// `pages` answers `[{ jpeg: base64, w, h }]`, `[]` when the person cancels. Pages scanned without a `scanPages()`
-/// call waiting (the Mac's File menu, the iPad's menu, a Mac scan that arrives after its call was given up) reach the
-/// page as the window event `pdfe:scanned` with `detail` the same list (apple-desktop.js, from the `scanned` event).
+/// call waiting (the Mac's File menu, the iPad's menu) reach the page as the window event `pdfe:scanned` with `detail`
+/// the same list (apple-desktop.js, from the `scanned` event). A Mac scan whose pages arrive after a later scan began
+/// (its call was given up) is dropped (MacScanner, ScanTurns).
 /// Rejections: "unavailable: …" (no scanner here), "EPERM: …" (camera access turned off), "EBUSY: …" (the scanner is
 /// already up), "failed: …".
 @MainActor final class ScanPlugin: BridgePlugin {
@@ -30,7 +31,9 @@ import Foundation
     }
 
     init() {
+        #if os(iOS)
         scanner.unasked = { [weak self] pages in self?.deliver(pages) }
+        #endif
     }
 
     func call(_ method: String, _ a: Args) async throws -> Any? {
