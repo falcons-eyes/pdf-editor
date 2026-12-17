@@ -114,7 +114,7 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
     // the keyboard covers that spot anyway; the rail stays. The page pads nothing for the bar meanwhile (the keyboard
     // is under it), so the insets don't change and the page resizes only for the keyboard
     val imeUp = WindowInsets.isImeVisible
-    val barWanted = (state.modeBarShown && !wide) || state.view == "home"
+    val barWanted = (state.modeBarShown && !wide) || state.libBarShown
     val bottomBar = barWanted && !imeUp
     val topShown = state.chromeShown && !barsAway
     LaunchedEffect(conf.screenWidthDp, conf.screenHeightDp, conf.densityDpi) { frame.showBars() }
@@ -247,8 +247,9 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
                         }
                         // the page's menus, dialogs and toasts are native (2c); a dialog sheet draws its own on top
                         if (overlays.dialog == null) {
-                            // the page's toasts, above whatever floats (or the sheet), in every view
-                            FrameToasts(overlays.toasts, frame, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp,
+                            // the page's toasts, above whatever floats (or the sheet), in every view but sign here mode,
+                            // whose screen is the page's alone (as on iOS)
+                            if (!state.kiosk) FrameToasts(overlays.toasts, frame, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp,
                                 bottom = shownLift + if (floating) floatDp.dp + 8.dp else 12.dp)
                                 .then(if (bottomBar || floating) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))))
                             // a menu the page opened where it is (an item's ⋮, a card): where the page put it, in its CSS
@@ -278,7 +279,7 @@ fun FrameScreen(state: FrameState, barsAway: Boolean, panel: FramePanel, webLaye
             // the mode bar and the Library bar fade through each other. Their heights differ (64 and 72dp) and the
             // WebView sits above them: no size animation, so the page resizes at most twice, not once per frame. Both
             // keep to the screen's bottom while the taller one leaves
-            val bottomWhich = when { state.modeBarShown && !wide -> "mode"; state.view == "home" -> "lib"; else -> "" }
+            val bottomWhich = when { state.modeBarShown && !wide -> "mode"; state.libBarShown -> "lib"; else -> "" }
             if (!imeUp) AnimatedContent(bottomWhich, transitionSpec = { fadeIn(FrameMotion.effects()) togetherWith fadeOut(FrameMotion.fastEffects()) using null },
                 contentAlignment = Alignment.BottomCenter, label = "bottom bar") { which ->
                 LeaveGuard(transition.targetState != EnterExitState.Visible) {
