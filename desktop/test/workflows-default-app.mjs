@@ -3,13 +3,13 @@
 // (&defaultApp=yes|no|unknown|reject|hang|off) in throwaway home folders.
 //
 //   node test/workflows-default-app.mjs [--mode desktop|android] [--port 4527] [--headed]
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PDFDocument } from "pdf-lib";
+import { startDevServer } from "./support/dev-server.mjs";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(DESKTOP, "..");
@@ -34,9 +34,7 @@ async function makeHome() {
   return home;
 }
 async function startServer(home) {
-  const srv = spawn("python3", [path.join(ROOT, "web", "dev_server.py"), String(PORT)], { env: { ...process.env, PDFE_DEV_HOME: home }, stdio: ["ignore", "pipe", "pipe"] });
-  for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://localhost:${PORT}/`)).ok) return srv; } catch {} await sleep(150); }
-  srv.kill(); throw new Error("dev server did not start");
+  return startDevServer({ root: ROOT, port: PORT, home });
 }
 const LOCAL = {
   "pdf.min.js": path.join(DESKTOP, "node_modules", "pdfjs-dist", "build", "pdf.min.js"),
