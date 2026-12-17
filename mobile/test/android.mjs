@@ -11,6 +11,7 @@
 //   node test/android.mjs [--build] [--keep-emulator] [--serial emulator-5554] [--no-frame]
 //                         [--scan-only [--shots <dir>]]
 // --scan-only runs the boot checks and then only scan with the camera (checkScan), its screenshots in --shots (test/out).
+//   node test/android.mjs --kiosk-only        sign here mode's frame checks alone (checkKiosk), after the page boots
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -2218,6 +2219,73 @@ async function checkScan(c) { // -> the CDP connection (a new one after the proc
   return c;
 }
 const waitFor = async (fn, ms) => { const end = Date.now() + ms; for (;;) { if (await fn()) return true; if (Date.now() > end) return false; await sleep(300); } };
+// sign here mode (#kiosk, html.ks-on: a shop tablet passed to clients one by one) is the page's full screen: the frame
+// draws none of its own over it — no top bar (back, title, 완료: the save sheet, a way out without the staff PIN), no
+// mode bar or rail (가리기 changed the editor's mode under it), nothing floating (the zoom control sat on 다음), no
+// selection bar, sheet or Library bar — on a phone and in a tablet-wide window; the system Back keeps the mode (the
+// page's kioskBack), and ending it brings the bars back. The consent example, started as the page's start screen does
+// (beginKiosk), with a staff PIN
+async function checkKiosk(c) {
+  const byId = (ns, id) => ns.find((n) => n.id === id);
+  const FRAME = ["frame-topbar", "frame-modebar", "frame-moderail", "frame-floating", "frame-selbar", "frame-sheet", "frame-librarybar", "frame-toasts"];
+  const drawn = (ns) => FRAME.filter((id) => byId(ns, id));
+  const until = async (pred, ms = 8000) => { const end = Date.now() + ms; let ns = uiNodes(); while (!pred(ns) && Date.now() < end) { await sleep(300); ns = uiNodes(); } return ns; };
+  const page = () => c.eval(() => { const K = window.__pdfeKiosk.KIOSK, h = document.documentElement, cs = getComputedStyle(h);
+    return { on: K.on, step: K.step, ksOn: h.classList.contains("ks-on"), chrome: h.classList.contains("native-chrome"), view: window.__pdfe.S.view,
+      mode: window.__pdfe.S.mode, save: !!document.getElementById("dlg-save")?.open, top: cs.getPropertyValue("--native-top").trim(), bottom: cs.getPropertyValue("--native-bottom").trim() }; });
+  await c.eval(async () => { await window.__pdfe.loadExample("consent", "ko"); return true; });
+  await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length > 0, 30_000);
+  await c.eval(() => { window.__pdfe.setMode("sign"); window.__pdfe.closeSheet(); return true; });
+  const before = drawn(await until((ns) => ["frame-topbar", "frame-modebar", "frame-floating"].every((id) => byId(ns, id))));
+  check("kiosk: before sign here mode the frame draws its top bar, mode bar and floating controls",
+    ["frame-topbar", "frame-modebar", "frame-floating"].every((id) => before.includes(id)), before.join(","));
+  try {
+    const began = await c.eval(async () => !!(await window.__pdfeKiosk.begin({ pin: "1357" })));
+    await c.waitFor(() => !!document.querySelector("#ks-begin"), 15_000);
+    await c.eval(() => { document.querySelector("#ks-begin").click(); return true; });
+    await c.waitFor(() => window.__pdfeKiosk.KIOSK.step && window.__pdfeKiosk.KIOSK.step !== "welcome", 15_000);
+    const ns = await until((n) => !drawn(n).length);
+    const p1 = await page();
+    shot("kiosk-01-phone");
+    check("kiosk: phone, after begin: no top bar, mode bar, floating control, selection bar or sheet; the page's own chrome class is off",
+      began && p1.on && p1.ksOn && !drawn(ns).length && !p1.chrome, JSON.stringify({ began, drawn: drawn(ns), ...p1 }));
+    // the page pads its full screen by the system bars alone (the frame's 56dp top bar isn't there)
+    const sys = await c.eval(() => { const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;height:var(--sat,0px)"; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; });
+    check("kiosk: phone: the page's top inset is the status bar alone", sys > 0 && sys < 56, `--sat ${sys}px, --native-top ${p1.top}`);
+
+    // the system Back: the page's kioskBack keeps the mode (only staff, with the PIN, leave it)
+    sh("input keyevent KEYCODE_BACK");
+    await sleep(1500);
+    const p2 = await page();
+    check("kiosk: the system Back keeps sign here mode, the app in front, the frame still away",
+      p2.on && p2.ksOn && p2.view === "editor" && p2.mode === "sign" && !p2.save && onTop() && !drawn(uiNodes()).length, JSON.stringify({ ...p2, onTop: onTop() }));
+
+    // a tablet-wide window (as the rail test: about 670dp on the Pixel 7, the page still in its phone layout): no rail either
+    let wide = null;
+    try {
+      sh("wm size 1768x2208");
+      await sleep(2500);
+      const wn = await until((n) => !drawn(n).length, 4000);
+      wide = { drawn: drawn(wn), ...(await page()) };
+      shot("kiosk-02-tablet");
+    } finally {
+      sh("wm size reset");
+      await sleep(2500);
+    }
+    check("kiosk: tablet-wide window: no rail, top bar, floating control or sheet", wide && wide.on && !wide.drawn.length && !wide.chrome, JSON.stringify(wide));
+    const back = drawn(await until((n) => !drawn(n).length, 4000));
+    check("kiosk: back at phone size, still nothing of the frame", !back.length, back.join(","));
+  } finally {
+    await c.eval(() => { window.__pdfeKiosk.exit(); return true; });
+  }
+  const after = await until((ns) => ["frame-topbar", "frame-modebar", "frame-floating"].every((id) => byId(ns, id)));
+  const p3 = await page();
+  shot("kiosk-03-ended");
+  check("kiosk: ending sign here mode brings back the top bar, mode bar and floating controls",
+    !p3.on && !p3.ksOn && p3.chrome && ["frame-topbar", "frame-modebar", "frame-floating"].every((id) => byId(after, id)), JSON.stringify({ drawn: drawn(after), ...p3 }));
+  return c;
+}
+
 async function main() {
   if (process.argv.includes("--build")) {
     execFileSync("npm", ["run", "build:ocr"], { cwd: MOBILE, stdio: "inherit" });
@@ -2278,6 +2346,13 @@ async function main() {
   const up = await c.waitFor(() => window.__pdfe && window.__pdfe.S.fs && window.__pdfe.Store.disk, 60_000);
   check("page boots: __pdfe present, disk storage enabled", up);
   await sleep(1500);
+  // --kiosk-only: sign here mode's frame checks alone (checkKiosk), on a booted page
+  if (process.argv.includes("--kiosk-only")) {
+    const on = await c.eval(() => document.documentElement.classList.contains("native-shell"));
+    if (check("native frame on (for --kiosk-only)", on)) c = await checkKiosk(c);
+    c.close();
+    return;
+  }
   shot("01-home");
   check("boot: no console errors (no seal identity or forms.json yet is not an error)", !errorsIn("boot").length, errorsIn("boot"));
   phase = "run";
@@ -3005,6 +3080,7 @@ async function main() {
   await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: true }); return true; });
   if (frameOn) c = await checkSaves(c);
   if (frameOn) c = await checkPageSorter(c);
+  if (frameOn) c = await checkKiosk(c);
   shot("08-final");
   c.close();
 }

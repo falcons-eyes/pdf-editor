@@ -142,6 +142,57 @@ class FrameTest {
         assertEquals(listOf(barOn, barOff, barOn, barOn), ran)
     }
 
+    // sign here mode (core.js: kiosk = html.ks-on): the page's full screen, with none of the frame's bars over it
+    private fun kioskState(view: String = "editor", kiosk: Boolean = true, compact: Boolean = true) =
+        """{"view":"$view","mode":"sign","modes":$modes,"compact":$compact,"doneLabel":"완료","kiosk":$kiosk}"""
+
+    @Test fun parsesSignHereMode() {
+        assertTrue(FrameState.parse(kioskState())!!.kiosk)
+        assertFalse(FrameState.parse(kioskState(kiosk = false))!!.kiosk)
+        assertFalse(FrameState.parse(state("editor"))!!.kiosk)
+        // anything but a boolean is not sign here mode (optBoolean reads "true" as true, as for every other key)
+        assertFalse(FrameState.parse("""{"view":"editor","compact":true,"kiosk":1}""")!!.kiosk)
+    }
+
+    @Test fun signHereModeDrawsNoneOfTheFrame() {
+        for (compact in listOf(true, false)) {
+            val s = FrameState.parse(kioskState(compact = compact))!!
+            assertFalse(s.chromeShown)
+            assertFalse(s.modeBarShown)
+            assertFalse(s.libBarShown)
+        }
+        // started from the Library (a saved form): no Library bar either
+        val home = FrameState.parse(kioskState(view = "home"))!!
+        assertFalse(home.chromeShown)
+        assertFalse(home.libBarShown)
+        assertTrue(FrameState.parse(state("home"))!!.libBarShown)
+        assertTrue(FrameState.parse(state("home", compact = false))!!.libBarShown)
+    }
+
+    @Test fun signHereModeTakesTheBarClassAwayAndEndingItBringsItBack() {
+        val f = frame()
+        f.receive("state", kioskState(kiosk = false))
+        f.receive("state", kioskState())
+        f.receive("state", kioskState(kiosk = false))
+        assertEquals(listOf(barOn, barOff, barOn), ran)
+    }
+
+    @Test fun signHereModePressesNothingOfThePage() {
+        val f = frame()
+        f.receive("state", kioskState())
+        val before = ran.size
+        // 완료 would open the save sheet, a mode would change the editor under the person signing, back would leave
+        for (id in Frame.PRESSABLE) assertFalse(id, f.press(id))
+        assertFalse(f.setMode("cover"))
+        assertFalse(f.goHome())
+        assertEquals(before, ran.size)
+        // once staff end it, the bars work again
+        f.receive("state", kioskState(kiosk = false))
+        assertTrue(f.press("btn-done"))
+        assertTrue(f.setMode("cover"))
+        assertTrue(f.goHome())
+    }
+
     @Test fun pressRunsOnlyKnownIds() {
         val f = frame()
         assertTrue(f.press("btn-done"))

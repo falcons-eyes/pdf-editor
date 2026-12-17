@@ -4,13 +4,13 @@
 // native side and keeps every post.
 //
 //   node test/workflows-native-frame.mjs [--layout desktop|compact|android] [--port 4527] [--headed]
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { startDevServer } from "./support/dev-server.mjs";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(DESKTOP, "..");
@@ -36,9 +36,7 @@ async function makeHome() {
   return home;
 }
 async function startServer(home) {
-  const srv = spawn("python3", [path.join(ROOT, "web", "dev_server.py"), String(PORT)], { env: { ...process.env, PDFE_DEV_HOME: home }, stdio: ["ignore", "pipe", "pipe"] });
-  for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://localhost:${PORT}/`)).ok) return srv; } catch {} await sleep(150); }
-  srv.kill(); throw new Error("dev server did not start");
+  return startDevServer({ root: ROOT, port: PORT, home });
 }
 const LOCAL = {
   "pdf.min.js": path.join(DESKTOP, "node_modules", "pdfjs-dist", "build", "pdf.min.js"),
@@ -80,6 +78,7 @@ const STATE_KEYS = [...new Set([...macKeys(),
   "doneHidden", "backLabel", "moreLabel", "zoomIn", "zoomOut", "pill", "selBar", "libLabel", "libOpen", "verifyLabel", "verifyShown", "dark", // Android Model.kt
   "modeLabel", "compact", "sideOpen", "sideTitle", "closeLabel", "bottom", // iOS spike PageState (branch spike/ios-native-shell)
   "railTip", // macOS spike PageState on branch spike/mac-native-shell (the thumbnail rail)
+  "kiosk", // sign here mode: Android FrameState.kt and iOS Shell.swift put their bars away while it is on
 ])];
 const BTN_KEYS = ["id", "ref", "key", "label", "disabled", "danger", "on"]; // selBar / bottom items: Android reads id, label, danger; iOS the rest
 
@@ -133,6 +132,16 @@ async function run(layout, browser) {
     check(tag("state carries every key the frames read, none null"), !!st && STATE_KEYS.every((k) => k in st && st[k] !== null), st ? STATE_KEYS.filter((k) => !(k in st) || st[k] === null) : "no state post");
     check(tag("Library bar buttons carry every field"), Array.isArray(st?.bottom) && st.bottom.every((b) => BTN_KEYS.every((k) => k in b)) && (layout === "desktop" || st.bottom.length > 0), st?.bottom);
     check(tag("home state"), st?.view === "home" && JSON.stringify(st.modes?.map((m) => m.id)) === '["sign","cover","pages","check"]', st && { view: st.view, modes: st.modes });
+    // sign here mode is html.ks-on (the page's ksMount / ksExit): the frames put their bars away while it is on
+    {
+      const m0 = await mark(page);
+      await page.evaluate(() => document.documentElement.classList.add("ks-on"));
+      const on = await last(page, "state", m0, (s) => s.kiosk === true);
+      const m1 = await mark(page);
+      await page.evaluate(() => document.documentElement.classList.remove("ks-on"));
+      const off = await last(page, "state", m1, (s) => s.kiosk === false);
+      check(tag("state: kiosk follows html.ks-on (sign here mode), on and off"), st?.kiosk === false && !!on && !!off, { first: st?.kiosk, on: !!on, off: !!off });
+    }
     check(tag("dialog.open untouched without __nativePick"), openBefore === "function" && await page.evaluate(async () => { await new Promise((r) => setTimeout(r, 300)); return window.__desk.dialog.open === window.__openBefore; }));
 
     // a toast: the page's own "open a document first", from placing an item with no document open

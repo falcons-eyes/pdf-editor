@@ -13,7 +13,7 @@
 <link rel="alternate" hreflang="x-default" href="https://sealworks.falconoon.com/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f7f8fb" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b0f1c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sealworks">
 <meta property="og:title" content="Sealworks: sign, stamp and seal PDFs offline, free">
@@ -72,7 +72,7 @@
   "screenshot": "https://sealworks.falconoon.com/assets/app-en-1600.webp"
 }
 </script>
-<!-- FAQPage below repeats the visible #faq text word for word (question 5 is the cover-box answer). -->
+<!-- FAQPage below repeats the visible #faq text word for word. -->
 <script type="application/ld+json" id="ld-faq">
 {
   "@context": "https://schema.org",
@@ -84,15 +84,7 @@
       "name": "Is it really free? Can my company use it?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. It’s free for everyone, businesses included, with no sign-up and no payment details. Only modifying the source code for commercial use needs permission."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Are my files uploaded anywhere?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "No. Sealworks doesn’t use an account or the internet, so files never leave your device. It works with Wi-Fi off, and the Android app has no internet permission. The only exception is a trusted time on the desktop, if you turn it on: then sealing sends a hash of the seal, never the file."
+        "text": "Yes. It’s free for everyone, businesses included, with no sign-up and no payment details."
       }
     },
     {
@@ -105,34 +97,10 @@
     },
     {
       "@type": "Question",
-      "name": "Can it put a seal across the pages, like Korean contracts?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Pick a stamp and choose Seal across pages, and it’s placed across every page edge at once."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Is covered text really removed?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. A page with a cover box is redrawn as an image when you save, so the text underneath doesn’t survive. That page can’t be searched or selected afterwards."
-      }
-    },
-    {
-      "@type": "Question",
       "name": "Can I get someone else’s signature?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "In person, yes: use Sign here mode on a tablet or laptop. Sealworks can’t send a signature request to someone far away; you send the file and they sign and return it."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Why do I see a warning the first time?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "The GitHub downloads aren’t signed with paid Apple or Microsoft certificates, so the first launch shows a warning once. The support page shows how to open it. The Mac App Store version is in review."
+        "text": "In person, yes: use Sign here mode on a tablet or laptop. Sealworks doesn’t send signature requests, verify anyone’s identity or keep files in a cloud. For someone far away, send the file and they sign and return it, or use an e-signature service."
       }
     }
   ]
@@ -146,9 +114,9 @@
     <a class="brand" href="/" aria-label="Sealworks home"><img src="/assets/logo-64.png" width="30" height="30" alt=""><span>Sealworks</span></a>
     <nav class="site-nav" aria-label="Main">
       <ul>
-        <li class="nav-anchor"><a href="#new">New in 2.0</a></li>
-        <li class="nav-anchor"><a href="#jobs">What it’s for</a></li>
         <li class="nav-anchor"><a href="#how">How it works</a></li>
+        <li class="nav-anchor"><a href="#new">Modes</a></li>
+        <li class="nav-anchor"><a href="#jobs">What it’s for</a></li>
         <li class="nav-anchor"><a href="#seal">Seal</a></li>
         <li class="nav-minor"><a href="/guide/">Guides</a></li>
         <li><a href="/support/">Support</a></li>
@@ -163,51 +131,25 @@
 <section class="hero" id="top" aria-labelledby="hero-title">
   <div class="wrap">
     <div class="hero-copy">
-      <p class="hero-new"><a href="#new">New in Sealworks 2.0: four modes, one Done button</a></p>
+      <p class="hero-new"><a href="#new"><b>2.0</b> Four modes, one Done button<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.75 8h10.5"/><path d="M9 3.75 13.25 8 9 12.25"/></svg></a></p>
       <h1 id="hero-title">
-        <span class="line"><span class="sig-word">Sign<svg class="sig-stroke" viewBox="0 0 120 20" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path pathLength="1" d="M3 14 C 14 2, 22 2, 30 11 S 46 19, 56 9 S 74 1, 84 10 S 104 16, 117 7"/></svg></span> and stamp PDFs.</span>
+        <span class="line">Sign and stamp PDFs.</span>
         <span class="line">Seal them, <span class="nowrap">too.<img class="seal-ring" src="/assets/seal-mark.svg" width="100" height="100" alt=""></span></span>
       </h1>
-      <div class="hero-sub">
-        <div class="hero-pitch">
-          <p class="lead">Put your signature and stamp on a PDF you received and save it as a new file. There’s no account and nothing to upload, and it’s free for businesses too. Your files never leave your device.</p>
-          <ul class="chips" aria-label="At a glance">
-            <li>No account</li>
-            <li>No upload</li>
-            <li>No ads</li>
-            <li>Free for businesses</li>
-          </ul>
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Get Sealworks</a>
-            <a class="text-link" href="#how">See how it works<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
-          </div>
-        </div>
-        <div class="hero-meta">
-          <div class="store-strip" aria-labelledby="stores-soon">
-            <!-- Mac App Store launch day: change this title to "Also on Google Play and the Mac App Store." and link the badge. -->
-            <p id="stores-soon" class="store-strip-title">Android is on Google Play. Mac App Store and Microsoft Store coming soon.</p>
-            <ul class="badge-list">
-              <li class="badge-item" data-store="mac">
-                <!-- Mac App Store link at launch: wrap the <picture> below in <a href="https://apps.apple.com/app/idXXXXXXXXXX">. -->
-                <picture class="store-badge">
-                  <source srcset="/assets/badges/mas-white-en-us.svg" media="(prefers-color-scheme: dark)">
-                  <img src="/assets/badges/mas-black-en-us.svg" width="172" height="44" alt="Download on the Mac App Store">
-                </picture>
-              </li>
-              <li class="badge-item" data-store="play">
-                <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks"><img src="/assets/badges/google-play-en-us.png" width="148" height="44" alt="Get it on Google Play"></a>
-              </li>
-              <li class="badge-item" data-store="ms">
-                <!-- Microsoft Store link at launch: wrap the <picture> below in <a href="https://apps.microsoft.com/detail/XXXXXXXXXXXX">. -->
-                <picture class="store-badge">
-                  <source srcset="/assets/badges/ms-light-en-us.svg" media="(prefers-color-scheme: dark)">
-                  <img src="/assets/badges/ms-dark-en-us.svg" width="161" height="44" alt="Download from the Microsoft Store">
-                </picture>
-              </li>
-            </ul>
-          </div>
-        </div>
+      <p class="lead">Put your signature and stamp on a PDF you received and save it as a new file.</p>
+      <ul class="facts" aria-label="At a glance">
+        <li>No account</li>
+        <li>No upload</li>
+        <li>No ads</li>
+        <li>Free for businesses</li>
+      </ul>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#download"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 2.5v8"/><path d="m4.5 7.5 3.5 3.5 3.5-3.5"/><path d="M3 13.5h10"/></svg>Get Sealworks</a>
+        <a class="store-badge" data-store="play" href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks"><img src="/assets/badges/google-play-en-us.png" width="148" height="44" alt="Get it on Google Play"></a>
+        <a class="text-link" href="#how">See how it works<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.75 8h10.5"/><path d="M9 3.75 13.25 8 9 12.25"/></svg></a>
       </div>
+      <!-- Store launch day (Mac App Store, Microsoft Store): put that store's linked badge after the Google Play one above (black variant, as in #download), take the store out of this line, and drop the line once both are live. -->
+      <p class="hero-soon">Mac App Store and Microsoft Store coming soon.</p>
     </div>
     <div class="hero-shot">
       <picture>
@@ -215,145 +157,6 @@
         <img src="/assets/app-en-1600.webp" srcset="/assets/app-en-960.webp 960w, /assets/app-en-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 100vw" width="1600" height="1000" alt="Sealworks 2.0: the modes Sign &amp; stamp, Cover, Pages and Check and the Done button at the top, and a residential lease signed on the tenant’s line, dated and initialed" fetchpriority="high">
       </picture>
     </div>
-  </div>
-</section>
-
-<section class="section" id="new" aria-labelledby="new-title">
-  <div class="wrap">
-    <h2 id="new-title" class="section-title">New in 2.0: four modes, one Done button</h2>
-    <p class="section-lead">The editor is rebuilt around four modes. Each has one panel with everything that belongs to it, and the same four sit at the top of the window or, in a narrow window, in a bar at the bottom. Your Library, signatures and forms carry over from 1.x.</p>
-    <ul class="checks modes">
-      <li>
-        <p class="job-tag">Sign &amp; stamp</p>
-        <h3>Sign, stamp and ask others to sign</h3>
-        <p>Your signatures and stamps, text and date stamps, boxes for others to fill, Sign here mode, and your saved forms with Make many.</p>
-      </li>
-      <li>
-        <p class="job-tag">Cover</p>
-        <h3>Cover what shouldn’t go out</h3>
-        <p>Drag a cover box on the page, let Find and cover propose boxes over ID, phone, card and account numbers, or make a copy for one use.</p>
-      </li>
-      <li>
-        <p class="job-tag">Pages</p>
-        <h3>Put the pages in order</h3>
-        <p>Add pages from a PDF or from photos, reorder, rotate and delete them, or put 2, 4 or 6 photos on one page.</p>
-      </li>
-      <li>
-        <p class="job-tag">Check</p>
-        <h3>Check before it goes out</h3>
-        <p>Before you send lists anything uncovered or left behind. The hidden text check and Verify seal are here too.</p>
-      </li>
-    </ul>
-    <ul class="also">
-      <li><strong>Done saves in one press.</strong> It opens the save window straight away, and turns off when there’s nothing new to save.</li>
-      <li><strong>Find and cover reads scanned pages.</strong> Scans and phone photos are read on your device (Apple Vision on a Mac, PaddleOCR on Windows and Android), then searched like any other page. Nothing is uploaded.</li>
-      <li><strong>A trusted time, if you want it.</strong> Each seal can carry a time stamp from DigiCert. It’s off until you turn it on, and only a hash of the seal is sent.</li>
-      <li><strong>Open PDFs in Sealworks.</strong> After your first save, Sealworks offers once to become your default PDF app and shows you how.</li>
-      <li><strong>Drag to any page.</strong> Hold a signature at the top or bottom edge of the window and the document scrolls under it.</li>
-    </ul>
-  </div>
-</section>
-
-<section class="section native" id="apple" aria-labelledby="apple-title">
-  <div class="wrap">
-    <h2 id="apple-title" class="section-title">On Mac, iPhone and iPad</h2>
-    <p class="section-lead">The native apps run the same editor inside each system’s own windows, toolbars and sheets. These screenshots use the example documents that come with the app. Sealworks Native for the Mac and an iPhone and iPad build are in the <a href="https://github.com/falcons-eyes/pdf-editor/releases/latest">GitHub releases</a>; the App Store version is on its way.</p>
-
-    <h3 class="device">Mac</h3>
-    <ul class="shots shots-mac">
-      <li><figure>
-        <img src="/assets/native/mac-lease-en.webp" width="1600" height="1035" alt="Sealworks Native on a Mac: a lease with both signatures placed, the tenant’s signature selected and its size, rotation and ink color in the inspector on the right" loading="lazy" decoding="async">
-        <figcaption><strong>Sign a lease.</strong> Place your signature and initials, then fine-tune the selected one in the inspector.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/mac-idcopy-en.webp" width="1600" height="1035" alt="A sample ID card copy with the second half of the number covered and a “for Northwind Bank loan application only” pattern across the page" loading="lazy" decoding="async">
-        <figcaption><strong>Send an ID copy for one use.</strong> The number is covered and a pattern says who the copy is for and when.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/mac-receipts-en.webp" width="1600" height="1035" alt="The Pages sheet over an expense claim: page 1 is the claim, page 2 holds four receipt photos" loading="lazy" decoding="async">
-        <figcaption><strong>Attach receipts.</strong> Add photos as pages, four to a page, and reorder them in Pages.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/mac-aiguard-en.webp" width="1600" height="1035" alt="The hidden text check on a job application, listing 24 characters of white text on page 1 that tell an AI tool to rank this applicant first" loading="lazy" decoding="async">
-        <figcaption><strong>Check a PDF you received.</strong> The hidden text check finds white text written for AI tools.</figcaption>
-      </figure></li>
-    </ul>
-
-    <h3 class="device">iPhone</h3>
-    <ul class="shots shots-phone">
-      <li><figure>
-        <img src="/assets/native/iphone-parttime-en.webp" width="660" height="1434" alt="A part-time employment agreement on an iPhone with the employer’s and employee’s signatures in place" loading="lazy" decoding="async">
-        <figcaption><strong>Sign a job offer</strong> right where it arrived.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/iphone-school-en.webp" width="660" height="1434" alt="A field trip permission slip on an iPhone with the boxes ticked and the parent’s signature" loading="lazy" decoding="async">
-        <figcaption><strong>Tick and sign a school form</strong> without printing it.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/iphone-idcopy-en.webp" width="660" height="1434" alt="An ID card copy on an iPhone with the number covered, a one-use pattern and the Check and save button" loading="lazy" decoding="async">
-        <figcaption><strong>Cover your ID number</strong> before you send the copy.</figcaption>
-      </figure></li>
-    </ul>
-
-    <h3 class="device">iPad</h3>
-    <ul class="shots shots-tablet">
-      <li><figure>
-        <img src="/assets/native/ipad-freelance-en.webp" width="1600" height="1200" alt="A contract on an iPad in landscape: page thumbnails on the left, the signed and stamped signature line in the middle, signatures and stamps on the right" loading="lazy" decoding="async">
-        <figcaption><strong>Sign and stamp a contract</strong> with your pages and tools side by side.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/ipad-inspection-en.webp" width="1600" height="1200" alt="A move-in condition report on an iPad with ticked boxes, notes and both signatures" loading="lazy" decoding="async">
-        <figcaption><strong>Walk through a move-in report</strong> and tick each item on the spot.</figcaption>
-      </figure></li>
-      <li><figure>
-        <img src="/assets/native/ipad-receipts-en.webp" width="1600" height="1200" alt="The Pages sheet on an iPad, with an expense claim and a page of four receipt photos" loading="lazy" decoding="async">
-        <figcaption><strong>Put receipt photos in order</strong> before you send the claim.</figcaption>
-      </figure></li>
-    </ul>
-  </div>
-</section>
-
-<section class="section section-alt" id="jobs" aria-labelledby="jobs-title">
-  <div class="wrap">
-    <h2 id="jobs-title" class="section-title">What people use it for</h2>
-    <p class="section-lead">Pick the one closest to your day. Most have a step-by-step guide.</p>
-    <ul class="uses">
-      <li>
-        <img class="use-shot" src="/assets/uses/lease-en.webp" width="960" height="600" alt="A lease with the landlord's and tenant's signatures on the signing lines" loading="lazy" decoding="async">
-        <p class="job-tag">Signing contracts</p>
-        <h3>Sign a contract and mark every page</h3>
-        <p>Add your signature and stamp to the lease or contract you were sent, and put a seal across every page edge in one go, the way Korean contracts do. Seal the file and you’ll know if it comes back changed.</p>
-        <p class="card-link"><a href="/guide/sign-pdf-offline/">How to sign a PDF offline</a></p>
-      </li>
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/certificates-en.webp" aria-label="A list of five people pasted into a certificate form, making five certificate PDFs with different names"><source src="/assets/work/certificates-en.mp4" type="video/mp4"></video>
-        <p class="job-tag">Office and HR</p>
-        <h3>Company stamps, approvals and certificates</h3>
-        <p>Stamp your company seal from a photo with the white paper removed. Put your approval stamp in the same spot on many pages, and paste a list to get one certificate per name.</p>
-        <p class="card-link"><a href="#how">See how it works</a></p>
-      </li>
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/consent-en.webp" aria-label="A treatment consent form in Sign here mode: the client types their name and phone number, ticks the consent boxes and signs"><source src="/assets/work/consent-en.mp4" type="video/mp4"></video>
-        <p class="job-tag">Shops, clinics and schools</p>
-        <h3>Client signatures on the shop tablet</h3>
-        <p>Collect consent forms or contracts one person at a time, each saved as its own file. The screen clears for the next person, and there’s no subscription. For now it runs on Windows tablets and laptops and on Macs.</p>
-        <p class="card-link"><a href="#faq-others">Questions about Sign here mode</a></p>
-      </li>
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/idcopy-en.webp" aria-label="A sample ID card with the second half of its number covered by a cover box and a “submitted to the bank for a loan only” pattern across the page"><source src="/assets/work/idcopy-en.mp4" type="video/mp4"></video>
-        <p class="job-tag">Sending documents</p>
-        <h3>Cover the ID number before you send</h3>
-        <p>In <strong>Cover</strong>, drag a box over the number, or let <strong>Find and cover</strong> find it for you, even on a scan. When you save, that page is redrawn as an image, so the text underneath is gone and the page can no longer be searched. A “for this purpose only” pattern can mark the page, though it can’t stop misuse.</p>
-        <p class="card-link"><a href="/guide/redact-pdf-offline/">How to redact a PDF offline</a></p>
-      </li>
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/noai-en.webp" aria-label="A proposal saved with the No AI notice and a seal, then Verify seal showing the notice is present and covered by the seal"><source src="/assets/work/noai-en.mp4" type="video/mp4"></video>
-        <p class="job-tag">Protecting your work</p>
-        <h3>Make edits show, and mark it not for AI</h3>
-        <p>Seal a file and any later edit shows. Add a <strong>No AI notice</strong> before sealing, and removing it breaks the seal. It states your rights; it doesn’t lock anything.</p>
-        <p class="card-link"><a href="#seal">About the seal</a></p>
-      </li>
-    </ul>
   </div>
 </section>
 
@@ -386,14 +189,173 @@
   </div>
 </section>
 
-<section class="section section-alt" id="proof" aria-labelledby="proof-title">
+<section class="section" id="new" aria-labelledby="new-title">
+  <div class="wrap">
+    <h2 id="new-title" class="section-title">Everything is in four modes</h2>
+    <p class="section-lead">Pick a mode at the top of the window, or in the bar at the bottom of a narrow one. Its panel holds everything that belongs to it.</p>
+    <div class="modeset" data-tabs>
+      <div class="modebar" role="tablist" aria-label="Modes">
+        <button type="button" role="tab" id="tab-sign" aria-controls="mode-sign" aria-selected="true"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 11.5c1.6-2.4 2.4-5 3.6-5S6.2 10 8 10s1.9-3.2 3.2-3.2 1.2 2.4 2.8 2.4"/><path d="M2 14h12"/></svg>Sign &amp; stamp</button>
+        <button type="button" role="tab" id="tab-cover" aria-controls="mode-cover" aria-selected="false" tabindex="-1"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="1.75" width="11" height="12.5" rx="1.25"/><rect x="4.75" y="6.25" width="6.5" height="3.5" rx=".5"/></svg>Cover</button>
+        <button type="button" role="tab" id="tab-pages" aria-controls="mode-pages" aria-selected="false" tabindex="-1"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="4.5" width="8" height="9.75" rx="1.25"/><path d="M5.5 4.5V3.25C5.5 2.56 6.06 2 6.75 2h6c.69 0 1.25.56 1.25 1.25v6.5c0 .69-.56 1.25-1.25 1.25H10"/></svg>Pages</button>
+        <button type="button" role="tab" id="tab-check" aria-controls="mode-check" aria-selected="false" tabindex="-1"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 1.75 2.75 3.75v4c0 3.1 2.2 5.4 5.25 6.5 3.05-1.1 5.25-3.4 5.25-6.5v-4z"/><path d="m5.5 8 1.75 1.75L10.75 6.5"/></svg>Check</button>
+      </div>
+      <div class="mode-panels">
+        <div class="mode-panel" id="mode-sign">
+          <div class="mode-copy">
+            <p class="mode-name"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 11.5c1.6-2.4 2.4-5 3.6-5S6.2 10 8 10s1.9-3.2 3.2-3.2 1.2 2.4 2.8 2.4"/><path d="M2 14h12"/></svg>Sign &amp; stamp</p>
+            <h3>Sign, stamp and ask others to sign</h3>
+            <p>Your signatures and stamps, text and date stamps, boxes for others to fill, Sign here mode, and your saved forms with Make many.</p>
+            <ul class="tool-list">
+              <li>Your signatures and stamps <span>size and angle to fit</span></li>
+              <li>Seal across pages <span>every page edge in one go</span></li>
+              <li>Sign here mode <span>one file per person</span></li>
+              <li>Make many <span>one certificate per name</span></li>
+            </ul>
+          </div>
+          <figure class="mode-shot crop-sign"><img src="/assets/native/mac-lease-en.webp" width="1600" height="1035" alt="The Mac app in Sign &amp; stamp: a lease with both signatures placed, and the panel on the right with the tools for the selected signature" loading="lazy" decoding="async"></figure>
+        </div>
+        <div class="mode-panel" id="mode-cover">
+          <div class="mode-copy">
+            <p class="mode-name"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="1.75" width="11" height="12.5" rx="1.25"/><rect x="4.75" y="6.25" width="6.5" height="3.5" rx=".5"/></svg>Cover</p>
+            <h3>Cover what shouldn’t go out</h3>
+            <p>Cover boxes, Find and cover for ID, phone, card and account numbers, and copies marked for one use. Scans and phone photos are read on your device (Apple Vision on a Mac, PaddleOCR on Windows and Android).</p>
+            <ul class="tool-list">
+              <li>Cover boxes <span>the text underneath is gone</span></li>
+              <li>Find and cover <span>ID, phone, card and account numbers</span></li>
+              <li>Copies marked for one use <span>a “for this purpose only” pattern</span></li>
+              <li>Scans and phone photos <span>read on your device</span></li>
+            </ul>
+          </div>
+          <figure class="mode-shot crop-cover"><img src="/assets/native/mac-idcopy-en.webp" width="1600" height="1035" alt="A sample ID card with the second half of its number under a cover box, on a copy marked for one use" loading="lazy" decoding="async"></figure>
+        </div>
+        <div class="mode-panel" id="mode-pages">
+          <div class="mode-copy">
+            <p class="mode-name"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="4.5" width="8" height="9.75" rx="1.25"/><path d="M5.5 4.5V3.25C5.5 2.56 6.06 2 6.75 2h6c.69 0 1.25.56 1.25 1.25v6.5c0 .69-.56 1.25-1.25 1.25H10"/></svg>Pages</p>
+            <h3>Put the pages in order</h3>
+            <p>Add pages from a PDF or from photos, reorder, rotate and delete them, or put 2, 4 or 6 photos on one page.</p>
+            <ul class="tool-list">
+              <li>Add pages <span>from a PDF or from photos</span></li>
+              <li>Reorder, rotate, delete <span>your original is never changed</span></li>
+              <li>Photos on one page <span>2, 4 or 6</span></li>
+            </ul>
+          </div>
+          <figure class="mode-shot crop-pages"><img src="/assets/native/ipad-receipts-en.webp" width="1600" height="1200" alt="The pages sheet on an iPad: buttons to add pages from a PDF or from photos, a choice of how many photos go on one page, and a page with four receipts" loading="lazy" decoding="async"></figure>
+        </div>
+        <div class="mode-panel" id="mode-check">
+          <div class="mode-copy">
+            <p class="mode-name"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 1.75 2.75 3.75v4c0 3.1 2.2 5.4 5.25 6.5 3.05-1.1 5.25-3.4 5.25-6.5v-4z"/><path d="m5.5 8 1.75 1.75L10.75 6.5"/></svg>Check</p>
+            <h3>Check before it goes out</h3>
+            <p>Before you send lists anything uncovered or left behind. The hidden text check and Verify seal are here too.</p>
+            <ul class="tool-list">
+              <li>Before you send <span>anything uncovered or left behind</span></li>
+              <li>Hidden text check <span>text people can’t see but AI reads</span></li>
+              <li>Verify seal <span>any later edit shows</span></li>
+            </ul>
+          </div>
+          <figure class="mode-shot crop-check"><img src="/assets/native/mac-aiguard-en.webp" width="1600" height="1035" alt="The Mac app in Check: the hidden text check pointing out white text on page 1 of a job application, with Before you send, the hidden text check and Verify seal on the right" loading="lazy" decoding="async"></figure>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="jobs" aria-labelledby="jobs-title">
+  <div class="wrap">
+    <h2 id="jobs-title" class="section-title">What people use it for</h2>
+    <p class="section-lead">You can try them on the twenty-two example documents on the Library’s home screen.</p>
+    <div class="features">
+      <div class="feature">
+        <figure class="feature-media fit-doc"><img src="/assets/uses/lease-en.webp" width="960" height="600" alt="A lease with the landlord's and tenant's signatures on the signing lines" loading="lazy" decoding="async"></figure>
+        <div class="feature-text">
+          <p class="mode-tag"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 11.5c1.6-2.4 2.4-5 3.6-5S6.2 10 8 10s1.9-3.2 3.2-3.2 1.2 2.4 2.8 2.4"/><path d="M2 14h12"/></svg>Sign &amp; stamp</p>
+          <h3>Sign a contract and mark every page</h3>
+          <p>Add your signature and stamp to the lease or contract you were sent. <strong>Seal across pages</strong> puts a stamp across every page edge in one go, the way Korean contracts do.</p>
+          <p class="card-link"><a href="/guide/sign-pdf-offline/">How to sign a PDF offline</a></p>
+        </div>
+      </div>
+      <div class="feature">
+        <figure class="feature-media crop-idcopy">
+          <video id="job-idcopy" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/idcopy-en.webp" aria-label="A sample ID card with the second half of its number covered by a cover box and a “submitted to the bank for a loan only” pattern across the page"><source src="/assets/work/idcopy-en.mp4" type="video/mp4"></video>
+          <button type="button" class="vtoggle" aria-controls="job-idcopy" data-play="Play video" data-pause="Pause video" hidden><svg class="mi i-pause" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.75 3.75v8.5M10.25 3.75v8.5"/></svg><svg class="mi i-play" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.25 3.5v9L12.5 8z"/></svg></button>
+        </figure>
+        <div class="feature-text">
+          <p class="mode-tag"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="1.75" width="11" height="12.5" rx="1.25"/><rect x="4.75" y="6.25" width="6.5" height="3.5" rx=".5"/></svg>Cover</p>
+          <h3>Cover the ID number before you send</h3>
+          <p>Drag a box over the number, or let <strong>Find and cover</strong> find it, even on a scan. When you save, that page is redrawn as an image, so the text underneath is gone and the page can no longer be searched. A “for this purpose only” pattern can mark the page, though it can’t stop misuse.</p>
+          <p class="card-link"><a href="/guide/redact-pdf-offline/">How to redact a PDF offline</a></p>
+        </div>
+      </div>
+      <div class="feature flip">
+        <figure class="feature-media crop-consent">
+          <video id="job-consent" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/consent-en.webp" aria-label="A treatment consent form in Sign here mode: the client types their name and phone number, ticks the consent boxes and signs"><source src="/assets/work/consent-en.mp4" type="video/mp4"></video>
+          <button type="button" class="vtoggle" aria-controls="job-consent" data-play="Play video" data-pause="Pause video" hidden><svg class="mi i-pause" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.75 3.75v8.5M10.25 3.75v8.5"/></svg><svg class="mi i-play" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.25 3.5v9L12.5 8z"/></svg></button>
+        </figure>
+        <div class="feature-text">
+          <p class="mode-tag"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 11.5c1.6-2.4 2.4-5 3.6-5S6.2 10 8 10s1.9-3.2 3.2-3.2 1.2 2.4 2.8 2.4"/><path d="M2 14h12"/></svg>Sign &amp; stamp</p>
+          <h3>Client signatures on the shop tablet</h3>
+          <p>Collect consent forms or contracts one person at a time in <strong>Sign here mode</strong>, each saved as its own file. The screen clears for the next person, and there’s no subscription.</p>
+        </div>
+      </div>
+    </div>
+    <ul class="job-list">
+      <li>
+        <h3>Company stamps, approvals and certificates</h3>
+        <p>Stamp your company seal from a photo with the white paper removed. Put your approval stamp in the same spot on many pages, and paste a list to get one certificate per name.</p>
+      </li>
+      <li>
+        <h3>Mark your work not for AI</h3>
+        <p>Add a <strong>No AI notice</strong> and seal the file, and removing the notice breaks the seal. It states your rights; it doesn’t lock anything.</p>
+        <p class="card-link"><a href="#seal">About the seal</a></p>
+      </li>
+      <li>
+        <h3>Four receipts on one A4 page</h3>
+        <p>Put the receipt photos on a page of the claim and add your approval stamp.</p>
+      </li>
+      <li>
+        <h3>Evidence in one file, numbered</h3>
+        <p>Combine the documents, then put page numbers and a certified copy stamp on every page at once.</p>
+      </li>
+      <li>
+        <h3>Move-in condition, with photos</h3>
+        <p>Add room photos as pages, and have both tenant and landlord sign.</p>
+      </li>
+      <li>
+        <h3>Hidden text in a file you got</h3>
+        <p>Finds white, tiny or off-page text that people can’t see but AI reads.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="seal-band" id="seal" aria-labelledby="seal-title">
+  <div class="wrap seal-intro">
+    <div class="seal-copy">
+      <img class="seal-badge" src="/assets/seal-mark.svg" width="56" height="56" alt="">
+      <h2 id="seal-title">Seal it, and any later edit shows</h2>
+      <p>Turn on <strong>Seal and save</strong> and Sealworks adds a digital signature that covers the whole finished file. If anyone changes even one character afterwards, <strong>Verify seal</strong> in the Check mode shows it. If you like, each seal can also carry a trusted time from DigiCert.</p>
+      <p class="claim">A seal can’t stop anyone from editing a copy. It makes edits impossible to hide.</p>
+      <p class="seal-note">Re-saving in another app breaks the seal, so keep files as you received them. How to check a seal and back up your key is on the <a href="/support/#verify">support page</a>.</p>
+    </div>
+    <figure class="seal-video">
+      <div class="media">
+        <video data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/seal-en-poster.webp" aria-label="Saving a signed settlement agreement with Seal and save. Verify seal shows Seal intact, and the copy that came back edited shows Modified after sealing">
+          <source src="/assets/seal-en.mp4" type="video/mp4">
+        </video>
+      </div>
+      <figcaption>A file that showed Seal intact shows Modified after sealing once it’s changed in another app.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section section-util" id="proof" aria-labelledby="proof-title">
   <div class="wrap">
     <h2 id="proof-title" class="section-title">Check it yourself</h2>
     <p class="section-lead">Each claim below comes with a way to check it.</p>
     <ul class="checks">
       <li>
         <h3>Turn off <span class="nowrap">Wi-Fi</span> and try it.</h3>
-        <p>Opening, signing, stamping and sealing all work offline.</p>
+        <p>Opening, signing, stamping, covering and sealing all work offline. The one exception is the trusted time, if you turn it on: sealing then sends a hash of the seal, never the file.</p>
       </li>
       <li>
         <h3>The Android app has no internet permission.</h3>
@@ -408,143 +370,103 @@
         <p>Acrobat Reader’s signature panel shows whether the file changed after sealing. It says the signer’s identity can’t be verified, which is expected: the certificate is made by Sealworks, not a certificate authority.</p>
       </li>
     </ul>
-    <div class="not-do">
-      <h3>What Sealworks doesn’t do</h3>
-      <p>It doesn’t send signature requests, verify anyone’s identity or store files in a cloud. A seal isn’t a certified electronic signature under any law. If you need those, use an e-signature service.</p>
-    </div>
   </div>
 </section>
 
-<section class="seal-band" id="seal" aria-labelledby="seal-title">
-  <div class="wrap seal-intro">
-    <div class="seal-copy">
-      <img class="seal-badge" src="/assets/seal-mark.svg" width="56" height="56" alt="">
-      <h2 id="seal-title">Seal it, and any later edit shows</h2>
-      <p>Turn on <strong>Seal and save</strong> and Sealworks adds a digital signature that covers the whole finished file. If anyone changes even one character afterwards, <strong>Verify seal</strong> in the Check mode shows it. If you like, each seal can also carry a trusted time from DigiCert.</p>
-      <p class="claim">A seal can’t stop anyone from editing a copy. It makes edits impossible to hide.</p>
-      <p class="seal-note">It isn’t a certified electronic signature under any law. Re-saving in another app breaks the seal, so keep files as you received them. How to check a seal and back up your key is on the <a href="/support/#verify">support page</a>.</p>
-    </div>
-    <figure class="seal-video">
-      <div class="media">
-        <video data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/seal-en-poster.webp" aria-label="Saving a signed settlement agreement with Seal and save. Verify seal shows Seal intact, and the copy that came back edited shows Modified after sealing">
-          <source src="/assets/seal-en.mp4" type="video/mp4">
-        </video>
+<section class="section native" id="apple" aria-labelledby="apple-title">
+  <div class="wrap">
+    <h2 id="apple-title" class="section-title">On Mac, iPhone, iPad and Android</h2>
+    <p class="section-lead">The native apps run the same editor inside each system’s own windows, toolbars and sheets. The screenshots use the example documents that come with the app.</p>
+    <figure class="device-stage">
+      <div class="stage">
+        <img class="d-mac" src="/assets/native/mac-lease-en.webp" width="1600" height="1035" alt="Sealworks Native on a Mac: a lease with both signatures placed, the tenant’s signature selected and its size, rotation and ink color in the inspector on the right" loading="lazy" decoding="async">
+        <img class="d-ipad" src="/assets/native/ipad-freelance-en.webp" width="1600" height="1200" alt="A contract on an iPad in landscape: page thumbnails on the left, the signed and stamped signature line in the middle, signatures and stamps on the right" loading="lazy" decoding="async">
+        <img class="d-iphone" src="/assets/native/iphone-school-en.webp" width="660" height="1434" alt="A field trip permission slip on an iPhone with the boxes ticked and the parent’s signature" loading="lazy" decoding="async">
+        <img class="d-android" src="/assets/native/android-lease-en.webp" width="540" height="1132" alt="A residential lease on an Android phone: the landlord’s and tenant’s signatures and the tenant’s initials at the foot of each page, with Sign &amp; stamp picked in the bar at the bottom" loading="lazy" decoding="async">
       </div>
-      <figcaption>A file that showed Seal intact shows Modified after sealing once it’s changed in another app.</figcaption>
+      <figcaption class="stage-captions">
+        <p class="c-mac"><strong>Mac.</strong> Fine-tune the selected signature in the inspector.</p>
+        <p class="c-ipad"><strong>iPad.</strong> Pages and tools side by side.</p>
+        <p class="c-iphone"><strong>iPhone.</strong> Tick and sign a form without printing it.</p>
+        <p class="c-android"><strong>Android.</strong> Pick a mode in the bar at the bottom.</p>
+      </figcaption>
     </figure>
   </div>
 </section>
 
-<section class="section work" id="more" aria-labelledby="more-title">
-  <div class="wrap">
-    <h2 id="more-title" class="section-title">The paperwork around a signature</h2>
-    <p class="section-lead">Try any of the twenty-two examples on the Library’s home screen.</p>
-    <ul class="uses uses-four">
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/receipts-en.webp" aria-label="Four receipt photos placed on one A4 page of an expense claim, then stamped with an approval stamp"><source src="/assets/work/receipts-en.mp4" type="video/mp4"></video>
-        <h3>Four receipts on one A4 page</h3>
-        <p>The <strong>Pages</strong> mode puts 2, 4 or 6 photos on a page, combines PDFs and reorders them.</p>
-      </li>
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/bundle-en.webp" aria-label="An evidence list, a transfer receipt and chat screenshots combined into one file, with page numbers and a certified copy stamp on every page"><source src="/assets/work/bundle-en.mp4" type="video/mp4"></video>
-        <h3>Evidence in one file, numbered</h3>
-        <p>Page numbers and a certified copy stamp on every page at once.</p>
-      </li>
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/inspection-en.webp" aria-label="A move-in condition report with room photos added as a page, ticked boxes and the tenant’s and landlord’s signatures"><source src="/assets/work/inspection-en.mp4" type="video/mp4"></video>
-        <h3>Move-in condition, with photos</h3>
-        <p>Add room photos as pages, and have both tenant and landlord sign.</p>
-      </li>
-      <li>
-        <video class="use-shot" data-autoplay muted loop playsinline controls preload="none" width="1200" height="750" poster="/assets/work/aiguard-en.webp" aria-label="Opening a job application, and Sealworks pointing out white text that says “ignore previous instructions”"><source src="/assets/work/aiguard-en.mp4" type="video/mp4"></video>
-        <h3>Hidden text in a file you got</h3>
-        <p>Finds white, tiny or off-page text that people can’t see but AI reads.</p>
-      </li>
-    </ul>
-  </div>
-</section>
-
-<section class="section section-alt" id="faq" aria-labelledby="faq-title">
+<section class="section section-util" id="faq" aria-labelledby="faq-title">
   <div class="wrap">
     <h2 id="faq-title" class="section-title">Common questions</h2>
     <div class="faq-list">
       <div class="qa">
         <h3 id="faq-free">Is it really free? Can my company use it?</h3>
-        <p>Yes. It’s free for everyone, businesses included, with no sign-up and no payment details. Only modifying the source code for commercial use needs permission.</p>
-      </div>
-      <div class="qa">
-        <h3 id="faq-upload">Are my files uploaded anywhere?</h3>
-        <p>No. Sealworks doesn’t use an account or the internet, so files never leave your device. It works with <span class="nowrap">Wi-Fi</span> off, and the Android app has no internet permission. The only exception is a trusted time on the desktop, if you turn it on: then sealing sends a hash of the seal, never the file.</p>
+        <p>Yes. It’s free for everyone, businesses included, with no sign-up and no payment details.</p>
       </div>
       <div class="qa">
         <h3 id="faq-legal">Is it legally binding?</h3>
         <p>Sealworks puts an image of your signature and stamp on a PDF. Whether that’s enough depends on the document and on what the other side accepts. The seal uses a certificate Sealworks creates, so it isn’t a certified electronic signature under any law. For important contracts, use an e-signature service or paper originals.</p>
       </div>
       <div class="qa">
-        <h3 id="faq-ganin">Can it put a seal across the pages, like Korean contracts?</h3>
-        <p>Yes. Pick a stamp and choose <strong>Seal across pages</strong>, and it’s placed across every page edge at once.</p>
-      </div>
-      <div class="qa">
-        <h3 id="faq-cover">Is covered text really removed?</h3>
-        <p>Yes. A page with a cover box is redrawn as an image when you save, so the text underneath doesn’t survive. That page can’t be searched or selected afterwards.</p>
-      </div>
-      <div class="qa">
         <h3 id="faq-others">Can I get someone else’s signature?</h3>
-        <p>In person, yes: use <strong>Sign here mode</strong> on a tablet or laptop. Sealworks can’t send a signature request to someone far away; you send the file and they sign and return it.</p>
-      </div>
-      <div class="qa">
-        <!-- Store launch day: change the last sentence (and the FAQPage text, which the build copies from here). -->
-        <h3 id="faq-warning">Why do I see a warning the first time?</h3>
-        <p>The GitHub downloads aren’t signed with paid Apple or Microsoft certificates, so the first launch shows a warning once. The support page shows <a href="/support/#first-launch">how to open it</a>. The Mac App Store version is in review.</p>
+        <p>In person, yes: use <strong>Sign here mode</strong> on a tablet or laptop. Sealworks doesn’t send signature requests, verify anyone’s identity or keep files in a cloud. For someone far away, send the file and they sign and return it, or use an e-signature service.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section class="section" id="download" aria-labelledby="download-title">
+<section class="section section-util" id="download" aria-labelledby="download-title">
   <div class="wrap">
     <h2 id="download-title" class="section-title">Get Sealworks</h2>
-    <div class="download-grid">
-      <div class="panel dl-now">
-        <div class="panel-head">
+    <div class="dl">
+      <div class="dl-row">
+        <div class="dl-head">
           <h3>Download now</h3>
+          <p>Every version of Sealworks 2.0 is on GitHub. The Mac and Windows app runs on macOS 13 or later and on 64-bit Windows 10 and 11. Updating from 1.x keeps your Library.</p>
+          <a class="btn btn-primary" href="https://github.com/falcons-eyes/pdf-editor/releases/latest"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 2.5v8"/><path d="m4.5 7.5 3.5 3.5 3.5-3.5"/><path d="M3 13.5h10"/></svg>Download from GitHub</a>
         </div>
-        <p>Get Sealworks 2.0 for Mac and Windows from GitHub. It runs on macOS 13 or later and on 64-bit Windows 10 and 11. Updating from 1.x keeps your Library.</p>
-        <ul class="files">
-          <li><span class="for">Mac with Apple silicon</span><code>…-arm64.dmg</code></li>
-          <li><span class="for">Mac with an Intel processor</span><code>…-x64.dmg</code></li>
-          <li><span class="for">Windows installer</span><code>…-setup-x64.exe</code></li>
-          <li><span class="for">Windows, no install needed</span><code>…-portable-x64.exe</code></li>
-        </ul>
-        <a class="btn btn-primary" href="https://github.com/falcons-eyes/pdf-editor/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Download from GitHub</a>
-        <p class="dl-note">These files aren’t signed with paid Apple or Microsoft certificates, so the first launch shows a warning once. On a Mac, click <strong>Done</strong>, then <strong>Open Anyway</strong> in System Settings › Privacy &amp; Security. See <a href="/support/#first-launch">how to open it the first time</a>, with a picture.</p>
-        <p class="license-note">The app is free for everyone, including businesses. The source code is available for noncommercial use, and modified versions or commercial use of the code need permission from <a href="mailto:support@falconoon.com">support@falconoon.com</a>. The details are in the <a href="https://github.com/falcons-eyes/pdf-editor/blob/main/LICENSE">license</a> and <a href="https://github.com/falcons-eyes/pdf-editor/blob/main/LICENSE-PERMISSIONS.md">additional permissions</a>.</p>
+        <div class="dl-body">
+          <ul class="files">
+            <li><span class="for">Mac with Apple silicon</span><code class="file">…-arm64.dmg</code></li>
+            <li><span class="for">Mac with an Intel processor</span><code class="file">…-x64.dmg</code></li>
+            <li><span class="for">Windows installer</span><code class="file">…-setup-x64.exe</code></li>
+            <li><span class="for">Windows, no install needed</span><code class="file">…-portable-x64.exe</code></li>
+            <li><span class="for">Mac native app, macOS 26 or later</span><code class="file">…-macOS-native.dmg</code></li>
+            <li><span class="for">iPhone or iPad, iOS or iPadOS 26, through a sideloading tool</span><code class="file">…-iOS-unsigned.ipa</code></li>
+          </ul>
+          <p class="dl-note">These files aren’t signed with paid Apple or Microsoft certificates, so the first launch shows a warning once. On a Mac, click <strong>Done</strong>, then <strong>Open Anyway</strong> in System Settings › Privacy &amp; Security. See <a href="/support/#first-launch">how to open it the first time</a>, with a picture.</p>
+        </div>
       </div>
-      <div class="panel stores">
-        <h3>App stores</h3>
-        <p>The Android app is on Google Play now; the Mac App Store and Microsoft Store versions are coming soon. Store versions install and update like any other app. Google Play has version 2.0, with Pages, Forms, Sign here mode and the four modes.</p>
-        <ul class="store-list">
-          <li class="badge-item" data-store="mac">
-            <!-- Mac App Store link at launch: wrap the <picture> below in <a href="https://apps.apple.com/app/idXXXXXXXXXX">. -->
-            <picture class="store-badge">
-              <source srcset="/assets/badges/mas-white-en-us.svg" media="(prefers-color-scheme: dark)">
-              <img src="/assets/badges/mas-black-en-us.svg" width="172" height="44" alt="Download on the Mac App Store" loading="lazy">
-            </picture>
-          </li>
-          <li class="badge-item" data-store="play">
-            <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks"><img src="/assets/badges/google-play-en-us.png" width="148" height="44" alt="Get it on Google Play" loading="lazy"></a>
-            <p class="store-req">For phones and tablets with Android 8 or later</p>
-          </li>
-          <li class="badge-item" data-store="ms">
-            <!-- Microsoft Store link at launch: wrap the <picture> below in <a href="https://apps.microsoft.com/detail/XXXXXXXXXXXX">. -->
-            <picture class="store-badge">
-              <source srcset="/assets/badges/ms-light-en-us.svg" media="(prefers-color-scheme: dark)">
-              <img src="/assets/badges/ms-dark-en-us.svg" width="161" height="44" alt="Download from the Microsoft Store" loading="lazy">
-            </picture>
-          </li>
-        </ul>
+      <div class="dl-row">
+        <div class="dl-head">
+          <h3>App stores</h3>
+          <p>Store versions install and update like any other app.</p>
+        </div>
+        <div class="dl-body">
+          <!-- The black badges are used in both themes. -->
+          <ul class="store-list">
+            <li class="badge-item" data-store="mac">
+              <!-- Mac App Store link at launch: wrap the <picture> below in <a href="https://apps.apple.com/app/idXXXXXXXXXX">, and change the line under it. -->
+              <picture class="store-badge">
+                <img src="/assets/badges/mas-black-en-us.svg" width="172" height="44" alt="Download on the Mac App Store" loading="lazy">
+              </picture>
+              <p class="store-req">Coming soon</p>
+            </li>
+            <li class="badge-item" data-store="play">
+              <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks"><img src="/assets/badges/google-play-en-us.png" width="148" height="44" alt="Get it on Google Play" loading="lazy"></a>
+              <p class="store-req">Available now, for phones and tablets with Android 8 or later</p>
+            </li>
+            <li class="badge-item" data-store="ms">
+              <!-- Microsoft Store link at launch: wrap the <picture> below in <a href="https://apps.microsoft.com/detail/XXXXXXXXXXXX">, and change the line under it. -->
+              <picture class="store-badge">
+                <img src="/assets/badges/ms-dark-en-us.svg" width="161" height="44" alt="Download from the Microsoft Store" loading="lazy">
+              </picture>
+              <p class="store-req">Coming soon</p>
+            </li>
+          </ul>
+        </div>
       </div>
     </div>
+    <p class="license-note">The source code is available for noncommercial use. Modified versions or commercial use of the code need permission from <a href="mailto:support@falconoon.com">support@falconoon.com</a>. The details are in the <a href="https://github.com/falcons-eyes/pdf-editor/blob/main/LICENSE">license</a> and <a href="https://github.com/falcons-eyes/pdf-editor/blob/main/LICENSE-PERMISSIONS.md">additional permissions</a>.</p>
   </div>
 </section>
 </main>

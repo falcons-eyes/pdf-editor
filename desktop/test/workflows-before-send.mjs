@@ -28,7 +28,6 @@
 // Chrome for Testing in ~/Library/Caches/ms-playwright). The dev server runs on a free port from 4561 to 4570 with a
 // throwaway home folder; nothing is fetched from the network (cdnjs is served from node_modules).
 // Screenshots go to test/out/workflows-before-send/.
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -36,6 +35,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { startDevServer } from "./support/dev-server.mjs";
 
 const require = createRequire(import.meta.url);
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -163,11 +163,7 @@ async function startServer() {
   fs.writeFileSync(path.join(home, "Documents", "personal.pdf"), await personalPdf());
   fs.writeFileSync(path.join(home, "Documents", "plain.pdf"), await plainPdf());
   fs.writeFileSync(path.join(home, "Pictures", "idfront.png"), png(860, 540, (x, y) => [225 - (y % 30), 232, 240 - (x % 25)]));
-  const proc = spawn("python3", [path.join(ROOT, "web", "dev_server.py"), String(port)], { env: { ...process.env, PDFE_DEV_HOME: home }, stdio: "ignore" });
-  for (let i = 0; i < 50; i++) {
-    try { const r = await fetch(`http://localhost:${port}/vendor/pdfjs/LICENSE.txt`); if (r.ok) break; } catch {}
-    await sleep(100);
-  }
+  const proc = await startDevServer({ root: ROOT, port, home, ready: "/vendor/pdfjs/LICENSE.txt", tries: 50, every: 100 });
   return { port, home, stop: () => { proc.kill(); fs.rmSync(home, { recursive: true, force: true }); } };
 }
 function chromiumPath() {

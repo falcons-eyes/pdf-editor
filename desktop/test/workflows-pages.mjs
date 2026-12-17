@@ -13,7 +13,6 @@
 // undo / redo (pages and items come back), the Library copy surviving a reload (and the unchanged original opening
 // as the edited copy), saving a page range as its own PDF (the source untouched), a cover box whose text is gone from
 // the saved file (pdf.js text extraction) while other pages keep theirs, and a text-free copy with no text at all.
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -22,6 +21,7 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts, rgb, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { startDevServer } from "./support/dev-server.mjs";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(DESKTOP, "..");
@@ -123,13 +123,7 @@ async function makeHome() {
 
 /* ---------- the dev server and the browser ---------- */
 async function startServer(home) {
-  const srv = spawn("python3", [path.join(ROOT, "web", "dev_server.py"), String(PORT)], { env: { ...process.env, PDFE_DEV_HOME: home }, stdio: ["ignore", "pipe", "pipe"] });
-  let out = ""; srv.stdout.on("data", (d) => { out += d; }); srv.stderr.on("data", (d) => { out += d; });
-  for (let i = 0; i < 60; i++) {
-    try { const r = await fetch(`http://localhost:${PORT}/`); if (r.ok) return srv; } catch {}
-    await sleep(150);
-  }
-  srv.kill(); throw new Error(`dev server did not start on ${PORT}: ${out}`);
+  return startDevServer({ root: ROOT, port: PORT, home });
 }
 const LOCAL = {
   "pdf.min.js": path.join(DESKTOP, "node_modules", "pdfjs-dist", "build", "pdf.min.js"),

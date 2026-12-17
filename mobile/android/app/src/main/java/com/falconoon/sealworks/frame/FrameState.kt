@@ -44,6 +44,12 @@ data class FrameState(
     val selBar: List<Button> = emptyList(),
     /** the open document's Library record, in the editor only (3c): kept when Android drops the app, to bring it back */
     val doc: String? = null,
+    /**
+     * sign here mode (html.ks-on, the page's #kiosk): the page takes the whole screen for the person signing, so the
+     * frame draws none of its own (no bars, rail, sheet, floating controls or toasts) and presses none of the page's
+     * controls; only staff, with the page's own exit (and its PIN), leave it
+     */
+    val kiosk: Boolean = false,
 ) {
     data class Mode(val id: String, val label: String)
     /** one of the selected item's quick actions (#sel-bar); native presses it by id */
@@ -53,7 +59,10 @@ data class FrameState(
      * the native bars show in the editor and the Library while the page is in its phone layout (compact); the page's
      * own are hidden meanwhile (html.native-chrome). Its wide layout (880px and up) keeps its own toolbar and panels
      */
-    val chromeShown: Boolean get() = (view == "editor" || view == "home") && compact
+    val chromeShown: Boolean get() = (view == "editor" || view == "home") && compact && !kiosk
+
+    /** the Library's bottom bar: at home, whatever the layout, but not in sign here mode */
+    val libBarShown: Boolean get() = view == "home" && !kiosk
 
     /** the editor's modes: a bar or, in windows 600dp and wider, a rail (FrameScreen decides from the window) */
     val modeBarShown: Boolean get() = chromeShown && view == "editor" && modes.isNotEmpty()
@@ -102,6 +111,7 @@ data class FrameState(
                     b.optString("id").takeIf { it.isNotEmpty() }?.let { Button(it, b.optString("label"), b.optBoolean("disabled"), b.optBoolean("danger")) }
                 },
                 doc = if (o.isNull("doc")) null else o.optString("doc").ifEmpty { null },
+                kiosk = o.optBoolean("kiosk", d.kiosk),
             )
         }
     }
