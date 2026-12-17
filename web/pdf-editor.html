@@ -9069,10 +9069,11 @@ async function enableDisk() {
   const d = S.desktop;
   try {
     await Store.useDisk(d.fs);
-    S.fs = d.fs; S.shell = d.shell; FB.places = null;
-    renderStoreInfo(); // where things are kept changed now; the rest of the home waits for the stored state below
+    FB.places = null;
     const moved = await Store.migrateFromBrowser().catch(() => false);
-    await loadStoredState();
+    // S.fs says "the disk store is live": set it only once its prefs are in. loadStoredState replaces S.prefs
+    // (and picks the language), so anything changed before that, a language choice included, would be undone
+    try { await loadStoredState(); } finally { S.fs = d.fs; S.shell = d.shell; renderStoreInfo(); }
     renderHome(); syncLibrary(); refreshFileChecks();
     if (moved) toast(t("disk.moved"));
     return true;
