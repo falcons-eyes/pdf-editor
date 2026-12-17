@@ -1,0 +1,2 @@
+/* VisionKit's document camera (desktop.scanPages, apple/Shared/Scan/IOSScanner.swift) */
+"NSCameraUsageDescription" = "Sealworks uses the camera to scan paper documents into PDF pages. The photos are processed on this iPhone or iPad and are never sent anywhere.";

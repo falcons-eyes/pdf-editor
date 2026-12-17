@@ -451,6 +451,8 @@ struct ActionButton: View {
             ("mp-pages-open", "square.grid.2x2"), ("mp-pages-add-pdf", "doc.badge.plus"), ("mp-pages-add-img", "photo.badge.plus"),
             ("mp-presend", "checkmark.shield"), ("mp-hidden", "eye"), ("mp-verify", "seal"),
             ("mp-slot-sign", "signature"), ("mp-slot-check", "checkmark.square"), ("mp-slot-photo", "camera"), ("mp-kiosk", "person.2.wave.2"),
+            // scanning paper (the camera, Continuity Camera): any button whose id says scan, or that says 스캔
+            ("-scan", "doc.viewfinder"), ("스캔", "doc.viewfinder"), ("Scan", "doc.viewfinder"),
             ("f-ganin", "seal"), ("복제", "plus.square.on.square"), ("Duplicate", "plus.square.on.square"),
             ("가운데", "scope"), ("Center", "scope"), ("모든 쪽", "square.stack.3d.up"), ("every page", "square.stack.3d.up"),
             ("옮기기", "arrow.right.doc.on.clipboard"), ("Move", "arrow.right.doc.on.clipboard"), ("간인", "seal"),

@@ -217,6 +217,8 @@ struct ContentView: View {
         case "bb-verify": "checkmark.seal"
         case "bb-open": "folder"
         case "bb-ex", "bb-example": "doc.text.magnifyingglass"
+        // 스캔 (VisionKit's document camera), whatever the page names it
+        case let k where k.contains("scan"): "doc.viewfinder"
         default: "circle"
         }
     }

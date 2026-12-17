@@ -271,6 +271,54 @@ dialog.pg-dlg { width: min(860px, calc(100vw - 32px)); }
 .touch .pg-acts .btn.icon svg { width: 18px; height: 18px; }
 .touch .pg-per { margin-left: 0; }
 @media (max-width: 699px), (pointer: coarse) and (max-height: 520px) { .pg-dlg .dlg-body { max-height: none; } .pg-add > .btn { flex: 1 1 100%; justify-content: flex-start; } }
+/* scan with the camera (spec 2026-12-16-scan-camera): only where the platform scans (html.has-scan) or straightens
+   photos (html.has-flat), never in sign here mode */
+html:not(.has-scan) .scan-only, html:not(.has-flat) .flat-only, html:not(.has-scan):not(.has-flat) .scan-entry,
+.ks-on .scan-only, .ks-on .flat-only, .ks-on .scan-entry { display: none !important; }
+.kit-entry.scan-entry { margin-bottom: 0; }
+/* the corner sheet: the photo, the paper's outline, four handles; full screen on a phone */
+dialog.flat-dlg { width: min(980px, calc(100vw - 32px)); }
+.flat-dlg .dlg-head h2 { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.flat-count { font-size: 12.5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flat-count:empty { display: none; }
+.flat-dlg .dlg-body { gap: 10px; }
+#flat-hint { margin: 0; min-height: 1.6em; }
+#flat-hint.warn { color: var(--amber); }
+:lang(ko) #flat-hint { word-break: keep-all; }
+.flat-stage { position: relative; height: min(62vh, 640px); min-height: 260px; border-radius: 10px; overflow: hidden; touch-action: none;
+  background: color-mix(in oklab, var(--bg) 70%, #000 6%); box-shadow: inset 0 0 0 1px var(--line); }
+#flat-img { position: absolute; display: block; }
+#flat-img.doc, .flat-loupe.doc { filter: grayscale(1) contrast(1.9) brightness(1.08); }
+.flat-quad { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.flat-shade { fill: rgba(8, 11, 22, .46); }
+.flat-edge { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.flat-h { position: absolute; z-index: 2; width: 32px; height: 32px; margin: -16px 0 0 -16px; padding: 0; border: none; border-radius: 50%; background: none; cursor: grab; touch-action: none; }
+.flat-h::after { content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; box-sizing: border-box; border-radius: 50%;
+  background: #fff; border: 2.5px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .35); transition: transform .12s; }
+.flat-h:focus-visible { outline: none; }
+.flat-h:focus-visible::after { box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus) 50%, transparent), 0 1px 4px rgba(0, 0, 0, .35); transform: scale(1.25); }
+.flat-h.drag { cursor: grabbing; }
+.flat-h.drag::after { transform: scale(1.25); }
+.touch .flat-h { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+.touch .flat-h::after { width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+.flat-loupe { position: absolute; z-index: 3; width: 112px; height: 112px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, .42); background: #fff; pointer-events: none; }
+.flat-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+.flat-wait .spinner { width: 22px; height: 22px; }
+.flat-dlg .dlg-foot { flex-wrap: wrap; row-gap: 8px; }
+.flat-dlg #flat-look button { white-space: nowrap; }
+.flat-nav { display: inline-flex; gap: 6px; }
+#flat-ok .spinner { width: 12px; height: 12px; }
+@media (max-width: 879px), (pointer: coarse) and (max-height: 520px) {
+  dialog.flat-dlg[open] { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: none; border-radius: 0; display: flex; flex-direction: column;
+    padding: var(--sat) var(--sar) var(--sab) var(--sal); box-sizing: border-box; }
+  .flat-dlg .dlg-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px; }
+  .flat-stage { flex: 1; height: auto; min-height: 0; }
+  .flat-dlg .dlg-foot { padding: 10px 12px; }
+  .flat-dlg .dlg-foot .btn, .flat-dlg #flat-look button { height: 44px; }
+  .flat-dlg .dlg-foot .btn.icon { width: 44px; }
+  .flat-dlg .seg { padding: 3px; }
+  #flat-ok { flex: 1 1 100%; }
+}
 /* save dialog: pages to save, the text-free copy, and which pages become pictures */
 .save-img-note { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--amber-soft); color: var(--fg); font-size: 12.5px; line-height: 1.55; }
 .save-more { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
@@ -1274,6 +1322,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
           <p class="hint sandbox-only" style="margin:8px 0 0;max-width:52ch" data-i18n="sandbox.firstRun" hidden></p>
         </div>
         <!-- examples (docs/design/scenarios.md): open on an empty Library, a folded section once there are documents -->
+        <div class="kit-entry scan-entry" id="scan-entry"></div><!-- scan with the camera / photos straightened into a new document -->
         <div class="kit-entry" id="kit-entry"></div><!-- 1.4 before sending: 제출용 사본 만들기 -->
         <section class="ex" id="examples" aria-labelledby="ex-h"></section>
       </div>
@@ -1481,6 +1530,8 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     <div class="pg-add">
       <button type="button" class="btn outline" id="pg-add-pdf"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3M8.25 7.5v4.5M6 9.75h4.5"/></svg><span data-i18n="pages.addPdf"></span></button>
       <button type="button" class="btn outline" id="pg-add-img"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="m2.5 11.5 3.5-3 2.5 2 2-1.5 3 2.5"/></svg><span data-i18n="pages.addImg"></span></button>
+      <button type="button" class="btn outline scan-only" id="pg-scan"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.25 5.25v-1.5a1.5 1.5 0 0 1 1.5-1.5h1.5M10.75 2.25h1.5a1.5 1.5 0 0 1 1.5 1.5v1.5M13.75 10.75v1.5a1.5 1.5 0 0 1-1.5 1.5h-1.5M5.25 13.75h-1.5a1.5 1.5 0 0 1-1.5-1.5v-1.5"/><path d="M5.25 5.5h5.5M5.25 8h5.5M5.25 10.5h3.25"/></svg><span data-i18n="scan.camera"></span></button><!-- scan with the camera (spec 2026-12-16-scan-camera): where the platform has its own scan flow -->
+      <button type="button" class="btn outline flat-only" id="pg-flat"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3.25 3.5 12.25 2.5l1 10.75-10.5.5z"/><path d="M5.75 6h4.5M5.75 8.5h4.5" opacity=".6"/><circle cx="3.25" cy="3.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="12.25" cy="2.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="13.25" cy="13.25" r="1.25" fill="currentColor" stroke="none"/><circle cx="2.75" cy="13.75" r="1.25" fill="currentColor" stroke="none"/></svg><span data-i18n="scan.flat"></span></button><!-- S4: photos from disk, straightened in the corner sheet (Electron) -->
       <div class="pg-per"><span class="lbl" id="pg-per-lbl" data-i18n="pages.per"></span><div class="seg" id="pg-per" role="group" aria-labelledby="pg-per-lbl" aria-describedby="pg-per-hint"></div></div>
       <p class="hint" id="pg-per-hint" data-i18n="pages.per.hint"></p>
     </div>
@@ -1489,6 +1540,29 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     <p class="sr-only" id="pg-status" aria-live="polite"></p>
   </div>
   <div class="dlg-foot"><button type="button" class="btn outline" id="pg-save-range" data-i18n="pages.saveRange"></button><span class="grow"></span><button class="btn" data-close data-i18n="dlg.close"></button></div>
+</dialog>
+<!-- scan with the camera, S4 (spec 2026-12-16-scan-camera): photos picked from disk, their four corners set, flattened
+     by the OCR addon (desktop.scanFind / scanFlatten) into pages the scan way (scanToPages) -->
+<dialog id="dlg-flat" class="flat-dlg" aria-labelledby="dlg-flat-title" aria-describedby="flat-hint">
+  <div class="dlg-head"><h2 id="dlg-flat-title"><span data-i18n="flat.title"></span><span class="flat-count" id="flat-count"></span></h2><button class="btn icon" data-close data-i18n-label="dlg.close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
+  <div class="dlg-body">
+    <p class="hint" id="flat-hint"></p>
+    <p class="sr-only" id="flat-sr" aria-live="polite" aria-atomic="true"></p>
+    <div class="flat-stage" id="flat-stage">
+      <canvas id="flat-img" aria-hidden="true"></canvas>
+      <svg class="flat-quad" id="flat-quad" aria-hidden="true"><path class="flat-shade" fill-rule="evenodd"/><polygon class="flat-edge"/></svg>
+      <button type="button" class="flat-h" data-c="0"></button><button type="button" class="flat-h" data-c="1"></button><button type="button" class="flat-h" data-c="2"></button><button type="button" class="flat-h" data-c="3"></button>
+      <canvas class="flat-loupe" id="flat-loupe" aria-hidden="true" hidden></canvas>
+      <div class="flat-wait" id="flat-wait" hidden><span class="spinner" aria-hidden="true"></span></div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <div class="seg" id="flat-look" role="group" data-i18n-label="flat.look"><button type="button" data-clean="0" aria-pressed="true" data-i18n="flat.orig"></button><button type="button" data-clean="1" aria-pressed="false" data-i18n="flat.doc" data-i18n-title="flat.doc.tip"></button></div>
+    <button type="button" class="btn outline" id="flat-rot" data-i18n-label="flat.rot.label"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12.5 7.5a4.75 4.75 0 1 1-1.4-3.35"/><path d="M12.25 1.75v2.75H9.5"/></svg><span data-i18n="flat.rot" aria-hidden="true"></span></button>
+    <span class="grow"></span>
+    <span class="flat-nav"><button type="button" class="btn icon outline" id="flat-prev" data-i18n-label="flat.prev"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button><button type="button" class="btn icon outline" id="flat-next" data-i18n-label="flat.next"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></button></span>
+    <button type="button" class="btn primary" id="flat-ok"></button>
+  </div>
 </dialog>
 <input type="file" id="file-pagepdf" accept="application/pdf,.pdf" hidden>
 <input type="file" id="file-pageimg" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" multiple hidden>
@@ -2568,6 +2642,43 @@ const STR = {
   "find.reading": ["스캔한 쪽을 읽는 중 ({i}/{n})", "Reading scanned pages ({i} of {n})"],
   // photos become searchable pages; the find bar (spec 2026-12-15-ocr-search)
   "photo.reading": ["사진 속 글자를 읽는 중 ({i}/{n})", "Reading photos ({i} of {n})"],
+  // scan with the camera, straighten photos (spec 2026-12-16-scan-camera)
+  "scan.camera": ["카메라로 스캔", "Scan with camera"],
+  "scan.flat": ["사진에서 문서 펴기…", "Straighten photos into pages…"],
+  "scan.entry": ["스캔해서 새 문서", "Scan into a new document"],
+  "scan.entry.p": ["종이를 찍으면 글자로 찾을 수 있는 PDF가 돼요. 바로 서명하고 봉인할 수 있어요.", "Photograph paper to make a PDF you can search, then sign and seal it."],
+  "scan.entry.flat": ["사진으로 새 문서", "New document from photos"],
+  "scan.entry.flat.p": ["종이를 찍은 사진의 네 모서리를 맞춰 반듯한 쪽으로 만들어요. 글자로 찾을 수 있고 바로 서명할 수 있어요.", "Line up the corners of the paper in your photos to make straight pages you can search and sign."],
+  "scan.docName": ["스캔 {date}", "Scan {date}"],
+  "scan.added": ["스캔한 {n}쪽을 끝에 붙였어요.", pl("Added 1 scanned page at the end.", "Added {n} scanned pages at the end.")],
+  "scan.made": ["스캔한 {n}쪽으로 새 문서를 만들었어요.", pl("Made a new document from 1 scanned page.", "Made a new document from {n} scanned pages.")],
+  "scan.madeInstead": ["스캔한 {n}쪽을 열려 있던 문서에 붙이지 못해 새 문서로 만들었어요.", pl("Couldn't add the scanned page to the document that was open, so it's in a new document.", "Couldn't add the {n} scanned pages to the document that was open, so they're in a new document.")],
+  "scan.fail": ["스캔하지 못했어요. 다시 해 주세요.", "Couldn't scan. Please try again."],
+  "scan.cantRead": ["스캔한 쪽 하나를 읽지 못했어요.", "Couldn't read one of the scanned pages."],
+  "flat.title": ["문서 펴기", "Straighten"],
+  "flat.count": ["사진 {i}/{n}", "Photo {i} of {n}"],
+  "flat.hint": ["네 모서리를 종이 끝에 맞춰 주세요. 모서리를 고른 뒤 화살표 키로도 옮길 수 있어요.", "Drag the four corners to the edges of the paper. You can also select a corner and move it with the arrow keys."],
+  "flat.hint.touch": ["네 모서리를 끌어서 종이 끝에 맞춰 주세요.", "Drag the four corners to the edges of the paper."],
+  "flat.notFound": ["종이 가장자리를 찾지 못했어요. 네 모서리를 직접 맞춰 주세요.", "Couldn't find the paper's edges. Place the four corners yourself."],
+  "flat.c.0": ["왼쪽 위 모서리", "Top left corner"],
+  "flat.c.1": ["오른쪽 위 모서리", "Top right corner"],
+  "flat.c.2": ["오른쪽 아래 모서리", "Bottom right corner"],
+  "flat.c.3": ["왼쪽 아래 모서리", "Bottom left corner"],
+  "flat.pos": ["{corner}, 가로 {x}% · 세로 {y}%", "{corner}, {x}% across, {y}% down"],
+  "flat.look": ["쪽의 색", "How the page looks"],
+  "flat.orig": ["원본", "Original"],
+  "flat.doc": ["문서", "Document"],
+  "flat.doc.tip": ["흑백으로 또렷하게 만들어요", "Crisp black and white"],
+  "flat.rot": ["돌리기", "Rotate"],
+  "flat.rot.label": ["오른쪽으로 90° 돌리기", "Rotate 90° clockwise"],
+  "flat.prev": ["이전 사진", "Previous photo"],
+  "flat.next": ["다음 사진", "Next photo"],
+  "flat.ok": ["{n}쪽 넣기", pl("Add 1 page", "Add {n} pages")],
+  "flat.ok.new": ["{n}쪽으로 만들기", pl("Make 1 page", "Make {n} pages")],
+  "flat.busy": ["문서를 펴는 중 ({i}/{n})", "Straightening ({i} of {n})"],
+  "flat.fail": ["사진을 펴지 못했어요: {name}", "Couldn't straighten {name}."],
+  "flat.failOne": ["이 사진은 펴지 못했어요. 네 모서리를 종이 끝에 다시 맞춰 주세요. 그래도 안 되면 이 사진은 빼고 넣어요.", "Couldn't straighten this photo. Line the four corners up with the paper's edges again. If it still doesn't work, the other photos go in without it."],
+  "flat.pick": ["펼 사진 고르기", "Choose photos to straighten"],
   "fbar.label": ["문서에서 찾기", "Find in document"],
   "fbar.menu": ["찾기", "Find"],
   "fbar.prev": ["이전 찾은 곳", "Previous match"],
@@ -3594,6 +3705,7 @@ function renderHome() {
   }
   renderPermBanner(); renderStoreInfo(); renderSealInfo(); renderFormsSide(); renderAboutSide(); syncSandboxUi(); syncLibrary(); syncDocTitle(); syncStatus(); renderExamples(); // renderFormsSide: 1.3 forms
   if (window.__pdfeSend) renderKitEntry(); // 1.4 before sending
+  if (window.__pdfeScan) renderScanEntry(); // scan with the camera
 }
 function removeRecord(id) {
   const i = S.docs.findIndex((d) => d.id === id); if (i < 0) return;
@@ -6453,6 +6565,7 @@ function syncPagesBusy(on) {
   PAGES.busy = on;
   const list = $("#pg-list"); if (on) list.setAttribute("aria-busy", "true"); else list.removeAttribute("aria-busy");
   for (const b of $$("#pg-add-pdf, #pg-add-img, #pg-save-range, #mp-pages-add-pdf, #mp-pages-add-img")) b.disabled = on;
+  syncScanBusy(); // scan with the camera: its buttons wait too
   $("#pg-status").textContent = on ? t("pages.busy") : "";
 }
 
@@ -6669,19 +6782,21 @@ async function addPicturePage(out, imgs, per) {
    in every saved file, and search, copy and screen readers find it. Without an engine the pages are made as before.
    A page that gets a cover box is saved as a picture and loses the layer, like any text under a box. */
 // imgs (pictureOf) → each read photo gets .ocr = { text, boxes } (photo pixels). Progress in a toast with a way to
-// stop: the pages are then made with what was read so far.
-async function readPhotos(imgs) {
-  if (!ocrBridge() || PAGES.busy) return;
+// stop: the pages are then made with what was read so far. The open document's pages wait meanwhile (PAGES.busy), so
+// it reads nothing while a page edit is under way; `lock: false` reads without them, for pages that won't go into the
+// open document (scans that become a document of their own because its pages stayed busy).
+async function readPhotos(imgs, { lock = true } = {}) {
+  if (!ocrBridge() || (lock && PAGES.busy)) return;
   const ctl = new AbortController(), stopped = new Promise((r) => ctl.signal.addEventListener("abort", () => r(null), { once: true }));
   let close = null;
-  syncPagesBusy(true);
+  if (lock) syncPagesBusy(true);
   try {
     for (let i = 0; i < imgs.length && !ctl.signal.aborted && ocrBridge(); i++) {
       close?.(); close = toast(t("photo.reading", { i: i + 1, n: imgs.length }), { ms: 120000, actions: [{ label: t("find.stop"), fn: () => ctl.abort() }] });
       const r = await Promise.race([readPhoto(imgs[i]), stopped]);
       if (r) imgs[i].ocr = r;
     }
-  } finally { close?.(); syncPagesBusy(false); }
+  } finally { close?.(); if (lock) syncPagesBusy(false); }
 }
 // one photo ({ bytes: JPEG, w, h }) → { text, boxes } in its own pixels, or null (nothing read, the read failed)
 async function readPhoto(im) {
@@ -6741,6 +6856,454 @@ async function drawPhotoText(out, page, ocr, b) {
   }
   if (ops.length) page.pushOperators(L.pushGraphicsState(), L.beginText(), L.setTextRenderingMode(L.TextRenderingMode.Invisible), ...ops, L.endText(), L.popGraphicsState());
 }
+/* ---------- scan with the camera (spec 2026-12-16-scan-camera) ----------
+   Every platform hands the page flattened JPEGs: the Android app's own scan flow, VisionKit on an iPhone or iPad,
+   Continuity Camera on a Mac (all desktop.scanPages), or photos from disk straightened in the corner sheet below
+   (Electron: desktop.scanFind / scanFlatten over the OCR addon). scanToPages makes them pages the S1 way: each is read
+   (readPhotos) and becomes one A4 page (never the receipts grid) with its text as an invisible layer, at the end of
+   the open document, or a new document ("스캔 2026-12-16 14.05.pdf") that opens ready to sign. Hidden in sign here mode. */
+const SCAN = { busy: false, chain: Promise.resolve(), waitMs: 60000 }; // waitMs: how long scans wait for a page edit to finish
+const SCAN_MAX_SIDE = 2400; // as pictureOf's single photo, and every platform's maxSide
+const SCAN_ICON = '<path d="M2.25 5.25v-1.5a1.5 1.5 0 0 1 1.5-1.5h1.5M10.75 2.25h1.5a1.5 1.5 0 0 1 1.5 1.5v1.5M13.75 10.75v1.5a1.5 1.5 0 0 1-1.5 1.5h-1.5M5.25 13.75h-1.5a1.5 1.5 0 0 1-1.5-1.5v-1.5"/><path d="M5.25 5.5h5.5M5.25 8h5.5M5.25 10.5h3.25"/>';
+const FLAT_ICON = '<path d="M3.25 3.5 12.25 2.5l1 10.75-10.5.5z"/><path d="M5.75 6h4.5M5.75 8.5h4.5" opacity=".6"/><circle cx="3.25" cy="3.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="12.25" cy="2.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="13.25" cy="13.25" r="1.25" fill="currentColor" stroke="none"/><circle cx="2.75" cy="13.75" r="1.25" fill="currentColor" stroke="none"/>';
+const scanCam = () => (typeof S.desktop?.scanPages === "function" ? S.desktop : null);
+const scanFlatApi = () => (typeof S.desktop?.scanFind === "function" && typeof S.desktop?.scanFlatten === "function" ? S.desktop : null);
+const SCAN_BTNS = "#pg-scan, #pg-flat, #mp-pages-scan, #mp-pages-flat, #scan-entry-btn";
+// what this platform offers: html.has-scan (the camera), html.has-flat (photos straightened); CSS hides the rest
+function syncScanUi() {
+  const root = document.documentElement;
+  root.classList.toggle("has-scan", !!scanCam()); root.classList.toggle("has-flat", !!scanFlatApi());
+  renderScanEntry(); syncScanBusy();
+}
+function syncScanBusy() { for (const b of $$(SCAN_BTNS)) b.disabled = SCAN.busy || PAGES.busy; }
+// the Library home: a new document from the camera (or, on a desktop, from photos straightened)
+function renderScanEntry() {
+  const box = $("#scan-entry"); if (!box) return;
+  const kind = scanCam() ? "cam" : scanFlatApi() ? "flat" : "";
+  if (!kind) { box.textContent = ""; delete box.dataset.kind; return; }
+  if (box.dataset.kind !== kind) {
+    box.dataset.kind = kind;
+    box.replaceChildren(el("button", { class: "kit-entry-btn", type: "button", id: "scan-entry-btn", onclick: () => scanNewDoc() },
+      el("span", { class: "ex-ic" }, svgIcon(kind === "cam" ? SCAN_ICON : FLAT_ICON)),
+      el("span", { class: "ex-txt" }, el("strong", { id: "scan-entry-h" }), el("span", { id: "scan-entry-p" })),
+      el("span", { class: "ex-go", "aria-hidden": "true" }, icon("next"))));
+    syncScanBusy();
+  }
+  $("#scan-entry-h").textContent = t(kind === "cam" ? "scan.entry" : "scan.entry.flat");
+  $("#scan-entry-p").textContent = t(kind === "cam" ? "scan.entry.p" : "scan.entry.flat.p");
+}
+function scanNewDoc() {
+  if (scanCam()) return scanWithCamera({ newDoc: true });
+  if (scanFlatApi()) return pickToFlatten({ newDoc: true });
+}
+// "2026-12-16 14.05" (the new document's name: no colon, which a file name can't have everywhere)
+function scanStamp(d = new Date()) {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`;
+}
+// a JPEG's size and EXIF orientation from its header (null: not a JPEG pdf-lib can take as it is)
+function jpegInfo(b) {
+  if (!(b instanceof Uint8Array) || b[0] !== 0xff || b[1] !== 0xd8) return null;
+  let i = 2, orient = 1;
+  while (i + 4 <= b.length) {
+    if (b[i] !== 0xff) return null;
+    const m = b[i + 1];
+    if (m === 0xff) { i++; continue; }
+    if (m === 0x01 || (m >= 0xd0 && m <= 0xd8)) { i += 2; continue; }
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (len < 2) return null;
+    if (m === 0xe1 && len >= 16 && b[i + 4] === 0x45 && b[i + 5] === 0x78 && b[i + 6] === 0x69 && b[i + 7] === 0x66) orient = exifOrientation(b, i + 10, Math.min(b.length, i + 2 + len)) || 1;
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+      if (i + 10 > b.length) return null;
+      const h = (b[i + 5] << 8) | b[i + 6], w = (b[i + 7] << 8) | b[i + 8], comps = b[i + 9];
+      return w > 0 && h > 0 && (comps === 1 || comps === 3) ? { w, h, orient } : null;
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+function exifOrientation(b, t, end) {
+  if (t + 8 > end) return 0;
+  const le = b[t] === 0x49, u16 = (o) => (le ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1]);
+  const u32 = (o) => (le ? (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0 : ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0);
+  const ifd = t + u32(t + 4); if (ifd + 2 > end) return 0;
+  for (let k = 0, n = u16(ifd); k < n; k++) { const e = ifd + 2 + k * 12; if (e + 12 > end) break; if (u16(e) === 0x0112) return u16(e + 8); }
+  return 0;
+}
+// a scan as a page's picture: an upright JPEG of at most 2400 px a side goes in as it is, anything else through a canvas
+async function scanImage({ bytes }) {
+  if (!(bytes instanceof Uint8Array) || !bytes.length) throw new Error("no image");
+  const j = jpegInfo(bytes);
+  if (j && j.orient === 1 && Math.max(j.w, j.h) <= SCAN_MAX_SIDE) return { bytes, w: j.w, h: j.h };
+  const url = URL.createObjectURL(new Blob([bytes]));
+  try { return await pictureOf(url, SCAN_MAX_SIDE); } finally { URL.revokeObjectURL(url); }
+}
+// list: [{ bytes: JPEG, w, h }] → pages, one scan each: at the end of the open document, or a new document when none
+// is open (or newDoc). The scans are read first, as photos are (readPhotos: progress and a way to stop in a toast),
+// once a page edit under way has finished. Scans are never dropped: if that document's pages stay busy past
+// SCAN.waitMs, or another document comes up while they're read, they become a new document and a toast says why. Read
+// either way: pages that stay busy don't hold the reading up (it goes on without them), so that document's pages are
+// as searchable as any scan's.
+async function scanToPages(list, { newDoc = false } = {}) {
+  if (KIOSK.on || !window.PDFLib) return null;
+  const imgs = [];
+  for (const it of Array.isArray(list) ? list : []) {
+    try { imgs.push(await scanImage(it || {})); } catch (e) { console.warn("a scan", e?.message || e); toast(t("scan.cantRead"), true); }
+  }
+  if (!imgs.length) return null;
+  const n = imgs.length, into = !newDoc && S.doc && S.view === "editor" ? docKey() : null;
+  for (const until = Date.now() + SCAN.waitMs; PAGES.busy && Date.now() < until; ) await new Promise((r) => setTimeout(r, 100));
+  const stuck = PAGES.busy; // still busy: these go into a document of their own, read without waiting on those pages
+  await readPhotos(imgs, { lock: !stuck });
+  if (into && !stuck && docKey() === into && S.view === "editor" && !PAGES.busy)
+    return applyPagePlan([...allPages(), ...imgs.map((im) => ({ imgs: [im], per: 1 }))], { focus: S.pages.length, done: t("scan.added", { n }), toastDone: true });
+  const instead = !!into; // meant for the open document, which changed or stayed busy: a document of their own
+  const name = cleanName(t("scan.docName", { date: scanStamp() }));
+  let bytes;
+  try {
+    const out = await window.PDFLib.PDFDocument.create();
+    out.setTitle(name);
+    for (const im of imgs) await addPicturePage(out, [im], 1);
+    bytes = new Uint8Array(await out.save({ useObjectStreams: true }));
+  } catch (e) { console.warn("scan → document", e); toast(t("pages.fail"), true); return null; }
+  if (!(await openPdfBytes(bytes, name + ".pdf"))) return null;
+  const said = t(instead ? "scan.madeInstead" : "scan.made", { n });
+  toast(said, instead ? { doc: true, ms: 8000 } : { doc: true }); announce(said);
+  return { pages: n };
+}
+// the platform's own scan flow (desktop.scanPages): [{ jpeg: base64, w, h }], [] when the person cancels. Nothing waits
+// on it or shows progress while it is pending: on a Mac it can stay pending until the next call (Continuity Camera
+// gives no cancel), so progress starts only once pages arrive (reading them). Rejections carry e.code: "EPERM" (the
+// camera is off; the platform has said so already) and "EBUSY" (a scan is already open) stay quiet.
+async function scanWithCamera({ newDoc = false } = {}) {
+  const api = scanCam();
+  if (!api || KIOSK.on) return null;
+  let got;
+  try { got = await api.scanPages(); }
+  catch (e) {
+    const code = e?.code || String(e?.message || "").split(":")[0];
+    console.warn("scanPages", e?.message || e);
+    if (code !== "EPERM" && code !== "EBUSY") toast(t("scan.fail"), true);
+    return null;
+  }
+  return scanArrived(got, { newDoc });
+}
+// scans as the platforms hand them over ([{ jpeg: base64, w, h }]) → pages, one batch at a time
+function scanArrived(got, { newDoc = false } = {}) {
+  if (KIOSK.on) return Promise.resolve(null);
+  const list = [];
+  for (const it of Array.isArray(got) ? got : []) {
+    try { list.push({ bytes: b64bytes(String(it?.jpeg || "")), w: +it?.w || 0, h: +it?.h || 0 }); } catch { toast(t("scan.cantRead"), true); }
+  }
+  if (!list.length) return Promise.resolve(null); // cancelled: nothing to do, nothing to say
+  const run = SCAN.chain.then(async () => {
+    if (KIOSK.on) return null;
+    SCAN.busy = true; syncScanBusy(); // scanToPages waits for a page edit to finish first
+    try { return await scanToPages(list, { newDoc: newDoc || !S.doc || S.view !== "editor" }); }
+    finally { SCAN.busy = false; syncScanBusy(); }
+  });
+  SCAN.chain = run.catch(() => null);
+  return run;
+}
+// scans no scanPages() call waits for (the Mac's File menu, the iPad's menu): into the open document, or a new one when
+// none is open. (A Mac's Continuity scan that comes in after a later scan began is dropped there, never sent here.)
+window.addEventListener("pdfe:scanned", (e) => { if (!KIOSK.on) scanArrived(e.detail); });
+
+/* ---------- the corner sheet (S4: photos from disk, straightened) ----------
+   Each photo picked is shown with the paper's outline the addon found (scanFind; inset corners when it found none).
+   Four handles set the corners: dragged (a loupe shows the corner magnified while dragging) or, once focused, moved
+   with the arrow keys (Shift: further); the outline never turns concave or inside out. 원본/문서 picks the look
+   (문서: clean black and white), the turn button turns the photo a quarter clockwise, and with several photos the
+   arrows step between them. Making the pages flattens each (scanFlatten, the photo turned as shown) and hands the
+   results to scanToPages. The old way (사진으로 쪽 추가…) is untouched. */
+const FLAT = { list: [], i: 0, newDoc: false, clean: false, drag: null, dragEnd: 0, busy: false, gen: 0, view: null };
+const flatDlg = $("#dlg-flat"), flatStage = $("#flat-stage");
+const flatCur = () => FLAT.list[FLAT.i] || null;
+const flatDims = (it) => (it.rot % 2 ? [it.h0, it.w0] : [it.w0, it.h0]);
+const flatStep = (it) => Math.max(1, Math.round(Math.max(it.w0, it.h0) / 300));
+// clockwise (y down), every corner turning the same way, and not a sliver
+function quadOk(q, W, H) {
+  if (!Array.isArray(q) || q.length !== 4) return false;
+  let area = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4];
+    if (!((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 0)) return false;
+    area += a[0] * b[1] - b[0] * a[1];
+  }
+  return area / 2 >= 0.004 * W * H;
+}
+const insetQuad = (W, H) => [[W * 0.08, H * 0.08], [W * 0.92, H * 0.08], [W * 0.92, H * 0.92], [W * 0.08, H * 0.92]];
+// photos from disk (any picture the app opens; the addon takes JPEG or PNG, so the rest go as a JPEG)
+async function pickPhotos() {
+  const out = [];
+  if (S.fs) {
+    const picked = await browse({ kind: "image", multiple: true, title: t("flat.pick") });
+    for (const p of picked || []) { try { out.push({ name: basename(p), bytes: new Uint8Array(await S.fs.readFile(p)) }); } catch { toast(t("open.readFail", { name: basename(p) }), true); } }
+  } else {
+    for (const f of await pickFiles("image/png,image/jpeg,image/webp,image/gif,image/bmp", true)) {
+      if (f.size > 25 * 1048576) { toast(t("img.tooBig", { name: f.name }), true); continue; }
+      out.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+    }
+  }
+  return out;
+}
+async function pickToFlatten({ newDoc = false } = {}) {
+  if (!scanFlatApi() || SCAN.busy || PAGES.busy || KIOSK.on) return;
+  const items = await pickPhotos();
+  if (items.length) await openFlatten(items, { newDoc });
+}
+async function openFlatten(items, { newDoc = false } = {}) {
+  if (!scanFlatApi() || !items?.length || KIOSK.on) return;
+  FLAT.gen++;
+  Object.assign(FLAT, { list: items.map((it) => ({ name: it.name || "", bytes: it.bytes, rot: 0, quad: null, found: false, ready: false, bmp: null })), i: 0, newDoc, clean: S.prefs.scanClean === true, busy: false, drag: null });
+  if ($("#dlg-pages").open) $("#dlg-pages").close(); // one sheet at a time; the new pages show in the document
+  closeMenu(false);
+  renderFlat(); drawFlat();
+  if (!flatDlg.open) flatDlg.showModal();
+  await flatShow(0);
+}
+// a photo ready to show: decoded upright (EXIF applied, as the addon does) and its corners found
+function flatLoad(it) {
+  if (!it.loading) it.loading = (async () => {
+    const png = it.bytes[0] === 0x89 && it.bytes[1] === 0x50, jpg = it.bytes[0] === 0xff && it.bytes[1] === 0xd8;
+    let bmp;
+    try { bmp = await createImageBitmap(new Blob([it.bytes]), { imageOrientation: "from-image" }); }
+    catch { it.bad = true; it.ready = true; return; }
+    if (!png && !jpg) { // WebP, GIF, BMP: the addon reads JPEG or PNG
+      const c = canvasOf(bmp.width, bmp.height), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0);
+      it.bytes = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/jpeg", 0.95))).arrayBuffer()); c.width = c.height = 0;
+    }
+    Object.assign(it, { bmp, w0: bmp.width, h0: bmp.height });
+    const find = async () => { try { return await scanFlatApi()?.scanFind(it.bytes); } catch (e) { console.warn("scanFind", e?.message || e); return null; } };
+    const same = (f) => f?.width === it.w0 && f?.height === it.h0;
+    let found = await find();
+    // the addon read the photo's orientation otherwise than the browser (a PNG's eXIf, an EXIF only one of them
+    // reads): its pixels aren't the ones shown, so neither its corners nor a flattening of these bytes would fit.
+    // From here on the photo goes as shown (drawn on a canvas: no EXIF), to finding now and to flattening later.
+    if (found && !same(found)) { it.bytes = await turnedJpeg({ ...it, rot: 0 }); found = await find(); }
+    const q = found?.quad;
+    if (same(found) && Array.isArray(q) && q.length === 4 && q.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) {
+      it.quad = q.map(([x, y]) => [clamp(x, 0, it.w0), clamp(y, 0, it.h0)]);
+      it.found = quadOk(it.quad, it.w0, it.h0);
+    }
+    if (!it.found) it.quad = insetQuad(it.w0, it.h0);
+    it.ready = true;
+  })();
+  return it.loading;
+}
+async function flatShow(i) {
+  FLAT.i = clamp(i, 0, FLAT.list.length - 1);
+  const gen = FLAT.gen, it = flatCur(); if (!it) return;
+  renderFlat(); drawFlat();
+  await flatLoad(it);
+  if (gen !== FLAT.gen || flatCur() !== it) return;
+  if (it.bad) { // can't be read: say so and leave it out
+    toast(t("img.cantRead", { name: it.name || t("img.default") }), true);
+    FLAT.list.splice(FLAT.i, 1);
+    if (!FLAT.list.length) { flatDlg.close(); return; }
+    return flatShow(Math.min(FLAT.i, FLAT.list.length - 1));
+  }
+  renderFlat(); drawFlat();
+  const next = FLAT.list[FLAT.i + 1]; if (next) flatLoad(next); // the next one while this one is looked at
+}
+// the words and buttons (the photo and its outline: drawFlat)
+function renderFlat() {
+  const n = FLAT.list.length, it = flatCur(), ready = !!it?.ready && !it.bad;
+  $("#flat-count").textContent = n > 1 ? t("flat.count", { i: FLAT.i + 1, n }) : "";
+  const hint = $("#flat-hint"), lost = ready && !it.found, failed = ready && it.failed;
+  hint.textContent = t(failed ? "flat.failOne" : lost ? "flat.notFound" : isTouch() ? "flat.hint.touch" : "flat.hint"); hint.classList.toggle("warn", lost || failed);
+  for (const b of $$("#flat-look button")) { b.setAttribute("aria-pressed", String((b.dataset.clean === "1") === FLAT.clean)); b.disabled = FLAT.busy; }
+  $(".flat-nav", flatDlg).hidden = n < 2;
+  $("#flat-prev").hidden = $("#flat-next").hidden = n < 2;
+  $("#flat-prev").disabled = FLAT.busy || FLAT.i === 0; $("#flat-next").disabled = FLAT.busy || FLAT.i >= n - 1;
+  $("#flat-rot").disabled = FLAT.busy || !ready;
+  for (const h of $$(".flat-h", flatDlg)) { h.setAttribute("aria-label", t("flat.c." + h.dataset.c)); h.setAttribute("aria-describedby", "flat-hint"); h.hidden = !ready; h.disabled = FLAT.busy; }
+  const ok = $("#flat-ok");
+  ok.disabled = FLAT.busy || !n;
+  ok.replaceChildren(...(FLAT.busy ? [el("span", { class: "spinner", "aria-hidden": "true" })] : []), t(FLAT.newDoc ? "flat.ok.new" : "flat.ok", { n }));
+}
+// the photo turned `rot` quarters clockwise, drawn in its turned pixels on g (already scaled)
+function drawTurned(g, it) {
+  const [W, H] = flatDims(it);
+  g.save();
+  if (it.rot === 1) { g.translate(W, 0); g.rotate(Math.PI / 2); }
+  else if (it.rot === 2) { g.translate(W, H); g.rotate(Math.PI); }
+  else if (it.rot === 3) { g.translate(0, H); g.rotate(-Math.PI / 2); }
+  g.drawImage(it.bmp, 0, 0);
+  g.restore();
+}
+function drawFlat() {
+  if (!flatDlg.open && !FLAT.list.length) return;
+  const it = flatCur(), cv = $("#flat-img"), ready = !!it?.ready && !it.bad && !!it.bmp;
+  $("#flat-wait").hidden = ready;
+  cv.hidden = !ready; $("#flat-quad").style.visibility = ready ? "" : "hidden";
+  if (!ready) return;
+  const [W, H] = flatDims(it), sw = flatStage.clientWidth, sh = flatStage.clientHeight, pad = isTouch() ? 28 : 22;
+  if (!sw || !sh) return;
+  const k = Math.max(0.01, Math.min((sw - 2 * pad) / W, (sh - 2 * pad) / H)), dw = W * k, dh = H * k, ox = (sw - dw) / 2, oy = (sh - dh) / 2;
+  FLAT.view = { k, ox, oy, W, H, sw, sh };
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), key = `${it.rot}:${Math.round(dw * dpr)}x${Math.round(dh * dpr)}`;
+  if (cv._key !== key || cv._it !== it) {
+    cv.width = Math.max(1, Math.round(dw * dpr)); cv.height = Math.max(1, Math.round(dh * dpr));
+    const g = cv.getContext("2d"), s = cv.width / W;
+    g.setTransform(s, 0, 0, s, 0, 0); g.imageSmoothingQuality = "high"; drawTurned(g, it);
+    cv._key = key; cv._it = it;
+  }
+  Object.assign(cv.style, { left: `${ox}px`, top: `${oy}px`, width: `${dw}px`, height: `${dh}px` });
+  cv.classList.toggle("doc", FLAT.clean);
+  drawFlatQuad();
+}
+// the outline, the shade outside it and the handles on its corners
+function drawFlatQuad() {
+  const it = flatCur(), V = FLAT.view; if (!it?.quad || !V) return;
+  const pts = it.quad.map(([x, y]) => [V.ox + x * V.k, V.oy + y * V.k]), svg = $("#flat-quad");
+  svg.setAttribute("viewBox", `0 0 ${V.sw} ${V.sh}`);
+  const poly = pts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ");
+  $(".flat-shade", svg).setAttribute("d", `M0 0H${V.sw}V${V.sh}H0Z M${pts.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join(" L")}Z`);
+  $(".flat-edge", svg).setAttribute("points", poly);
+  for (const h of $$(".flat-h", flatDlg)) { const p = pts[+h.dataset.c]; h.style.left = `${p[0]}px`; h.style.top = `${p[1]}px`; }
+}
+// corner c toward (x, y) (turned photo pixels): as far as it can go with the outline still convex
+function moveCorner(c, x, y) {
+  const it = flatCur(); if (!it?.ready) return;
+  const [W, H] = flatDims(it), from = it.quad[c], to = [clamp(x, 0, W), clamp(y, 0, H)];
+  const at = (s) => it.quad.map((p, i) => (i === c ? [from[0] + (to[0] - from[0]) * s, from[1] + (to[1] - from[1]) * s] : p));
+  let q = at(1);
+  if (!quadOk(q, W, H)) {
+    let lo = 0, hi = 1;
+    for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; if (quadOk(at(mid), W, H)) lo = mid; else hi = mid; }
+    q = at(lo);
+  }
+  it.quad = q;
+  drawFlatQuad();
+}
+// the loupe: the photo around corner c, three times larger than shown, above the corner (below it near the top)
+function showLoupe(c) {
+  const it = flatCur(), V = FLAT.view, L = $("#flat-loupe"); if (!it?.ready || !V) return;
+  const size = 112, dpr = Math.min(window.devicePixelRatio || 1, 2), [x, y] = it.quad[c], s = V.k * 3;
+  if (L.width !== size * dpr) { L.width = L.height = size * dpr; }
+  const g = L.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#fff"; g.fillRect(0, 0, size, size);
+  g.save(); g.translate(size / 2 - x * s, size / 2 - y * s); g.scale(s, s); drawTurned(g, it); g.restore();
+  g.strokeStyle = getComputedStyle(flatDlg).getPropertyValue("--accent").trim() || "#2446c7"; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(size / 2, 18); g.lineTo(size / 2, size / 2 - 6); g.moveTo(size / 2, size / 2 + 6); g.lineTo(size / 2, size - 18);
+  g.moveTo(18, size / 2); g.lineTo(size / 2 - 6, size / 2); g.moveTo(size / 2 + 6, size / 2); g.lineTo(size - 18, size / 2); g.stroke();
+  const hx = V.ox + x * V.k, hy = V.oy + y * V.k, gap = isTouch() ? 44 : 28;
+  let ly = hy - size - gap; if (ly < 4) ly = Math.min(V.sh - size - 4, hy + gap);
+  L.style.left = `${clamp(hx - size / 2, 4, V.sw - size - 4)}px`; L.style.top = `${ly}px`;
+  L.classList.toggle("doc", FLAT.clean);
+  L.hidden = false;
+}
+const hideLoupe = () => { $("#flat-loupe").hidden = true; };
+function flatRotate() {
+  const it = flatCur(); if (!it?.ready || it.bad || FLAT.busy) return;
+  const [, H] = flatDims(it), q = it.quad.map(([x, y]) => [H - y, x]);
+  it.quad = [q[3], q[0], q[1], q[2]]; // the bottom left corner is now the top left one
+  it.rot = (it.rot + 1) % 4;
+  drawFlat();
+}
+function flatSetClean(on) { FLAT.clean = !!on; renderFlat(); drawFlat(); }
+// the photo as shown (turned), as a JPEG for the addon
+async function turnedJpeg(it) {
+  const [W, H] = flatDims(it), c = canvasOf(W, H), g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); drawTurned(g, it);
+  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.95)); c.width = c.height = 0;
+  return new Uint8Array(await blob.arrayBuffer());
+}
+// every photo flattened (the addon), then pages the scan way. A photo the addon can't flatten (its corners too far off)
+// is shown again with a word on it the first time; made again, it is left out and the rest go in.
+async function flatConfirm() {
+  const api = scanFlatApi(); if (!api || FLAT.busy || !FLAT.list.length) return;
+  const gen = FLAT.gen, items = FLAT.list, n = items.length, newDoc = FLAT.newDoc, out = [], failed = [];
+  FLAT.busy = true; SCAN.busy = true; renderFlat(); syncScanBusy();
+  let close = null;
+  try {
+    for (let i = 0; i < n && gen === FLAT.gen; i++) {
+      if (n > 1) { close?.(); close = toast(t("flat.busy", { i: i + 1, n }), { ms: 120000 }); }
+      const it = items[i];
+      try {
+        await flatLoad(it);
+        if (it.bad) continue;
+        const bytes = it.rot ? await turnedJpeg(it) : it.bytes;
+        const jpg = await api.scanFlatten(bytes, it.quad.map(([x, y]) => [x, y]), { clean: FLAT.clean, maxSide: SCAN_MAX_SIDE });
+        out.push({ bytes: jpg instanceof Uint8Array ? jpg : new Uint8Array(jpg), w: 0, h: 0 });
+        it.failed = false;
+      } catch (e) { console.warn("scanFlatten", e?.message || e); failed.push(i); }
+    }
+    close?.(); close = null;
+    if (gen !== FLAT.gen) return; // closed while flattening: nothing is added
+    if (failed.length && failed.some((i) => !items[i].failed)) { // first time: back to that photo, to set its corners again
+      for (const i of failed) items[i].failed = true;
+      FLAT.busy = false; await flatShow(failed[0]);
+      return;
+    }
+    for (const i of failed) toast(t("flat.fail", { name: items[i].name || t("img.default") }), true);
+    if (S.prefs.scanClean !== FLAT.clean) { S.prefs.scanClean = FLAT.clean; persistPrefs(); }
+    FLAT.busy = false; flatDlg.close();
+    if (out.length) await scanToPages(out, { newDoc: newDoc || !S.doc || S.view !== "editor" });
+  } finally { close?.(); FLAT.busy = false; SCAN.busy = false; syncScanBusy(); if (flatDlg.open) renderFlat(); }
+}
+for (const h of $$(".flat-h", flatDlg)) {
+  h.addEventListener("pointerdown", (e) => {
+    const it = flatCur(), V = FLAT.view; if (!it?.ready || !V || FLAT.busy || e.button > 0) return;
+    e.preventDefault(); h.setPointerCapture?.(e.pointerId); h.focus({ preventScroll: true });
+    const c = +h.dataset.c, r = flatStage.getBoundingClientRect(), [x, y] = it.quad[c];
+    FLAT.drag = { c, id: e.pointerId, dx: V.ox + x * V.k - (e.clientX - r.left), dy: V.oy + y * V.k - (e.clientY - r.top) };
+    h.classList.add("drag"); showLoupe(c);
+  });
+  h.addEventListener("pointermove", (e) => {
+    const d = FLAT.drag, V = FLAT.view; if (!d || d.id !== e.pointerId || !V) return;
+    const r = flatStage.getBoundingClientRect();
+    moveCorner(d.c, (e.clientX - r.left + d.dx - V.ox) / V.k, (e.clientY - r.top + d.dy - V.oy) / V.k);
+    showLoupe(d.c);
+  });
+  const end = (e) => { if (!FLAT.drag || FLAT.drag.id !== e.pointerId) return; FLAT.drag = null; FLAT.dragEnd = performance.now(); h.classList.remove("drag"); hideLoupe(); };
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) h.addEventListener(ev, end);
+  h.addEventListener("keydown", (e) => {
+    const it = flatCur(), dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!dir || !it?.ready || FLAT.busy) return;
+    e.preventDefault(); e.stopPropagation();
+    const c = +h.dataset.c, step = flatStep(it) * (e.shiftKey ? 10 : 1);
+    moveCorner(c, it.quad[c][0] + dir[0] * step, it.quad[c][1] + dir[1] * step);
+    // where the corner is now, once the keys rest (the page's own live region is outside this modal, so inert)
+    clearTimeout(FLAT.srT);
+    FLAT.srT = setTimeout(() => {
+      const cur = flatCur(); if (!cur?.ready) return;
+      const [W, H] = flatDims(cur), [x, y] = cur.quad[c], live = $("#flat-sr");
+      live.textContent = "";
+      requestAnimationFrame(() => { live.textContent = t("flat.pos", { corner: t("flat.c." + c), x: Math.round((100 * x) / W), y: Math.round((100 * y) / H) }); });
+    }, 350);
+  });
+}
+// a drag that ends over the backdrop is not a click on it
+flatDlg.addEventListener("click", (e) => { if (e.target === flatDlg && (FLAT.drag || performance.now() - FLAT.dragEnd < 400)) e.stopImmediatePropagation(); }, true);
+flatDlg.addEventListener("close", () => {
+  FLAT.gen++; FLAT.drag = null; hideLoupe();
+  for (const it of FLAT.list) it.bmp?.close?.();
+  FLAT.list = []; FLAT.view = null;
+  const cv = $("#flat-img"); cv.width = cv.height = 0; cv._key = cv._it = null;
+});
+$("#flat-look").addEventListener("click", (e) => { const b = e.target.closest("button[data-clean]"); if (b && !FLAT.busy) flatSetClean(b.dataset.clean === "1"); });
+$("#flat-rot").addEventListener("click", flatRotate);
+$("#flat-prev").addEventListener("click", () => { if (!FLAT.busy) flatShow(FLAT.i - 1); });
+$("#flat-next").addEventListener("click", () => { if (!FLAT.busy) flatShow(FLAT.i + 1); });
+$("#flat-ok").addEventListener("click", flatConfirm);
+new ResizeObserver(() => { if (flatDlg.open) drawFlat(); }).observe(flatStage);
+$("#pg-scan").addEventListener("click", () => scanWithCamera());
+$("#pg-flat").addEventListener("click", () => pickToFlatten());
+window.__pdfeScan = {
+  SCAN, FLAT, PAGES, scanToPages, scanWithCamera, sync: syncScanUi, jpegInfo, scanStamp,
+  flat: {
+    pick: pickToFlatten, open: openFlatten, rotate: flatRotate, setClean: flatSetClean, confirm: flatConfirm, cancel: () => flatDlg.close(),
+    next: () => flatShow(FLAT.i + 1), prev: () => flatShow(FLAT.i - 1),
+    setQuad: (q) => { const it = flatCur(); if (it?.ready && quadOk(q, ...flatDims(it))) { it.quad = q.map(([x, y]) => [x, y]); drawFlatQuad(); return true; } return false; },
+    state: () => {
+      const it = flatCur(); if (!flatDlg.open || !it) return null;
+      const [w, h] = it.ready && !it.bad ? flatDims(it) : [0, 0];
+      return { i: FLAT.i, n: FLAT.list.length, ready: !!it.ready && !it.bad, found: it.found, w, h, rot: it.rot, quad: it.quad?.map((p) => [...p]) || null, clean: FLAT.clean, step: it.ready ? flatStep(it) : 0, newDoc: FLAT.newDoc, busy: FLAT.busy };
+    },
+  },
+};
 // "1-3, 5" (or 1~3) → page indices in order; null = every page; false = not understood
 function parseRange(str, n) {
   const s = String(str || "").trim(); if (!s) return null;
@@ -7074,6 +7637,7 @@ $("#save-textfree").addEventListener("change", () => {
 // what changes with the language (rerenderAll)
 function syncPagesText() {
   if ($("#dlg-pages").open) renderPagesDlg();
+  if ($("#dlg-flat").open) { renderFlat(); drawFlat(); }
   if ($("#dlg-save").open) syncSaveExtras();
 }
 queueMicrotask(() => Object.assign(window.__pdfe || {}, { applyPagePlan, movePageTo, rotatePage, deletePage, imagesToPages, addPagesFromPdfBytes, openPagesDlg, placeCover, parseRange, picturePages }));
@@ -9268,6 +9832,7 @@ async function setupDesktop() {
   try { desktop = window.claude?.use ? await window.claude.use("desktop") : null; } catch { desktop = null; }
   if (!desktop) { if (window.claude?.use) status("install.off"); return; }
   S.desktop = desktop;
+  syncScanUi(); // scan with the camera: what this platform offers
   // a native frame may name the platform itself (the iOS shell runs on a dev server that reports the Mac's)
   const platform = window.__frameConfig?.platform || desktop.platform || (await desktop.os?.platform?.().catch(() => "")) || "";
   if (platform === "win32") { OS.win = true; document.documentElement.classList.add("is-win"); rerenderAll(); }
@@ -12196,7 +12761,8 @@ window.__pdfeFindBar = {
   // 쪽
   $("#mp-pages").append(mpHead("mode.pages"),
     el("div", { class: "mp-btns" }, peek(mpBtn("mp-pages-open", ICONS.pages, "pages.m.open", () => openPagesDlg())),
-      mpBtn("mp-pages-add-pdf", dlgIcon("pg-add-pdf"), "pages.addPdf", () => addPagesFromPdf()), mpBtn("mp-pages-add-img", dlgIcon("pg-add-img"), "pages.addImg", () => addPagesFromImages())));
+      mpBtn("mp-pages-add-pdf", dlgIcon("pg-add-pdf"), "pages.addPdf", () => addPagesFromPdf()), mpBtn("mp-pages-add-img", dlgIcon("pg-add-img"), "pages.addImg", () => addPagesFromImages()),
+      mpBtn("mp-pages-scan", dlgIcon("pg-scan"), "scan.camera", () => scanWithCamera(), { class: "btn outline scan-only" }), mpBtn("mp-pages-flat", dlgIcon("pg-flat"), "scan.flat", () => pickToFlatten(), { class: "btn outline flat-only" })));
 
   // 점검
   $("#mp-check").append(mpHead("mode.check"),
@@ -12272,7 +12838,7 @@ async function boot() {
   applySide();
   renderHome(); syncStatus();
   if (!window.PDFLib || !pdfjsLib) toast(t("engine.fail"), true);
-  setupDesktop().then(syncStatus).then(() => { const da = defaultAppApi(); if (da) { da.onProof?.(() => onDefaultAppProof()); refreshDefaultApp(); } });
+  setupDesktop().then(syncStatus).then(syncScanUi).then(() => { const da = defaultAppApi(); if (da) { da.onProof?.(() => onDefaultAppProof()); refreshDefaultApp(); } });
   // example items show in the library until the first real signature is added
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }

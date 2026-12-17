@@ -9,6 +9,8 @@
 // system save and open panels (DocumentsUI, tapped through uiautomator). Screenshots go to test/out/.
 //
 //   node test/android.mjs [--build] [--keep-emulator] [--serial emulator-5554] [--no-frame]
+//                         [--scan-only [--shots <dir>]]
+// --scan-only runs the boot checks and then only scan with the camera (checkScan), its screenshots in --shots (test/out).
 //   node test/android.mjs --kiosk-only        sign here mode's frame checks alone (checkKiosk), after the page boots
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
@@ -1738,6 +1740,485 @@ async function checkFrame(c, getPhase, setPhase, errorsIn) {
 
 /* ---------------- run ---------------- */
 let emu = null;
+const SCAN_ONLY = process.argv.includes("--scan-only");
+const SHOTS = arg("--shots") || OUT;
+
+/* ---------------- scan with the camera (S2) ---------------- */
+// docs/superpowers/specs/2026-12-16-scan-camera-design.md. desktop.scanPages() opens the native scan flow (ScanActivity);
+// the debug test hook (SealworksScan.testHook) hands it a photo instead of the camera. The flow is driven through
+// uiautomator (its controls are Compose test tags as resource ids), what it did is read from logcat (SealworksScan),
+// and what the page gets is what scanPages() resolves.
+// a photo of a sheet of paper on a dark desk, drawn in the page when the Rust fixture isn't there: base64 JPEG
+const drawPaperPhoto = async () => {
+  const cv = document.createElement("canvas"); cv.width = 1600; cv.height = 1200;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#4a3426"; g.fillRect(0, 0, cv.width, cv.height);
+  for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(${30 + (i * 37) % 60},${20 + (i * 17) % 30},10,0.25)`; g.fillRect((i * 97) % 1600, (i * 53) % 1200, 3 + (i % 7), 2); }
+  const q = [[420, 140], [1230, 210], [1180, 1110], [360, 1040]];
+  g.fillStyle = "rgba(0,0,0,0.35)"; g.beginPath(); q.forEach(([x, y], i) => (i ? g.lineTo(x + 14, y + 16) : g.moveTo(x + 14, y + 16))); g.fill();
+  g.fillStyle = "#f4f1ea"; g.beginPath(); q.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
+  g.save(); g.transform(1, 0.086, -0.066, 1, 0, 0); g.fillStyle = "#222"; g.font = "bold 40px sans-serif";
+  g.fillText("계약서 CONTRACT", 520, 240);
+  g.font = "26px sans-serif";
+  for (let i = 0; i < 18; i++) g.fillText(`${i + 1}. 휴대폰 010-1234-56${String(10 + i)} 의 내용을 확인합니다`, 480, 320 + i * 40);
+  g.restore();
+  const u = cv.toDataURL("image/jpeg", 0.9);
+  return u.slice(u.indexOf(",") + 1);
+};
+async function checkScan(c) { // -> the CDP connection (a new one after the process restart)
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const scanShot = (name) => {
+    if (DISPLAY === null) DISPLAY = (/Display (\d+)/.exec(sh("dumpsys SurfaceFlinger --display-id")) || [])[1] || "";
+    const f = path.join(SHOTS, `${name}.png`);
+    fs.writeFileSync(f, adbBuf("exec-out", "screencap", "-p", ...(DISPLAY ? ["-d", DISPLAY] : [])));
+    console.log(`     screenshot ${f}`);
+  };
+  const perms = sh(`dumpsys package ${PKG} | grep -E "android.permission" || true`);
+  check("scan: no camera permission requested (the system camera app takes the photo)", !/android\.permission\.CAMERA/.test(perms), perms.split("\n").filter(Boolean).map((x) => x.trim()).join(", ") || "none");
+  const has = await c.eval(async () => typeof (await window.claude.use("desktop")).scanPages === "function");
+  if (!check("scan: desktop.scanPages is there (SealworksScan registered)", has)) return;
+
+  // the photo: the Rust agent's fixture, else one drawn in the page
+  const FIX = path.join(DESKTOP, "test", "fixtures", "scan", "paper-photo.jpg");
+  const fromFixture = fs.existsSync(FIX);
+  const jpeg = fromFixture ? fs.readFileSync(FIX) : Buffer.from(await c.eval(drawPaperPhoto), "base64");
+  const local = path.join(OUT, "scan-photo.jpg");
+  fs.writeFileSync(local, jpeg);
+  const push = (name, file = local) => {
+    adb("push", file, `/data/local/tmp/${name}`);
+    sh(`cat /data/local/tmp/${name} | run-as ${PKG} sh -c 'mkdir -p files/test-docs && cat > files/test-docs/${name}'`);
+    sh(`rm -f /data/local/tmp/${name}`);
+  };
+  push("scan-photo.jpg");
+  // a second photo, the first at 3/4 size (the retake after a process death must be this one, not the first)
+  const smaller = await c.eval(async (b64) => {
+    const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], { type: "image/jpeg" }));
+    const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * 0.75); cv.height = Math.round(bmp.height * 0.75);
+    cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+    const u = cv.toDataURL("image/jpeg", 0.9);
+    return { b64: u.slice(u.indexOf(",") + 1), w: cv.width, h: cv.height };
+  }, jpeg.toString("base64"));
+  const local2 = path.join(OUT, "scan-photo-small.jpg");
+  fs.writeFileSync(local2, Buffer.from(smaller.b64, "base64"));
+  push("scan-photo-small.jpg", local2);
+  console.log(`     photo: ${fromFixture ? FIX : "drawn in the page (no fixture yet)"}, ${jpeg.length} bytes`);
+
+  const byId = (id) => uiNodes().find((n) => n.id === id);
+  const waitId = async (id, ms = 20_000, gone = false) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { const n = byId(id); if (gone ? !n : n) return n || true; await sleep(400); }
+    return null;
+  };
+  const tapId = async (id) => { const n = await waitId(id); if (n && n !== true) sh(`input tap ${n.x} ${n.y}`); return n; };
+  const log = () => sh("logcat -d -s SealworksScan:I").split("\n").filter((l) => / SealworksScan: /.test(l)).map((l) => l.replace(/^.*SealworksScan: /, ""));
+  const waitLog = async (re, ms = 30_000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { const l = log().filter((x) => re.test(x)); if (l.length) return l; await sleep(400); }
+    return [];
+  };
+  const idle = () => waitId("scan-busy", 60_000, true);
+  // starts the flow from the page without waiting: window.__scan gets what scanPages() resolves (or its error)
+  const start = (o) => c.eval(async (opts) => {
+    await window.__sealworksTest.Scan.testHook(opts);
+    window.__scan = null;
+    (await window.claude.use("desktop")).scanPages().then(
+      async (v) => {
+        // how much of each page is ink (dark pixels): a flattened sheet of text has some, a blank page none
+        const ink = async (b64) => {
+          const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], { type: "image/jpeg" }));
+          const cv = new OffscreenCanvas(bmp.width, bmp.height), g = cv.getContext("2d"); g.drawImage(bmp, 0, 0);
+          const d = g.getImageData(0, 0, bmp.width, bmp.height).data; let n = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 100) n++;
+          return n / (d.length / 4);
+        };
+        window.__scanJpegs = v.map((p) => p.jpeg);
+        window.__scan = { pages: await Promise.all(v.map(async (p) => ({ w: p.w, h: p.h, len: p.jpeg.length, jpeg: p.jpeg.slice(0, 4), ink: await ink(p.jpeg) }))) };
+      },
+      (e) => { window.__scan = { error: `${e.code}: ${e.message}` }; });
+    return true;
+  }, o);
+  const result = async () => { await c.waitFor(() => window.__scan !== null, 30_000); return c.eval(() => window.__scan); };
+  // every file under cache/scan (each flow has a folder of its own there), as one line each
+  const scanFiles = () => sh(`run-as ${PKG} sh -c 'find cache/scan -type f 2>/dev/null' || true`).trim();
+  // the URI grants on the scan folder's files ({ uri, to: package, mode: 1 read | 2 write }), from the activity manager
+  const scanGrants = () => {
+    const lines = sh("dumpsys activity permissions").split("\n"), out = [];
+    lines.forEach((l, i) => {
+      const m = /UriPermission\{\w+ (content:\/\/\S+?\.fileprovider\/scan\/\S+)/.exec(l);
+      if (!m || !m[1].includes(`//${PKG}.fileprovider/`)) return;
+      out.push({ uri: m[1], to: /targetPkg=(\S+)/.exec(lines[i + 1] || "")?.[1], mode: parseInt(/mode=0x(\w+)/.exec(lines[i + 2] || "")?.[1] || "0", 16) });
+    });
+    return out;
+  };
+  const byDesc = (d) => uiNodes().find((n) => n.desc === d);
+  const waitDesc = async (d, ms = 20_000) => { const end = Date.now() + ms; while (Date.now() < end) { const n = byDesc(d); if (n) return n; await sleep(400); } return null; };
+  const appPid = () => sh(`pidof ${PKG} || true`).trim();
+  // the app's process dies while another app (the stand-in camera, a process of its own) is in front: am kill, as the
+  // system does for a process in the background; kill -9 if that didn't take
+  const killApp = async () => {
+    const pid = appPid();
+    c.close();
+    sh(`am kill ${PKG}`);
+    for (let i = 0; i < 20 && appPid() === pid; i++) await sleep(250);
+    if (appPid() === pid) sh(`run-as ${PKG} kill -9 ${pid}`);
+    for (let i = 0; i < 40 && appPid() === pid; i++) await sleep(250);
+    return !!pid && appPid() !== pid;
+  };
+  // back in the page after the app's process came back (a new WebView): the CDP connection and the page ready again
+  const reattach = async () => {
+    ({ c } = await attach());
+    await c.waitFor(() => !!window.__pdfe?.S && !!window.__sealworksTest, 60_000);
+  };
+  // the document open in the page ({ id, pages } or null), and whether a scanned page has landed since [was]: the
+  // recreated page may reopen the document it had (the page is added to it), or the page makes a new one
+  const openDoc = () => c.eval(() => (window.__pdfe.S.view === "editor" && window.__pdfe.S.rec ? { id: window.__pdfe.S.rec.id, pages: window.__pdfe.S.pages.length } : null));
+  const landedSince = (was, n) => c.waitFor((w, k) => {
+    const S = window.__pdfe.S;
+    if (S.view !== "editor" || window.__pdfeScan.SCAN.busy || !S.rec) return false;
+    return w && S.rec.id === w.id ? S.pages.length === w.pages + k : S.pages.length === k;
+  }, 120_000, was, n);
+
+  try {
+    // ---- two pages: found corners, a corner dragged, 문서, the next page turned, done ----
+    sh("logcat -c");
+    await start({ photos: ["scan-photo.jpg", "scan-photo.jpg"] });
+    const corner = await waitId("scan-corner-0", 30_000);
+    await idle();
+    const found = (await waitLog(/^found /))[0] || "";
+    check("scan: the flow opens on the photo, past the camera (test hook)", !!corner, found);
+    check("scan: the paper's corners are found (not the 6% inset)", /^found \d+x\d+ quad=\d/.test(found), found);
+    const controls = frameControls();
+    const unnamed = controls.filter((x) => !x.name);
+    const dpi = +(/(\d+)/.exec(sh("wm density").split("\n").pop())?.[1] || 420);
+    const small = controls.filter((x) => { const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(x.bounds); return b && ((+b[3] - +b[1]) * 160 / dpi < 47.5 || (+b[4] - +b[2]) * 160 / dpi < 47.5); });
+    check("scan: every control has a name for TalkBack and a 48dp target", controls.length >= 8 && !unnamed.length && !small.length,
+      `${controls.length} controls; unnamed ${JSON.stringify(unnamed.map((x) => x.id || x.cls))}; small ${JSON.stringify(small.map((x) => `${x.id || x.name} ${x.bounds}`))}`);
+    for (const id of ["scan-close", "scan-rotate", "scan-done", "scan-look-original", "scan-look-document", "scan-preview", "scan-retake", "scan-next"])
+      if (!controls.some((x) => x.id === id)) check(`scan: control ${id} is there`, false);
+    // the corner handles take drags, not taps: each is named, 48dp, with TalkBack actions to move it
+    const handles = [0, 1, 2, 3].map((i) => byId(`scan-corner-${i}`));
+    check("scan: four named 48dp corner handles", handles.every((h) => h && h.desc && (h.r - h.l) * 160 / dpi >= 47.5 && (h.b - h.t) * 160 / dpi >= 47.5),
+      handles.map((h) => h && `${h.desc} ${h.r - h.l}x${h.b - h.t}px`).join("; "));
+    scanShot("scan-light");
+
+    // drag the top-left corner inwards (a slow swipe, as a finger)
+    const c0 = byId("scan-corner-0");
+    sh("logcat -c");
+    sh(`input swipe ${c0.x} ${c0.y} ${c0.x + 60} ${c0.y + 45} 900`);
+    const moved = (await waitLog(/^corner \d /, 5000))[0] || "";
+    const c0b = byId("scan-corner-0");
+    check("scan: a corner drags with the finger", !!moved && c0b && Math.abs(c0b.x - (c0.x + 60)) <= 12 && Math.abs(c0b.y - (c0.y + 45)) <= 12, `${moved}; handle ${c0.x},${c0.y} -> ${c0b?.x},${c0b?.y}`);
+    // dragged past the opposite corner, it stops where the outline would fold
+    const c2 = byId("scan-corner-2");
+    sh(`input swipe ${c0b.x} ${c0b.y} ${c2.x + 40} ${c2.y + 40} 900`);
+    await sleep(800);
+    const c0c = byId("scan-corner-0");
+    check("scan: a corner can't be dragged past the opposite one (the outline stays convex)", c0c && c0c.x < c2.x && c0c.y < c2.y, `${c0c?.x},${c0c?.y} vs opposite ${c2.x},${c2.y}`);
+    // a magnifier while dragging: a screenshot mid-drag
+    sh(`(input swipe ${c0c.x} ${c0c.y} ${c0b.x} ${c0b.y} 2500) >/dev/null 2>&1 &`);
+    await sleep(1300);
+    scanShot("scan-dragging-loupe");
+    await sleep(1800);
+
+    await tapId("scan-look-document");
+    check("scan: 문서 (the document look) switches on", (await waitLog(/^clean true/, 5000)).length > 0);
+    await sleep(1500); // the preview catches up
+    scanShot("scan-light-document");
+    // dark: the same screen in the system's dark theme
+    const nightWas = sh("cmd uimode night").trim();
+    sh("cmd uimode night yes");
+    await sleep(2500);
+    scanShot("scan-dark");
+    sh(`cmd uimode night ${/yes/.test(nightWas) ? "yes" : /auto/.test(nightWas) ? "auto" : "no"}`);
+    await sleep(1500);
+    check("scan: the screen stays through a theme change (handled in place)", !!byId("scan-corner-0"));
+
+    // the next page: the first is flattened into the strip, the camera (the hook) gives the second photo
+    sh("logcat -c");
+    await tapId("scan-next");
+    const p1 = (await waitLog(/^page \d+x\d+/, 60_000))[0] || "";
+    await waitLog(/^found /, 60_000);
+    await idle();
+    check("scan: 다음 쪽 찍기 flattens the page into the strip and takes the next photo", !!p1 && !!byId("scan-page-1") && !!byId("scan-delete-1") && !!byId("scan-corner-0"), p1);
+    check("scan: the next page keeps 문서", /clean=true/.test(p1));
+    // turn the second page a quarter
+    await tapId("scan-rotate");
+    check("scan: rotate turns the photo", (await waitLog(/^turns 1/, 5000)).length > 0);
+    await sleep(1200);
+    scanShot("scan-second-page-turned");
+    const done = byId("scan-done");
+    check("scan: the done button counts the pages (완료 · 2쪽)", /2/.test(done?.text || done?.desc || frameControls().find((x) => x.id === "scan-done")?.name || ""), frameControls().find((x) => x.id === "scan-done")?.name);
+    sh("logcat -c");
+    await tapId("scan-done");
+    const r = await result();
+    const p2 = (await waitLog(/^page \d+x\d+/, 5000))[0] || "";
+    const [w1, h1] = (/page (\d+)x(\d+)/.exec(p1) || []).slice(1).map(Number);
+    check("scan: the page gets 2 flattened JPEGs from desktop.scanPages()", r?.pages?.length === 2 && r.pages.every((p) => p.jpeg === "/9j/" && p.w > 100 && p.h > 100 && p.len > 1000), JSON.stringify(r));
+    // the photo is of an upright sheet: the first page comes out portrait, the turned second one landscape
+    for (const [i, b64] of (await c.eval(() => window.__scanJpegs || [])).entries()) fs.writeFileSync(path.join(SHOTS, `scan-result-${i}.jpg`), Buffer.from(b64, "base64"));
+    check("scan: each flattened page has the sheet's ink on it, not a blank page", r?.pages?.length === 2 && r.pages.every((p) => p.ink > 0.004), JSON.stringify(r?.pages?.map((p) => p.ink)));
+    check("scan: long side at most 2400, and the turned page comes out turned", r?.pages?.every((p) => Math.max(p.w, p.h) <= 2400) && r.pages[0].w === w1 && r.pages[0].h === h1 && h1 > w1 && r.pages[1].w > r.pages[1].h, `${p1} / ${p2}`);
+    check("scan: no scan files are left once the page has the pages", (await waitFor(() => scanFiles() === "", 5000)), scanFiles());
+
+    // ---- cancel: Back with a photo asks first; 버리기 answers [] and leaves nothing ----
+    sh("logcat -c");
+    await start({ photos: ["scan-photo.jpg"] });
+    await waitId("scan-corner-0", 30_000); await idle();
+    sh("input keyevent KEYCODE_BACK");
+    const ask = await waitId("scan-discard", 5000);
+    scanShot("scan-discard-ask");
+    check("scan: Back with a page taken asks before throwing it away", !!ask);
+    await tapId("scan-discard");
+    const rc = await result();
+    check("scan: 버리기 answers [] and leaves no files", Array.isArray(rc?.pages) && rc.pages.length === 0 && (await waitFor(() => scanFiles() === "", 5000)), JSON.stringify(rc) + " " + scanFiles());
+
+    // ---- no camera app: a clear message, then [] ----
+    await start({ noCamera: true });
+    const msg = await waitId("scan-message-ok", 10_000);
+    scanShot("scan-no-camera");
+    check("scan: no camera app -> a message", !!msg, (uiNodes().find((n) => /카메라|camera/i.test(n.text)) || {}).text);
+    await tapId("scan-message-ok");
+    const rn = await result();
+    check("scan: ... and then [] (nothing taken)", Array.isArray(rn?.pages) && rn.pages.length === 0, JSON.stringify(rn));
+
+    // ---- landscape and a Flip's cover screen: every control on screen and reachable ----
+    const fits = (what) => {
+      // the display as it is now (turned: wm size stays the portrait one)
+      const [sw, sh2] = (/cur=(\d+)x(\d+)/.exec(sh("dumpsys window displays")) || []).slice(1).map(Number);
+      const cs = frameControls();
+      const out = cs.filter((x) => { const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(x.bounds); return !b || +b[1] < 0 || +b[2] < 0 || +b[3] > sw || +b[4] > sh2; });
+      const need = ["scan-done", "scan-next", "scan-retake", "scan-look-document", "scan-rotate"].filter((id) => !cs.some((x) => x.id === id));
+      check(`scan: ${what}: the controls are all on screen`, !out.length && !need.length, `missing ${need.join(",")}; off ${out.map((x) => x.id).join(",")}`);
+    };
+    await start({ photos: ["scan-photo.jpg", "scan-photo.jpg"] });
+    await waitId("scan-corner-0", 30_000); await idle();
+    await tapId("scan-next");
+    await waitLog(/^page /, 60_000); await waitId("scan-page-1", 30_000); await idle();
+    await withSetting("system", "accelerometer_rotation", 0, () => withSetting("system", "user_rotation", 1, async () => {
+      await sleep(2000);
+      fits("landscape");
+      scanShot("scan-landscape");
+    }, 1500));
+    const sizeWas = /Override size: (\d+x\d+)/.exec(sh("wm size"))?.[1] || null;
+    const densityWas = /Override density: (\d+)/.exec(sh("wm density"))?.[1] || null;
+    try {
+      // a Galaxy Z Flip's cover screen (720 × 748 at 306 dpi: about 376 × 391 dp)
+      sh("wm size 720x748"); sh("wm density 306");
+      await sleep(2500);
+      fits("Flip cover screen");
+      scanShot("scan-flip-cover");
+      // the Flip's main screen (1080 × 2640 at 425 dpi), unfolded
+      sh("wm size 1080x2640"); sh("wm density 425");
+      await sleep(2500);
+      fits("Flip main screen");
+      scanShot("scan-flip-main");
+    } finally {
+      sh(sizeWas ? `wm size ${sizeWas}` : "wm size reset");
+      sh(densityWas ? `wm density ${densityWas}` : "wm density reset");
+      await sleep(1500);
+    }
+    // delete the strip's page, then done with the photo alone: 1 page
+    await tapId("scan-delete-1");
+    await sleep(600);
+    check("scan: a page in the strip can be deleted", !byId("scan-page-1"));
+    await tapId("scan-done");
+    const rd = await result();
+    check("scan: after deleting, done gives the one page left", rd?.pages?.length === 1, JSON.stringify(rd));
+
+    // ---- the page's own entry (the Library's 카메라로 스캔): the pages land in a new document, one A4 page each ----
+    const home = await c.eval(async () => { window.__pdfe.showHome?.(); await new Promise((r) => setTimeout(r, 800)); return { view: window.__pdfe.S.view, btn: !!document.querySelector("#scan-entry-btn"), has: document.documentElement.classList.contains("has-scan") }; });
+    check("scan: the Library offers scanning (html.has-scan, #scan-entry-btn)", home.btn && home.has, JSON.stringify(home));
+    if (home.btn) {
+      await c.eval(async () => { await window.__sealworksTest.Scan.testHook({ photos: ["scan-photo.jpg", "scan-photo.jpg"] }); document.querySelector("#scan-entry-btn").click(); return true; });
+      await waitId("scan-corner-0", 30_000); await idle();
+      await tapId("scan-look-document");
+      await tapId("scan-next");
+      await waitId("scan-page-1", 60_000); await idle();
+      await tapId("scan-done");
+      const landed = await c.waitFor(() => window.__pdfe.S.view === "editor" && window.__pdfe.S.pages.length === 2 && !window.__pdfeScan.SCAN.busy, 120_000);
+      const doc = await c.eval(() => ({ view: window.__pdfe.S.view, pages: window.__pdfe.S.pages.length, name: window.__pdfe.S.rec?.name || window.__pdfe.S.doc?.name || null }));
+      // the pages carry the photo and its OCR text: the find bar finds a word from the sheet
+      const found = await c.eval(async () => {
+        window.__pdfeFindBar.open();
+        const q = document.getElementById("fbar-q"); q.value = "CONTRACT"; q.dispatchEvent(new Event("input", { bubbles: true }));
+        for (let i = 0; i < 60 && !/\d+\/\d+/.test(document.getElementById("fbar-count")?.textContent || ""); i++) await new Promise((r) => setTimeout(r, 250));
+        const count = document.getElementById("fbar-count")?.textContent.trim() || "";
+        window.__pdfeFindBar.close();
+        return count;
+      });
+      await sleep(1500);
+      scanShot("scan-landed-in-document");
+      check("scan: a word on the scanned sheet is found in the new document (OCR layer)", /^\d+\/\d+$/.test(found), found);
+      check("scan: from the page's entry, 2 scanned pages land in a new document", landed, JSON.stringify(doc));
+    }
+
+    // ---- a photo whose EXIF says "turned a quarter" (orientation 6): ExifInterface (the screen) and the image crate
+    // (Rust) both turn it upright, so the flow opens on it with the corners on the upright photo ----
+    // the photo's own EXIF (if any) out, an orientation-6 one in; its stored size from the frame header
+    const segs = [];
+    let rawW = 0, rawH = 0;
+    for (let i = 2; i + 4 <= jpeg.length && jpeg[i] === 0xff;) {
+      const m = jpeg[i + 1], len = jpeg.readUInt16BE(i + 2);
+      if (m >= 0xc0 && m <= 0xc2) { rawH = jpeg.readUInt16BE(i + 5); rawW = jpeg.readUInt16BE(i + 7); }
+      if (m === 0xda) { segs.push(jpeg.subarray(i)); break; }
+      if (!(m === 0xe1 && jpeg.subarray(i + 4, i + 8).toString("latin1") === "Exif")) segs.push(jpeg.subarray(i, i + 2 + len));
+      i += 2 + len;
+    }
+    const exif6 = Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+      0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, 0x00, 0x01, 0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00]), ...segs]);
+    const localExif = path.join(OUT, "scan-photo-exif6.jpg");
+    fs.writeFileSync(localExif, exif6);
+    push("scan-photo-exif6.jpg", localExif);
+    sh("logcat -c");
+    await start({ photos: ["scan-photo-exif6.jpg"] });
+    const exifUp = await waitId("scan-corner-0", 30_000); await idle();
+    const exifLog = (await waitLog(/^found |^find failed/, 30_000))[0] || "";
+    scanShot("scan-exif-turned");
+    check("scan: a photo turned by its EXIF opens upright (screen and Rust agree on its shape)", !!exifUp && exifLog.startsWith(`found ${rawH}x${rawW} `), `${exifLog}; stored ${rawW}x${rawH}, upright ${rawH}x${rawW}`);
+    sh("input keyevent KEYCODE_BACK"); await tapId("scan-discard");
+    await result();
+
+    // ---- the system camera gets the photo's file to write, not to read, and nothing once it is back ----
+    const camPkg = /packageName=(\S+)/.exec(sh("cmd package query-activities -a android.media.action.IMAGE_CAPTURE"))?.[1];
+    if (camPkg) {
+      await start({});
+      let g = [];
+      for (let i = 0; i < 40 && !(g = scanGrants()).length; i++) await sleep(300);
+      await sleep(1500);
+      scanShot("scan-system-camera");
+      check("scan: the camera app may write the photo's file, not read it", g.length === 1 && g[0].to === camPkg && g[0].mode === 2, JSON.stringify(g));
+      // back out of the camera (and any first-run question of its own) until the flow has answered
+      for (let i = 0; i < 4 && (await c.eval(() => window.__scan === null)); i++) { sh("input keyevent KEYCODE_BACK"); await sleep(1500); }
+      const rcam = await result();
+      check("scan: the camera cancelled with nothing taken -> [], and no grant on a scan file is left", Array.isArray(rcam?.pages) && !rcam.pages.length && !scanGrants().length, `${JSON.stringify(rcam)} ${JSON.stringify(scanGrants())}`);
+    } else check("scan: the emulator has a camera app (IMAGE_CAPTURE)", false);
+
+    // ---- the app's process dies while the camera is up (the stand-in camera, a process of its own) ----
+    // 1. a page in the strip, the camera up for the next one; the process dies; the camera is cancelled
+    sh("logcat -c");
+    const doc1 = await openDoc();
+    await start({ photos: ["scan-photo.jpg"], standIn: "scan-photo-small.jpg" });
+    await waitId("scan-corner-0", 30_000); await idle();
+    await tapId("scan-next");
+    const cam1 = await waitDesc("scan-standin-cancel", 60_000);
+    const page1 = scanFiles().split("\n").find((f) => /\/page-/.test(f)) || "";
+    const killed1 = await killApp();
+    check("scan: the app's process is killed while the camera is up", !!cam1 && killed1 && !!page1, `camera ${!!cam1}, killed ${killed1}, page ${page1}`);
+    sh("input keyevent KEYCODE_BACK"); // cancelled in the camera: the scan screen comes back in a new process
+    const kept = await waitId("scan-page-1", 30_000); await idle();
+    const restored1 = (await waitLog(/^restored /, 10_000))[0] || "";
+    scanShot("scan-restored-after-process-death");
+    check("scan: after the process died, cancelling the camera keeps the page already taken", !!kept && /^restored 1 page/.test(restored1) && scanFiles().includes(page1),
+      `${restored1 || "not restored"}; files: ${scanFiles().replace(/\s+/g, " ") || "none"}`);
+    // done: the page that asked died with the old process; the page arrives as pdfe:scanned, in a new document
+    await tapId("scan-done");
+    await reattach();
+    const landed1 = await landedSince(doc1, 1);
+    await sleep(1000);
+    scanShot("scan-landed-after-process-death");
+    check("scan: ... and Done delivers it to the new page as pdfe:scanned (into the document it reopened, or a new one)", landed1,
+      `before ${JSON.stringify(doc1)}, now ${JSON.stringify(await openDoc())}`);
+    check("scan: ... and no scan files are left once the page has it", await waitFor(() => scanFiles() === "", 10_000), scanFiles());
+    // 2. a photo being fixed, a retake up; the process dies; the camera takes the new photo
+    sh("logcat -c");
+    const doc2 = await openDoc();
+    await start({ photos: ["scan-photo.jpg"], standIn: "scan-photo-small.jpg" });
+    await waitId("scan-corner-0", 30_000); await idle();
+    await tapId("scan-retake");
+    const cam2 = await waitDesc("scan-standin-take", 60_000);
+    const killed2 = await killApp();
+    sh("logcat -c");
+    if (cam2) sh(`input tap ${cam2.x} ${cam2.y}`);
+    await waitLog(/^found /, 60_000); await waitId("scan-corner-0", 30_000); await idle();
+    await sleep(1500);
+    const found2 = log().filter((l) => /^found /.test(l));
+    const shots2 = scanFiles().split("\n").filter((f) => /\/shot-/.test(f));
+    check("scan: after the process died, the retake replaces the photo being fixed (and the old photo's file goes)",
+      killed2 && found2.length && found2.every((l) => l.startsWith(`found ${smaller.w}x${smaller.h} `)) && shots2.length === 1 && !!byId("scan-corner-0"),
+      `killed ${killed2}; ${found2.join(" / ") || "nothing found"}; shots ${shots2.length}; want ${smaller.w}x${smaller.h}`);
+    await tapId("scan-done");
+    await reattach();
+    const landed2 = await landedSince(doc2, 1);
+    check("scan: ... and Done delivers the new photo's page as pdfe:scanned", landed2 && await waitFor(() => scanFiles() === "", 10_000),
+      `before ${JSON.stringify(doc2)}, now ${JSON.stringify(await openDoc())}; files: ${scanFiles() || "none"}`);
+
+    // ---- a big batch: 30 colour photos of 12 MP, handed to the page a page at a time; a scan started at once after
+    // Done keeps its photo (each flow has a folder of its own) ----
+    const big = await c.eval(() => {
+      // a sheet of busy colour (high-entropy, like a colour photo at worst) on a darker desk: 4000 × 3000
+      const W = 4000, H = 3000, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const g = cv.getContext("2d"), img = g.createImageData(W, H), d = img.data;
+      let x = 12345;
+      const rnd = () => ((x = (x * 1103515245 + 12345) & 0x7fffffff) >> 16) & 255;
+      for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) {
+        const k = (y * W + i) * 4, paper = i > 500 && i < 3500 && y > 300 && y < 2700, base = paper ? 150 : 30;
+        d[k] = base + (rnd() % 100); d[k + 1] = base + (rnd() % 100); d[k + 2] = base + (rnd() % 100); d[k + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      const u = cv.toDataURL("image/jpeg", 0.95);
+      return u.slice(u.indexOf(",") + 1);
+    });
+    const localBig = path.join(OUT, "scan-big.jpg");
+    fs.writeFileSync(localBig, Buffer.from(big, "base64"));
+    push("scan-big.jpg", localBig);
+    console.log(`     big photo: ${fs.statSync(localBig).size} bytes`);
+    sh("logcat -c");
+    const N = +(process.env.SCAN_BIG_PAGES || 30); // ~80 MB of flattened colour pages: well over the old one-answer heap
+    await c.eval(async (n) => {
+      await window.__sealworksTest.Scan.testHook({ photos: Array(n).fill("scan-big.jpg") });
+      window.__big = null;
+      (await window.claude.use("desktop")).scanPages().then(
+        (v) => { window.__big = { n: v.length, jpegs: v.every((p) => p.jpeg.startsWith("/9j/")), bytes: Math.round(v.reduce((s, p) => s + p.jpeg.length * 0.75, 0)) }; },
+        (e) => { window.__big = { error: `${e.code}: ${e.message}` }; });
+      return true;
+    }, N);
+    for (let i = 1; i <= N; i++) {
+      await waitId("scan-corner-0", 90_000); await idle();
+      if (i < N) { await tapId("scan-next"); await waitFor(() => log().filter((l) => /^page \d+x\d+/.test(l)).length >= i, 90_000); }
+    }
+    await tapId("scan-done");
+    await waitLog(/^done, \d+ pages/, 120_000);
+    // the next scan, at once: the first flow's pages are still being handed over
+    await waitLog(/^handing over /, 1500);
+    sh("logcat -c");
+    await start({ photos: ["scan-photo.jpg"] });
+    const nextUp = await waitId("scan-corner-0", 60_000); await idle();
+    const nextLog = (await waitLog(/^found |^find failed/, 30_000))[0] || "";
+    await tapId("scan-done");
+    const rNext = await result();
+    await c.waitFor(() => window.__big !== null, 180_000);
+    const bigR = await c.eval(() => window.__big);
+    const oom = sh("logcat -d -b crash,main | grep -E 'OutOfMemoryError' || true").trim();
+    check(`scan: ${N} big colour pages reach the page, without running out of memory`, bigR?.n === N && bigR.jpegs && !oom, `${JSON.stringify(bigR)}${oom ? ` ${oom.split("\n")[0]}` : ""}`);
+    check("scan: a scan started right after Done keeps its photo (each flow has its own files)", !!nextUp && /^found /.test(nextLog) && rNext?.pages?.length === 1, `${nextLog}; ${JSON.stringify(rNext)}`);
+    check("scan: ... and no scan files are left once both are handed over", await waitFor(() => scanFiles() === "", 10_000), scanFiles());
+
+    // ---- the process dies mid-flow (a page and a photo on disk): the next launch sweeps the files ----
+    await start({ photos: ["scan-photo.jpg", "scan-photo.jpg"] });
+    await waitId("scan-corner-0", 30_000); await idle();
+    await tapId("scan-next");
+    await waitId("scan-page-1", 60_000); await idle();
+    const before = scanFiles();
+    c.close();
+    sh(`run-as ${PKG} kill -9 ${sh(`pidof ${PKG}`).trim()}`);
+    for (let i = 0; i < 40 && sh(`pidof ${PKG} || true`).trim(); i++) await sleep(250);
+    sh(`am start -W -n ${ACT}`);
+    ({ c } = await attach());
+    await c.waitFor(() => !!window.__pdfe?.S && !!window.__sealworksTest, 30_000);
+    const swept = await waitFor(() => scanFiles() === "", 8000);
+    check("scan: files of a flow cut short by the process dying are swept on the next launch", before.split(/\s+/).length >= 2 && swept, `before: ${before.replace(/\s+/g, " ")}; after: ${scanFiles() || "none"}`);
+  } finally {
+    // nothing of the flow stays up
+    for (let i = 0; i < 3 && uiNodes().some((n) => n.id.startsWith("scan-")); i++) {
+      sh("input keyevent KEYCODE_BACK"); await sleep(600);
+      const d = byId("scan-discard"); if (d) { sh(`input tap ${d.x} ${d.y}`); await sleep(800); }
+    }
+    await c.eval(async () => { await window.__sealworksTest.Scan.testHook({}); return true; }).catch(() => {});
+  }
+  return c;
+}
+const waitFor = async (fn, ms) => { const end = Date.now() + ms; for (;;) { if (await fn()) return true; if (Date.now() > end) return false; await sleep(300); } };
 // sign here mode (#kiosk, html.ks-on: a shop tablet passed to clients one by one) is the page's full screen: the frame
 // draws none of its own over it — no top bar (back, title, 완료: the save sheet, a way out without the staff PIN), no
 // mode bar or rail (가리기 changed the editor's mode under it), nothing floating (the zoom control sat on 다음), no
@@ -1888,6 +2369,7 @@ async function main() {
   const offsite = requests.filter((u) => !/^(https:\/\/localhost\/|data:|blob:)/.test(u));
   check("offline: every request stayed on https://localhost", requests.length > 5 && offsite.length === 0, `${requests.length} requests${offsite.length ? `; offsite: ${offsite.join(", ")}` : ""}`);
   console.log(`     WebView: ${/Chrome\/[\d.]+/.exec(env.ua)?.[0]}`);
+  if (SCAN_ONLY) { c = await checkScan(c); c.close(); return; }
 
   // ---- desktop.ocrPage: PaddleOCR through SealworksOcrPlugin (libsw_ocr_jni.so, models copied out of the APK) ----
   phase = "ocr";

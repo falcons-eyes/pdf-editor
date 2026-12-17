@@ -4,6 +4,9 @@
 //! The read is the one the bench measures: [`Pipeline::run_photo`] with the number candidates of
 //! [`sw_ocr::numbers`], then the confirmed re-reads spliced into the text. Vision on Apple platforms, PaddleOCR
 //! elsewhere; the engine is made on first use and kept.
+//!
+//! Scanning with the camera (spec `docs/superpowers/specs/2026-12-16-scan-camera-design.md`) needs no engine:
+//! [`find_paper_bytes`] finds the paper's corners in a photo and [`flatten_bytes`] warps it flat to a JPEG.
 
 use image::RgbaImage;
 use std::path::PathBuf;
@@ -139,6 +142,172 @@ fn read_png_inner(png: &[u8], words: &[String]) -> Result<String, BridgeError> {
     let boxes = text.boxes.iter().map(|b| b.map(|q| [q.quad[0][0], q.quad[0][1], q.quad[1][0], q.quad[1][1], q.quad[2][0], q.quad[2][1], q.quad[3][0], q.quad[3][1]])).collect();
     let json = PageJson { engine: engine.name(), width: img.width(), height: img.height(), text: &text.text, boxes };
     serde_json::to_string(&json).map_err(|e| BridgeError::Failed(e.to_string()))
+}
+
+/// Photos with more pixels than this are refused (about 50 MP: the largest phone cameras).
+const MAX_PIXELS: u64 = 50 * 1024 * 1024;
+/// The most memory a photo's decoded pixels may take: a 50 MP photo at 8 bits a channel fits even as RGBA (200 MB);
+/// one at 16 bits (a PNG) does not. Also the decoder's own limit.
+const MAX_DECODED: u64 = 256 * 1024 * 1024;
+/// The largest `max_side` a flattened page may ask for.
+const MAX_FLAT_SIDE: u32 = 8000;
+
+/// A camera photo (JPEG or PNG) as stored, with the EXIF orientation that turns it upright. Nothing is turned or
+/// copied: finding and flattening map the upright photo's corners onto these pixels instead, so a 50 MP photo is held
+/// once (about 150 MB as RGB), not three times over.
+struct Photo {
+    img: image::DynamicImage,
+    orientation: image::metadata::Orientation,
+}
+
+impl Photo {
+    /// Its size and the memory its pixels need are checked from the header, before any pixels are decoded.
+    fn decode(bytes: &[u8]) -> Result<Photo, BridgeError> {
+        use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
+        if bytes.is_empty() {
+            return Err(BridgeError::Failed("no image (0 bytes)".into()));
+        }
+        let mut reader = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| BridgeError::Failed(format!("not an image: {e}")))?;
+        if !matches!(reader.format(), Some(ImageFormat::Jpeg | ImageFormat::Png)) {
+            return Err(BridgeError::Failed("not a JPEG or PNG".into()));
+        }
+        let mut limits = Limits::default();
+        limits.max_alloc = Some(MAX_DECODED);
+        reader.limits(limits);
+        let mut dec = reader.into_decoder().map_err(|e| BridgeError::Failed(format!("not an image: {e}")))?;
+        let (w, h) = dec.dimensions();
+        if w == 0 || h == 0 {
+            return Err(BridgeError::Failed("an empty image".into()));
+        }
+        if w as u64 * h as u64 > MAX_PIXELS {
+            return Err(BridgeError::Failed(format!("the photo is too large ({w}×{h}; at most 50 MP)")));
+        }
+        if dec.total_bytes() > MAX_DECODED {
+            return Err(BridgeError::Failed(format!("the photo needs too much memory to open ({w}×{h} at {} bytes a pixel)", dec.color_type().bytes_per_pixel())));
+        }
+        let orientation = dec.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
+        let img = DynamicImage::from_decoder(dec).map_err(|e| BridgeError::Failed(format!("not an image: {e}")))?;
+        Ok(Photo { img, orientation })
+    }
+
+    /// Whether turning it upright swaps width and height.
+    fn turns(&self) -> bool {
+        use image::metadata::Orientation::*;
+        matches!(self.orientation, Rotate90 | Rotate270 | Rotate90FlipH | Rotate270FlipH)
+    }
+
+    fn upright_size(&self) -> (u32, u32) {
+        let (w, h) = (self.img.width(), self.img.height());
+        if self.turns() { (h, w) } else { (w, h) }
+    }
+
+    /// A point of the upright photo in the stored pixels: the inverse of what `apply_orientation` does to a pixel
+    /// (pixel `i` at coordinate `i`, as the warp samples them), so a warp from here gives what one from the turned
+    /// photo would.
+    fn to_stored(&self, [u, v]: [f32; 2]) -> [f32; 2] {
+        use image::metadata::Orientation::*;
+        let (w, h) = (self.img.width() as f32 - 1.0, self.img.height() as f32 - 1.0);
+        match self.orientation {
+            NoTransforms => [u, v],
+            Rotate90 => [v, h - u],
+            Rotate180 => [w - u, h - v],
+            Rotate270 => [w - v, u],
+            FlipHorizontal => [w - u, v],
+            FlipVertical => [u, h - v],
+            Rotate90FlipH => [v, u],
+            Rotate270FlipH => [w - v, h - u],
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+struct PaperJson {
+    width: u32,
+    height: u32,
+    quad: Option<[[f32; 2]; 4]>,
+}
+
+/// The paper in a photo (JPEG or PNG, EXIF orientation applied first) as JSON:
+/// `{"width","height","quad":[[x,y] × 4] | null}`, corners clockwise from the top-left, in the upright photo's
+/// pixels ([`sw_ocr::rectify::find_paper`]). The search needs only a small copy ([`sw_ocr::rectify::work_size`]): it
+/// is made from the stored pixels and turned upright after, so the full photo is never turned or copied.
+pub fn find_paper_bytes(img: &[u8]) -> Result<String, BridgeError> {
+    guard(|| {
+        let photo = Photo::decode(img)?;
+        let (width, height) = photo.upright_size();
+        let (k, sw, sh) = sw_ocr::rectify::work_size(width, height);
+        let (tw, th) = if photo.turns() { (sh, sw) } else { (sw, sh) };
+        let mut small = photo.img.resize_exact(tw, th, image::imageops::FilterType::Triangle);
+        drop(photo.img);
+        small.apply_orientation(photo.orientation);
+        let quad = sw_ocr::rectify::find_paper_in_work(&small.into_rgba8()).map(|q| q.map(|p| p.map(|v| (v / k * 10.0).round() / 10.0)));
+        serde_json::to_string(&PaperJson { width, height, quad }).map_err(|e| BridgeError::Failed(e.to_string()))
+    })
+}
+
+/// The corners as a quad the warp can take: finite, within the photo grown by its own size on every side, convex
+/// and not tiny. Counter-clockwise corners (top-left, bottom-left, ..) are turned clockwise, so the page is
+/// never mirrored.
+fn checked_quad(quad: &[f32; 8], w: u32, h: u32) -> Result<sw_ocr::Quad, BridgeError> {
+    if quad.iter().any(|v| !v.is_finite()) {
+        return Err(BridgeError::Failed("the corners are not numbers".into()));
+    }
+    let (wf, hf) = (w as f32, h as f32);
+    let mut q = [[quad[0], quad[1]], [quad[2], quad[3]], [quad[4], quad[5]], [quad[6], quad[7]]];
+    if q.iter().any(|p| p[0] < -wf || p[0] > 2.0 * wf || p[1] < -hf || p[1] > 2.0 * hf) {
+        return Err(BridgeError::Failed("the corners are far outside the photo".into()));
+    }
+    let turns: Vec<f32> = (0..4)
+        .map(|i| {
+            let (a, b, c) = (q[i], q[(i + 1) % 4], q[(i + 2) % 4]);
+            (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+        })
+        .collect();
+    let area: f32 = (0..4).map(|i| q[i][0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * q[i][1]).sum::<f32>() / 2.0;
+    if !(turns.iter().all(|&z| z > 0.0) || turns.iter().all(|&z| z < 0.0)) || area.abs() < 16.0 {
+        return Err(BridgeError::Failed("the corners do not make a four-sided shape".into()));
+    }
+    // y runs down: clockwise on screen is a positive area
+    if area < 0.0 {
+        q.swap(1, 3);
+    }
+    Ok(q)
+}
+
+/// The photo (JPEG or PNG, EXIF orientation applied first) inside `quad` (x0, y0, .. x3, y3: clockwise from the
+/// top-left, upright pixels) warped flat, its long side at most `max_side` (1..=8000), as a JPEG (quality 90).
+/// Corner 0 of the list becomes the page's top-left, whichever corner of the photo it is (a list starting from another
+/// corner turns the page). `clean` gives the black-and-white document look ([`sw_ocr::pipeline::clean_scan`]).
+/// The warp reads the stored pixels through the corners mapped onto them ([`Photo::to_stored`]): nothing the size of
+/// the photo is made besides its decoded pixels (RGB for a JPEG).
+pub fn flatten_bytes(img: &[u8], quad: &[f32; 8], clean: bool, max_side: u32) -> Result<Vec<u8>, BridgeError> {
+    guard(|| {
+        use image::DynamicImage;
+        if max_side == 0 || max_side > MAX_FLAT_SIDE {
+            return Err(BridgeError::Failed(format!("max side {max_side} is out of range (1 to {MAX_FLAT_SIDE})")));
+        }
+        let photo = Photo::decode(img)?;
+        let (w, h) = photo.upright_size();
+        let q = checked_quad(quad, w, h)?.map(|p| photo.to_stored(p));
+        // RGBA (a PNG) is warped as it is, anything else as RGB (a JPEG's own pixels: no copy)
+        let flat = match photo.img {
+            DynamicImage::ImageRgba8(rgba) => DynamicImage::ImageRgba8(sw_ocr::rectify::flatten(&rgba, &q, max_side)),
+            other => DynamicImage::ImageRgb8(sw_ocr::rectify::flatten(&other.into_rgb8(), &q, max_side)),
+        };
+        let rgb = if clean {
+            let mut page = sw_ocr::pipeline::clean_scan(&flat.into_rgba8());
+            // a strip of desk inside the corners would be a thick black frame on the page
+            sw_ocr::pipeline::clear_edges(&mut page, 0.06);
+            DynamicImage::ImageRgba8(page).into_rgb8()
+        } else {
+            flat.into_rgb8()
+        };
+        let mut out = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
+            .encode_image(&rgb)
+            .map_err(|e| BridgeError::Failed(format!("could not write the JPEG: {e}")))?;
+        Ok(out)
+    })
 }
 
 #[cfg(test)]

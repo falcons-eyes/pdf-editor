@@ -7,7 +7,7 @@ enum L {
         case open, addImage, openExample, library, saveAsFile, close, undo, redo, duplicate
         case zoomIn, zoomOut, actualSize, fitWidth, fitPage, showRail, hideRail, showInspector, hideInspector, modes
         case pageList, inspector, inspectorTip, example, ok, cancel, placeOnDocument, removeFromLibrary, signaturePad
-        case about, support
+        case about, support, scanFromDevice, scanFromDeviceMenu, scanDeviceHint
     }
 
     static func text(_ key: Key, _ lang: String) -> String {
@@ -43,6 +43,9 @@ enum L {
         case .signaturePad: return ko ? "서명 칸" : "Signature pad"
         case .about: return ko ? "Sealworks 정보" : "About Sealworks"
         case .support: return ko ? "Sealworks 지원" : "Sealworks Support"
+        case .scanFromDevice: return ko ? "iPhone 또는 iPad로 스캔" : "Scan with iPhone or iPad"
+        case .scanFromDeviceMenu: return ko ? "iPhone 또는 iPad로 스캔…" : "Scan with iPhone or iPad…"
+        case .scanDeviceHint: return ko ? "같은 Apple 계정의 iPhone이나 iPad가 근처에 있어야 합니다" : "Needs a nearby iPhone or iPad on the same Apple Account"
         }
     }
 }

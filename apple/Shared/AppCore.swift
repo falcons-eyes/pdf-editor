@@ -7,7 +7,7 @@ import UIKit
 #endif
 
 /// Everything the page needs from the app, put together once: the app:// origin, the bridge and its plugins
-/// (Files, Seal, System, Ocr). Each frame (apple/Mac, apple/iOS) makes one, adds its own message handlers and user
+/// (Files, Seal, System, Ocr, Scan). Each frame (apple/Mac, apple/iOS) makes one, adds its own message handlers and user
 /// scripts to `configuration`, creates its WKWebView from it and calls `attach`.
 @MainActor final class AppCore {
     let bridge = Bridge()
@@ -18,6 +18,7 @@ import UIKit
     let system = SystemPlugin()
     let seal: SealPlugin
     let ocr = OcrPlugin()
+    let scan = ScanPlugin()
     let configuration: WKWebViewConfiguration
 
     init() {
@@ -37,6 +38,8 @@ import UIKit
         bridge.register("System", system)
         bridge.register("Seal", seal)
         bridge.register("Ocr", ocr)
+        scan.bridge = bridge
+        bridge.register("Scan", scan)
         scheme.route("_files") { [files] url in await files.readRoute(url) }
         scheme.route("_sealworks") { [seal] url in await seal.keyRoute(url) }
         configuration = WebHost.configuration(scheme: scheme, bridge: bridge)

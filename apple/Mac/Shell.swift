@@ -33,6 +33,8 @@ struct PageState: Codable, Equatable {
     var aboutLabel = ""
     var privateLabel = ""
     var privateTip = ""
+    /// sign here mode (`html.ks-on`): no scanning into the document then
+    var kiosk = false
 }
 
 extension PageState {
@@ -89,6 +91,8 @@ final class Shell {
             self?.lang = l
             print("lang: \(l)"); fflush(stdout)
         }
+        core.scan.scanner.presentMenu = { [weak self] in self?.popScanMenu() ?? false }
+        core.scan.scanner.accepting = { [weak self] in guard let self else { return false }; return state.view != "loading" && !state.kiosk }
     }
 
     // MARK: the web view
@@ -203,6 +207,30 @@ final class Shell {
         present(panel) { ok in if ok, let url = panel.url { self.open(url) } }
     }
 
+    /// 스캔: the Continuity Camera menu ("Scan Documents" / "Take Photo" on each nearby iPhone or iPad, which AppKit puts
+    /// in place of the placeholder item), popped where the page's scan button was clicked, or near the top of the
+    /// document when the mouse is elsewhere (the File menu). True when an item was picked. The web view is made first
+    /// responder so AppKit finds the scan receiver behind it (FrameWebView.validRequestor).
+    func popScanMenu() -> Bool {
+        guard let wv = webView, let window = wv.window else { return false }
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(wv)
+        let menu = NSMenu()
+        menu.autoenablesItems = true
+        menu.addItem(.sectionHeader(title: t(.scanFromDevice)))
+        // AppKit replaces this with each device's items; with no device about, it stays: disabled, saying what's needed
+        let devices = NSMenuItem(title: t(.scanDeviceHint), action: nil, keyEquivalent: "")
+        devices.identifier = NSMenuItem.importFromDeviceIdentifier
+        menu.addItem(devices)
+        let mouse = wv.convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+        let at = wv.bounds.contains(mouse) ? mouse : NSPoint(x: wv.bounds.midX - 120, y: wv.isFlipped ? topInset + 8 : wv.bounds.maxY - topInset - 8)
+        print("scan: menu"); fflush(stdout)
+        return menu.popUp(positioning: nil, at: at, in: wv)
+    }
+
+    /// 파일 ▸ iPhone 또는 iPad로 스캔…: the same menu; the pages reach the page as `pdfe:scanned`.
+    func scanFromMenu() { core.scan.scanFromFrame() }
+
     /// A document handed over by the system (Finder, the Dock, the open panel, a drop on the 보관함).
     func open(_ url: URL) {
         print("open: \(url.lastPathComponent)"); fflush(stdout)
@@ -293,6 +321,15 @@ final class Shell {
 /// `desktop.pathForFile` for it and track it like a picked one (apple-desktop.js reads `window.__swDropPaths`).
 final class FrameWebView: WKWebView {
     weak var shell: Shell?
+
+    /// Continuity Camera asks the responder chain who takes images back: the scan receiver (apple/Shared/Scan/
+    /// MacScanner.swift) while a scan of ours is under way (the scan menu is up, or a scan waits for its pages), so
+    /// "Scan Documents" and "Take Photo" show in that menu and their pages become pages. Otherwise WebKit answers as it
+    /// would: an import aimed at a text field in the page stays the text field's.
+    override func validRequestor(forSendType sendType: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
+        if let r = shell?.core.scan.scanner.requestor(sendType: sendType, returnType: returnType) { return r }
+        return super.validRequestor(forSendType: sendType, returnType: returnType)
+    }
 
     private func record(_ info: NSDraggingInfo, adopt: Bool) {
         let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []

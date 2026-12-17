@@ -13,6 +13,7 @@ const Files = registerPlugin("SealworksFiles");
 const SealFiles = registerPlugin("SealworksSeal");
 const Sys = registerPlugin("SealworksSystem");
 const Ocr = registerPlugin("SealworksOcr");
+const Scan = registerPlugin("SealworksScan"); // scan with the camera (ScanActivity, native)
 const Frame = registerPlugin("SealworksFrame"); // the native frame (debug builds; src/android-frame.js)
 
 const STORE = "~/Library/Application Support/PDF Editor";
@@ -192,6 +193,7 @@ function onOpenFile(cb) {
   if (typeof cb !== "function") throw fsError("EINVAL", "callback required");
   openCallbacks.push(cb);
   for (const p of openQueue.splice(0)) deliver(p);
+  setTimeout(listenForScans, 0); // the page is set up for documents now: scans made while it was away come in too
   return () => { const i = openCallbacks.indexOf(cb); if (i >= 0) openCallbacks.splice(i, 1); };
 }
 
@@ -364,6 +366,55 @@ const seal = {
   verify: async (pdf) => sealCall("verify", await bytesOf(pdf)),
 };
 
+/* ---------------- scan with the camera ---------------- */
+// SealworksScan answers a finished scan as { flow, pages: [{ w, h }] } and gives each page's JPEG with its own call
+// (page), so no answer carries more than one page; release removes the flow's files once the page has them all. A scan
+// the page didn't ask for, or whose page is gone (the app's process died while the scan was up), comes as the event
+// "scanned" with the same { flow, pages }: the page gets it as the window event "pdfe:scanned" (as on iPhone and Mac).
+const SCAN_CODES = new Set(["unavailable", "failed"]);
+const scanError = (e) => {
+  const m = String(e?.message || e), code = SCAN_CODES.has(e?.code) ? e.code : /^(unavailable|failed):/.exec(m)?.[1] || "failed";
+  const err = new Error(m.startsWith(`${code}:`) ? m : `${code}: ${m}`);
+  err.code = code;
+  return err;
+};
+// a flow's pages, one at a time -> [{ jpeg: base64, w, h }]; a page that can't be read rejects, and the flow's files
+// stay (the next launch hands them over again)
+async function scanRead(r) {
+  const flow = typeof r?.flow === "string" ? r.flow : "", pages = Array.isArray(r?.pages) ? r.pages : [];
+  if (!flow || !pages.length) return [];
+  const out = [];
+  try {
+    for (let i = 0; i < pages.length; i++) {
+      const { jpeg } = await Scan.page({ flow, index: i });
+      if (typeof jpeg === "string" && jpeg) out.push({ jpeg, w: Number(pages[i]?.w) || 0, h: Number(pages[i]?.h) || 0 });
+    }
+  } catch (e) { throw scanError(e); }
+  return out;
+}
+const scanRelease = (r) => { if (typeof r?.flow === "string" && r.flow) Scan.release({ flow: r.flow }).catch((e) => console.warn("SealworksScan.release", e?.message || e)); };
+async function scanPages() {
+  let r;
+  try { r = await Scan.scanPages(); } catch (e) { throw scanError(e); }
+  const list = await scanRead(r);
+  scanRelease(r);
+  return list;
+}
+// scans nobody's scanPages() waits for: listened to once the page takes documents (it has set up onOpenFile, so a new
+// document can open), until then kept by the plugin
+let scanListening = false;
+function listenForScans() {
+  if (scanListening || !Capacitor.isPluginAvailable("SealworksScan")) return;
+  scanListening = true;
+  Scan.addListener("scanned", async (r) => {
+    try {
+      const list = await scanRead(r);
+      if (list.length) window.dispatchEvent(new CustomEvent("pdfe:scanned", { detail: list }));
+      scanRelease(r);
+    } catch (e) { console.warn("scanned", e?.message || e); }
+  });
+}
+
 /* ---------------- the desktop object ---------------- */
 let info = { version: "", lang: "en", debug: false };
 let desktop = null;
@@ -424,6 +475,10 @@ function build() {
         throw err;
       }
     },
+    // scan with the camera (SealworksScanPlugin: the system camera, the corners, 원본 / 문서, next page or done), present
+    // only where the plugin is: [{ jpeg: base64, w, h }] in the order taken, [] when cancelled; rejects with
+    // e.code "unavailable" (the scan library did not load) or "failed". Scans whose call is gone come as "pdfe:scanned".
+    ...(Capacitor.isPluginAvailable("SealworksScan") ? { scanPages } : {}),
     setLanguage,
     // the native frame around the page (a debug build whose activity hosts it): src/android-frame.js starts the
     // shared mirror scripts when this is set, and posts their messages through framePost
@@ -437,7 +492,7 @@ if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
     try { info = { ...info, ...(await Sys.info()) }; } catch (e) { console.warn("SealworksSystem.info", e); }
     lang = info.lang === "ko" ? "ko" : "en";
     desktop = Object.freeze(build());
-    if (info.debug) window.__sealworksTest = { Files, Sys, SealFiles, startWorker };
+    if (info.debug) window.__sealworksTest = { Files, Sys, SealFiles, Scan, startWorker };
     return desktop;
   })();
   Object.defineProperty(window, "claude", {

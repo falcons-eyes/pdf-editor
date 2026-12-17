@@ -166,6 +166,14 @@ const desktop = {
     }
   },
   setLanguage: async (lang) => { await call("pdfe:lang", String(lang)); },
+  // scan with the camera (S4): the paper's corners in a photo ({ width, height, quad: [[x, y] × 4] | null }) and the photo
+  // flattened to them (a JPEG); only where the OCR addon has findPaper / flatten
+  ...(info.scan === true ? {
+    scanFind: async (bytes) => call("pdfe:scan", "find", await toWire(bytes)),
+    scanFlatten: async (bytes, quad, o) => call("pdfe:scan", "flatten", await toWire(bytes),
+      Array.isArray(quad) ? quad.map((p) => (Array.isArray(p) ? p.map(Number) : p)) : quad,
+      { clean: o?.clean === true, maxSide: Number.isInteger(o?.maxSide) ? o.maxSide : 2400 }),
+  } : {}),
   // the default PDF app guide: only where it exists (main decides by platform, build and install location)
   ...(typeof info.defaultApp === "string" && info.defaultApp ? {
     defaultApp: {

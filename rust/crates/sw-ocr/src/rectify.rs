@@ -3,7 +3,7 @@
 
 use crate::types::order;
 use crate::Quad;
-use image::{imageops, GrayImage, Rgba, RgbaImage};
+use image::{imageops, GrayImage, ImageBuffer, Pixel, RgbaImage};
 use imageproc::contours::{find_contours, BorderType};
 use imageproc::geometric_transformations::{warp_into, Border, Interpolation, Projection};
 use imageproc::geometry::{approximate_polygon_dp, contour_area};
@@ -11,10 +11,12 @@ use imageproc::point::Point;
 
 /// ID cards and driver's licenses: 85.6 × 54 mm.
 pub const CARD_ASPECT: f32 = 85.6 / 54.0;
-/// Work on a copy whose long side is this many pixels.
-const WORK: u32 = 800;
+/// Work on a copy whose long side is this many pixels ([`work_size`]).
+pub const WORK: u32 = 800;
 /// A document must cover at least this share of the photo.
 const MIN_AREA: f32 = 0.10;
+/// Paper ([`find_paper`]) must cover at least this share of the photo.
+const MIN_PAPER: f32 = 0.20;
 
 pub struct Rectified {
     pub image: RgbaImage,
@@ -39,18 +41,32 @@ fn convex(q: &Quad) -> bool {
     true
 }
 
-/// The quadrilateral (source pixels, clockwise from top-left) whose sides best match `aspect` (long / short),
-/// among convex four-cornered outlines covering at least 10% of the photo; `None` if there is none.
-pub fn find_document(img: &RgbaImage, aspect: f32) -> Option<Quad> {
-    let (w, h) = img.dimensions();
-    let k = WORK as f32 / w.max(h) as f32;
-    let (sw, sh) = (((w as f32 * k) as u32).max(1), ((h as f32 * k) as u32).max(1));
-    let gray: GrayImage = imageops::grayscale(&imageops::resize(img, sw, sh, imageops::FilterType::Triangle));
-    let gray = imageproc::filter::gaussian_blur_f32(&gray, 1.5);
-    let edges = imageproc::edges::canny(&gray, 20.0, 60.0);
+/// The copy the outline search works on, for a `w` × `h` photo: the scale (work pixels per photo pixel) and its size,
+/// the long side [`WORK`] pixels. A caller with a photo too large to hold twice makes this copy itself (from pixels not
+/// yet turned upright, say) and calls [`find_paper_in_work`].
+pub fn work_size(w: u32, h: u32) -> (f32, u32, u32) {
+    let k = WORK as f32 / w.max(h).max(1) as f32;
+    (k, ((w as f32 * k) as u32).max(1), ((h as f32 * k) as u32).max(1))
+}
+
+/// `img` at its [`work_size`], and the scale.
+fn work_copy(img: &RgbaImage) -> (f32, RgbaImage) {
+    let (k, sw, sh) = work_size(img.width(), img.height());
+    (k, imageops::resize(img, sw, sh, imageops::FilterType::Triangle))
+}
+
+/// Convex four-cornered outlines covering at least `min_share` of `work` (a photo at its [`work_size`]), in the order
+/// found, each with its contour's area; all in work pixels. Also the work image's area. `sigma` is the blur before
+/// edges, `lo`/`hi` the Canny thresholds.
+fn outlines(work: &RgbaImage, min_share: f32, sigma: f32, lo: f32, hi: f32) -> (f64, Vec<(f64, Quad)>) {
+    let (sw, sh) = work.dimensions();
+    let gray: GrayImage = imageops::grayscale(work);
+    let gray = imageproc::filter::gaussian_blur_f32(&gray, sigma);
+    let edges = imageproc::edges::canny(&gray, lo, hi);
     let edges = imageproc::morphology::dilate(&edges, imageproc::distance_transform::Norm::LInf, 1);
-    let min_area = MIN_AREA as f64 * (sw * sh) as f64;
-    let mut best: Option<(f32, f64, Quad)> = None;
+    let total = (sw * sh) as f64;
+    let min_area = min_share as f64 * total;
+    let mut found = Vec::new();
     for c in find_contours::<i32>(&edges) {
         if c.border_type != BorderType::Outer || c.points.len() < 4 {
             continue;
@@ -66,9 +82,20 @@ pub fn find_document(img: &RgbaImage, aspect: f32) -> Option<Quad> {
         }
         let q = order([0, 1, 2, 3].map(|i| [poly[i].x as f32, poly[i].y as f32]));
         let q = refine(&q, &c.points).unwrap_or(q);
-        if !convex(&q) {
-            continue;
+        if convex(&q) {
+            found.push((area, q));
         }
+    }
+    (total, found)
+}
+
+/// The quadrilateral (source pixels, clockwise from top-left) whose sides best match `aspect` (long / short),
+/// among convex four-cornered outlines covering at least 10% of the photo; `None` if there is none.
+pub fn find_document(img: &RgbaImage, aspect: f32) -> Option<Quad> {
+    let (k, work) = work_copy(img);
+    let (_, found) = outlines(&work, MIN_AREA, 1.5, 20.0, 60.0);
+    let mut best: Option<(f32, f64, Quad)> = None;
+    for (area, q) in found {
         let long = (dist(q[0], q[1]) + dist(q[3], q[2])) / 2.0;
         let short = (dist(q[0], q[3]) + dist(q[1], q[2])) / 2.0;
         let r = long.max(short) / long.min(short).max(1.0);
@@ -82,6 +109,39 @@ pub fn find_document(img: &RgbaImage, aspect: f32) -> Option<Quad> {
         return None;
     }
     Some(q.map(|p| [p[0] / k, p[1] / k]))
+}
+
+/// The area inside `q` (shoelace).
+fn quad_area(q: &Quad) -> f32 {
+    (0..4).map(|i| q[i][0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * q[i][1]).sum::<f32>().abs() / 2.0
+}
+
+/// The paper in a photo: the largest convex four-cornered outline covering at least 20% of it, any aspect ratio
+/// (a page, a receipt, a card), corners clockwise from top-left in source pixels; `None` if there is none.
+/// A second, blurrier look with higher thresholds runs when the first finds nothing (a busy desk breaks the
+/// sheet's outline into pieces).
+pub fn find_paper(img: &RgbaImage) -> Option<Quad> {
+    if img.width() == 0 || img.height() == 0 {
+        return None;
+    }
+    let (k, work) = work_copy(img);
+    find_paper_in_work(&work).map(|q| q.map(|p| [p[0] / k, p[1] / k]))
+}
+
+/// [`find_paper`] on a copy already at the photo's [`work_size`]; the corners in that copy's pixels (divide by the
+/// scale for the photo's).
+pub fn find_paper_in_work(work: &RgbaImage) -> Option<Quad> {
+    if work.width() == 0 || work.height() == 0 {
+        return None;
+    }
+    for (sigma, lo, hi) in [(1.5, 20.0, 60.0), (3.0, 30.0, 90.0)] {
+        let (total, found) = outlines(work, MIN_PAPER, sigma, lo, hi);
+        let best = found.into_iter().map(|(_, q)| q).filter(|q| quad_area(q) as f64 >= MIN_PAPER as f64 * total).max_by(|a, b| quad_area(a).total_cmp(&quad_area(b)));
+        if best.is_some() {
+            return best;
+        }
+    }
+    None
 }
 
 /// Distance from `p` to the segment `a`-`b`.
@@ -147,6 +207,28 @@ pub fn rectify(img: &RgbaImage, q: &Quad, width: u32, aspect: f32) -> Rectified 
     let src = q.map(|p| (p[0], p[1]));
     let fwd = Projection::from_control_points(src, [(0.0, 0.0), (wf, 0.0), (wf, hf), (0.0, hf)]).unwrap_or_else(|| Projection::scale(1.0, 1.0));
     let mut out = RgbaImage::new(width, height);
-    warp_into(img, fwd, Interpolation::Bilinear, Border::Constant(Rgba([255, 255, 255, 255])), &mut out);
+    warp_into(img, fwd, Interpolation::Bilinear, Border::Constant(image::Rgba([255, 255, 255, 255])), &mut out);
     Rectified { image: out, to_source: fwd.invert() }
+}
+
+/// `q` warped flat: corner 0 at the top left, then clockwise. The size comes from the quad itself (the mean lengths of
+/// its opposite sides; good enough for a phone photo), scaled down so the long side is at most `max_side`, never up.
+/// Outside the photo is white. Any 8-bit pixel (RGBA, RGB, grey): a large photo needn't be copied to RGBA first.
+pub fn flatten<P>(img: &ImageBuffer<P, Vec<u8>>, q: &Quad, max_side: u32) -> ImageBuffer<P, Vec<u8>>
+where
+    P: Pixel<Subpixel = u8> + Send + Sync,
+{
+    let w = (dist(q[0], q[1]) + dist(q[3], q[2])) / 2.0;
+    let h = (dist(q[0], q[3]) + dist(q[1], q[2])) / 2.0;
+    let max_side = max_side.max(1);
+    let s = (max_side as f32 / w.max(h).max(1.0)).min(1.0);
+    let size = |v: f32| ((v * s).round() as u32).clamp(1, max_side);
+    let (ow, oh) = (size(w), size(h));
+    let (wf, hf) = (ow as f32, oh as f32);
+    let src = q.map(|p| (p[0], p[1]));
+    let fwd = Projection::from_control_points(src, [(0.0, 0.0), (wf, 0.0), (wf, hf), (0.0, hf)]).unwrap_or_else(|| Projection::scale(1.0, 1.0));
+    let white = *P::from_slice(&[255u8; 4][..P::CHANNEL_COUNT as usize]);
+    let mut out = ImageBuffer::new(ow, oh);
+    warp_into(img, fwd, Interpolation::Bilinear, Border::Constant(white), &mut out);
+    out
 }

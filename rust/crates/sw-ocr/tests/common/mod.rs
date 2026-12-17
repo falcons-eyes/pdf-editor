@@ -2,6 +2,8 @@
 //! really is. Shared by the detector, recognizer and engine tests.
 #![allow(dead_code)]
 
+pub mod paper;
+
 use ab_glyph::{point, Font, FontVec, PxScale, ScaleFont};
 use image::{Rgba, RgbaImage};
 

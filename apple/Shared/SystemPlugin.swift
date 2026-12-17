@@ -34,6 +34,9 @@ import UIKit
                 "lang": Self.language,
                 "links": Self.links,
                 "debug": Self.debug,
+                // a document camera here (iPhone/iPad with VisionKit's scanner; the Mac's Continuity Camera): the page
+                // gets desktop.scanPages only when this is true
+                "scan": ScanPlugin.supported,
             ]
             #if os(macOS)
             if Self.defaultAppKind != nil { info["defaultApp"] = "mac" }
