@@ -117,9 +117,11 @@
     }
     if (c.contains("name-row")) { const i = el.querySelector("input"); return { t: "input", ref: R(i), value: i.value, label: T(i.labels?.[0]), text: i.placeholder || null, unit: T(el.querySelector(".ext")) || null, kb: KB(i) }; }
     if (c.contains("dir-row")) { const b = el.querySelector("button"); return { t: "dir", text: T(el.querySelector(".dir-box")), ref: R(b), label: T(b) }; }
-    if (tag === "LABEL" && el.htmlFor && document.getElementById(el.htmlFor)) return null; // drawn with its input
+    // drawn with its input, unless the input is inside it (find and cover's review rows name their own checkbox)
+    if (tag === "LABEL" && el.htmlFor && document.getElementById(el.htmlFor) && !el.contains(document.getElementById(el.htmlFor))) return null;
+    // a checkbox's label: its bold part, and under it the small print or (find and cover's review) what was found
     if (tag === "LABEL" && el.querySelector("input[type=checkbox]")) { const cb = el.querySelector("input[type=checkbox]");
-      return { t: "toggle", ref: R(cb), text: T(el), label: T(el.querySelector("b")) || null, hint: T(el.querySelector("small")) || null, on: cb.checked, disabled: cb.disabled || null }; }
+      return { t: "toggle", ref: R(cb), text: T(el), label: T(el.querySelector("b")) || null, hint: T(el.querySelector("small")) || T(el.querySelector(".mono")) || null, on: cb.checked, disabled: cb.disabled || null }; }
     if (tag === "BUTTON") return btn(el);
     if (tag === "TEXTAREA" || (tag === "INPUT" && !["checkbox", "radio", "range", "hidden", "file"].includes(el.type)))
       return { t: "input", ref: R(el), value: el.value, label: T(el.labels?.[0]) || el.getAttribute("aria-label") || "", text: el.placeholder || null, multi: tag === "TEXTAREA" || null, kb: KB(el) };

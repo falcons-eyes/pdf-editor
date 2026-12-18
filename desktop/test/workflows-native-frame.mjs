@@ -268,6 +268,21 @@ async function run(layout, browser) {
     await page.evaluate(() => document.getElementById("dlg-about").close());
     check(tag("dialog closes"), (await lastRaw(page, "dialog", m0)) === "null", await lastRaw(page, "dialog", m0));
 
+    // find and cover's review: each found place is a row the frame can draw and switch, with what was found (its
+    // label wraps its own checkbox and names it with for=, which a label drawn beside its input doesn't)
+    m0 = await mark(page);
+    const found = await page.evaluate(async () => {
+      const opts = { kinds: [], back: false, words: ["PAGE"] }, res = await window.__pdfeSend.findInPages(window.__pdfe.S.pages, opts);
+      window.__pdfeSend.openFindReview(res, opts);
+      return res.matches.map((m) => ({ ref: document.getElementById(`find-m-${m.id}`)?.dataset.nref ?? null, item: window.__pdfe.t("find.item", { page: m.page + 1, kind: window.__pdfe.t("find.k." + m.kind) }), mask: m.mask }));
+    });
+    const rv = await last(page, "dialog", m0, (x) => x && x.id === "dlg-find" && x.body.some((n) => n.t === "toggle"));
+    const rows = (rv?.body || []).filter((n) => n.t === "toggle" && n.label !== null && found.some((f) => f.item === n.label));
+    check(tag("find's review: a switch for every row, named by page and kind, with what was found under it"),
+      found.length === 6 && rows.length === 6 && rows.every((n, k) => n.on === true && n.hint === found[k].mask && n.ref),
+      { found: found.length, rows, body: (rv?.body || []).map((n) => `${n.t}:${n.label ?? n.text ?? ""}`) });
+    await page.evaluate(() => document.getElementById("dlg-find").close());
+
     // 3b: a field node says which keyboard it wants (its inputmode, or a type other than text): the selection's X
     // (inputmode=decimal; on screen without a sheet in the desktop layout only, the emulator test covers the phone's)
     // and 쪽 이동's page number (type=number inputmode=numeric)
