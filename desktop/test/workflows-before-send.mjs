@@ -137,6 +137,12 @@ async function movePdf() {
   doc.addPage([595.28, 841.89]).drawText("Registration no. 910202-1345678", { x: 60, y: 770, size: 14, font });
   return doc.save();
 }
+// the same place, its content changed outside the app: an earlier version's items are offered
+async function earlierPdf(line) {
+  const doc = await PDFDocument.create({ updateMetadata: false }), font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage([595.28, 841.89]).drawText(line, { x: 60, y: 770, size: 14, font });
+  return doc.save();
+}
 async function plainPdf() {
   const doc = await PDFDocument.create({ updateMetadata: false }), font = await doc.embedFont(StandardFonts.Helvetica);
   doc.addPage([595.28, 841.89]).drawText("Meeting notes, nothing personal in here.", { x: 60, y: 770, size: 14, font });
@@ -179,6 +185,7 @@ async function startServer() {
   fs.writeFileSync(path.join(home, "Documents", "plain.pdf"), await plainPdf());
   fs.writeFileSync(path.join(home, "Documents", "suggest.pdf"), await suggestPdf());
   fs.writeFileSync(path.join(home, "Documents", "move.pdf"), await movePdf());
+  fs.writeFileSync(path.join(home, "Documents", "earlier.pdf"), await earlierPdf("Lease, first draft."));
   fs.writeFileSync(path.join(home, "Pictures", "idfront.png"), png(860, 540, (x, y) => [225 - (y % 30), 232, 240 - (x % 25)]));
   const proc = await startDevServer({ root: ROOT, port, home, ready: "/vendor/pdfjs/LICENSE.txt", tries: 50, every: 100 });
   return { port, home, stop: () => { proc.kill(); fs.rmSync(home, { recursive: true, force: true }); } };
@@ -375,6 +382,38 @@ async function openDoc(page, android, file, pages) {
   await page.evaluate((f) => { window.__shimDialogNext = [f]; }, `~/Documents/${file}`);
   await homeOpen(page, android);
   await page.waitForFunction(([f, n]) => window.__pdfe.S.doc?.name === f && window.__pdfe.S.pages.length === n && window.__pdfe.S.view === "editor", [file, pages], { timeout: 20000 });
+}
+// what a document's items are called when they come back: a stamp and cover boxes are not all "signatures & stamps", and
+// bringing over an earlier version's items brings the cover boxes too
+async function earlierItems(page, mode, home) {
+  const android = mode === "android";
+  await openDoc(page, android, "earlier.pdf", 1);
+  await page.evaluate(() => { const P = window.__pdfe; P.placeAsset(P.S.samples[0], 0); P.placeCover(0, { x: 60, y: 60, w: 120, h: 20 }); P.placeCover(0, { x: 60, y: 100, w: 120, h: 20 }); });
+  check("earlier: one stamp and two cover boxes placed", await page.evaluate(() => { const o = window.__pdfe.S.overlays; return o.length === 3 && o.filter((x) => x.cover).length === 2; }));
+  await sleep(500);
+  // opened again as it is: what comes back is named by kind
+  await openDoc(page, android, "plain.pdf", 1);
+  await openDoc(page, android, "earlier.pdf", 1);
+  const back = "Continuing from the Library. Restored 1 signature or stamp and 2 cover boxes.";
+  await page.waitForFunction((w) => [...document.querySelectorAll(".toast span")].some((s) => s.textContent === w), back, { timeout: 4000 }).catch(() => {});
+  check("earlier: reopened, the restored items are named by kind", (await toastText(page)).includes(back), await toastText(page));
+  const ko = await page.evaluate(() => { const P = window.__pdfe; P.setLang("ko"); const l = P.itemList?.([{ assetId: "x" }, { cover: {} }, { cover: {} }, { slot: { kind: "sign" } }]);
+    const r = [P.t("open.earlier", { name: "a.pdf", list: l }), P.t("open.restored", { list: P.itemList?.([{ cover: {} }]) })]; P.setLang("en"); return r; });
+  check("earlier: in Korean too", ko[0] === "같은 위치의 이전 버전 “a.pdf”에 서명·도장 1개, 가리기 상자 2개, 서명 받을 칸 1개가 있습니다." && ko[1] === "보관함에서 이어서 작업합니다. 놓아 둔 가리기 상자 1개를 불러왔습니다.", ko);
+  await clearToasts(page);
+  // edited outside the app (same place, new content): the earlier version's items are offered. The dev server's Android
+  // picker gives every pick a new place, so this is the desktop's (a phone reopening the same file keeps its place)
+  if (android) return;
+  fs.writeFileSync(path.join(home, "Documents", "earlier.pdf"), await earlierPdf("Lease, second draft."));
+  await openDoc(page, android, "earlier.pdf", 1);
+  const want = "An earlier version at the same location, “earlier.pdf”, has 1 signature or stamp and 2 cover boxes.";
+  await page.waitForFunction((w) => [...document.querySelectorAll(".toast span")].some((s) => s.textContent === w), want, { timeout: 4000 }).catch(() => {});
+  check("earlier: the notice names a stamp and the cover boxes", (await toastText(page)).includes(want), await toastText(page));
+  await page.locator(".toast", { hasText: "An earlier version" }).locator("button").click().catch(() => {});
+  await sleep(300);
+  const got = await page.evaluate(() => { const o = window.__pdfe.S.overlays; return { n: o.length, covers: o.filter((x) => x.cover).length }; });
+  check("earlier: Bring them over brings the cover boxes too", got.n === 3 && got.covers === 2, got);
+  await clearToasts(page);
 }
 async function openSuggest(page, mode, home) {
   const android = mode === "android";
@@ -841,7 +880,7 @@ async function runMode(browser, mode) {
   const { ctx, page, errors } = await openApp(browser, srv.port, mode);
   try {
     prefix = `[${mode}] `;
-    for (const [name, fn] of [["patterns", patterns], ["split numbers", splitNumbers], ["open suggestion", openSuggest], ["find and cover", findAndCover], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
+    for (const [name, fn] of [["patterns", patterns], ["split numbers", splitNumbers], ["open suggestion", openSuggest], ["earlier version", earlierItems], ["find and cover", findAndCover], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
       try { await fn(page, mode, srv.home); }
       catch (e) { check(`${name}: ran to the end`, false, String(e?.message || e).split("\n").slice(0, 2).join(" | ") + " @ " + (String(e?.stack || "").match(/workflows-before-send\.mjs:(\d+)/)?.[1] || "?"));
         await page.evaluate(() => window.__pdfe.setLang("en")).catch(() => {}); await page.keyboard.press("Escape").catch(() => {}); await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); }).catch(() => {}); }
