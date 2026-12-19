@@ -12,6 +12,13 @@ Free and source-available for Mac, Windows and Android ([Google Play](https://pl
 
 </div>
 
+## What's new in 2.1
+
+- **Scan paper into a PDF.** On an iPhone or iPad, the document camera finds the sheet. In Sealworks Native on a Mac, take the photo with your iPhone (Continuity Camera). On Windows or a Mac, open a photo and line up the paper's four corners. Each sheet becomes a straight page you can sign and seal right away.
+- **Find words in the document.** ⌘F / Ctrl+F opens a find bar over the pages. Scanned pages keep the text that was read from them, so they're found too.
+- **When a file opens.** If a document has resident or foreigner registration, card or passport numbers that aren't covered, Sealworks says how many it found and offers to cover them. You confirm each one, and you can turn this off in Find and cover.
+- **iPad.** Sign here mode fills the whole screen, and turning the iPad no longer leaves the pages small and off to one side.
+
 ## What's new in 2.0
 
 Sealworks 2.0 rebuilds the editor around four modes and one **Done** button. Your Library, signatures, stamps and saved forms carry over from 1.x as they are.
@@ -162,7 +169,9 @@ The result also shows who sealed it, when, and the certificate **fingerprint**. 
 | **Example gallery** | Twenty-two everyday documents to try on the Library home, from a lease to a client consent form. [See above](#made-for-moments-like-these). |
 | **Pages** | Add pages from another PDF or from photos, drag to reorder, rotate and delete. Save some pages as their own file, or put 2, 4 or 6 photos on one page. |
 | **Cover boxes** | Pages with a cover box are rebuilt as images when you save, so what's under the box isn't in the new file. |
-| **Find and cover** | Finds registration, phone, card and account numbers and proposes cover boxes, also on scanned pages, which are read on your device (macOS and Windows). |
+| **Find and cover** | Finds registration, phone, card and account numbers and proposes cover boxes, also on scanned pages, which are read on your device (macOS and Windows). When a file opens, it tells you about registration, card and passport numbers that aren't covered yet. |
+| **Scan paper** | Turn a photo of a sheet of paper into a straight page: the document camera on an iPhone or iPad, Continuity Camera in Sealworks Native on a Mac, or a photo you open on Windows or a Mac. |
+| **Find in document** | ⌘F / Ctrl+F finds words on every page, including pages you scanned in Sealworks. |
 | **Before you send** | Shows uncovered personal data, empty fields, leftover comments, unread scans and file details in one list before you save. |
 | **Copy for one use** | Puts a "For {recipient} only, {date}" line across an ID or bank book copy and makes a separate file for each recipient. |
 | **Patterns and certified copies** | Tile a line like "For the bank only" across the page, and stamp a certified copy stamp. |
@@ -234,12 +243,12 @@ The native apps run the same editor inside each system's own windows, toolbars a
 
 | Your computer | File to download |
 | --- | --- |
-| Mac with Apple silicon (M1, M2, M3, M4…), macOS 13 or later | `Sealworks-2.0.3-arm64.dmg` |
-| Mac with an Intel processor, macOS 13 or later | `Sealworks-2.0.3-x64.dmg` |
-| Windows 10 or 11 (64-bit) | `Sealworks-2.0.3-setup-x64.exe` (installer) |
-| Windows, without installing | `Sealworks-2.0.3-portable-x64.exe` (runs as is) |
-| Mac, the new native app, macOS 26 or later (Apple silicon and Intel) | `Sealworks-2.0.3-macOS-native.dmg` |
-| iPhone or iPad, iOS or iPadOS 26 or later, through a sideloading tool | `Sealworks-2.0.3-iOS-unsigned.ipa` |
+| Mac with Apple silicon (M1, M2, M3, M4…), macOS 13 or later | `Sealworks-2.1.0-arm64.dmg` |
+| Mac with an Intel processor, macOS 13 or later | `Sealworks-2.1.0-x64.dmg` |
+| Windows 10 or 11 (64-bit) | `Sealworks-2.1.0-setup-x64.exe` (installer) |
+| Windows, without installing | `Sealworks-2.1.0-portable-x64.exe` (runs as is) |
+| Mac, the new native app, macOS 26 or later (Apple silicon and Intel) | `Sealworks-2.1.0-macOS-native.dmg` |
+| iPhone or iPad, iOS or iPadOS 26 or later, through a sideloading tool | `Sealworks-2.1.0-iOS-unsigned.ipa` |
 
 [Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks) (Android 8 or later): available now, version 2.0, with the same features as the desktop app except the trusted time (the Android app has no internet permission). Mac App Store and Microsoft Store: coming soon. Store versions install and update like any other app.
 
