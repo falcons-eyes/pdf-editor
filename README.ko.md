@@ -6,7 +6,7 @@
 
 Mac·Windows·Android용 무료 소스 공개 앱입니다. Android 앱은 [Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks)에서 받을 수 있고, Mac App Store와 Microsoft Store 버전은 곧 나옵니다. 출력도, 스캔도, 업로드도, 계정도 필요 없습니다. 파일은 내 기기 밖으로 나가지 않습니다.
 
-[**2.0 다운로드 (macOS · Windows)**](https://github.com/falcons-eyes/pdf-editor/releases/latest) · [웹사이트](https://sealworks.falconoon.com/ko/) · [새 기능](#20에서-달라진-점) · [사용법](#3단계면-끝) · [네 가지 모드](#네-가지-모드) · [예시](#이럴-때-쓰세요) · [봉인](#봉인-고치면-티가-나는-pdf) · [처음 열 때 안내](#처음-열-때-안내) · [English](README.md)
+[**2.1 다운로드 (macOS · Windows)**](https://github.com/falcons-eyes/pdf-editor/releases/latest) · [웹사이트](https://sealworks.falconoon.com/ko/) · [새 기능](#21에서-달라진-점) · [사용법](#3단계면-끝) · [네 가지 모드](#네-가지-모드) · [예시](#이럴-때-쓰세요) · [봉인](#봉인-고치면-티가-나는-pdf) · [처음 열 때 안내](#처음-열-때-안내) · [English](README.md)
 
 <img src="docs/images/demo-ko.gif" alt="집주인이 보낸 월세 계약서를 보관함에서 열고, 서명과 도장을 끌어다 놓은 뒤 간인을 찍고 완료를 눌러 새 파일로 저장하는 모습" width="900">
 

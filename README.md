@@ -6,7 +6,7 @@
 
 Free and source-available for Mac, Windows and Android ([Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks)), with the Mac App Store and Microsoft Store coming soon. You don't print, scan, upload or make an account, and your files never leave your device.
 
-[**Download 2.0 (macOS · Windows)**](https://github.com/falcons-eyes/pdf-editor/releases/latest) · [Website](https://sealworks.falconoon.com) · [What's new](#whats-new-in-20) · [How it works](#three-steps) · [Four modes](#four-modes) · [Examples](#made-for-moments-like-these) · [Seal](#seal-tamper-evident-pdfs) · [First launch](#first-launch) · [한국어](README.ko.md)
+[**Download 2.1 (macOS · Windows)**](https://github.com/falcons-eyes/pdf-editor/releases/latest) · [Website](https://sealworks.falconoon.com) · [What's new](#whats-new-in-21) · [How it works](#three-steps) · [Four modes](#four-modes) · [Examples](#made-for-moments-like-these) · [Seal](#seal-tamper-evident-pdfs) · [First launch](#first-launch) · [한국어](README.ko.md)
 
 <img src="docs/images/demo-en.gif" alt="Opening the lease a landlord emailed from the Library, dragging a signature and the date onto it, initialing every page at once, then pressing Done to save it as a new file" width="900">
 
