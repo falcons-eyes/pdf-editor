@@ -12,6 +12,13 @@ class ScanLogicTest {
     private val square = listOf(P(0f, 0f), P(10f, 0f), P(10f, 10f), P(0f, 10f))
     private fun near(a: P, b: P, eps: Float = 1e-3f) = assertTrue("$a != $b", kotlin.math.abs(a.x - b.x) < eps && kotlin.math.abs(a.y - b.y) < eps)
 
+    /* ---------------- page looks ---------------- */
+
+    @Test fun restoresTheNewLook() = assertEquals(ScanLook.GRAY, ScanLook.restore(2, oldClean = true))
+    @Test fun anOldDocumentChoiceBecomesBw() = assertEquals(ScanLook.BW, ScanLook.restore(null, oldClean = true))
+    @Test fun nothingSavedIsOriginal() = assertEquals(ScanLook.ORIGINAL, ScanLook.restore(null, oldClean = false))
+    @Test fun anUnknownCodeFallsBack() = assertEquals(ScanLook.ORIGINAL, ScanLook.restore(9, oldClean = false))
+
     /* ---------------- corners: order and the convexity guard ---------------- */
 
     @Test fun ordersCornersClockwiseFromTopLeft() {
@@ -171,13 +178,13 @@ class ScanLogicTest {
         assertEquals("완료 · 3쪽", ko.done(3))
         assertEquals("Done · 1 page", en.done(1)); assertEquals("Done · 3 pages", en.done(3))
         assertEquals("다시 찍기", ko.retake); assertEquals("다음 쪽 찍기", ko.next)
-        assertEquals("원본", ko.original); assertEquals("문서", ko.document)
+        assertEquals("원본", ko.original); assertEquals("컬러", ko.color); assertEquals("회색조", ko.gray); assertEquals("흑백", ko.bw)
         assertEquals("2쪽 지우기", ko.deletePage(2)); assertEquals("Delete page 2", en.deletePage(2))
         assertEquals(4, ko.corners.size); assertEquals(4, en.corners.size)
         // anything but ko is English
         assertEquals(en.title, ScanStrings.of("fr").title)
         // every word is there in both (no empty labels for TalkBack)
-        for (s in listOf(ko, en)) for (v in listOf(s.title, s.hint, s.notFound, s.close, s.rotate, s.original, s.document, s.look, s.preview, s.previewOpen,
+        for (s in listOf(ko, en)) for (v in listOf(s.title, s.hint, s.notFound, s.close, s.rotate, s.original, s.color, s.gray, s.bw, s.look, s.preview, s.previewOpen,
             s.retake, s.next, s.opening, s.finding, s.flattening, s.nothingNow, s.pages, s.noCamera, s.noCameraBody, s.unavailable, s.failed, s.tooBig,
             s.ok, s.discardQ, s.discard, s.keep, s.moveLeft, s.moveRight, s.moveUp, s.moveDown) + s.corners) assertTrue(v.isNotBlank())
     }
