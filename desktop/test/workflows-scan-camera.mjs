@@ -615,6 +615,12 @@ async function straighten(page, mode) {
   await openSheet();
   s = await flat(page);
   check("corner sheet: sliders start at 0 each time", s.bright === 0 && s.contrast === 0, s);
+  const labels = () => page.evaluate(() => [...document.querySelectorAll("#flat-look button")].map((b) => [b.textContent, b.title]));
+  const en = await labels();
+  await page.evaluate(() => window.__pdfe.setLang("ko"));
+  const ko = await labels();
+  await page.evaluate(() => window.__pdfe.setLang("en"));
+  check("corner sheet: the look buttons and tips change language with the page", ko[0][0] === "원본" && ko[1][0] === "컬러 문서" && ko[2][0] === "회색조" && ko[3][0] === "흑백" && ko[1][1] === "종이는 하얗게, 색은 그대로 살려요" && en[3][0] === "B&W" && en[2][1] === "No color, sharper text", { en, ko });
   await closeSheet();
   await page.evaluate(() => { const S = window.__pdfe.S; S.prefs = { ...S.prefs, scanClean: true }; delete S.prefs.scanLook; });
   await openSheet();

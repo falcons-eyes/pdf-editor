@@ -7035,8 +7035,8 @@ window.addEventListener("pdfe:scanned", (e) => { if (!KIOSK.on) scanArrived(e.de
 /* ---------- the corner sheet (S4: photos from disk, straightened) ----------
    Each photo picked is shown with the paper's outline the addon found (scanFind; inset corners when it found none).
    Four handles set the corners: dragged (a loupe shows the corner magnified while dragging) or, once focused, moved
-   with the arrow keys (Shift: further); the outline never turns concave or inside out. 원본/문서 picks the look
-   (문서: clean black and white), the turn button turns the photo a quarter clockwise, and with several photos the
+   with the arrow keys (Shift: further); the outline never turns concave or inside out. the look (원본, 컬러 문서, 회색조, 흑백;
+   brightness and contrast sliders for all but 흑백) is picked below it, the turn button turns the photo a quarter clockwise, and with several photos the
    arrows step between them. Making the pages flattens each (scanFlatten, the photo turned as shown) and hands the
    results to scanToPages. The old way (사진으로 쪽 추가…) is untouched. */
 const FLAT_LOOKS = ["orig", "color", "gray", "bw"];
@@ -7147,7 +7147,10 @@ function renderFlat() {
   const seg = $("#flat-look"), looks = flatLooks();
   if (seg.dataset.set !== looks.join()) {
     seg.dataset.set = looks.join();
-    seg.replaceChildren(...looks.map((l) => el("button", { type: "button", "data-look": l, text: t(l === "bw" ? "flat.doc" : "flat." + l), ...(l === "orig" ? {} : { title: t("flat." + (l === "bw" ? "doc" : l) + ".tip") }) })));
+    seg.replaceChildren(...looks.map((l) => { // data-i18n(-title): applyStatic keeps the words in the page's language
+      const k = l === "bw" ? "flat.doc" : "flat." + l;
+      return el("button", { type: "button", "data-look": l, "data-i18n": k, text: t(k), ...(l === "orig" ? {} : { "data-i18n-title": k + ".tip", title: t(k + ".tip") }) });
+    }));
   }
   for (const b of $$("#flat-look button")) { b.setAttribute("aria-pressed", String(b.dataset.look === FLAT.look)); b.disabled = FLAT.busy; }
   $("#flat-adjust").hidden = FLAT.look === "bw" || !looks.includes("color");
