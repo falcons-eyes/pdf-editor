@@ -9,6 +9,7 @@
 //! [`find_paper_bytes`] finds the paper's corners in a photo and [`flatten_bytes`] warps it flat to a JPEG.
 
 use image::RgbaImage;
+pub use sw_ocr::look::Look;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use sw_model::PageText;
@@ -281,6 +282,12 @@ fn checked_quad(quad: &[f32; 8], w: u32, h: u32) -> Result<sw_ocr::Quad, BridgeE
 /// The warp reads the stored pixels through the corners mapped onto them ([`Photo::to_stored`]): nothing the size of
 /// the photo is made besides its decoded pixels (RGB for a JPEG).
 pub fn flatten_bytes(img: &[u8], quad: &[f32; 8], clean: bool, max_side: u32) -> Result<Vec<u8>, BridgeError> {
+    flatten_look_bytes(img, quad, if clean { sw_ocr::look::Look::Bw } else { sw_ocr::look::Look::Orig }, 0, 0, max_side)
+}
+
+/// [`flatten_bytes`] with a look: `Bw` is the document look of `flatten_bytes(.., true, ..)`; `Orig`, `Color` and `Gray`
+/// are made by [`sw_ocr::look::apply`] on the flattened pixels, with `bright` and `contrast` (each -50..=50).
+pub fn flatten_look_bytes(img: &[u8], quad: &[f32; 8], look: sw_ocr::look::Look, bright: i8, contrast: i8, max_side: u32) -> Result<Vec<u8>, BridgeError> {
     guard(|| {
         use image::DynamicImage;
         if max_side == 0 || max_side > MAX_FLAT_SIDE {
@@ -294,7 +301,7 @@ pub fn flatten_bytes(img: &[u8], quad: &[f32; 8], clean: bool, max_side: u32) ->
             DynamicImage::ImageRgba8(rgba) => DynamicImage::ImageRgba8(sw_ocr::rectify::flatten(&rgba, &q, max_side)),
             other => DynamicImage::ImageRgb8(sw_ocr::rectify::flatten(&other.into_rgb8(), &q, max_side)),
         };
-        let rgb = if clean {
+        let mut rgb = if look == sw_ocr::look::Look::Bw {
             let mut page = sw_ocr::pipeline::clean_scan(&flat.into_rgba8());
             // a strip of desk inside the corners would be a thick black frame on the page
             sw_ocr::pipeline::clear_edges(&mut page, 0.06);
@@ -302,6 +309,7 @@ pub fn flatten_bytes(img: &[u8], quad: &[f32; 8], clean: bool, max_side: u32) ->
         } else {
             flat.into_rgb8()
         };
+        sw_ocr::look::apply(&mut rgb, look, bright, contrast);
         let mut out = Vec::new();
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
             .encode_image(&rgb)

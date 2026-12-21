@@ -16,6 +16,9 @@ object ScanNative {
     /** the quad (x0, y0, … x3, y3) warped flat, long side at most [maxSide], as a JPEG; [clean] gives the document look */
     @JvmStatic external fun nativeFlatten(img: ByteArray, quad: FloatArray, clean: Boolean, maxSide: Int): ByteArray
 
+    /** [nativeFlatten] with a look (0 original, 1 colour, 2 grey, 3 black and white), [bright] and [contrast] each -50..50 */
+    @JvmStatic external fun nativeFlattenLook(img: ByteArray, quad: FloatArray, look: Int, bright: Int, contrast: Int, maxSide: Int): ByteArray
+
     /** the flattened pages' long side, everywhere (as the page's pictureOf) */
     const val MAX_SIDE = 2400
 }
