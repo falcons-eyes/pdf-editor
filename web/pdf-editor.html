@@ -1510,6 +1510,9 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
         <label class="fld-label" for="save-range" data-i18n="save.range"></label>
         <input class="text-input" id="save-range" inputmode="numeric" autocomplete="off" spellcheck="false" data-i18n-ph="save.range.ph" aria-describedby="save-range-hint">
         <p class="hint" id="save-range-hint" style="margin:0" aria-live="polite"></p>
+        <span class="fld-label" id="save-size-lbl" data-i18n="save.size"></span>
+        <div class="seg" id="save-size" role="group" aria-labelledby="save-size-lbl" aria-describedby="save-size-hint"><button type="button" data-size="orig" aria-pressed="true" data-i18n="save.size.orig"></button><button type="button" data-size="medium" aria-pressed="false" data-i18n="save.size.medium"></button><button type="button" data-size="small" aria-pressed="false" data-i18n="save.size.small"></button></div>
+        <p class="hint" id="save-size-hint" style="margin:0" data-i18n="save.size.hint"></p>
         <label class="toggle tf-opt"><input type="checkbox" id="save-textfree" aria-describedby="save-tf-explain"><span><b data-i18n="save.tf"></b><small id="save-tf-explain" data-i18n="save.tf.explain"></small></span></label>
         <!-- 1.3 seal: No AI notice (AI 사용 거부 표시) -->
         <div class="seal-opt ai-opt" id="save-ai-wrap">
@@ -2331,6 +2334,13 @@ const STR = {
   "save.range.hint": ["비워 두면 모든 쪽을 저장합니다. 몇 쪽만 저장하려면 1~3, 5처럼 적으세요. 이 문서는 {n}쪽입니다.", "Leave it empty to save every page. To save only some, type for example 1-3, 5. This document has {n} pages."],
   "save.range.bad": ["쪽 번호를 알아볼 수 없습니다. 1부터 {n} 사이의 번호를 1~3, 5처럼 적어 주세요.", "Those page numbers don't work. Use numbers from 1 to {n}, like 1-3, 5."],
   "save.range.some": ["고른 {n}쪽만 새 PDF로 저장합니다. 원본과 보관함의 작업 내용은 그대로입니다.", pl("Only the chosen page goes into the new PDF. The original and your work in the Library stay as they are.", "Only the {n} chosen pages go into the new PDF. The original and your work in the Library stay as they are.")],
+  "save.size": ["파일 크기", "File size"],
+  "save.size.orig": ["원래대로", "As is"],
+  "save.size.medium": ["보통", "Medium"],
+  "save.size.small": ["작게", "Small"],
+  "save.size.hint": ["사진이 든 쪽을 다시 압축해 파일을 줄여요. 올릴 수 있는 크기가 정해진 곳에 낼 때 쓰세요.", "Recompresses the photos on the pages so the file is smaller. Use it when the place you send to has a size limit."],
+  "save.shrunk": ["파일을 {before}에서 {after}로 줄였어요.", "Made the file smaller: {before} → {after}."],
+  "save.shrunk.none": ["줄일 사진이 없어 원래 크기로 저장했어요.", "Nothing to shrink, so it was saved as is."],
   "save.rangeSuffix": ["_{r}쪽", "_p{r}"],
   "save.tf": ["글자 없는 사본으로 저장", "Save as a text-free copy"],
   "save.tfSuffix": ["_글자없는사본", "_text-free"],
@@ -3134,7 +3144,7 @@ document.addEventListener("contextmenu", (e) => { if (document.documentElement.c
 /* ================================================================
    State
    ================================================================ */
-const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true, sealTimestamp: false,
+const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true, sealTimestamp: false, saveSize: "orig",
   defaultAppAsk: { shown: 0, savesSinceLater: null, never: false } }; // the offer to make Sealworks the default PDF app (maybeOfferDefaultApp)
 const S = {
   view: "home",
@@ -5248,6 +5258,7 @@ async function openSaveDialog(opts = {}) {
   saveState.names = { plain: some ? stem(S.doc.name) + t("save.rangeSuffix", { r: rangeLabel(some) }) : S.rec?.export?.name ? stem(S.rec.export.name) : stem(S.doc.name) + t("save.suffix"), tf: stem(S.doc.name) + t("save.tfSuffix") };
   $("#save-name").value = name || (textFree ? saveState.names.tf : saveState.names.plain);
   $("#save-range").value = range || ""; $("#save-textfree").checked = !!textFree; $("#save-more").open = range != null || !!textFree;
+  setSaveSize(S.prefs.saveSize); // 파일 크기 starts on what was chosen last
   syncSaveExtras();
   saveState.dir = !S.fs ? null : OS.android && S.prefs.lastDir.saveTree ? S.prefs.lastDir.saveTree : S.rec?.export?.path ? dirname(S.rec.export.path) : S.rec?.source?.path ? dirname(S.rec.source.path) : S.prefs.lastDir.save || "~/Downloads";
   $("#save-dir-wrap").hidden = !S.fs;
@@ -5280,6 +5291,8 @@ $("#save-form").addEventListener("submit", async (e) => {
   const seal = sealOn(), msg = $("#save-msg"), ok = $("#save-ok");
   const pages = parseRange($("#save-range").value, S.pages.length), textFree = $("#save-textfree").checked;
   if (pages === false) { $("#save-more").open = true; syncSaveExtras(); $("#save-range").focus(); return; }
+  const size = saveSize();
+  if (S.prefs.saveSize !== size) { S.prefs.saveSize = size; persistPrefs(); }
   if (S.seal) { S.prefs.sealOnSave = seal; persistPrefs(); }
   // first seal: make the identity before anything is built or written
   if (seal && !SEAL.id) {
@@ -5296,15 +5309,59 @@ $("#save-form").addEventListener("submit", async (e) => {
   const fileName = name + ".pdf";
   if (S.fs) { S.prefs.openAfterSave = $("#save-open").checked; persistPrefs(); }
   $("#dlg-save").close();
-  await performSave(fileName, saveState.dir, S.fs && $("#save-open").checked, { seal, pages, textFree, ai: saveAiChoice(), clearInfo: PRE.clearInfo }); // 1.3 seal: ai; 1.4: clearInfo
+  await performSave(fileName, saveState.dir, S.fs && $("#save-open").checked, { seal, pages, textFree, ai: saveAiChoice(), clearInfo: PRE.clearInfo, size }); // 1.3 seal: ai; 1.4: clearInfo; 파일 크기
 });
 let saving = false;
-async function performSave(fileName, dir, openAfter, { seal = false, pages = null, textFree = false, ai = null, clearInfo = false } = {}) {
+/* ---------- 파일 크기: JPEG pictures recompressed on the finished PDF, before sealing ---------- */
+const SAVE_SIZES = { medium: { side: 1600, q: 0.8 }, small: { side: 1000, q: 0.65 } };
+function saveSize() { const b = $("#save-size button[aria-pressed=true]"); return SAVE_SIZES[b?.dataset.size] ? b.dataset.size : "orig"; }
+function setSaveSize(v) { const k = SAVE_SIZES[v] ? v : "orig"; for (const b of document.querySelectorAll("#save-size button")) b.setAttribute("aria-pressed", String(b.dataset.size === k)); }
+$("#save-size").addEventListener("click", (e) => { const b = e.target.closest("button[data-size]"); if (!b) return; setSaveSize(b.dataset.size); syncSaveMoreOn(); });
+// Only plain 8-bit RGB or gray JPEGs (no mask, no decode array) are re-encoded; anything that can't be decoded, or would come out larger, stays as it was.
+async function shrinkPdfImages(bytes, level) {
+  const cfg = SAVE_SIZES[level], none = { bytes, before: bytes.length, after: bytes.length, n: 0 };
+  if (!cfg) return none;
+  const { PDFDocument, PDFName, PDFNumber, PDFArray, PDFRawStream } = PDFLib;
+  let doc;
+  try { doc = await PDFDocument.load(bytes, { updateMetadata: false }); } catch { return none; }
+  const nameOf = (v) => (v instanceof PDFName ? v.decodeText() : null);
+  const filterOf = (d) => { let f = d.lookup(PDFName.of("Filter")); if (f instanceof PDFArray) { if (f.size() !== 1) return null; f = f.lookup(0); } return nameOf(f); };
+  let n = 0;
+  for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFRawStream)) continue;
+    const d = obj.dict, get = (k) => d.lookup(PDFName.of(k));
+    if (nameOf(get("Subtype")) !== "Image" || filterOf(d) !== "DCTDecode") continue;
+    const cs = nameOf(get("ColorSpace")), bpc = get("BitsPerComponent");
+    if ((cs !== "DeviceRGB" && cs !== "DeviceGray") || !(bpc instanceof PDFNumber) || bpc.asNumber() !== 8) continue;
+    if (["SMask", "Mask", "Decode", "ImageMask"].some((k) => d.has(PDFName.of(k)))) continue;
+    let bmp = null;
+    try {
+      bmp = await createImageBitmap(new Blob([obj.contents], { type: "image/jpeg" }), { imageOrientation: "none" });
+      const k = Math.min(1, cfg.side / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(bmp, 0, 0, w, h);
+      const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", cfg.q));
+      if (!blob) continue;
+      const out = new Uint8Array(await blob.arrayBuffer());
+      if (out.length >= obj.contents.length) continue;
+      doc.context.assign(ref, PDFRawStream.of(d, out));
+      d.set(PDFName.of("Width"), PDFNumber.of(w)); d.set(PDFName.of("Height"), PDFNumber.of(h));
+      d.set(PDFName.of("Length"), PDFNumber.of(out.length)); d.set(PDFName.of("ColorSpace"), PDFName.of("DeviceRGB"));
+      n++;
+    } catch { /* a JPEG the browser can't read (CMYK, broken): left as it is */ }
+    finally { bmp?.close?.(); }
+  }
+  if (!n) return none;
+  const out = await doc.save({ useObjectStreams: true });
+  return out.length < bytes.length ? { bytes: out, before: bytes.length, after: out.length, n } : none;
+}
+async function performSave(fileName, dir, openAfter, { seal = false, pages = null, textFree = false, ai = null, clearInfo = false, size = "orig" } = {}) {
   if (saving) return; saving = true;
   const btn = $("#btn-done"); const label = [...btn.childNodes];
   btn.disabled = true; btn.replaceChildren(el("span", { class: "spinner" }), el("span", { text: t(seal ? "save.sealing" : "save.saving") }));
   try {
-    let bytes = await buildPdf({ pages, textFree, ai, clearInfo }), sealed = null;
+    let bytes = await buildPdf({ pages, textFree, ai, clearInfo }), sealed = null, shrunk = null;
+    if (size !== "orig") { shrunk = await shrinkPdfImages(bytes, size); bytes = shrunk.bytes; } // before sealing: the seal covers what is written
     // seal the finished bytes; if that fails nothing is written
     if (seal) {
       bytes = await sealBytes(bytes);
@@ -5337,6 +5394,7 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
       }
       toast(t(sealed ? "save.doneSealed" : "save.done", { file: fileName }));
     }
+    if (shrunk) toast(shrunk.n ? t("save.shrunk", { before: fmtBytes(shrunk.before), after: fmtBytes(shrunk.after) }) : t("save.shrunk.none"));
     // 1.3 seal: log hook (사용 기록): sealed saves, and saves using an item marked "log every use"; never blocks the save
     logSave({ fileName, path: savedPath, bytes, sealed });
     const afterP = afterSaveCheck(bytes, fileName, { keep: pages }); // 1.4 find and cover, copy for one use: the file read back (a toast; never blocks)
@@ -10445,6 +10503,7 @@ function syncSaveMoreOn() {
   if ($("#save-range").value.trim()) on.push(t("save.range"));
   if ($("#save-textfree").checked) on.push(t("st.save.on.tf"));
   if ($("#save-ai").checked) on.push(t("st.save.on.ai"));
+  if (saveSize() !== "orig") on.push(t("save.size") + " " + t("save.size." + saveSize()));
   $("#save-more-on").textContent = on.length ? t("st.save.on", { list: on.join(", ") }) : "";
 }
 for (const id of ["#save-range", "#save-textfree", "#save-ai"]) $(id).addEventListener(id === "#save-range" ? "input" : "change", syncSaveMoreOn);
@@ -12905,7 +12964,7 @@ function syncSendText() {
   if (kitDlg.open) renderKit();
   if ($("#dlg-save").open) renderPreCheck();
 }
-window.__pdfeSend = { FIND, SUGGEST, OPEN_KINDS, scheduleIdSuggest, KIT, PRE, AFTER, OCR, openFindWith, findInText, findSplit, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, drawByHand, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
+window.__pdfeSend = { shrinkPdfImages, SAVE_SIZES, FIND, SUGGEST, OPEN_KINDS, scheduleIdSuggest, KIT, PRE, AFTER, OCR, openFindWith, findInText, findSplit, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, drawByHand, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
   afterSaveCheck, preItems: () => (PRE.raw ? preItems() : null), preRaw, syncSaveCheck, renderPreCheck, isCoveredIn, docKey };
 
 /* ================================================================
