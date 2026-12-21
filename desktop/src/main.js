@@ -777,7 +777,7 @@ function registerIpc() {
   ipcMain.on("pdfe:sync", (e, op, arg) => {
     if (!trusted(e)) { e.returnValue = null; return; }
     if (op === "info" && thawOnBoot) thawStore();
-    if (op === "info") e.returnValue = { version: app.getVersion(), platform: process.platform, arch: process.arch, mas: SANDBOXED, links: { ...LINKS }, defaultApp: defaultApp.kind, scan: !!scanAddon() };
+    if (op === "info") e.returnValue = { version: app.getVersion(), platform: process.platform, arch: process.arch, mas: SANDBOXED, links: { ...LINKS }, defaultApp: defaultApp.kind, scan: !!scanAddon(), scanLooks: typeof scanAddon()?.flattenLook === "function" };
     else if (op === "toPage") { try { e.returnValue = paths.toPage(String(arg)); } catch { e.returnValue = null; } }
     else e.returnValue = null;
   });
@@ -889,7 +889,11 @@ function registerIpc() {
       const buf = scanBytes(img), q = scanQuad(quad), opts = o && typeof o === "object" ? o : {};
       // 8000: the largest side the addon flattens to (sw-ocr-bridge MAX_FLAT_SIDE); more would be refused
       const maxSide = Number.isInteger(opts.maxSide) ? Math.min(Math.max(opts.maxSide, 64), 8000) : 2400;
-      let out; try { out = await a.flatten(buf, q, opts.clean === true, maxSide); } catch (err) { throw fsError("ESCAN", `failed: ${String(err?.message || err).replace(/^failed:\s*/, "")}`); }
+      // look: orig | color | gray | bw (clean: true is the older way to say bw); bright and contrast −50..50 (the addon clamps)
+      const LOOKS = ["orig", "color", "gray", "bw"];
+      const look = LOOKS.includes(opts.look) ? opts.look : opts.clean === true ? "bw" : "orig";
+      const adj = (v) => (Number.isFinite(v) ? Math.max(-50, Math.min(50, Math.round(v))) : 0);
+      let out; try { out = typeof a.flattenLook === "function" ? await a.flattenLook(buf, q, LOOKS.indexOf(look), adj(opts.bright), adj(opts.contrast), maxSide) : await a.flatten(buf, q, look === "bw", maxSide); } catch (err) { throw fsError("ESCAN", `failed: ${String(err?.message || err).replace(/^failed:\s*/, "")}`); }
       return new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
     }
     throw fsError("EINVAL", `unknown operation ${op}`);
