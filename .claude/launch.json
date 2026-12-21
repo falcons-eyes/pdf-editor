@@ -4,8 +4,56 @@
     {
       "name": "pdf-editor-web",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["web/dev_server.py", "4310"],
+      "runtimeArgs": [
+        "web/dev_server.py",
+        "4310"
+      ],
       "port": 4310
+    },
+    {
+      "name": "sealworks-site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4612",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "site"
+      ],
+      "port": 4612
+    },
+    {
+      "name": "sealworks-site-landing",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4613",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "/private/tmp/claude-501/s/521427540914/scratchpad/wt-landing/site"
+      ],
+      "port": 4613
+    },
+    {
+      "name": "scan-reference",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/jamesjoo/scanner-pro-reference",
+        "vite",
+        "preview",
+        "/Users/jamesjoo/scanner-pro-reference",
+        "--port",
+        "4400",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 4400
     }
   ]
 }
