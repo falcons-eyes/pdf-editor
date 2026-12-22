@@ -9,6 +9,7 @@
 //! [`find_paper_bytes`] finds the paper's corners in a photo and [`flatten_bytes`] warps it flat to a JPEG.
 
 use image::RgbaImage;
+pub use sw_ocr::live;
 pub use sw_ocr::look::Look;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};

@@ -10,8 +10,8 @@
 //! ([`sw_ocr_bridge::flatten_look_bytes`]). None needs the OCR models or `nativeInit`; failures throw
 //! `RuntimeException("failed: <message>")`.
 
-use jni::objects::{JByteArray, JClass, JFloatArray, JObjectArray, JString};
-use jni::sys::{jboolean, jbyteArray, jint, jstring};
+use jni::objects::{JByteArray, JByteBuffer, JClass, JFloatArray, JObjectArray, JString};
+use jni::sys::{jboolean, jbyteArray, jfloatArray, jint, jstring};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -130,6 +130,52 @@ pub extern "system" fn Java_com_falconoon_sealworks_scan_ScanNative_nativeFlatte
 ) -> jbyteArray {
     let r = catch_unwind(AssertUnwindSafe(|| flatten_look(&mut env, &img, &quad, look, bright, contrast, max_side))).unwrap_or_else(|_| Err("failed: the scanner stopped unexpectedly".into()));
     match r.and_then(|jpeg| env.byte_array_from_slice(&jpeg).map_err(|e| format!("failed: {e}"))) {
+        Ok(a) => a.into_raw(),
+        Err(m) => {
+            throw(&mut env, &m);
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// One preview frame (the planes are direct buffers, as android.media.Image's): `[light]`, or `[light, x0, y0 .. x3, y3]`
+/// with the paper's corners in shares of the upright frame.
+fn see(env: &mut JNIEnv, planes: [&JByteBuffer; 3], sizes: [jint; 5], turns: jint) -> Result<Vec<f32>, String> {
+    let mut p: [&[u8]; 3] = [&[]; 3];
+    for (slot, b) in p.iter_mut().zip(planes) {
+        let at = env.get_direct_buffer_address(b).map_err(|e| format!("failed: {e}"))?;
+        let len = env.get_direct_buffer_capacity(b).map_err(|e| format!("failed: {e}"))?;
+        // the caller keeps the Image open for the whole call, so its planes stay where they are
+        *slot = unsafe { std::slice::from_raw_parts(at, len) };
+    }
+    let n = |i: usize| usize::try_from(sizes[i]).map_err(|_| "failed: a negative size".to_string());
+    let f = sw_ocr_bridge::live::Frame { y: p[0], u: p[1], v: p[2], w: n(0)?, h: n(1)?, y_stride: n(2)?, uv_stride: n(3)?, uv_step: n(4)?, turns: turns.rem_euclid(4) as u8 };
+    let seen = sw_ocr_bridge::live::look(&f).ok_or("failed: the frame does not fit its sizes")?;
+    Ok(std::iter::once(seen.light).chain(seen.quad.into_iter().flatten().flatten()).collect())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_falconoon_sealworks_scan_ScanNative_nativeSee(
+    mut env: JNIEnv,
+    _class: JClass,
+    y: JByteBuffer,
+    u: JByteBuffer,
+    v: JByteBuffer,
+    w: jint,
+    h: jint,
+    y_stride: jint,
+    uv_stride: jint,
+    uv_step: jint,
+    turns: jint,
+) -> jfloatArray {
+    let r = catch_unwind(AssertUnwindSafe(|| see(&mut env, [&y, &u, &v], [w, h, y_stride, uv_stride, uv_step], turns)))
+        .unwrap_or_else(|_| Err("failed: the scanner stopped unexpectedly".into()));
+    let made = r.and_then(|v| {
+        let a = env.new_float_array(v.len() as jint).map_err(|e| format!("failed: {e}"))?;
+        env.set_float_array_region(&a, 0, &v).map_err(|e| format!("failed: {e}"))?;
+        Ok(a)
+    });
+    match made {
         Ok(a) => a.into_raw(),
         Err(m) => {
             throw(&mut env, &m);
