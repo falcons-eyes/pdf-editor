@@ -12283,9 +12283,20 @@ const NUMERIC = new Set(FIND_RANK);
 const FIND_CTX = {
   bank: /은행|계좌|예금주|입금|송금|이체|뱅크|농협|국민|신한|우리|하나|기업|우체국|새마을|수협|신협|저축|\bbank\b|account|acct|a\/c|iban|deposit|routing/i,
   notAccount: /주문|송장|배송|승인|접수|문서|일련|사원|고객번호|회원번호|사업자|법인|등록번호|order|invoice|tracking|serial|approval|auth|employee|ref\b|reference/i,
+  // numbers of papers, cases and patents (their letters often set apart), right before a number or ending the line above
+  paper: /(?:발\s*급|확\s*인|출\s*원|접\s*수|관\s*리|문\s*서|특\s*허|증\s*명\s*서?)\s*번\s*호[^가-힣\d]{0,60}$|(?:issu(?:e|ance)|application|patent|certificate|I\s*s\s*s\s*u\s*a\s*n\s*c\s*e)\s*(?:no|num|N\s*u\s*m\s*b\s*e\s*r)[^가-힣\d]{0,20}$/i,
+  corp: /(?:법\s*인\s*(?:등\s*록)?\s*번\s*호|corporat\w*\s*(?:registration|reg)?\s*(?:no|number))[^가-힣\d]{0,8}$/i,
+  card: /카\s*드|\bcard|visa|master|amex/i,
   passport: /여권|passport/i,
   rrn: /주민|등록번호|외국인|생년월일|resident|registration/i,
 };
+// a word for telephone: anywhere before a number, right before it (a local number has no other sign), or a cell of its own
+const TEL_WORD = "전\\s*화(?:\\s*번\\s*호)?|연\\s*락\\s*처|팩\\s*스|휴\\s*대\\s*(?:폰|전\\s*화)|핸드폰|직\\s*통|(?:콜|고객)\\s*센터|대표\\s*번호|[☎☏📞]|(?<![A-Za-z])(?:tel(?:ephone)?|fax|phone|mobile|cell|[TFM](?=\\s*[.:)]))(?![A-Za-z])";
+const TEL = { near: new RegExp(TEL_WORD, "iu"), local: new RegExp(`(?:${TEL_WORD})[\\s.:：)▶/]{0,6}(\\d{3,4} ?- ?\\d{4})(?![\\d-])`, "giu"), head: new RegExp(`(?:^|[\\n\\t]) ?(?:${TEL_WORD})[ .:]*(?=$|[\\n\\t])`, "iu") };
+// digits, dashes, brackets and spaces of other shapes as the plain ones, one for one (so places in the text stay)
+const PLAIN = { "ㅡ": "-", "─": "-", "\u2212": "-", "\u2043": "-", "\u00a0": " ", "\u3000": " " };
+const plainNums = (s) => s.replace(/[\uff01-\uff5e\u2010-\u2015\u2212\u2043\u00a0\u3000]|(?<=\d ?)[ㅡ─](?= ?\d)/g, (c) => PLAIN[c] || (c > "\uff00" ? String.fromCharCode(c.charCodeAt(0) - 0xfee0) : "-"));
+const isYear = (s) => /^(?:1[89]|20)\d\d$/.test(s);
 const DRAFT_RE = /초안|가안|검토용|내부용|내부\s?검토|수정\s?전|\b(?:draft|internal only|for review|do not distribute)\b/gi;
 const digitsOf = (s) => String(s).replace(/\D/g, "");
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -12297,7 +12308,8 @@ const normOf = (kind, s) => (NUMERIC.has(kind) && kind !== "email" ? digitsOf(s)
 
 // one page's text (runs joined, "\n" between lines, "\t" between columns) → { kind, s, e, cs, ce }: the match, and the
 // part to cover (the back seven digits of a registration number when only those are covered)
-function findInText(T, { kinds = FIND_ON, back = false, words = [], draft = false } = {}) {
+function findInText(raw, { kinds = FIND_ON, back = false, words = [], draft = false } = {}) {
+  let T = plainNums(raw); // the person's own words are looked for in the text as it is
   const on = new Set(kinds), found = [];
   const lineStart = (i) => T.lastIndexOf("\n", i - 1) + 1;
   const around = (i) => { const ls = lineStart(i), ps = ls > 0 ? T.lastIndexOf("\n", ls - 2) + 1 : ls; return { line: T.slice(Math.max(ls, i - 48), i), prev: ls > 0 ? T.slice(ps, ls - 1) : "" }; };
@@ -12306,41 +12318,88 @@ function findInText(T, { kinds = FIND_ON, back = false, words = [], draft = fals
   const each = (re, fn) => { for (const m of T.matchAll(re)) fn(m, m.index, m.index + m[0].length); };
   // an English page: Hangul at most one letter in twenty (a scan read in Korean can put a stray one in: "Qty" as "오ty")
   const latinOnly = (T.match(/[가-힣]/g) || []).length * 20 <= (T.match(/[A-Za-z]/g) || []).length;
-  if (on.has("email")) each(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, (m, s, e) => push("email", s, e));
+  if (on.has("email")) for (let at = T.indexOf("@"); at >= 0; at = T.indexOf("@", at + 1)) {
+    // around each @: the plain form, or one space by the @ or a dot of the ending, where the ending is one in wide use
+    const a = T.slice(Math.max(0, at - 80), at), b = T.slice(at, at + 160), user = /[A-Za-z0-9._%+-]+$/.exec(a);
+    const m = user && /^@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/.exec(b);
+    const su = user || /[A-Za-z0-9._%+-]{2,} $/.exec(a), sm = su && /^@ ?[A-Za-z0-9-]{2,}(?:\.[A-Za-z0-9-]+)*(?: ?\. ?(?:co|or|ac|go|ne|re|pe) ?\. ?kr| ?\. ?(?:com|net|org|kr|io|ai|edu|gov))(?![A-Za-z0-9-])/.exec(b);
+    const best = sm && (!m || (sm[0].length > m[0].length && / kr$/.test(sm[0]))) ? sm : m;
+    // both sides spaced ("us @ example.com") is running text unless a word for email comes before
+    if (best && !(su !== user && / /.test(best[0][1]) && !/mail|메\s*일/i.test(a))) push("email", at - (best === m ? user : su)[0].length, at + best[0].length);
+  }
   if (on.has("card")) {
-    each(/(?<![\d-])\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}(?![\d-])/g, (m, s, e) => { if (luhnOk(digitsOf(m[0]))) push("card", s, e); });
-    each(/(?<![\d-])3[47]\d{2}([ -]?)\d{6}\1\d{5}(?![\d-])/g, (m, s, e) => { if (luhnOk(digitsOf(m[0]))) push("card", s, e); });
+    each(/(?<![\d-])\d{4}( ?- ?|[ .]?)\d{4}\1\d{4}\1\d{4}(?![\d-])/g, (m, s, e) => {
+      // a row of years or of round sums can pass the check too, and so can an article's number (…/pii/S…)
+      const g = m[0].match(/\d{4}/g), row = m[1] === " " && (g.every(isYear) || g.every((x) => +x >= 1000 && x.endsWith("00")));
+      if (luhnOk(digitsOf(m[0])) && !(row && !near(s, FIND_CTX.card)) && !/\bpii\/?\s*S$/i.test(T.slice(Math.max(0, s - 8), s))) push("card", s, e);
+    });
+    each(/(?<![\d-])3[47]\d{2}( ?- ?|[ .]?)\d{6}\1\d{5}(?![\d-])/g, (m, s, e) => { if (luhnOk(digitsOf(m[0]))) push("card", s, e); });
   }
   if (on.has("rrn") || on.has("frn")) {
-    // YYMMDD, then 1 to 4 (residents) or 5 to 8 (foreigners) and six digits; thirteen digits in a row only next to 주민/등록번호
-    each(/(?<![\d-])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))( ?[-–] ?| )?([1-8])\d{6}(?![\d-])/g, (m, s, e) => {
+    // YYMMDD, then a dash or a space (a dot only next to those words), then 1 to 4 (residents) or 5 to 8 (foreigners) and six digits; thirteen digits in a row only next to 주민/등록번호
+    each(/(?<![\d-])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))( ?- ?|[ .])?([1-8])\d{6}(?![\d-])/g, (m, s, e) => {
       const kind = +m[3] <= 4 ? "rrn" : "frn";
-      if (!on.has(kind) || (!m[2] && !near(s, FIND_CTX.rrn))) return;
+      // a corporation's number has the same shape: its own label right before it, with no word for a person's
+      const own = T.slice(Math.max(0, s - 40), s); if (FIND_CTX.corp.test(own) && !/주\s*민|생\s*년|외\s*국\s*인/.test(own)) return;
+      if (!on.has(kind) || ((!m[2] || m[2] === ".") && !near(s, FIND_CTX.rrn))) return;
       push(kind, s, e, back ? e - 7 : s, e);
     });
   }
-  if (on.has("mobile")) each(/(?<![\d+])(?:\+82[ -]?1|01)[016789]([ .-]?)\d{3,4}\1\d{4}(?![\d])/g, (m, s, e) => push("mobile", s, e));
+  // 010-1234-5678, 010)1234-5678, 010 - 1234 - 5678, +82 10-1234-5678, +82 (0)10 1234 5678
+  if (on.has("mobile")) each(/(?<![\d+])(?:(?:\+82\)?|82(?=-))[ .-]{0,2}(?:\(0\) ?|0)?1[016789]|\(01[016789]\)|01[016789]\)?)(?: ?[.-] ?| )?\d{3,4}(?: ?[.-] ?| )?\d{4}(?!\d)/g, (m, s, e) => { if (!/(?:arxiv\W{0,2}|\babs\/)$/i.test(T.slice(Math.max(0, s - 8), s))) push("mobile", s, e); }); // arXiv:0123.45678 read without its dot
   if (on.has("phone")) {
-    each(/(?<![\d-])(?:\(0(?:2|[3-6][1-5]|70|50[2-8])\)|0(?:2|[3-6][1-5]|70|50[2-8]))[ .-]?\d{3,4}[ .-]\d{4}(?![\d-])/g, (m, s, e) => push("phone", s, e));
-    each(/(?<![\d-])1(?:5\d\d|6\d\d|8\d\d)-\d{4}(?![\d-])/g, (m, s, e) => push("phone", s, e)); // 1588-0000 and the like
-    if (latinOnly) each(/(?<![\w+])(?:\+\d{1,3}[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]\d{3}[ .-]\d{4}(?![\d-])/g, (m, s, e) => push("phone", s, e));
+    const tel = (s) => TEL.near.test(around(s).line.slice(-20));
+    // 02-123-4567, (02) 123-4567, 02)123-4567, 02 - 123 - 4567, +82-2-123-4567; a last "-8" (one more line) is not part of it
+    each(/(?<![\d-])(?:(?:\+82\)?|82(?=-))[ .-]{0,2}(?:\(0\) ?|0)?(?:2|[3-6][1-5]|[78]0|50\d)|\(0(?:2|[3-6][1-5]|[78]0|50\d)\)|0(?:2|[3-6][1-5]|[78]0|50\d)\)?)(?: ?[.-] ?| )?\d{3,4}(?: ?[.-] ?| )\d{4}(?!\d|-\d\d)/g, (m, s, e) => push("phone", s, e));
+    each(/(?<![\d-])0(?:2|[3-6][1-5]|[78]0|50\d)\d{7,8}(?![\d-])/g, (m, s, e) => { if (tel(s)) push("phone", s, e); });
+    each(/(?<![\d-])1[568]\d\d(?: - ?| ?- |[ .])\d{4}(?![\d-])/g, (m, s, e) => { if (tel(s)) push("phone", s, e); });
+    // each word on a line of its own in the text layer: "02)", "2110-1234"
+    each(/(?<![\d-])\(?0(?:2|[3-6][1-5]|[78]0|50\d)\)[ \n]{1,3}\d{3,4}[ \n]{0,2}-[ \n]{0,2}\d{4}(?!\d|-\d\d)/g, (m, s, e) => push("phone", s, e));
+    // a scan's ☎ read as a digit before 1588-0000 (on an English page five digits and four are a ZIP code)
+    if (!latinOnly) each(/(?<![\d-])[09]1(?:5(?:22|33|44|51|66|77|88|99)|6(?:00|11|44|61|66|68|70|77|88|99)|8(?:00|11|33|55|77|99))-\d{4}(?![\d-])/g, (m, s, e) => push("phone", s + 1, e));
+    // another country's: + and its code, then groups; 8 to 15 digits in all. Not a sum, a decimal or a row of small numbers
+    each(/(?<![\w+)])\+[1-9]\d{0,2}((?:[ .-]{0,2}\(?\d{1,5}\)?){2,6})(?!\d|%|,\d)/g, (m, s, e) => {
+      const n = digitsOf(m[0]).length, seps = m[1].match(/[ .-]+/g) || []; if (n < 8 || n > 15) return;
+      if (!seps.length ? n >= 11 && n <= 13 : tel(s) || (seps.length > 1 && n > 8 && /\d{3}/.test(m[1]) && !(/\./.test(m[1]) && / /.test(m[1])))) push("phone", s, e);
+    });
+    // a local number, right after a word for telephone or alone in its cell on a page with a column headed so
+    const local = (v, s) => { const [a, b] = v.split(/ ?- ?/); if (!(isYear(a) && isYear(b))) push("phone", s, s + v.length); };
+    each(TEL.local, (m, s, e) => local(m[1], e - m[1].length));
+    if (TEL.head.test(T)) each(/(?<=^|[\n\t] ?)\d{3,4}-\d{4}(?= ?(?:$|[\n\t]))/g, (m, s) => { if (!isYear(m[0].slice(0, -5))) local(m[0], s); });
+    // 1588-0000 and the like; two years or pages close together (1875-1941), or an ISSN, only next to a word for telephone
+    each(/(?<![\d-])1(?:5\d\d|6\d\d|8\d\d)-\d{4}(?![\d-])/g, (m, s, e) => { const [a, b] = m[0].split("-").map(Number); if (tel(s) || !((b > a && b - a <= 120) || /ISSN\W*$/i.test(around(s).line))) push("phone", s, e); });
+    if (latinOnly) each(/(?<![\w+])(?:\+\d{1,3}[ .-]?)?(?:\(\d{3}\)|\d{3})(?: ?[.-] ?| )\d{3}(?: ?[.-] ?| )\d{4}(?![\d-])/g, (m, s, e) => {
+      // three numbers of a table's row: spaces only, two of them round or another number beside them
+      const g = m[0].split(" "), row = /^\d{3} \d{3} \d{4}$/.test(m[0]) && (g.filter((x) => +x % 50 === 0).length >= 2 || /\d $/.test(T.slice(s - 2, s)) || /^ \d/.test(T.slice(e, e + 2)));
+      if (!row || tel(s)) push("phone", s, e);
+    });
   }
-  if (on.has("bizno")) each(/(?<![\d-])\d{3}-\d{2}-\d{5}(?![\d-])/g, (m, s, e) => { if (bizOk(digitsOf(m[0]))) push("bizno", s, e); });
-  if (on.has("passport")) each(/(?<![A-Za-z0-9])[MSRODG](?:\d{8}|\d{3}[A-Z]\d{4})(?![A-Za-z0-9])/g, (m, s, e) => { if (/^[A-Z]\d{3}[A-Z]/.test(m[0]) || near(s, FIND_CTX.passport)) push("passport", s, e); });
+  if (on.has("bizno")) each(/(?<![\d-])\d{3}( ?[.-] ?)\d{2}\1\d{5}(?![\d-])/g, (m, s, e) => { if (bizOk(digitsOf(m[0]))) push("bizno", s, e); });
+  if (on.has("bizno")) each(/(?<![\d-])\d{10}(?![\d-])/g, (m, s, e) => { if (bizOk(m[0]) && /사\s*업\s*자|business\s*(?:reg|no|lic)/i.test(T.slice(Math.max(0, s - 30), s))) push("bizno", s, e); }); // no dashes: beside its label
+  if (on.has("passport")) each(/(?<![A-Za-z0-9])[MSRODG](?:\d{8}| ?\d{4} \d{4}|\d{3}[A-Z]\d{4})(?![A-Za-z0-9])/g, (m, s, e) => { if (/^[A-Z]\d{3}[A-Z]/.test(m[0]) || near(s, FIND_CTX.passport)) push("passport", s, e); });
   if (on.has("account")) {
     // 10 to 14 digits, in groups or not: next to a bank word, or in three groups or more; never right after 주문, 송장, 사원 …
     each(/(?<![\d-])\d{2,6}(?:-\d{2,7}){1,4}(?![\d-])|(?<![\d-])\d{10,14}(?![\d-])/g, (m, s, e) => {
       const n = digitsOf(m[0]).length; if (n < 10 || n > 14) return;
       const a = around(s);
       if (FIND_CTX.notAccount.test(a.line.slice(-18))) return;
-      if (FIND_CTX.bank.test(a.line) || FIND_CTX.bank.test(a.prev) || (m[0].match(/-/g) || []).length >= 2) push("account", s, e);
+      if (/^:\d\d/.test(T.slice(e, e + 3)) && /^20\d\d-[01]\d-/.test(m[0])) return; // a date and a time run together
+      // by its dashes alone: not a paper's or a patent's number (40-2025-0123456)
+      const paper = () => FIND_CTX.paper.test(T.slice(Math.max(0, s - 90), s)) || /^\d\d-(?:19|20)\d\d-\d{7}$/.test(m[0]);
+      if (FIND_CTX.bank.test(a.line) || FIND_CTX.bank.test(a.prev) || ((m[0].match(/-/g) || []).length >= 2 && !paper())) push("account", s, e);
+    });
+    // spaced dashes, dots or spaces between the groups: only right after a word for an account, and no period of dates
+    each(/(?<![\d.-])\d{2,6}( - |[ .])\d{2,7}(?:\1\d{2,7}){1,3}(?![\d-]|[.,]\d)/g, (m, s, e) => {
+      const n = digitsOf(m[0]).length; if (n < 10 || n > 14 || isYear(m[0].slice(0, 4)) && !/\d/.test(m[0][4])) return;
+      if (/(?:계좌(?:\s*번호)?|은행|뱅크|농협|수협|신협|account(?:\s*(?:no|number))?)[\s.:)]*$/i.test(around(s).line)) push("account", s, e);
     });
   }
+  T = raw;
   for (const w of words) each(new RegExp(escapeRe(w).replace(/\s+/g, "\\s*"), "gi"), (m, s, e) => push("word", s, e));
   if (draft) each(DRAFT_RE, (m, s, e) => push("draft", s, e));
   // overlapping number shapes: the more specific one stays (an email's digits, a card that is also 16 digits …)
   const rank = (k) => { const i = FIND_RANK.indexOf(k); return i < 0 ? 99 : i; };
-  found.sort((a, b) => rank(a.kind) - rank(b.kind) || a.s - b.s);
+  found.sort((a, b) => rank(a.kind) - rank(b.kind) || a.s - b.s || b.e - a.e);
   const kept = [];
   for (const f of found) {
     if (NUMERIC.has(f.kind) && kept.some((k) => NUMERIC.has(k.kind) && f.s < k.e && k.s < f.e)) continue;
@@ -12367,7 +12426,7 @@ function charQuad(F, i, ocr) {
 }
 // F (a page's text: OCR with quads, or a text layer with its runs) → [{ kind, text, part, pieces: [[a, b], ...] }]
 function findSplit(F, ocr, opts = {}) {
-  const T = F.text, out = [], used = new Set();
+  const T = plainNums(F.text), out = [], used = new Set();
   const segs = []; // pieces of text between tabs and line ends: { s, e, row }
   for (let i = 0, s = 0, row = 0; i <= T.length; i++) {
     if (i < T.length && T[i] !== "\n" && T[i] !== "\t") continue;
@@ -12379,13 +12438,14 @@ function findSplit(F, ocr, opts = {}) {
   const unit = (v) => { const n = Math.hypot(v[0], v[1]) || 1; return [v[0] / n, v[1] / n]; };
   const lineStart = (i) => T.lastIndexOf("\n", i - 1) + 1;
   const opt = { kinds: opts.kinds || FIND_ON, back: !!opts.back };
+  const mixed = /^\d{3}(?:- ?\d{3}[ .]|[ .] ?\d{3}-)\d{4}$/; // "345-" over "352 2019": pages and a year, unless a word says telephone
   // heads that end their piece of text first: what wraps is the line's last number
   const heads = [];
   for (const g of segs) for (const m of T.slice(g.s, g.e).matchAll(/(?<![\dA-Za-z])(?:\(\d{2,4}\)|\d[\d.–-]*[-–.])(?!\s*\d)/g)) {
     heads.push({ g, m, last: !T.slice(g.s + m.index + m[0].length, g.e).trim() });
   }
   heads.sort((a, b) => b.last - a.last);
-  for (const { g, m } of heads) {
+  for (const { g, m, last } of heads) {
     {
       const h0 = g.s + m.index, h1 = h0 + m[0].length, q0 = charQuad(F, h0, ocr), qz = charQuad(F, h1 - 1, ocr);
       if (!q0 || !qz) continue;
@@ -12393,7 +12453,9 @@ function findSplit(F, ocr, opts = {}) {
       const dir = unit(sub(q0[1], q0[0])), down = unit(sub(q0[3], q0[0])), h = Math.hypot(...sub(q0[3], q0[0])) || 1;
       const along = (p) => dot(sub(p, q0[0]), dir), across = (p) => dot(sub(p, q0[0]), down);
       let gs = g.s; while (gs < h0 && /\s/.test(T[gs])) gs++;
-      const qs = charQuad(F, gs, ocr), from = (qs ? along(qs[0]) : 0) - h;
+      const qs = charQuad(F, gs, ocr), from = (qs ? along(qs[0]) : 0) - h, mid = (qs ? along(qs[0]) + along(qz[1]) : NaN) / 2;
+      // a cell set in the middle: the tail, a piece of its own, has its middle under the head's
+      const centred = (t, x) => { let z = t.e - 1; while (z > t.s && T[z] === " ") z--; const q = charQuad(F, z, ocr); return !!q && Math.abs((x + along(q[1])) / 2 - mid) < 0.5 * h; };
       const tails = [];
       for (const t of segs) {
         if (t.row <= g.row) continue;
@@ -12402,7 +12464,7 @@ function findSplit(F, ocr, opts = {}) {
           if (used.has(t0) || !/\d/.test(T[t0]) || (t0 > t.s && T[t0 - 1] !== " ")) continue;
           const qt = charQuad(F, t0, ocr); if (!qt) continue;
           const x = along(qt[0]), y = across(qt[0]);
-          if (y > 0.6 * h && y < 2.6 * h && x >= from && x <= 0.5 * h) tails.push({ t0, e: t.e, y, d: Math.abs(x) });
+          if (y > 0.6 * h && y < 2.6 * h && x >= from && (x <= 0.5 * h || (t0 === t.s && last && centred(t, x)))) tails.push({ t0, e: t.e, y, d: Math.abs(x) });
         }
       }
       tails.sort((a, b) => Math.round(a.y / h) - Math.round(b.y / h) || a.d - b.d);
@@ -12415,7 +12477,7 @@ function findSplit(F, ocr, opts = {}) {
         const J = before.length + sep.length, joined = before + sep + T.slice(t.t0, t.e);
         const map = [...src, ...[...sep].map(() => -1)]; for (let i = t.t0; i < t.e; i++) map.push(i);
         // an account number only next to a bank word (its dashes alone could be any two numbers joined)
-        const f = findInText(joined, opt).find((f) => f.s < before.length && f.e > J && (f.kind !== "account" || FIND_CTX.bank.test(before)));
+        const f = findInText(joined, opt).find((f) => f.s < before.length && f.e > J && (f.kind !== "account" || FIND_CTX.bank.test(before)) && !(f.kind === "phone" && mixed.test(joined.slice(f.s, f.e)) && !TEL.near.test(before)));
         if (!f) continue;
         const pieces = [];
         for (let k = f.cs; k < f.ce; k++) {
@@ -12598,7 +12660,8 @@ async function findInPages(pages, opts) {
   const res = { matches: [], noText: [], ocrRead: [], ocrPending: [], pages: pages.length }, scans = [];
   const take = (F, p, ocr) => {
     const boxesOf = (a, b) => (ocr ? ocrBoxes(F, a, b, p.w, p.h) : textBoxes(F, a, b, p.w, p.h));
-    let found = findInText(F.text, opts).map((f) => ({ kind: f.kind, text: F.text.slice(f.s, f.e), part: F.text.slice(f.cs, f.ce), pieces: [[f.cs, f.ce]] }));
+    const plain = plainNums(F.text), str = (k, a, b) => (NUMERIC.has(k) ? plain.slice(a, b).replace(/\n/g, " ") : F.text.slice(a, b));
+    let found = findInText(F.text, opts).map((f) => ({ kind: f.kind, text: str(f.kind, f.s, f.e), part: str(f.kind, f.cs, f.ce), pieces: [[f.cs, f.ce]] }));
     // numbers a table cell wrapped: a number found wholly inside one of their pieces gives way; one that runs past
     // a piece stays, so nothing covered before is left uncovered
     const split = findSplit(F, ocr, opts);
@@ -12667,12 +12730,15 @@ const SPOT = (() => {
   const open = `["“”'‘’(\\[<「『【〔]`, close = `["“”'‘’)\\]>」』】〕]`;
   const roles = (one) => new RegExp(`(^|[\\s:：,/]|${open})(${one})(?=$|[\\s:：,/(]|${close}|서\\s*명|성\\s*명)`, "gi");
   const sign = `${sp("자필서명")}|${sp("서명")}|${sp("싸인")}|${sp("사인")}`, seal = `${sp("기명날인")}|${sp("날인")}|${sp("직인")}|${sp("도장")}|인|印`;
-  const joint = "\\s*(?:또는|혹은|및|[/·,])?\\s*";
+  const joint = "\\s*(?:또는|혹은|및|[/·,])?\\s*", or = "\\s*(?:또는|혹은|[/·])\\s*";
+  const seals = `(?:${sp("법인")}|${sp("사용")}|${sp("대표")})?\\s*(?:${sp("인감")}(?:${sp("도장")}|${sp("날인")})?|${seal})`; // 법인인감, 인감도장, 법인날인
   return {
     roles: [[roles(`${any(mine)}|${en.mine}|을`), true], [roles(`${any(theirs)}|${en.theirs}|갑`), false], [roles(`${any(other)}|${en.other}|병`), null], [roles(any(rep)), null]],
     // (인) (날인) ㊞ (서명) (서명 또는 인) (서명/인) (인 또는 서명) (Signature) (Seal)
-    mark: new RegExp(`㊞|[(（\\[〔]\\s*(?:(?:${sign})(?:${joint}(?:${seal}))?|(?:${seal})(?:${joint}(?:${sign}))?|sign(?:ature|ed)?|seal)\\s*[)）\\]〕]`, "gi"),
-    hasSign: new RegExp(`${sign}|sign`, "i"),
+    mark: new RegExp(`㊞|[(（\\[〔]\\s*(?:(?:${sign})(?:${joint}(?:${seals}))?|(?:${seal})(?:${joint}(?:${sign})|${or}(?:${seals}))?|${sp("성명")}${or}(?:${seals})|sign(?:ature|ed)?|seal)\\s*[)）\\]〕]`, "gi"),
+    hasSign: new RegExp(`${sign}|${sp("성명")}|sign`, "i"),
+    bare: new RegExp(`(?:${sign})${or}[(（]?\\s*(?:${seals})\\s*[)）]?$`), // the same without brackets around it: 서명/인, 서명 또는 (인)
+    field: /^\s+[가-힣A-Za-z][가-힣A-Za-z\s()/]{1,14}[:：]/, // the next field of a form
     // a piece that is only a label: 서명, 서명란, 임차인 서명:, 서명 또는 인, 날인
     label: new RegExp(`^(?:\\d+[.)]\\s*)?(?<pre>[가-힣\\s()“”"]{0,14}?)(?<core>(?:${sign})(?:${joint}(?:${sp("기명날인")}|${sp("날인")}|인))?|${sp("기명날인")}|${sp("날인")}|${sp("직인")})\\s*(?:란)?\\s*(?<colon>[:：])?$`),
     labelNot: /(?:전자|디지털|미|무|공동|원격|온라인|각자|모두|직접|함께|아래에?|후|뒤|에|를|을|은|는|이|가|의|로|및|또는|하고|하여|해서)$/,
@@ -12680,6 +12746,9 @@ const SPOT = (() => {
     labelEnNot: /\b(?:the|your|this|that|a|an|no|without|with|for|and|or|after|before|until|upon|page|date|to|is|digital|electronic)\s+signature/i,
     one: new RegExp(`(?:성\\s*명|이\\s*름|${any(rep)})\\s*[:：]?\\s*(?:[가-힣]\\s*){2,4}\\s인$`), // 성명 홍길동 인
     name: new RegExp(`^(?:성\\s*명|${any(rep)})\\s*[:：]?(?:\\s*[가-힣](?:\\s*[가-힣]){1,3})?$`),
+    nameHead: /^(?:성\s*명|이\s*름|성\s*함|참\s*석\s*자|name)$/i,
+    fieldName: /^(?:성\s*명|이\s*름|주\s*소|연\s*락\s*처|전\s*화(?:\s*번\s*호)?|소\s*속|직\s*[위책급]|생\s*년\s*월\s*일|성\s*별|서\s*명|날\s*[짜인]|일\s*자|비\s*고|대\s*표(?:\s*자)?|담\s*당\s*자|번\s*호|이\s*메\s*일|상\s*호|회\s*사\s*명)$/,
+    person: /^[가-힣](?:\s*[가-힣]){1,3}$/,
     clause: /제\s*\d+\s*조\s*$/,
     hint: /서\s*명|날\s*인|성\s*명|대\s*표|직\s*인|[싸사]\s*인|인\s*[)）\]〕]|㊞|印|\bsign|\bby\s*[:：_]|_{4}|\bseal\b/i,
     // two letters set far apart (성        명, (   인   )): the pieces put back together
@@ -12709,20 +12778,22 @@ function spotsOnPage({ w: W, h: H, pieces, rules = { h: [], v: [] } }) {
     const atoms = [];
     for (const p of L.pieces) [...p.text].length === p.x.length || p.text.length === p.x.length ? p.x.forEach((b, i) => { if (b && p.text[i].trim()) atoms.push({ c: p.text[i], x0: b[0], x1: b[1], h: p.h }); }) : null;
     atoms.sort((a, b) => a.x0 - b.x0);
-    const items = L.items = []; let cur = null;
+    const items = L.items = [], edges = rules.v.filter(([y0, y1]) => y0 < L.base - 0.3 * L.h && y1 > L.base - 0.4 * L.h).map((v) => v[2]); let cur = null;
     for (let i = 0; i < atoms.length; i++) {
       const a = atoms[i];
       if (/[_＿.…·─―—-]/.test(a.c)) { // a line made of characters
         let j = i; while (j + 1 < atoms.length && atoms[j + 1].c === a.c && atoms[j + 1].x0 - atoms[j].x1 < 0.6 * a.h) j++;
         if (j - i + 1 >= (/[_＿]/.test(a.c) ? 3 : a.c === "…" ? 4 : 8)) { items.push({ blank: true, x0: a.x0, x1: atoms[j].x1 }); cur = null; i = j; continue; }
       }
-      const gap = cur ? a.x0 - cur.x1 : Infinity;
+      let gap = cur ? a.x0 - cur.x1 : Infinity;
+      if (gap > 1 && gap < Infinity && edges.some((vx) => vx > cur.x1 - 0.5 && vx < a.x0 + 0.5)) gap = Infinity; // another cell
       if (gap > 1.6 * a.h) items.push((cur = { s: a.c, x: [[a.x0, a.x1]], x0: a.x0, x1: a.x1, h: a.h, L }));
       else { if (gap > 0.18 * a.h) { cur.s += " "; cur.x.push([cur.x1, a.x0]); } cur.s += a.c; cur.x.push([a.x0, a.x1]); cur.x1 = Math.max(cur.x1, a.x1); }
     }
     for (let i = 0; i + 1 < items.length; i++) { // letters set far apart
       const a = items[i], b = items[i + 1]; if (a.blank || b.blank) continue;
       const paren = /[(（\[〔][^)）\]〕]{0,10}$/.test(a.s) && /^[^(（\[〔]{0,10}[)）\]〕]|^(?:인|印|서\s*명|날\s*인)$/.test(b.s);
+      if (edges.some((vx) => vx > a.x1 - 0.5 && vx < b.x0 + 0.5)) continue;
       if (b.x0 - a.x1 > (paren ? 9 : 5) * a.h || !(paren || (SPOT.split.test(a.s) && SPOT.splitEnd.test(b.s)))) continue;
       a.s += " " + b.s; a.x.push([a.x1, b.x0], ...b.x); a.x1 = b.x1; items.splice(i + 1, 1); i--;
     }
@@ -12754,7 +12825,8 @@ function spotsOnPage({ w: W, h: H, pieces, rules = { h: [], v: [] } }) {
     for (const [a0, a1, y] of rules.h) if (over(a0, a1)) { if (y < L.base - 0.6 * L.h) t = Math.max(t, y); else if (y > L.base + L.h) b = Math.min(b, y); }
     return [t, b];
   };
-  const lineRule = (L, x) => rules.h.filter(([x0, x1, y]) => x0 >= x - L.h && x1 - x0 >= 12 * mm && y > L.base - 0.3 * L.h && y < L.base + 1.1 * L.h).sort((a, b) => a[0] - b[0])[0] || null;
+  // (the edge of the next cell is no line to sign on)
+  const lineRule = (L, x) => { const c = cellAt(x - 1, L.base - 0.3 * L.h); return rules.h.filter(([x0, x1, y]) => (!c || x0 < c.x1 - 2) && x0 >= x - L.h && x1 - x0 >= 12 * mm && y > L.base - 0.3 * L.h && y < L.base + 1.1 * L.h).sort((a, b) => a[0] - b[0])[0] || null; };
   // the blank or the ruled line that comes next on the line, with no words before it: [x0, x1, y] or null
   const lineAfter = (L, x) => {
     const words = Math.min(...L.items.filter((i) => !i.blank && i.x0 >= x - 0.5).map((i) => i.x0), Infinity), near = (x0) => x0 < words && x0 - x < 6 * L.h;
@@ -12777,6 +12849,29 @@ function spotsOnPage({ w: W, h: H, pieces, rules = { h: [], v: [] } }) {
   };
   const stampBox = (cx, cy, d = SPOT_MM.stamp * mm) => tidy({ x: cx - d / 2, y: cy - d / 2, w: d, h: d });
 
+  // a column headed 서명 with a row for each person: the empty cells of the rows that have a name, or null when it is no such table
+  const rowsUnder = (L, c) => {
+    const at = (i) => (i.x0 + i.x1) / 2, midY = (o) => (topOf(o) + botOf(o)) / 2, y = L.base - 0.3 * L.h, cell = cellAt(at(c), y), H0 = L.items.find((i) => !i.blank && i !== c && SPOT.nameHead.test(i.s.trim()));
+    if (!H0) return null;
+    const person = (o) => o.s.trim().length > 1 && !SPOT.fieldName.test(o.s.trim()) && !/[:：\d]/.test(o.s) && !spotProse(o.s) && o.s.replace(/\s/g, "").length <= 24, out = []; let any = false;
+    const col = cell && cellAt(at(H0), y);
+    if (col) {
+      for (let d = cell, n = 0; n < 60; n++) {
+        const u = cellAt(at(c), d.y1 + 3); if (!u || u.y0 < d.y1 - 2 || Math.abs(u.x0 - cell.x0) > 3 || Math.abs(u.x1 - cell.x1) > 3) break;
+        const name = chunks.filter((o) => at(o) > col.x0 && at(o) < col.x1 && midY(o) > u.y0 && midY(o) < u.y1);
+        if (name.length && !name.every(person)) break;
+        if (name.length) { any = true; if (!inside(u)) out.push(u); }
+        d = u;
+      }
+    } else { // no lines known (a scan, or a table open at its sides): the lines under the heading that have a name in its column
+      const under = chunks.filter((o) => o.L.base > L.base + 0.8 * L.h && Math.abs(at(o) - at(H0)) < 3 * L.h && o.x1 - o.x0 < 12 * L.h).sort((a, b) => a.L.base - b.L.base), rows = [];
+      for (const o of under) { const from = rows.length ? rows[rows.length - 1].L.base : L.base; if (o.L.base - from > 6 * L.h || !SPOT.person.test(o.s.trim()) || SPOT.fieldName.test(o.s.trim())) break; rows.push(o); }
+      if (!rows.length || !rows[0].L.items.some((i) => i !== rows[0])) return null;
+      any = true;
+      rows.forEach((o, k) => { const step = Math.min(k ? o.L.base - rows[k - 1].L.base : Infinity, rows[k + 1] ? rows[k + 1].L.base - o.L.base : Infinity, 10 * mm), u = { x0: at(c) - 20 * mm, x1: at(c) + 20 * mm, y0: midY(o) - step / 2, y1: midY(o) + step / 2 }; if (!o.L.items.some((i) => !i.blank && Math.abs(at(i) - at(c)) < 2 * L.h)) out.push(u); });
+    }
+    return any ? out : null;
+  };
   /* ---- the cues of each line ---- */
   const cues = []; // { L, x0, x1 (the cue's own letters), from (its part of the line starts here), kind, label, score, box, role }
   for (const L of lines) {
@@ -12790,12 +12885,23 @@ function spotsOnPage({ w: W, h: H, pieces, rules = { h: [], v: [] } }) {
         const s0 = k ? ms[k - 1].index + ms[k - 1][0].length : 0, before = c.s.slice(s0, m.index), after = c.s.slice(m.index + m[0].length);
         const tail = before.split(/[.。]\s/).pop();
         if (SPOT.clause.test(before) || tail.replace(/\s/g, "").length > 26 || /(?:에|은|는|을|를|또는|및|의)\s*$/.test(before.replace(/[“”"'‘’]\s*[갑을병]\s*[“”"'‘’]?\s*$|^\s*을\s*$/, ""))) return;
-        if (after.trim() && !(/^\s/.test(after) && (k < ms.length - 1 || /^\s+[\d/]/.test(after) || spotRoles(after.trim().slice(0, 12))?.at <= 1)) && !/^\s*[,/]?\s*(?:date|일자|날짜)/i.test(after)) return;
+        if (after.trim() && !(/^\s/.test(after) && (k < ms.length - 1 || /^\s+[\d/]/.test(after) || SPOT.field.test(after) || spotRoles(after.trim().slice(0, 12))?.at <= 1)) && !/^\s*[,/]?\s*(?:date|일자|날짜)/i.test(after)) return;
         if (after.trim() && spotProse(after)) return;
+        if (c.h > 1.5 * body && items.length === 1 && !spotRoles(c.s) && !/[:：]/.test(c.s)) return; // a heading, not a place
         const x0 = c.x[m.index][0], x1 = c.x[m.index + m[0].length - 1][1];
         found.push({ x0, x1, kind: SPOT.hasSign.test(m[0]) ? "sign" : "stamp", mark: true, label: m[0].replace(/\s+/g, " "), score: 80 });
       });
-      const t = c.s.trim();
+      const t = c.s.trim(), b0 = found.some((f) => f.x0 >= c.x0 - 1 && f.x1 <= c.x1 + 1) ? -1 : c.s.search(SPOT.bare);
+      if (b0 >= 0) { // at the end of its cell or line, after a name, a party or a field's name
+        const before = c.s.slice(0, b0), lead = items.filter((i) => !i.blank && i.x1 <= c.x0).map((i) => i.s).concat(before).join(" ").trim(), cell = cellAt((c.x0 + c.x1) / 2, L.base - 0.3 * L.h);
+        const end = cell ? c.x1 > cell.x1 - 0.3 * (cell.x1 - cell.x0) : rightOf(L, c.x1) - c.x1 < 22 * mm;
+        if (end && (!before || /[\s:：)]$/.test(before)) && before.replace(/\s/g, "").length <= 26 && !/(?:에|은|는|을|를|또는|및|의)\s*$/.test(before) && (spotRoles(lead) || (cell && !before && /^[^.。]{2,20}$/.test(lead)) || /성\s*명|이\s*름|동\s*의$|[:：]\s*(?:[가-힣]\s*){0,4}$/.test(lead))) found.push({ x0: c.x[b0][0], x1: c.x1, kind: "sign", mark: true, label: c.s.slice(b0).trim(), score: 78 });
+      }
+      // 서명 after a typed name, at the end of its line: 대표자 홍길동 서명
+      else if (/^(?:서\s*명|날\s*인)$/.test(t) && rightOf(L, c.x1) - c.x1 < 40 * mm) {
+        const left = items.filter((i) => i.x1 <= c.x0), last = left[left.length - 1], here = cellAt(c.x0, L.base - 0.3 * L.h);
+        if (last && !last.blank && last === items[items.indexOf(c) - 1] && !items.some((i) => i.x0 > c.x1) && c.x0 - last.x1 < 12 * c.h && SPOT.person.test(last.s.trim().split(/[:：]/).pop().trim()) && left.some((i) => !i.blank && spotRoles(i.s)) && (!here || last.x0 > here.x0)) found.push({ x0: c.x0, x1: c.x1, kind: SPOT.hasSign.test(t) ? "sign" : "stamp", mark: true, label: t, score: 70 });
+      }
       if (SPOT.one.test(t)) { const b = c.x[c.s.lastIndexOf("인")]; found.push({ x0: b[0], x1: b[1], kind: "stamp", mark: true, label: "인", score: 70 }); }
       // 인 on its own after a name or a blank
       else if (t === "인" || t === "印") {
@@ -12803,20 +12909,29 @@ function spotsOnPage({ w: W, h: H, pieces, rules = { h: [], v: [] } }) {
         if (last && c.x0 - last.x1 < 30 * c.h && left.some((i) => !i.blank && (spotRoles(i.s) || SPOT.name.test(i.s.trim())))) found.push({ x0: c.x0, x1: c.x1, kind: "stamp", mark: true, label: "인", score: 70 });
       }
     }
+    // 서명 (인) at the head of a column: its rows, not the heading
+    for (const c of items) {
+      if (c.blank || !/^(?:서\s*명|날\s*인)?\s*(?:란\s*)?(?:[(（][^)）]{1,12}[)）])?$/.test(c.s.trim()) || !/서\s*명|날\s*인|인\s*[)）]/.test(c.s)) continue;
+      const rows = rowsUnder(L, c); if (!rows) continue;
+      for (let i = found.length - 1; i >= 0; i--) if (found[i].x0 >= c.x0 - 1 && found[i].x1 <= c.x1 + 1) found.splice(i, 1);
+      c.rows = true; for (const u of rows) found.push({ x0: c.x0, x1: c.x1, kind: "sign", label: "서명", score: 62, row: true, box: cellBox(u, "sign") });
+    }
     for (const f of found) {
-      const e = prev(f.x0), blank = items.find((i) => i.blank && i.x1 <= f.x0 + 2 && i.x0 >= e - 1), room = f.x0 - e, cell = cellAt((f.x0 + f.x1) / 2, L.base - 0.3 * L.h);
+      if (f.row) continue;
+      const cell = cellAt((f.x0 + f.x1) / 2, L.base - 0.3 * L.h), aside = cell && Math.abs(f.x0 + f.x1 - cell.x0 - cell.x1) > 0.4 * (cell.x1 - cell.x0); // at one side of its cell
+      const e = Math.max(prev(f.x0), aside ? cell.x0 : -1), blank = items.find((i) => i.blank && i.x1 <= f.x0 + 2 && i.x0 >= e - 1), room = f.x0 - e;
       if (f.kind === "stamp") {
         // 20 mm, less where parties sit close together
         const near = Math.min(...lines.filter((o) => o !== L && Math.abs(o.base - L.base) < 24 * mm && o.items.some((i) => !i.blank && Math.abs(i.x1 - f.x1) < 20 * mm && i.s.search(SPOT.mark) >= 0)).map((o) => Math.abs(o.base - L.base)), Infinity);
         let d = SPOT_MM.stamp * mm; if (near < d) d = Math.max(near, 12 * mm); else { const [t, b] = heightAt(f.x0, f.x1, L); if (b - t < d) d = 18 * mm; }
         if (cell && cell.y1 - cell.y0 < d) d = Math.max(12 * mm, Math.min(d, cell.y1 - cell.y0));
         f.box = stampBox((f.x0 + f.x1) / 2, L.base - 0.33 * L.h, d);
-      } else if (cell && e < cell.x0 && f.x1 <= cell.x1 && cell.x1 - cell.x0 < 75 * mm) f.box = cellBox(cell, "sign"); // (서명) alone in its cell
+      } else if (cell && !aside && e < cell.x0 && f.x1 <= cell.x1 && cell.x1 - cell.x0 < 75 * mm) f.box = cellBox(cell, "sign"); // (서명) alone in its cell
       else {
         const rule = e >= 0 || blank ? null : rules.h.find(([x0, x1, y]) => x1 <= f.x0 + 4 && x1 - x0 > 12 * mm && Math.abs(y - L.base) < L.h);
         const x0 = blank ? blank.x0 : rule ? rule[0] : e >= 0 ? e + 4 : Math.max(edge, f.x0 - SPOT_MM.sign[0] * mm - 4);
         const drawn = rules.h.find(([a, b, y]) => a >= e - 2 && b <= f.x0 + 6 && b - a > 12 * mm && Math.abs(y - L.base) < L.h);
-        const next = blank || rule || drawn ? null : lineAfter(L, f.x1);
+        const next = blank || rule || drawn || aside ? null : lineAfter(L, f.x1);
         if (next) f.box = signBox(next[0], next[1], L, next[2], next[1] - next[0] < 60 * mm); // 홍길동 (서명) ____
         else if (blank || rule || (e >= 0 && room >= 22 * mm)) { // the blank before (서명)
           const a = drawn ? drawn[0] : x0, z = Math.min(f.x0 - 2, drawn ? drawn[1] : Infinity), sw = SPOT_MM.sign[0] * mm;
@@ -12827,10 +12942,15 @@ function spotsOnPage({ w: W, h: H, pieces, rules = { h: [], v: [] } }) {
         }
       }
     }
+    for (const f of found) { // in a low cell: the cell's own height, not down into the next row
+      const cell = f.mark && f.kind === "sign" && f.box && cellAt((f.x0 + f.x1) / 2, L.base - 0.3 * L.h), h = cell ? cell.y1 - cell.y0 : 0;
+      if (cell && h < 10 * mm && f.box.x >= cell.x0 - 4) { const n = Math.max(6 * mm, h - 1); f.box = tidy({ ...f.box, y: (cell.y0 + cell.y1 - n) / 2, h: n }); }
+    }
     // labels, only where no mark says it better
     items.forEach((c, k) => {
-      if (c.blank) return;
+      if (c.blank || c.rows) return;
       const next = items[k + 1], t = c.s.trim(), en = SPOT.labelEn.exec(t), ko = en ? null : SPOT.label.exec(t), m = en || ko;
+      if (/^by\b/.test(t)) return; // running text cut at the line's end: "… is given by:"
       if (!m || (ko && (SPOT.labelNot.test(ko.groups.pre.replace(/\s+/g, "")) || SPOT.clause.test(t))) || (en && SPOT.labelEnNot.test(t))) return;
       if (found.some((f) => f.mark && f.x0 > c.x0 && !items.some((i) => !i.blank && i.x0 > c.x1 && i.x0 < f.x0 && (spotRoles(i.s) || i.s.replace(/\s/g, "").length > 8)))) return;
       const colon = !!m.groups.colon, kind = ko && !SPOT.hasSign.test(ko.groups.core) ? "stamp" : "sign";
@@ -12849,6 +12969,8 @@ function spotsOnPage({ w: W, h: H, pieces, rules = { h: [], v: [] } }) {
       const cell = cellAt((c.x0 + c.x1) / 2, L.base - 0.3 * c.h);
       if (cell) {
         const r = cellAt(cell.x1 + 3, L.base - 0.3 * c.h);
+        // a row about signing in a table of text (서명란 | 갑 / 을, 2026-12-22): its next cell is filled in already
+        if (r && !colon && chunks.some((o) => o.x0 > r.x0 && o.x1 < r.x1 + 2 && o.L.base > r.y0 && o.L.base < r.y1 && o.s.replace(/\s/g, "").length > 12)) return;
         if (r && !inside(r) && r.x1 - r.x0 > 12 * mm) return hit(68, cellBox(r, kind));
         if (cell.x1 - c.x1 > 22 * mm) return hit(64, cellBox({ ...cell, x0: Math.max(c.x1 + 2, cell.x1 - 60 * mm) }, kind));
         const d = cellAt((c.x0 + c.x1) / 2, cell.y1 + 3);
@@ -12893,6 +13015,8 @@ function spotsOnPage({ w: W, h: H, pieces, rules = { h: [], v: [] } }) {
       if (!bl && r - x < 14 * mm) return;
       found.push({ x0: c.x0, x1: (nm || c).x1, weak: true, kind: typed ? "stamp" : "sign", label: spotRoles(t)?.word || "성명", score: 20,
         box: typed ? stampBox(x + 8 * mm, L.base - 0.33 * L.h, 18 * mm) : signBox(bl ? bl.x0 : x, bl ? bl.x1 : cell ? Math.min(cell.x1 - 2, r) : r, L) });
+      // over other words it is a table's field, no room to sign
+      const b = found[found.length - 1].box; if (chunks.some((o) => o !== c && o !== nm && Math.min(o.x1, b.x + b.w) - Math.max(o.x0, b.x) > 0.5 * (o.x1 - o.x0) && (topOf(o) + botOf(o)) / 2 > b.y && (topOf(o) + botOf(o)) / 2 < b.y + b.h)) found.pop();
     });
     found.sort((a, b) => a.x0 - b.x0).forEach((f, i) => cues.push({ ...f, L, from: i ? found[i - 1].x1 : -1 }));
   }

@@ -101,6 +101,15 @@ const DOCS = {
   rep: pageOf(`<h1>제안서</h1><p>아래와 같이 제안합니다.</p><p style="margin-top:60px">제안사 주식회사 새솔디자인</p><p>대표이사 홍 길 동 ${`<span class="gap" data-s="stamp,null" style="width:46px"></span>`}</p>`),
   topField: pageOf(`<h1>수강 신청서</h1><p>신청인</p><p>성명: </p>${["생년월일: ", "주소: ", "연락처: ", "소속: ", "과정: ", "비고: "].map((s) => `<p>${s}</p>`).join("")}`),
   threeCols: pageOf(`<h1>교육 이수 확인</h1><p>이름: <span class="gap" style="width:130px"></span>서명: <span class="gap" data-s="sign,null" style="width:130px"></span>날짜: </p>`),
+  // a table with a row for each person: every row with a name, not the rows left over
+  rows: pageOf(`<h1>개인정보 동의 확인</h1><table><tr><th>소속</th><th>성명</th><th>동의 여부</th><th style="width:150px">서명</th></tr>${["강하은", "최유진", "박민지"].map((n) => `<tr><td>새솔디자인</td><td>${n}</td><td>□ 동의</td><td data-s="sign,null"></td></tr>`).join("")}<tr><td></td><td></td><td>□ 동의</td><td></td></tr></table>`),
+  rowsMark: pageOf(`<h1>참여자 명단</h1><table><tr><th>성 명</th><th>소속/직위</th><th style="width:170px">서 명 (인)</th></tr>${["강하은", "최유진"].map((n) => `<tr><td class="c">${n}</td><td>새솔디자인/팀장</td><td data-s="sign,null"></td></tr>`).join("")}</table>`),
+  // small cells of a printed form, the words for signing at the right of a wide cell, no brackets
+  dense: pageOf(`<h1>변경 신청서</h1><table style="font-size:10px">${[["위임받는분", null], ["위임하는분", null], ["신청인", true]].map(([r, m]) => `<tr><td style="width:110px;height:22px;padding:2px 6px">${r}</td><td style="width:230px;height:22px;padding:2px 6px;text-align:right"><span class="gap" data-s="sign,${m === null ? "*" : m}" style="width:150px;height:12px"></span>서명/인</td><td style="width:110px;height:22px;padding:2px 6px">생년월일</td><td style="height:22px;padding:2px 6px"></td></tr>`).join("")}</table>`),
+  variants: pageOf([`대표자 : 홍길동 ${M("(서명 또는 법인날인)", "sign", null)}`, `신청인 : 홍길동 ${M("(직인 또는 인감)", "stamp", true)}`, `대표자 성명 : 홍길동 ${M("서명 또는 (인)", "sign", "*")}`, `대표자 : 홍길동 ${M("(서명 또는 법인인감)", "sign", "*")}`].map((x) => `<p style="margin:0 0 60px;text-align:right">${x}</p>`).join("")),
+  // two marks in the cells of one row; a mark with the next field after it
+  rowOfTwo: pageOf(`<h1>점검표</h1><table><tr><td style="width:90px">점검자</td><td style="text-align:right"><span class="gap" data-s="sign,*" style="width:130px"></span>(서명)</td><td style="width:120px">발주자 담당자</td><td style="text-align:right"><span class="gap" data-s="sign,*" style="width:130px"></span>(서명)</td></tr></table>
+    <p style="margin-top:60px">임대인 상호 : 한빛상사 / 김하늘 ${M("(인)", "stamp", false)} 사업자번호 : 220-81-62517</p>`),
   seals: pageOf(`<h1>견적서</h1><p>아래와 같이 견적합니다.</p><p style="text-align:right">공급자 주식회사 새솔디자인 대표이사 홍길동 ${M("(직인)", "stamp", null)}</p>`),
 };
 // running text, headings and lists that name signing: nothing to sign in any of them
@@ -240,6 +249,12 @@ async function main() {
     check(`running text and headings: nothing found in ${FALSE_HITS.length} lines`, !hits.length, hits);
     const wrapped = await print(printer, pageOf(`<p style="width:330px;text-align:justify">${FALSE_HITS.slice(0, 30).join(" ")}</p>`));
     await open(page, wrapped.bytes, "wrapped.pdf");
+    // tables of text and forms filled in: a row about signing, names in cells, a heading, a line cut at "by:"
+    const tables = [`<table><tr><th>조항</th><th>이전</th><th>변경</th></tr><tr><td>제27조</td><td>2026-12-01</td><td>동일</td></tr><tr><td style="width:200px">서명란</td><td>발주자 한빛상사 / 공급자 새솔디자인, 2026-12-22</td><td>동일</td></tr></table>`,
+      `<table><tr><td rowspan="2">대표자</td><td style="width:90px">성명</td><td>휴대전화</td><td>이메일</td></tr><tr><td>홍길동</td><td>010-1234-5678</td><td>hong@example.com</td></tr></table>`,
+      `<h1 style="font-size:40px;text-align:left">문자 검사 (날인)</h1>${PROSE}`, `<p style="width:420px">The rate, defined as the number of items made in a unit of time, is given by:</p><p class="c">R = n / t</p>`], extra = [];
+    for (const html of tables) { const d = await print(printer, pageOf(html)); await open(page, d.bytes, "table.pdf"); extra.push(...(await find(page)).map((s) => `${html.slice(0, 40)} ${s.label} ${Math.round(s.x)},${Math.round(s.y)}`)); }
+    check("tables of text, filled-in forms, a heading and a cut line: nothing", !extra.length, extra);
     check("the same text wrapped in a narrow, justified column: nothing", !(await find(page)).length, await find(page));
     if (DRAW_ALL) await draw(page, 0, await find(page), [], "wrapped");
     /* ---- 3. turned pages ---- */

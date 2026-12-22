@@ -316,6 +316,40 @@ async function patterns(page) {
   check("patterns: the list shows numbers with their middle hidden", masks[0] === "900101-1******" && masks[1] === "jo********@example.com" && !masks[2].includes("1234"), masks);
 }
 
+/* ---------- 1a. the ways people write numbers (measured with tools/doc-bench/find; every number here is made up) ---------- */
+async function writtenForms(page) {
+  const all = { kinds: ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno"] };
+  const run = (text) => page.evaluate(([t, o]) => window.__pdfeSend.findInText(t, o).map((m) => `${m.kind}:${t.slice(m.s, m.e)}`), [text, all]);
+  const finds = async (name, cases) => { const bad = []; for (const [text, want] of cases) { const got = await run(text); if (!got.includes(want)) bad.push(`${text} → ${got.join(",") || "nothing"}`); } check(name, !bad.length, bad.join(" | ")); };
+  const nothing = async (name, cases) => { const bad = []; for (const text of cases) { const got = await run(text); if (got.length) bad.push(`${text} → ${got.join(",")}`); } check(name, !bad.length, bad.join(" | ")); };
+  await finds("forms: phones with a country code, a bracket after the area code, spaced dashes, 080 and 050x", [
+    ["Tel: +82-2-6123-4567 | Fax", "phone:+82-2-6123-4567"], ["TEL +82.31.123.4567", "phone:+82.31.123.4567"], ["T. +82 (0)2 123 4567", "phone:+82 (0)2 123 4567"], ["휴대폰 KR/+82 01012345678", "mobile:+82 01012345678"], ["(+82) 10 1234 5678", "mobile:+82) 10 1234 5678"],
+    ["Phone: +39 059 123456", "phone:+39 059 123456"], ["TEL: +886-2-8123-4567, FAX", "phone:+886-2-8123-4567"], ["본사 +49-241-80-12345", "phone:+49-241-80-12345"], ["Phone +8602212345678", "phone:+8602212345678"],
+    ["전화 02)123-4567", "phone:02)123-4567"], ["담당 031) 8123 - 4567", "phone:031) 8123 - 4567"], ["대표 02 - 123 - 4567", "phone:02 - 123 - 4567"], ["☎ 010 - 1234 - 5678", "mobile:010 - 1234 - 5678"], ["010)1234-5678", "mobile:010)1234-5678"], ["010-1234 5678", "mobile:010-1234 5678"],
+    ["수신자부담 080-123-4567", "phone:080-123-4567"], ["안심번호 0507-1234-5678", "phone:0507-1234-5678"], ["문의 02-123-4567-8", "phone:02-123-4567"], ["Tel. 0212345678 Fax", "phone:0212345678"], ["고객센터 1588 - 1234", "phone:1588 - 1234"],
+    ["팩스\n:\n02)\n2110-1234)로", "phone:02)\n2110-1234"], ["TEL :\n031)\n8123\n-\n4567\n", "phone:031)\n8123\n-\n4567"], ["상담 안내(01588-1234)로 연락", "phone:1588-1234"]]);
+  await finds("forms: a local number beside a word for telephone, or in a column headed so", [
+    ["정책팀(전화 : 2110-1234)", "phone:2110-1234"], ["☎▶123-4567, 담당", "phone:123-4567"], ["TEL 123-4567", "phone:123-4567"], ["전화\n:\n2110-1234", "phone:2110-1234"], ["성명\t전화\t이메일\n김하늘\t123-4567\ta@example.com", "phone:123-4567"]]);
+  await nothing("forms: no phone without that word, nor from years, sums and decimals", ["부품 123-4567", "문서 2110-1234", "전화 상담 2019-2024", "성명\t전화\n기간\t2019-2024", "증감 +12.5 3.4 5.6 7.8", "+1,234,567,890원", "값 +1.23456789", "+10 20 30 40 50"]);
+  await finds("forms: long dashes, full-width digits, dots and spaces around dashes, in place", [
+    ["주민등록번호 900101–1234567", "rrn:900101–1234567"], ["주민등록번호 ９００１０１－１２３４５６７", "rrn:９００１０１－１２３４５６７"], ["주민번호 900101.1234567", "rrn:900101.1234567"], ["휴대폰 010–1234–5678", "mobile:010–1234–5678"], ["휴대폰 ０１０－１２３４－５６７８", "mobile:０１０－１２３４－５６７８"], ["전화 02−123−4567", "phone:02−123−4567"],
+    ["카드 4111–1111–1111–1111", "card:4111–1111–1111–1111"], ["카드 4111 - 1111 - 1111 - 1111", "card:4111 - 1111 - 1111 - 1111"], ["카드 4111.1111.1111.1111", "card:4111.1111.1111.1111"], ["사업자등록번호 220 - 81 - 62517", "bizno:220 - 81 - 62517"], ["사업자등록번호 220–81–62517", "bizno:220–81–62517"], ["사업자번호 220.81.62517", "bizno:220.81.62517"],
+    ["입금 계좌 한빛은행 110–123–456789", "account:110–123–456789"], ["계좌번호 110 - 123 - 456789", "account:110 - 123 - 456789"], ["계좌번호 110 123 456789", "account:110 123 456789"], ["여권번호 Ｍ１２３４５６７８", "passport:Ｍ１２３４５６７８"]]);
+  await nothing("forms: periods written with dashes are no account number", ["은행 휴무 2026-01-01 - 2026-02-03", "입금 기간 2026.01.01 – 2026.02.03", "계좌 개설 2024 - 2025"]);
+  await finds("forms: an email with a space around its @ or before its ending", [
+    ["E-mail: haneul@ example.com URL", "email:haneul@ example.com"], ["이메일 kim.haneul2 @example.co.kr", "email:kim.haneul2 @example.co.kr"], ["이메일 haneul@example. com", "email:haneul@example. com"], ["메일 haneul@example.co. kr", "email:haneul@example.co. kr"], ["이메일 haneul@example .com", "email:haneul@example .com"], ["write to haneul@example.com. Net price", "email:haneul@example.com"]]);
+  await nothing("forms: a trademark's @ or a sentence's full stop makes no email", ["Meet us @ the office. Come early", "follow @example. Thanks", "10 @ 4.50 each"]);
+  await finds("forms: a business number without dashes beside its label", [["사업자등록번호 : 2208162517", "bizno:2208162517"], ["사업 자등록\n번 호\n2208162517", "bizno:2208162517"]]);
+  await nothing("forms: ten digits without that label, or failing the check, are no business number", ["제품코드 2208162517", "사업자등록번호 2208162518"]);
+  await nothing("forms: page ranges, life spans, rows of years and sums, issue and application numbers", [
+    "Bull. Soc. 99, 1516-1534.", "Issai Schur (1875-1941)", "ISSN 1869-1919", "size\n299 600 1500", "steps\n100 200 300 400 500 1000 2000", "단위\n1950 1960 1970 1980 1990", "2000 2500 3000 3500 4000", "/science/article/pii/S0031320312345676", "발 급 번 호\n7012-345-6789-012", "발급번호 : 0010-2026-123456", "출 원 번 호 40-2025-0123456", "Application\nNo.\n10-2026-0123456", "완료 2026-01-0210:49", "preprint arXiv:0101234567, 2018", "Lynn, MA 01588-1234 USA, home of many good people"]);
+  await finds("forms: what looks close to those is still found", [["1588-1890 대표번호 1588-1890", "phone:1588-1890"], ["Call 415 555 2671", "phone:415 555 2671"], ["110-123-456789 김하늘", "account:110-123-456789"], ["신용카드 4000 0000 0000 0002", "card:4000 0000 0000 0002"], ["접수번호 12\n계좌번호 110-123-456789", "account:110-123-456789"]]);
+  // a corporation's registration number has a resident number's shape
+  const corp = []; for (const s of ["법인등록번호 110111-1234567", "법인번호 : 110111-1234567", "법 인 등 록 번 호\n110111-1234567", "Corporate registration no. 110111-1234567"]) { const g = await run(s); if (g.some((x) => /^(rrn|frn):/.test(x))) corp.push(`${s} → ${g}`); }
+  check("forms: a corporation's number is never called a resident's", !corp.length, corp.join(" | "));
+  await finds("forms: a resident's number on a form for both stays one", [["법인등록번호 110111-1234567 주민등록번호 900101-1234567", "rrn:900101-1234567"], ["주민(법인)등록번호 900101-1234567", "rrn:900101-1234567"], ["법인등록번호\t주민등록번호\n110111-1234567\t900101-1234567", "rrn:900101-1234567"], ["주민등록번호(법인등록번호) 900101-1234567", "rrn:900101-1234567"]]);
+}
+
 /* ---------- 1b. numbers a narrow table cell wrapped onto two lines (spec 2026-12-05-split-number-find) ---------- */
 async function splitPdf() {
   const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica), p = doc.addPage([595.28, 841.89]);
@@ -369,6 +403,14 @@ async function splitNumbers(page) {
     const want = JSON.stringify([{ kind: "rrn", text: "600507-2849266", pieces: ["600507-", "2849266"] }, { kind: "mobile", text: "010-4923-6993", pieces: ["010-", "4923-6993"] }]);
     check(`split: a scan's cells wrapped in one row are joined each to its own head${turn ? ", on a page turned 90°" : ""}`, JSON.stringify(res) === want, res);
   }
+  // cells set in the middle: the second line starts further right than the first
+  const mid = ocrPage([[100, [[60, "010-1234-"], [200, "합계 12-"]]], [120, [[80, "5678"], [240, "3456"]]]]);
+  const joined = await page.evaluate(([F, k]) => window.__pdfeSend.findSplit(F, true, { kinds: k }).map((m) => `${m.kind}:${m.text}`), [mid, all]);
+  check("split: a number wrapped in a cell set in the middle", JSON.stringify(joined) === JSON.stringify(["mobile:010-1234-5678"]), joined);
+  // page ranges at a line's end over a year are no phone number
+  const cite = ocrPage([[100, [[60, "Vision, 12:345-"]]], [120, [[60, "352 2019."]]]]);
+  const none = await page.evaluate(([F, k]) => window.__pdfeSend.findSplit(F, true, { kinds: k }).map((m) => `${m.kind}:${m.text}`), [cite, all]);
+  check("split: a page range over a year is no phone number", !none.length, none);
   // a ZIP code read with a stray dash ("94607-") earlier on the line: the line's last number is the one that wrapped,
   // and a join makes an account number only next to a bank word
   const F = ocrPage([[100, [[60, "Oakland, CA 94607- Tel (618)"]]], [120, [[60, "508-3534"]]]]);
@@ -970,7 +1012,7 @@ async function runMode(browser, mode) {
   const { ctx, page, errors } = await openApp(browser, srv.port, mode);
   try {
     prefix = `[${mode}] `;
-    for (const [name, fn] of [["patterns", patterns], ["split numbers", splitNumbers], ["control spaces", controlSpaces], ["open suggestion", openSuggest], ["earlier version", earlierItems], ["find and cover", findAndCover], ["file size", fileSize], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
+    for (const [name, fn] of [["patterns", patterns], ["written forms", writtenForms], ["split numbers", splitNumbers], ["control spaces", controlSpaces], ["open suggestion", openSuggest], ["earlier version", earlierItems], ["find and cover", findAndCover], ["file size", fileSize], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
       try { await fn(page, mode, srv.home); }
       catch (e) { check(`${name}: ran to the end`, false, String(e?.message || e).split("\n").slice(0, 2).join(" | ") + " @ " + (String(e?.stack || "").match(/workflows-before-send\.mjs:(\d+)/)?.[1] || "?"));
         await page.evaluate(() => window.__pdfe.setLang("en")).catch(() => {}); await page.keyboard.press("Escape").catch(() => {}); await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); }).catch(() => {}); }
