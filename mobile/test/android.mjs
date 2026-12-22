@@ -2103,7 +2103,7 @@ async function checkScan(c) { // -> the CDP connection (a new one after the proc
     await tapId("scan-fix"); await tapId("scan-turn"); await waitLog(/^page .*turns=1/, 60_000); await idle();
     sh("input keyevent KEYCODE_HOME"); await sleep(1500);
     const killed1 = await killApp();
-    // back through the recent apps (starting the launcher's intent would clear the scan screen off the task)
+    // back through the recent apps (the launcher's intent clears the scan screen off the task: checked below)
     sh("input keyevent KEYCODE_APP_SWITCH"); await sleep(1200); sh("input keyevent KEYCODE_APP_SWITCH");
     const kept = await waitId("scan-use", 30_000); await idle();
     const restored1 = (await waitLog(/^restored /, 10_000))[0] || "";
@@ -2118,6 +2118,18 @@ async function checkScan(c) { // -> the CDP connection (a new one after the proc
     check("scan: ... and 이대로 쓰기 delivers them to the new page as pdfe:scanned (into the document it reopened, or a new one)", landed1,
       `before ${JSON.stringify(doc1)}, now ${JSON.stringify(await openDoc())}`);
     check("scan: ... and no scan files are left once the page has them", await waitFor(() => scanFiles() === "", 10_000), scanFiles());
+
+    // ---- Home, then the app's icon: MainActivity is singleTask, so the scan screen is closed; the same scan opens again,
+    // for the same call
+    await start({ photos: ["scan-photo.jpg", "scan-photo.jpg"] });
+    await taken(1); await tapId("scan-shutter"); await taken(2); await sleep(800);
+    sh("input keyevent KEYCODE_HOME"); await sleep(1500);
+    sh(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${ACT}`);
+    const again = (await waitLog(/^restored /, 10_000))[0] || "";
+    check("scan: after Home and the app's icon the scan is back with both pages", /^restored 2 page/.test(again) && !!(await waitId("scan-done", 10_000)), again || "not restored");
+    await tapId("scan-done"); await waitId("scan-use", 10_000); await idle(); await tapId("scan-use");
+    const ri = await result();
+    check("scan: ... and they answer the call that asked", ri?.pages?.length === 2, JSON.stringify(ri));
 
     // ---- a big batch: 30 colour photos of 12 MP, handed to the page a page at a time; a scan started at once after
     // it is handed over keeps its photo (each flow has a folder of its own) ----
