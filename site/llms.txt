@@ -17,7 +17,8 @@
 - Find and cover: finds ID (resident registration), phone, card, account and passport numbers and proposes cover boxes. Scanned pages are read by on-device OCR (Apple Vision on macOS, PaddleOCR on Windows and Android); nothing is uploaded.
 - Before you send: one list of uncovered personal data, hidden text, empty fields, a missing 간인, leftover comments and file details. Copy for one use: a "for this recipient only" pattern on ID and bank book copies.
 - Pages: combine PDFs, reorder, rotate, put photos on pages
-- Scan paper (2.1): the document camera on iPhone and iPad, Continuity Camera on the native Mac app, or a photo opened on Windows or Mac whose four corners you line up. Each sheet becomes a straight page that keeps the text read from it.
+- Scan paper (2.1): on Android phones, a live camera outlines the paper and takes the picture by itself; the document camera on iPhone and iPad, Continuity Camera on the native Mac app, or a photo opened on Windows or Mac whose four corners you line up. Each sheet becomes a straight page that keeps the text read from it.
+- One step at a time (2.1, Android phones): the app looks at the document and asks one question per screen (cover this number, sign here, save). "Edit freely" opens the full editor.
 - Find in document (2.1): Cmd/Ctrl+F finds words on every page that has text, including pages scanned in Sealworks.
 - When a file opens (2.1), it says how many resident or foreigner registration, card or passport numbers are not covered and offers to cover them. It can be turned off.
 - Forms and Make many: one PDF per row of a pasted list
@@ -33,7 +34,7 @@
 ## Facts
 - Price: free for everyone, including businesses. No payment screen.
 - Platforms: macOS 13+, Windows 10 and 11 (64-bit) from GitHub releases (version 2.1.0). The same releases also carry Sealworks Native, a native Mac app for macOS 26+ that installs beside the other Mac app with its own Library, and an unsigned iPhone and iPad .ipa (iOS and iPadOS 26+) that installs only through a sideloading tool. Android 8+ from Google Play (https://play.google.com/store/apps/details?id=com.falconoon.sealworks), version 2.0.0 since 2026-12-13, with the same features as the desktop app except the trusted time. The Mac App Store version (1.2.0) is in review.
-- Network: none, except the opt-in trusted time on the desktop. The Android app has no internet permission.
+- Network: none, except the opt-in trusted time on the desktop. The Android app has no internet permission. Since 2.1 it asks for the camera, used only while scanning paper.
 - Languages: Korean and English.
 - Source: source-available (PolyForm Strict with additional permissions), not open source.
 - Privacy: the app collects no personal information.
