@@ -8,7 +8,7 @@ import { DATA, REPO } from "../app.mjs";
 
 const BIN = process.env.FIND_READER || path.join(REPO, "rust/target/find-agent/release/doc-bench-reader");
 export function readers(engine, n) {
-  const dir = path.join(DATA, "out/find/ocr", engine); fs.mkdirSync(dir, { recursive: true });
+  const dir = path.join(process.env.DOC_BENCH_READS || path.join(DATA, "out/find/ocr"), engine); fs.mkdirSync(dir, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "find-ocr-")), all = [];
   const start = () => {
     const p = spawn(BIN, [engine], { stdio: ["pipe", "pipe", "ignore"] }), w = { p, busy: false, done: null, buf: "" };

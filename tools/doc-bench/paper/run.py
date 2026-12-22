@@ -149,9 +149,9 @@ if __name__ == "__main__":
         res = report(rows, {"kind": lambda r: r["kind"], "surface": lambda r: r["base"], "tag": lambda r: None, "page": lambda r: r.get("page"), "size": size, "screen": lambda r: r.get("screen"), "tilt": lambda r: None if not r["paper"] else "steep (over 30 degrees)" if r["tilt"] > .52 else "from above"})
         for way in ("still", "live"): res[way]["tag"] = {t: score([r for r in rows if t in r["tags"]], way) for t in sorted({t for r in rows for t in r["tags"]})}
         t = paths[:: max(1, len(paths) // 60)]; res["time_one_thread"] = {"photos": len(t), **timing(find(t, 1))}; note = "SYNTHETIC photos of private pages (private pictures, sums only here)"
-    json.dump(rows, open(f"{OUT}/rows-{label}.json", "w")); os.makedirs(f"{HERE}/../results", exist_ok=True)
+    json.dump(rows, open(f"{OUT}/rows-{label}.json", "w")); keep = os.environ.get("DOC_BENCH_RESULTS") or f"{HERE}/../results"; os.makedirs(keep, exist_ok=True)
     onnx = f"{ROOT}/rust/crates/sw-ocr/assets/paper.onnx"
-    json.dump({"what": note, "side": A.side, "part": A.part, "quick": A.quick, "seed": A.seed, "scenes": VERSION, "model_sha": hashlib.sha256(open(onnx, "rb").read()).hexdigest()[:12], "values": "[mean, low, high]: 95 % by group", **res}, open(f"{HERE}/../results/paper-{label}.json", "w"), indent=1)
+    json.dump({"what": note, "side": A.side, "part": A.part, "quick": A.quick, "seed": A.seed, "scenes": VERSION, "model_sha": hashlib.sha256(open(onnx, "rb").read()).hexdigest()[:12], "values": "[mean, low, high]: 95 % by group", **res}, open(f"{keep}/paper-{label}.json", "w"), indent=1)
     pc = lambda v: "      -      " if v is None else f"{100 * v[0]:5.1f} ({100 * v[1]:.0f}-{100 * v[2]:.0f})"
     for way in ("still", "live"):
         print(f"\n{way}: group  photos  found | IoU | IoU>=.9 | IoU>=.95 | corner err med/p90 || empty  false find | false shot")

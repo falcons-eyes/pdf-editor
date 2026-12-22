@@ -9,7 +9,7 @@ from collections import defaultdict
 DATA = os.environ.get("DOC_BENCH_DATA", os.path.expanduser("~/datasets/docs-private"))
 OUT = f"{DATA}/out/find"
 HERE = os.path.dirname(os.path.abspath(__file__))
-RESULTS = os.path.normpath(f"{HERE}/../results")
+RESULTS = os.environ.get("DOC_BENCH_RESULTS") or os.path.normpath(f"{HERE}/../results")
 
 def split(): return json.load(open(f"{DATA}/split.json"))
 def side_ids(side): return sorted(i for i, v in split().items() if v["side"] == side)

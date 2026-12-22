@@ -5,7 +5,7 @@ import numpy as np
 DATA = os.environ.get("DOC_BENCH_DATA", os.path.expanduser("~/datasets/docs-private"))
 OUT = f"{DATA}/out/ocr"
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.."))
-RESULTS = f"{REPO}/tools/doc-bench/results"
+RESULTS = os.environ.get("DOC_BENCH_RESULTS") or f"{REPO}/tools/doc-bench/results"
 
 # characters that look the same in print count as the same (dashes, quotes, middle dots, full-width forms, ㈜ and (주));
 # ㎡, ① and hanja are kept as they are: reading them as something else is an error
