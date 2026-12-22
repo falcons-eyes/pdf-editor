@@ -121,6 +121,39 @@ pub fn greedy(l: &Logits, dict: &[String]) -> Decoded {
     Decoded { text, conf, spans }
 }
 
+/// A space the network gives at least this much, though a blank beats it, is put back.
+const SPACE_P: f32 = 0.1;
+/// Marks that join the parts of a number, a date or an address.
+const JOINERS: &str = "@._-/:,+";
+
+/// Where the best-class read lost a space: the indices of `d`'s letters that a space goes before. Korean lines lose every
+/// fifth space to the blank class, more on a scan, while the space is still far likelier there than inside a word. Never
+/// inside what must stay in one piece (see [`joined`]): there only a space that is the best class counts.
+pub fn missing_spaces(l: &Logits, d: &Decoded) -> Vec<usize> {
+    let c: Vec<char> = d.text.chars().collect();
+    (1..c.len())
+        .filter(|&i| c[i] != ' ' && c[i - 1] != ' ' && !joined(&c, i))
+        .filter(|&i| (d.spans[i - 1].1..=d.spans[i].0).any(|t| l.row(t)[l.classes - 1] >= SPACE_P))
+        .collect()
+}
+
+/// Are the letters before and at `i` parts of one number, Latin word or address? Two ASCII letters or digits are, and so is
+/// a joiner between two of them, on either side (a comma only between digits, a full stop not before a capital: "end.The").
+/// A space already read on the joiner's other side changes nothing: "a @b.kr" must not become "a @ b.kr".
+fn joined(c: &[char], i: usize) -> bool {
+    let word = |c: Option<&char>| c.is_some_and(|c| c.is_ascii_alphanumeric());
+    // a joiner at k, with its two sides
+    let joins = |k: usize| {
+        let (before, after) = (c[..k].iter().rev().find(|c| **c != ' '), c[k + 1..].iter().find(|c| **c != ' '));
+        JOINERS.contains(c[k]) && word(before) && word(after) && match c[k] {
+            ',' => before.is_some_and(char::is_ascii_digit) && after.is_some_and(char::is_ascii_digit),
+            '.' => !after.is_some_and(char::is_ascii_uppercase),
+            _ => true,
+        }
+    };
+    (word(c.get(i - 1)) && word(c.get(i))) || joins(i - 1) || joins(i)
+}
+
 /// Warp the quad flat to `height` pixels high, keeping its aspect. Returns the line and the projection from
 /// line pixels back to the source image.
 pub fn warp_line(img: &RgbaImage, q: &Quad, height: u32) -> (RgbaImage, Projection) {

@@ -2,7 +2,7 @@
 mod common;
 use common::*;
 use sw_ocr::paddle::models::{load_dictionary, ModelFiles};
-use sw_ocr::paddle::rec::{greedy, warp_line, Logits, Recognizer};
+use sw_ocr::paddle::rec::{greedy, missing_spaces, warp_line, Logits, Recognizer};
 
 const LINE: &str = "홍길동 Hong 900101-1234567";
 
@@ -66,4 +66,63 @@ fn greedy_collapses_repeats_and_blanks() {
     assert_eq!(d.text, "aab");
     assert_eq!(d.spans, vec![(0, 1), (3, 3), (4, 5)]);
     assert!((d.conf - 1.0).abs() < 1e-6);
+}
+
+/// Logits that read `text` (one frame a letter, a blank between two), with a space at probability `p` in each blank.
+fn spelled(text: &str, p: f32) -> (Logits, Vec<String>) {
+    let mut dict: Vec<String> = Vec::new();
+    for c in text.chars().filter(|c| *c != ' ') {
+        if !dict.contains(&c.to_string()) {
+            dict.push(c.to_string());
+        }
+    }
+    let classes = dict.len() + 2;
+    let mut data = Vec::new();
+    for c in text.chars() {
+        let mut row = vec![0.0; classes];
+        let k = if c == ' ' { classes - 1 } else { dict.iter().position(|d| *d == c.to_string()).unwrap() + 1 };
+        row[k] = 1.0;
+        data.extend(row);
+        let mut gap = vec![0.0; classes];
+        (gap[0], gap[classes - 1]) = (1.0 - p, p);
+        data.extend(gap);
+    }
+    (Logits { frames: data.len() / classes, classes, data }, dict)
+}
+
+fn respaced(text: &str, p: f32) -> String {
+    let (l, dict) = spelled(text, p);
+    let d = greedy(&l, &dict);
+    assert_eq!(d.text, text, "the space is below the best class");
+    let at = missing_spaces(&l, &d);
+    text.chars().enumerate().flat_map(|(i, c)| at.contains(&i).then_some(' ').into_iter().chain([c])).collect()
+}
+
+#[test]
+fn a_likely_space_is_put_back() {
+    assert_eq!(respaced("가나다", 0.3), "가 나 다");
+    assert_eq!(respaced("가나다", 0.05), "가나다");
+    assert_eq!(respaced("제3조", 0.3), "제 3 조");
+    // one that is there already is not doubled
+    assert_eq!(respaced("가 나", 0.3), "가 나");
+}
+
+#[test]
+fn no_space_inside_numbers_addresses_and_words() {
+    for t in ["900101-1234567", "123-45-67890", "010.1234.5678", "3,000,000", "2026/12/22", "12:30", "hong.kim@example.com", "a_b-c@mail.co.kr", "user12@ab.net", "Northwind", "AB12"] {
+        assert_eq!(respaced(t, 0.45), t);
+    }
+}
+
+#[test]
+fn a_mark_with_a_space_on_one_side_gets_none_on_the_other() {
+    for t in ["hong @example.com", "hong@ example.com", "010 -1234- 5678", "123- 45 -67890"] {
+        assert_eq!(respaced(t, 0.45), t);
+    }
+}
+
+#[test]
+fn a_mark_between_words_still_takes_its_space() {
+    assert_eq!(respaced("가,나", 0.3), "가 , 나");
+    assert_eq!(respaced("다.The", 0.3), "다 . The");
 }

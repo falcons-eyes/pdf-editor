@@ -7,7 +7,8 @@
 //! `lab` is the paddle engine rebuilt here from the crate's own detector maths and recognizer, with knobs, to try a
 //! change or another model without editing `src`: `--det <onnx> --rec <onnx> --side N --thresh T --box B --unclip U
 //! --minw W --pad P --native --spacep P --gap G --split H --stretch X --nosplice`; `--bands N` (any engine)
-//! reads the page in N bands. With no knobs it must give what `paddle` gives (`--engine lab` checks that).
+//! reads the page in N bands. With no knobs it is the engine as first measured: 960 px, and only the spaces that are the
+//! best class. `--dettime` also times the detector alone on each page (960 px, and as the engine runs it now).
 
 use image::{imageops, GrayImage, Luma, Rgba, RgbaImage};
 use imageproc::geometry::min_area_rect;
@@ -398,6 +399,7 @@ fn main() {
         0 | 1 => e,
         n => Box::new(Bands(e, n)),
     };
+    let det = a.get("dettime").map(|_| sw_ocr::paddle::det::Detector::load(&ModelFiles::in_dir(&ModelFiles::default_dir()).det).expect("detector"));
     let next = AtomicUsize::new(0);
     let splice = a.get("nosplice").is_none();
     std::thread::scope(|s| {
@@ -421,6 +423,15 @@ fn main() {
                     Ok(Ok(_)) => serde_json::json!({ "id": id, "error": "text page" }),
                     Err(_) => serde_json::json!({ "id": id, "error": "panic" }),
                 };
+                let mut v = v;
+                if let Some(d) = &det {
+                    for side in [960, 1600] {
+                        d.detect(&img, side).expect("detect"); // the first run also prepares the plan
+                        let t = Instant::now();
+                        d.detect(&img, side).expect("detect");
+                        v[format!("det_ms_{side}")] = (t.elapsed().as_secs_f64() * 1000.0).round().into();
+                    }
+                }
                 let mut o = out.lock().unwrap();
                 writeln!(o, "{v}").unwrap();
                 o.flush().unwrap();
