@@ -2815,6 +2815,8 @@ const STR = {
   "find.k.bizno.d": ["123-45-67890 모양", "Korean, like 123-45-67890"],
   "find.k.corp": ["법인등록번호", "Corporate registration number"],
   "find.k.corp.d": ["110111-0123456 모양", "Korean, like 110111-0123456"],
+  "find.k.seal": ["찍힌 도장", "Stamped seal"],
+  "find.k.seal.d": ["붉은 도장. 검거나 흐린 도장은 놓칠 수 있음", "Red ones. Black or faint seals can be missed"],
   "find.k.word": ["직접 넣은 낱말", "Your word"],
   "find.k.draft": ["초안 표시", "Draft label"],
   "find.back": ["주민등록번호는 뒷자리만 가리기", "Cover only the back half of registration numbers"],
@@ -2835,6 +2837,7 @@ const STR = {
   "find.noText": ["{list}쪽에는 글자가 없습니다. 사진이나 스캔이라 아무것도 찾을 수 없으니, 가릴 곳이 있으면 직접 상자를 그리세요.", pl("Page {list} has no text. It's a photo or a scan, so nothing on it can be found. If something there needs covering, draw a box yourself.", "Pages {list} have no text. They're photos or scans, so nothing on them can be found. If something there needs covering, draw a box yourself.")],
   "find.draw": ["직접 그리기", "Draw a box"],
   "find.scope.ocr": ["PDF에 글자로 들어 있는 번호와 낱말을 찾고, 글자가 없는 스캔한 쪽은 글자를 읽어서 찾습니다. 찾은 곳은 하나씩 확인한 뒤에만 가립니다.", "Numbers and words stored as text in the PDF are found, and scanned pages without text are read to find them. Nothing is covered until you've looked at each one."],
+  "find.drawing": ["쪽마다 도장을 찾는 중 ({i}/{n})", "Looking for seals on each page ({i} of {n})"],
   "find.reading": ["스캔한 쪽을 읽는 중 ({i}/{n})", "Reading scanned pages ({i} of {n})"],
   // photos become searchable pages; the find bar (spec 2026-12-15-ocr-search)
   "photo.reading": ["사진 속 글자를 읽는 중 ({i}/{n})", "Reading photos ({i} of {n})"],
@@ -12277,7 +12280,7 @@ window.__pdfeKiosk = { KIOSK, open: openKiosk, begin: beginKiosk, exit: ksExit, 
      shapes left uncovered in the document are counted (a box moved off the number shows up here).
    The matched text lives in memory for this session only; a cover box keeps just its kind (found: "rrn").
    ================================================================ */
-const FIND_KINDS = ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno", "corp"]; // the dialog's order
+const FIND_KINDS = ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno", "corp", "seal"]; // the dialog's order
 const FIND_ON = ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport"];              // checked at first
 const FIND_RANK = ["email", "card", "rrn", "frn", "corp", "mobile", "phone", "bizno", "passport", "account"]; // overlapping shapes: the first wins
 const NUMERIC = new Set(FIND_RANK);
@@ -12658,11 +12661,79 @@ function ocrBoxes(F, s, e, pw, ph) {
     return { x: x0, y: y0, w: Math.max(MIN_PT, x1 - x0), h: Math.max(MIN_PT, y1 - y0) };
   }).filter((b) => b.w > 0 && b.h > 0);
 }
+/* ---------- seals already on a page ----------
+   Red ink in the drawn page, not its text, so a scan and a page with a text layer are read alike. Red pixels a few points
+   apart make one patch; a patch is a seal by its size, its shape, ink of one red that lies all over it in many strokes,
+   and paper between them (a red heading is long, a logo is solid, a photo has no paper and many reds). Seals in black or
+   grey are not looked for. The limits were set on real documents: tools/doc-bench/find/seal.mjs. */
+const SEAL_SIDE = 1500; // the drawn page's long side in pixels
+// RGBA pixels of a page, s of them to a point → its red patches: { x, y, w, h (points), fill, spread, cross }
+function redPatches(d, W, H, s) {
+  const red = new Uint8Array(W * H); let n = 0;
+  for (let i = 0, k = 0; k < red.length; i += 4, k++) {
+    const r = d[i], g = d[i + 1], b = d[i + 2]; if (r <= 1.25 * g || r <= 1.125 * b) continue;
+    if ((r - Math.min(g, b)) / r > 0.18) { red[k] = 1; n++; }
+  }
+  const out = []; if (n < 40) return out;
+  // grown by the joining distance, along the rows and then down the columns
+  const q = Math.max(1, Math.floor(2.5 * s)), a = q >> 1, z = q - 1 - a, row = new Uint8Array(W * H), fat = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0, end = -1, o = y * W; x < W + a; x++) { if (x < W && red[o + x]) end = x + z + a; if (x >= a && x <= end) row[o + x - a] = 1; }
+  for (let x = 0; x < W; x++) for (let y = 0, end = -1; y < H + a; y++) { if (y < H && row[y * W + x]) end = y + z + a; if (y >= a && y <= end) fat[(y - a) * W + x] = 1; }
+  const stack = [];
+  for (let k0 = 0; k0 < red.length; k0++) {
+    if (!red[k0] || fat[k0] !== 1) continue;
+    const ink = []; let x0 = W, x1 = 0, y0 = H, y1 = 0; stack.push(k0); fat[k0] = 2;
+    while (stack.length) {
+      const k = stack.pop(), x = k % W, y = (k - x) / W;
+      if (red[k]) { ink.push(k); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      for (let v = Math.max(0, y - 1); v <= Math.min(H - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(W - 1, x + 1); u++) { const j = v * W + u; if (fat[j] === 1) { fat[j] = 2; stack.push(j); } }
+    }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1; if (ink.length < 40 || w / s < 12 || h / s < 12 || w / s > 150 || h / s > 150) continue;
+    const on = new Uint8Array(w * h), cell = new Uint32Array(36), hue = []; let cross = 0, cells = 0, free = 0, paper = 0;
+    for (const k of ink) { const r = d[4 * k], g = d[4 * k + 1], b = d[4 * k + 2]; hue.push((60 * (g - b)) / (r - Math.min(g, b))); const x = (k % W) - x0, y = Math.floor(k / W) - y0; on[y * w + x] = 1; cell[Math.floor((y * 6) / h) * 6 + Math.floor((x * 6) / w)]++; }
+    for (let y = 0; y < h; y++) for (let x = 1; x < w; x++) if (on[y * w + x] !== on[y * w + x - 1]) cross++;
+    // between the strokes: how much of it is light, as paper is
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (on[(y - y0) * w + x - x0]) continue; const i = 4 * (y * W + x), lo = Math.min(d[i], d[i + 1], d[i + 2]); free++; if (lo > 150) paper++; }
+    hue.sort((a, b) => a - b);
+    for (const c of cell) if (c > (0.02 * w * h) / 36) cells++;
+    out.push({ x: x0 / s, y: y0 / s, w: w / s, h: h / s, fill: ink.length / (w * h), spread: cells / 36, cross: cross / h, paper: paper / Math.max(1, free), hue: hue[hue.length >> 1], hues: hue[Math.floor(0.9 * hue.length)] - hue[Math.floor(0.1 * hue.length)] });
+  }
+  return out;
+}
+const sealLike = (p) => Math.min(p.w, p.h) >= 18 && Math.max(p.w, p.h) <= 110 && p.w / p.h >= 0.5 && p.w / p.h <= 1.6 && p.fill >= 0.07 && p.fill <= 0.8 && p.spread >= 0.6 && p.cross >= 5
+  && p.paper >= 0.5 && p.hue >= -35 && p.hue <= 14 && p.hues <= 32;
+// the red patches of a page as the PDF draws it: nothing placed in the app is in there
+async function pagePatches(p) {
+  const s = SEAL_SIDE / Math.max(p.w, p.h), vp = p.pg.getViewport({ scale: s, rotation: p.vp.rotation }), c = canvasOf(Math.max(1, Math.floor(vp.width)), Math.max(1, Math.floor(vp.height)));
+  const g = c.getContext("2d", { alpha: false, willReadFrequently: true });
+  await p.pg.render({ canvasContext: g, viewport: vp }).promise;
+  const out = redPatches(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, s);
+  c.width = c.height = 0;
+  return out;
+}
+// each seal with the other red pieces its box meets (a frame set wide of its letters, a faint half), up to a seal's size
+function wholeSeals(patches) {
+  const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h, out = [];
+  for (const s of patches.filter(sealLike)) {
+    let box = { x: s.x, y: s.y, w: s.w, h: s.h };
+    for (let grew = true; grew; ) { grew = false; for (const p of patches) { if (!meet(box, p)) continue; const u = unionBox([box, p]); if ((u.w > box.w + 0.01 || u.h > box.h + 0.01) && Math.max(u.w, u.h) <= 110) { box = u; grew = true; } } }
+    if (!out.some((o) => o.x === box.x && o.y === box.y && o.w === box.w && o.h === box.h)) out.push(box);
+  }
+  return out;
+}
+const PAGE_SEALS = new WeakMap(); // pdf.js page → its seals' boxes, a little larger than the ink (page points)
+async function pageSeals(p) {
+  if (!PAGE_SEALS.has(p.pg)) PAGE_SEALS.set(p.pg, wholeSeals(await pagePatches(p)).map((b) => {
+    const x = clamp(b.x - 3, 0, p.w), y = clamp(b.y - 3, 0, p.h); return { x, y, w: clamp(b.x + b.w + 3, 0, p.w) - x, h: clamp(b.y + b.h + 3, 0, p.h) - y };
+  }));
+  return PAGE_SEALS.get(p.pg);
+}
+
 // the pages (S.pages, or another document's) → { matches, noText, ocrRead, ocrPending }:
 //   noText      pages without text that can't be read (no OCR here, or the read failed)
 //   ocrRead     pages without text that were read (now or earlier this session); their matches have ocr: true
 //   ocrPending  pages without text not read yet (opts.ocr is not "run": only find and the copy for one use read)
-// opts.ocr "run" reads them, one by one, with opts.onProgress(i, n) before each and opts.signal to stop.
+// opts.known: seals only from pages already drawn; the others count as pending. opts.ocr "run" reads them, one by one, with opts.onProgress(i, n) before each and opts.signal to stop.
 async function findInPages(pages, opts) {
   const res = { matches: [], noText: [], ocrRead: [], ocrPending: [], pages: pages.length }, scans = [];
   const take = (F, p, ocr) => {
@@ -12679,7 +12750,15 @@ async function findInPages(pages, opts) {
       res.matches.push({ id: uid(), page: p.i, kind: f.kind, mask: maskOf(f.kind, f.text), norm: normOf(f.kind, f.part), boxes, box: unionBox(boxes), ...(ocr ? { ocr: true } : {}) });
     }
   };
-  for (const p of pages) {
+  if (opts.kinds?.includes("seal")) for (const [k, p] of pages.entries()) {
+    if (opts.signal?.aborted) throw abortError();
+    if (opts.known && !PAGE_SEALS.has(p.pg)) { res.ocrPending.push(p.i); continue; }
+    opts.onProgress?.(k + 1, pages.length, "find.drawing");
+    let seals = []; try { seals = await pageSeals(p); } catch (e) { console.warn("find: seals on page", p.i + 1, e); }
+    for (const b of seals) res.matches.push({ id: uid(), page: p.i, kind: "seal", mask: `${Math.round((b.w - 6) / PT_PER_MM)} × ${Math.round((b.h - 6) / PT_PER_MM)} mm`, norm: `seal:${Math.round(b.x)},${Math.round(b.y)}`, boxes: [b], box: b });
+  }
+  const sealsOnly = opts.kinds?.length === 1 && opts.kinds[0] === "seal" && !opts.words?.length && !opts.draft; // then no text is needed, and no scan read
+  for (const p of sealsOnly ? [] : pages) {
     if (opts.signal?.aborted) throw abortError();
     let F; try { F = await pageText(p.pg, p.vp); } catch (e) { console.warn("find: page", p.i + 1, e); res.noText.push(p.i); continue; }
     if (!F.text.replace(/\s/g, "")) { scans.push(p); continue; }
@@ -13261,8 +13340,8 @@ function renderFind() {
   const body = $("#find-body"), foot = $("#find-foot"); body.textContent = ""; foot.textContent = "";
   $("#find-title").textContent = t("find.title");
   if (FIND.step === "busy") {
-    const [i, n] = FIND.progress || [];
-    add(body, el("p", { class: "find-status", role: "status" }, el("span", { class: "spinner" }), " ", n ? t("find.reading", { i, n }) : t("find.busy")));
+    const [i, n, what = "find.reading"] = FIND.progress || [];
+    add(body, el("p", { class: "find-status", role: "status" }, el("span", { class: "spinner" }), " ", n ? t(what, { i, n }) : t("find.busy")));
     if (n) add(foot, el("span", { class: "grow" }), el("button", { class: "btn", type: "button", id: "find-stop", onclick: stopFind }, t("find.stop")));
     return;
   }
@@ -13294,7 +13373,7 @@ async function runFind() {
   FIND.abort?.abort();
   const ctl = new AbortController(), doc = docKey();
   Object.assign(FIND, { step: "busy", msg: "", progress: null, abort: ctl }); renderFind();
-  const onProgress = (i, n) => { if (FIND.abort !== ctl) return; FIND.progress = [i, n]; if (FIND.step === "busy" && findDlg.open) renderFind(); };
+  const onProgress = (i, n, what) => { if (FIND.abort !== ctl) return; FIND.progress = [i, n, what]; if (FIND.step === "busy" && findDlg.open) renderFind(); };
   let res;
   try { res = await findInPages(S.pages, { ...opts, ocr: "run", signal: ctl.signal, onProgress }); }
   catch (e) {
@@ -13426,7 +13505,7 @@ async function afterSaveCheck(bytes, fileName, { D = null, quiet = false, keep =
     const open = inDoc.matches.filter((m) => !isCoveredIn(m, src.overlays) && !keptOnPurpose(m));
     const kept = inDoc.matches.filter((m) => !isCoveredIn(m, src.overlays) && keptOnPurpose(m)).length;
     const out = await findInBytes(bytes, opts), outNorms = new Set(out.matches.map((m) => m.norm)), hay = out.text.join("\n").replace(/\s+/g, "").toLowerCase();
-    const left = under.filter((m) => (m.kind === "word" ? hay.includes(m.norm) : outNorms.has(m.norm)));
+    const left = under.filter((m) => (m.kind === "word" ? hay.includes(m.norm) : m.kind === "seal" ? out.matches.some((o) => o.norm === m.norm && pages[o.page]?.i === m.page) : outNorms.has(m.norm)));
     const R = { file: fileName, checked: under.length, left: left.length, open: open.length, kept, noText: inDoc.noText.length, list: kindCounts(open), scans: inDoc.noText.length + (inDoc.ocrRead?.length || 0) + (inDoc.ocrPending?.length || 0), ok: !left.length && !open.length };
     R.line = left.length ? t("after.left", { n: left.length }) : open.length ? t("after.open", { n: open.length, list: kindCounts(open) })
       : under.length ? t("after.ok", { n: under.length }) : t("after.none");
@@ -13985,7 +14064,7 @@ function syncSendText() {
   if (kitDlg.open) renderKit();
   if ($("#dlg-save").open) renderPreCheck();
 }
-window.__pdfeSend = { shrinkPdfImages, SAVE_SIZES, FIND, SUGGEST, OPEN_KINDS, scheduleIdSuggest, KIT, PRE, AFTER, OCR, openFindWith, findInText, findSplit, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, drawByHand, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
+window.__pdfeSend = { shrinkPdfImages, SAVE_SIZES, FIND, SUGGEST, OPEN_KINDS, scheduleIdSuggest, KIT, PRE, AFTER, OCR, openFindWith, findInText, findSplit, findInPages, findInBytes, redPatches, sealLike, pagePatches, wholeSeals, pageSeals, pageText, maskOf, luhnOk, bizOk, openFind, drawByHand, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
   afterSaveCheck, preItems: () => (PRE.raw ? preItems() : null), preRaw, syncSaveCheck, renderPreCheck, isCoveredIn, docKey };
 
 /* ================================================================
@@ -14581,7 +14660,7 @@ FLOW_STEPS["cover.find"] = () => {
       try { res = await Promise.race([findInPages(S.pages, { ...opts, ocr: "run", signal: ctl.signal, onProgress }), stopped]); } // a stop doesn't wait for the page being read
       catch (e) { // stopped: what is known without reading any further, and which pages that leaves out
         if (e?.name !== "AbortError") console.warn("find", e);
-        res = await findInPages(S.pages, opts).catch(() => ({ matches: [], noText: [], ocrRead: [], ocrPending: [], failed: true }));
+        res = await findInPages(S.pages, { ...opts, known: true }).catch(() => ({ matches: [], noText: [], ocrRead: [], ocrPending: [], failed: true }));
       }
       if (live()) flowReview(res, opts, true);
     },

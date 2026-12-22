@@ -37,7 +37,7 @@ if (!has("--table")) {
   if (areas.includes("find")) { node("numbers: text", "find/run.mjs"); if (pictures) node("numbers: pictures", "find/run.mjs", "--ocr"); }
   if (areas.includes("sign")) {
     node("places to sign", "find/sign.mjs", ...(fast ? ["--cond", "text"] : []));
-    py("seals (prototype, not in the app)", "find/ink.py", "--side", side, "--score");
+    node("seals already on a page", "find/seal.mjs", ...(fast ? [] : ["--wide"]));
   }
   if (areas.includes("paper")) for (const s of [side, "real"]) { py(`paper: ${s}`, "paper/run.py", "--side", s, "--label", `now-${s}`, ...q); if (s !== "real") py(`paper: ${s}, plain desks`, "paper/run.py", "--side", s, "--part", "plain", "--label", `now-${s}-plain`, ...q); }
 }
@@ -56,7 +56,8 @@ for (const e of ["paddle", "vision"]) for (const c of ["clean", "scan"]) {
 { const now = load(OUT, `sign-${side}`), was = load(KEPT, `sign-${side}`);
   for (const c of Object.keys(now?.conditions || {})) { if (fast && c !== "text") continue; const g = (o) => o?.conditions?.[c]?.all;
     add(`places to sign, ${c}: found`, g(was)?.recall, g(now)?.recall, "more"); add(`places to sign, ${c}: false a page`, g(was)?.false_per_page, g(now)?.false_per_page, "less"); }
-  add("seals (prototype): found", null, load(OUT, `sign-ink-${side}`)?.recall, "more"); }
+  const s = load(OUT, `seal-${side}`), p = load(KEPT, `sign-ink-${side}`); // the baseline is the prototype: the app found none before
+  add("seals: found", p?.recall, s?.recall, "more"); add("seals: false a page", p && p.false / p.pages, s && s.false / s.pages, "less"); }
 { const now = load(OUT, `paper-now-${side}`)?.still?.all, was = fast ? null : load(KEPT, `paper-baseline-${side}`)?.still?.all;
   for (const [k, t, b] of [["iou90", "found well", "more"], ["false_find", "false find without paper", "less"]]) add(`paper, SYNTHETIC: ${t}`, was?.[k]?.[0], now?.[k]?.[0], b);
   const real = load(OUT, "paper-now-real")?.still?.set || {}, old = fast ? null : load(KEPT, "paper-baseline-real")?.still?.set;

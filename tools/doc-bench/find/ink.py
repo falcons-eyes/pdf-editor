@@ -1,7 +1,7 @@
 """Seals already on a page: labelled set and the cheapest detector.
   ink.py --side S --crops       loose colour blobs of the signing pages, and the signed places, as numbered pictures to label
   ink.py --side S --score       the detector below against the labels → results/sign-ink-<side>.json
-Nothing of this is in the app: it finds no seal or signature that is already on a document."""
+The prototype. The app has its own finder since (redPatches in web/pdf-editor.html), measured by seal.mjs."""
 import sys, collections
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from common import *

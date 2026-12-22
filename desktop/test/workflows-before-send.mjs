@@ -43,7 +43,7 @@ const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const ROOT = path.resolve(DESKTOP, "..");
 const OUT = path.join(DESKTOP, "test", "out", "workflows-before-send");
 const { chromium } = require("playwright");
-const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
+const { PDFDocument, StandardFonts, rgb, degrees } = require("pdf-lib");
 
 const argv = process.argv.slice(2);
 const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
@@ -184,6 +184,7 @@ async function startServer() {
   easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Downloads", "Desktop", "Pictures", "Documents/Copies", "Documents/Bank"]) fs.mkdirSync(path.join(home, d), { recursive: true });
   fs.writeFileSync(path.join(home, "Documents", "personal.pdf"), await personalPdf());
+  fs.writeFileSync(path.join(home, "Documents", "seals.pdf"), await sealsPdf());
   fs.writeFileSync(path.join(home, "Documents", "plain.pdf"), await plainPdf());
   fs.writeFileSync(path.join(home, "Documents", "suggest.pdf"), await suggestPdf());
   fs.writeFileSync(path.join(home, "Documents", "move.pdf"), await movePdf());
@@ -425,6 +426,51 @@ async function splitNumbers(page) {
   check("split: the number ending the line takes the wrapped part, not a ZIP code before it", JSON.stringify(zip) === JSON.stringify(["phone:(618) 508-3534"]), zip);
 }
 
+/* ---------- 1b2. seals already on a page: red ink in the drawn page (every seal and picture here is made up) ---------- */
+async function sealsPdf() {
+  const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.HelveticaBold), red = rgb(0.8, 0.1, 0.12), black = rgb(0, 0, 0);
+  const seal = (p, x, y, s, c = red, square = false) => { // a ring or a frame of side s around strokes
+    if (square) p.drawRectangle({ x, y, width: s, height: s, borderColor: c, borderWidth: 2 }); else p.drawCircle({ x: x + s / 2, y: y + s / 2, size: s / 2 - 1, borderColor: c, borderWidth: 2 });
+    for (let i = 0; i < 5; i++) { const u = x + s * (0.24 + i * 0.13); p.drawLine({ start: { x: u, y: y + s * 0.2 }, end: { x: u, y: y + s * 0.8 }, thickness: 1.6, color: c }); }
+    for (const v of [0.3, 0.55, 0.75]) p.drawLine({ start: { x: x + s * 0.24, y: y + s * v }, end: { x: x + s * 0.76, y: y + s * v }, thickness: 1.6, color: c });
+  };
+  const a = doc.addPage([595.28, 841.89]);
+  a.drawText("Lessor  Jordan Lee  (seal)", { x: 60, y: 700, size: 12, font }); seal(a, 180, 680, 50); seal(a, 400, 300, 64, red, true);
+  const b = doc.addPage([595.28, 841.89]); // red things that are no seal, and a black one, which is not looked for
+  b.drawText("IMPORTANT NOTICE", { x: 60, y: 760, size: 24, font, color: red }); b.drawText("1", { x: 70, y: 690, size: 28, font, color: red });
+  b.drawCircle({ x: 300, y: 600, size: 28, color: red }); b.drawRectangle({ x: 60, y: 500, width: 60, height: 50, color: rgb(1, 0.4, 0.1) }); seal(b, 400, 500, 50, black);
+  b.drawImage(await doc.embedPng(png(120, 120, (x, y) => [120 + ((x * 37 + y * 91) % 110), 40 + ((x * 53 + y * 17) % 90), 20 + ((x * 29 + y * 71) % 60)])), { x: 60, y: 300, width: 80, height: 80 }); // a warm photo
+  const c = doc.addPage([595.28, 841.89]); seal(c, 200, 400, 50); c.setRotation(degrees(90)); // a turned page without text
+  return doc.save();
+}
+async function stampedSeals(page, mode) {
+  const android = mode === "android", raw = Buffer.from(await sealsPdf()).toString("base64");
+  const look = (kinds, b = raw) => page.evaluate(async ([b, kinds]) => (await window.__pdfeSend.findInBytes(Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), kinds ? { kinds } : {})).matches.map((m) => ({ kind: m.kind, page: m.page, mask: m.mask, ...m.box })), [b, kinds]);
+  const got = await look(["seal"]), over = (m, p, x, y, w, h) => m && m.page === p && m.x <= x && m.y <= y && m.x + m.w >= x + w && m.y + m.h >= y + h && m.w < w + 12 && m.h < h + 12;
+  check("seals: a round and a square one are found, their boxes over all of them", over(got[0], 0, 180, 111.9, 50, 50) && over(got[1], 0, 400, 477.9, 64, 64), got);
+  check("seals: a red heading, a digit, a full circle, a tile, a photo and a black seal are not", !got.some((m) => m.page === 1), got);
+  check("seals: one on a turned page without text", got.length === 3 && over(got[2], 2, 400, 200, 50, 50), got);
+  check("seals: not looked for unless chosen", !(await look()).length);
+  await openDoc(page, android, "seals.pdf", 3);
+  await page.evaluate(() => { const P = window.__pdfe; P.placeAsset(P.S.samples[0], 1); }); // our own stamp on page 2
+  await openFindDlg(page, android);
+  for (const k of await page.evaluate(() => [...document.querySelectorAll("#find-body .find-kinds input:checked")].map((i) => i.id))) await page.click(`#${k}`);
+  await page.click("#find-k-seal"); await page.click("#find-go");
+  await page.waitForFunction(() => window.__pdfeSend.FIND.step === "review", null, { timeout: 20000 });
+  let f = await findState(page);
+  check("seals: listed for review with nothing said about unread pages, a stamp placed in the app not among them", f.kinds.join() === "seal,seal,seal" && !f.noText.length && f.sel === 3 && !(await covers(page)).length, f);
+  shots.push(await shot(page, `${mode}-seals-review`));
+  await page.locator(".find-list input").nth(1).click(); // the square one stays
+  await page.click("#find-apply"); await page.waitForFunction(() => !document.getElementById("dlg-find").open);
+  const cv = await covers(page); check("seals: the chosen two get a cover box each", cv.length === 2 && cv.every((o) => o.found === "seal"), cv);
+  shots.push(await shot(page, `${mode}-seals-covered`));
+  await page.evaluate(() => { window.__pdfeSend.AFTER.last = null; }); await openSave(page, android); await submitSave(page, "seals-out");
+  const after = await waitAfter(page); check("seals: the saved file is read back: two gone, the third left on purpose", after.checked === 2 && !after.left && !after.open && after.kept === 1, after);
+  const left = (await look(["seal"], (await lastExport(page)).toString("base64"))).filter((m) => m.page !== 1);
+  check("seals: only the one left is in the saved file", left.length === 1 && over(left[0], 0, 400, 477.9, 64, 64), left);
+  await page.evaluate(() => { const F = window.__pdfeSend.FIND; F.kinds = null; delete window.__pdfe.S.prefs.findKinds; });
+}
+
 /* ---------- 1c. a PDF whose spaces are control characters (Chrome on a Mac, printing Apple SD Gothic Neo) ---------- */
 async function controlSpaces(page) {
   const text = await page.evaluate(async () => {
@@ -570,7 +616,7 @@ async function findAndCover(page, mode, home) {
   await page.evaluate((z) => window.__pdfe.setZoom(z), android ? 0.6 : 1);
   await openFindDlg(page, android);
   const on = await page.evaluate(() => [...document.querySelectorAll('#find-body .find-kinds input:checked')].map((i) => i.id.replace("find-k-", "")));
-  check("find: the dialog opens with the usual kinds checked, business and corporation numbers off", ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport"].every((k) => on.includes(k)) && !on.includes("bizno") && !on.includes("corp"), on.join(","));
+  check("find: the dialog opens with the usual kinds checked, business numbers, corporation numbers and seals off", ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport"].every((k) => on.includes(k)) && !on.includes("bizno") && !on.includes("corp") && !on.includes("seal"), on.join(","));
   check("find: the dialog says what it checks and that photos and scans need your own eyes", /photos or scans can't be found/.test(await page.locator("#find-body .find-scope").innerText()));
   await page.fill("#find-words", "Northwind");
   shots.push(await shot(page, `${mode}-find-setup`));
@@ -1019,7 +1065,7 @@ async function runMode(browser, mode) {
   const { ctx, page, errors } = await openApp(browser, srv.port, mode);
   try {
     prefix = `[${mode}] `;
-    for (const [name, fn] of [["patterns", patterns], ["written forms", writtenForms], ["split numbers", splitNumbers], ["control spaces", controlSpaces], ["open suggestion", openSuggest], ["earlier version", earlierItems], ["find and cover", findAndCover], ["file size", fileSize], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
+    for (const [name, fn] of [["patterns", patterns], ["written forms", writtenForms], ["split numbers", splitNumbers], ["control spaces", controlSpaces], ["stamped seals", stampedSeals], ["open suggestion", openSuggest], ["earlier version", earlierItems], ["find and cover", findAndCover], ["file size", fileSize], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
       try { await fn(page, mode, srv.home); }
       catch (e) { check(`${name}: ran to the end`, false, String(e?.message || e).split("\n").slice(0, 2).join(" | ") + " @ " + (String(e?.stack || "").match(/workflows-before-send\.mjs:(\d+)/)?.[1] || "?"));
         await page.evaluate(() => window.__pdfe.setLang("en")).catch(() => {}); await page.keyboard.press("Escape").catch(() => {}); await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); }).catch(() => {}); }
