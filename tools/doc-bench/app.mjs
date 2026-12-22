@@ -1,6 +1,7 @@
 // The app's page (web/pdf-editor.html) in a headless browser, for measuring its own functions on private documents.
 // Everything but the local dev server is refused, so no document can leave this computer.
 import fs from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -26,6 +27,15 @@ export async function openBench() {
   easyOff(home);
   for (const d of ["Documents", "Downloads", "Desktop"]) fs.mkdirSync(path.join(home, d), { recursive: true });
   const srv = await startDevServer({ root: REPO, port, home, ready: "/vendor/pdfjs/LICENSE.txt" });
+  // the documents, from a server of their own on this computer only (a large one is too much for route.fulfill)
+  const docs = http.createServer((q, r) => {
+    const m = /^\/(\d\d-[0-9a-f]{10})\.pdf$/.exec(q.url), f = m && path.join(DATA, "files", `${m[1]}.pdf`);
+    if (!f || !fs.existsSync(f)) return r.writeHead(404).end();
+    r.writeHead(200, { "content-type": "application/pdf", "content-length": fs.statSync(f).size, "access-control-allow-origin": `http://localhost:${port}` });
+    fs.createReadStream(f).pipe(r);
+  });
+  await new Promise((r) => docs.listen(0, "127.0.0.1", r));
+  docBase = `http://127.0.0.1:${docs.address().port}`;
   const { chromium } = require("playwright");
   process.on("exit", () => srv.kill());
   const launch = () => chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM || (fs.existsSync(CHROME) ? CHROME : undefined) });
@@ -38,10 +48,9 @@ export async function openBench() {
     await ctx.route("**/*", (route) => {
       const u = new URL(route.request().url());
       if (u.origin === `http://localhost:${port}`) {
-        const m = /^\/__doc\/(\d\d-[0-9a-f]{10})\.pdf$/.exec(u.pathname);
-        if (m) return route.fulfill({ status: 200, contentType: "application/pdf", body: fs.readFileSync(path.join(DATA, "files", `${m[1]}.pdf`)) });
         return route.continue();
       }
+      if (docBase && u.origin === docBase) return route.continue();
       const lib = Object.keys(LIBS).find((k) => u.host === "cdnjs.cloudflare.com" && u.pathname.endsWith("/" + k));
       if (lib) return route.fulfill({ status: 200, contentType: "application/javascript", headers: { "access-control-allow-origin": "*" }, body: fs.readFileSync(path.join(DESKTOP, "node_modules", LIBS[lib])) });
       return route.abort();
@@ -53,9 +62,11 @@ export async function openBench() {
     } catch (e) { await ctx.close().catch(() => {}); throw e; }
     return { page, close: () => ctx.close() };
   }
-  return { tab, stop: async () => { await (await browser).close().catch(() => {}); srv.kill(); fs.rmSync(home, { recursive: true, force: true }); } };
+  return { tab, stop: async () => { await (await browser).close().catch(() => {}); srv.kill(); docs.close(); docs.closeAllConnections(); fs.rmSync(home, { recursive: true, force: true }); } };
 }
-export const docUrl = (id) => `/__doc/${id}.pdf`;
+let docBase = "";
+/** Where the app's page fetches a document; call it after openBench(). */
+export const docUrl = (id) => `${docBase}/${id}.pdf`;
 
 /** Run `fn(tab, item)` over items on `n` tabs; a tab that dies or takes over `ms` is replaced and the item recorded as failed. */
 export async function overDocs(bench, items, fn, { n = 10, ms = 180000 } = {}) {
