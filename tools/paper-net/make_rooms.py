@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Draw places with NO sheet of paper in them, for paper-net: monitors, laptops, tablets, phones, televisions, windows, framed pictures,
 keyboards, mugs, pens, on desks and before walls. They are its scenes without a sheet and, with a sheet pasted on, what lies beside one.
-A page shown on a screen is not paper. Only drawn pages and the training sheets of prep.py appear on the screens.
+A page shown on a screen is not paper: what tells them apart is the rim, so a large device keeps its rim in the frame (without it
+the picture is a sheet on a smooth desk, and the label a lie). Only drawn pages and the training sheets of prep.py appear on the screens.
 usage: make_rooms.py <cache dir> [count]. Writes synslide.npy (pages that are not white, for sheets), synroom.npy (training) and synroom-val.npy (600, other seeds), 256x256 RGB."""
 import sys
 from multiprocessing import Pool
@@ -89,7 +90,7 @@ def thing(r, im, kind, size, cx, cy):
         lit(q, w, h, r.uniform(.01, .04), r.uniform(.01, .07))
     elif kind in ("tablet", "phone"):
         w, h = L * (r.uniform(.66, .78) if kind == "tablet" else r.uniform(.45, .52)), L; w, h = (h, w) if r.random() < .4 else (w, h); q = outline(r, cx, cy, w, h, flat, sl); under(r, im, q)
-        if kind == "phone" and r.random() < .5: lay(im, np.full((8, 8, 3), case, np.float32), q)
+        if kind == "phone" and r.random() < .5: lay(im, np.full((8, 8, 3), np.float32(case) * min(1, 90 / np.mean(case)), np.float32), q)  # its back, never as pale as a blank sheet
         else: lit(q, w, h, r.uniform(.015, .07), 0)
     elif kind == "window": w, h = L, L * r.uniform(.6, 1.7); lay(im, pane(r, 400, max(80, int(400 * h / w))), outline(r, cx, cy, w, h, up, sl))
     elif kind == "frame":
@@ -109,7 +110,7 @@ def room(seed):
     im = np.ascontiguousarray(im)
     if k < .78:  # one to three large things, the first one the main one
         for i in range(int(r.choice([1, 1, 1, 2, 2, 3]))):
-            kind = r.choice(["monitor", "tv", "laptop", "tablet", "phone", "window", "frame"], p=[.27, .05, .22, .14, .06, .18, .08]); size = r.uniform(.3, 1.35) if i == 0 else r.uniform(.2, .6); m = min(.5, .28 + size * .3); c = r.uniform(.5 - m, .5 + m, 2) if r.random() < .7 else r.uniform(-.05, 1.05, 2); thing(r, im, kind, size, c[0] * S, c[1] * S)
+            kind = r.choice(["monitor", "tv", "laptop", "tablet", "phone", "window", "frame"], p=[.27, .05, .22, .14, .06, .18, .08]); size = r.uniform(.3, 1.0) if i == 0 else r.uniform(.2, .6); m = max(.04, .54 - size / 2); c = r.uniform(.5 - m, .5 + m, 2) if size > .6 or r.random() < .7 else r.uniform(.05, .95, 2); thing(r, im, kind, size, c[0] * S, c[1] * S)
     for _ in range(int(r.choice([0, 0, 1, 2, 3, 5])) if k < .78 else int(r.integers(0, 8)) if k < .93 else 0): thing(r, im, r.choice(["keys", "mat", "mug", "pen", "cord", "phone"]), r.uniform(.12, .6), *(r.uniform(0, 1, 2) * S))
     return cv2.resize(np.clip(np.nan_to_num(im), 0, 255).astype(np.uint8), (256, 256), interpolation=cv2.INTER_AREA)
 

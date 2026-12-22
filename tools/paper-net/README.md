@@ -27,8 +27,13 @@ across the sheet) was looked at after the first model missed all of it, so it is
 
 `tools/doc-bench/paper` measures the finder on scenes from another generator. Nothing drawn there, and no private page, goes into training.
 
-The shipped weights come from before `make_rooms.py`: photos and `make_synth.py` only, no `--init`. Weights trained with the rooms
-(`--init` from the shipped ones, `--lr 1e-3 --steps 9000 --seed 5 --slides 0`, limit .7) were dropped. Screens and windows taken for
-paper fell from 74 % to 24 % of the held-out scenes, but a white sheet on a smooth one-colour desk was mostly missed (45 of 320
-drawn scenes found, 320 before). Before the next training, add plain desks with a sheet to the drawn scenes, to the drawn
-validation, and to the benchmark.
+The shipped weights come from before `make_rooms.py`: photos and `make_synth.py` only, no `--init`. Two later trainings with the rooms were
+measured on held-out scenes and dropped:
+
+1. `--init` from the shipped ones, `--lr 1e-3 --steps 9000 --seed 5`, before `--plain` and `--slides` existed. Screens and windows taken
+   for paper fell from 74 % to 24 %, but a white sheet on a smooth one-colour desk was mostly missed (45 of 320 drawn scenes found, 320
+   before). A likely cause: large screens could fill the frame without their rim, which looks just like that. `make_rooms.py` now keeps
+   the rim in view.
+2. `--init` from the shipped ones, `--lr 1e-3 --steps 14000 --seed 7 --none .18 --rooms .6 --slides .1 --plain .3 --photos .55 --smart .35`,
+   then 30 % shipped and 70 % `last.pt`, limit .6. False finds fell from 75 % to 54 % and the real photos held, but sheets found fell
+   from 95.9 % to 93.2 %, and from 96.2 % to 94.0 % on the plain scenes, far-away sheets most. The development scenes had not shown it.

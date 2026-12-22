@@ -70,7 +70,10 @@ def held_pattern(r):
         m = cv2.GaussianBlur(np.float32(r.random((T, T))), (0, 0), r.uniform(2, 7)); m = (m - m.mean()) / m.std(); im = mix(.5 + .35 * m, a, a * .45)
     return shade(im, 1 + .02 * r.normal(0, 1, (T, T)))
 DESK = {s: {k: globals()[f"{s}_{k}"] for k in ("plain", "white", "wood", "pattern")} for s in ("dev", "held")}
-def desk(r, side, kind): return np.clip(DESK[side][kind](r), 0, 255).astype(np.uint8)
+def smooth(r, side):
+    """One colour, next to no pattern: any hue, a third of them light, some grey."""
+    k = r.random(); v = r.uniform(170, 238) if k < .35 else r.uniform(15, 175); c = np.full(3, v) + (r.normal(0, 3, 3) if r.random() < .35 else r.normal(0, 28, 3)); return shade(flat(np.clip(c, 8, 242)), 1 + r.uniform(0, .02) * fractal(r, 2, 2) + r.uniform(0, .012) * r.normal(0, 1, (T, T)))
+def desk(r, side, kind): return np.clip(smooth(r, side) if kind == "smooth" else DESK[side][kind](r), 0, 255).astype(np.uint8)
 
 # ---- what a screen shows, W x H; `doc` is a page picture for a reader window
 def words(r, im, x0, y0, x1, y1, gap, c, fill=.45):

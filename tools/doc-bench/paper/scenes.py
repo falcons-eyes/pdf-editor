@@ -7,6 +7,7 @@ import look
 cv2.setNumThreads(1)
 np.seterr(divide="ignore", over="ignore", invalid="ignore")  # numpy 2.0 on Apple silicon raises these for sound matmuls
 PAPER = ["plain", "wood", "pattern", "white", "photo", "clutter", "dark", "curl", "dogear", "cut", "papers", "monitor", "laptop", "tablet", "window"]
+PLAINLY = ["smooth", "far", "fill", "turned"]  # scored apart (run.py --part plain): a white sheet and nothing else, on smooth desks or (the last three, half of them) others
 EMPTY = ["desk", "clutter", "monitor", "laptop", "tablet", "window"]
 V = lambda *a: np.array(a, float)
 def rz(t): c, s = math.cos(t), math.sin(t); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.]])
@@ -149,16 +150,22 @@ def make(job):
     """One scene: {id, side, kind, paper, pages: [paths] or None for drawn ones, photo: [path, crop], seed} to a JPEG and its record."""
     r = np.random.default_rng([job["seed"], zlib.crc32(job["id"].encode())]); side, kind, paper = job["side"], job["kind"], job["paper"]; tags = []
     pages = [look.fake_page(r) for _ in range(3)] if job["pages"] is None else [cv2.imread(p)[:, :, ::-1] for p in job["pages"]]
-    W, H = (1200, 1600) if r.random() < .65 else (1600, 1200); f = 1600 * (r.uniform(.72, .82) if side == "dev" else r.uniform(.66, .95)); dev = kind in ("monitor", "laptop", "tablet", "window")
-    base = kind if kind in ("plain", "wood", "pattern", "white") else r.choice(["plain", "wood", "pattern", "white"], p=[.3, .35, .15, .2])
+    W, H = (1200, 1600) if r.random() < .65 else (1600, 1200); f = 1600 * (r.uniform(.72, .82) if side == "dev" else r.uniform(.66, .95)); dev = kind in ("monitor", "laptop", "tablet", "window"); easy = kind in PLAINLY
+    base = kind if kind in ("plain", "wood", "pattern", "white", "smooth") else "smooth" if easy and r.random() < .5 else r.choice(["plain", "wood", "pattern", "white"], p=[.3, .35, .15, .2])
     if kind == "photo": p, (x0, y0, x1, y1) = job["photo"]; t = cv2.imread(p, cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)[y0:y1, x0:x1, ::-1]; n = min(t.shape[:2]); desk = cv2.resize(t[:n, :n], (look.T, look.T), interpolation=cv2.INTER_AREA if n > look.T else cv2.INTER_LINEAR); cm = 45
     else: desk = look.desk(r, side, base); cm = r.uniform(60, 90)
     wall = look.desk(r, side, r.choice(["white", "plain"])); th = r.normal(0, .15) if r.random() < .7 else r.uniform(-math.pi, math.pi)
     tex = pages[0]; h, w = tex.shape[:2]; k = 29.7 * (1 if r.random() < .75 else r.uniform(.45, 1.35)) / max(w, h); w, h = w * k, h * k; P0 = flatq(0, 0, w, h, th); D = None; good = False; want = r.uniform(.12, .65)
+    if easy:
+        k = 29.7 / max(w, h); w, h = w * k, h * k; span = {"smooth": (.1, .7), "far": (.045, .16), "fill": (.6, .97), "turned": (.1, .5)}[kind]; want = {"smooth": want, "far": r.uniform(.05, .15), "fill": r.uniform(.78, .92), "turned": r.uniform(.15, .45)}[kind]
+        th = {"smooth": th, "far": th, "fill": r.normal(0, .02) + (0 if (h > w) == (H > W) else math.pi / 2), "turned": r.choice([-3, -1, 1, 3]) * math.pi / 4 + r.normal(0, .06)}[kind]; P0 = flatq(0, 0, w, h, th)
     for go in range(4000):  # a view that shows what it should
         if paper:
             tilt = r.uniform(.45, 1.05) if kind in ("monitor", "laptop", "window") else abs(r.normal(0, .35)) if r.random() < .8 else r.uniform(.3, .9)
             az = r.normal(0, .3) if dev else r.uniform(-math.pi, math.pi) if tilt < .3 else r.normal(0, .8); at = V(r.normal(0, 6), r.normal(0, 6) + (r.uniform(4, 22) if kind in ("monitor", "laptop", "window") else 0), 0); dist = math.exp(r.uniform(math.log(22), math.log(110)))
+            if easy: tilt, az = abs(r.normal(0, .06 if kind == "fill" else .25)), r.normal(0, .04)
+            if kind == "fill": at, dist = V(*r.normal(0, .4, 2), 0), r.uniform(16, 40)
+            if kind == "far": dist = math.exp(r.uniform(math.log(45), math.log(115)))
             top = max(P0[:, 1]); yw = top + r.uniform(18, 60)
             if dev: x = r.normal(0, 14); y = {"monitor": top + r.uniform(2, 16), "laptop": top + r.uniform(22, 34), "window": yw, "tablet": r.normal(0, 8)}[kind]; x = x if kind != "tablet" else r.choice([-1, 1]) * (np.abs(P0[:, 0]).max() + r.uniform(10, 20)); D = device(kind, side, r, x, y, r.normal(0, .25))
             if kind == "monitor": yw = max(yw, y + 12)
@@ -173,7 +180,7 @@ def make(job):
             ok, q = cam.sees(P0); m = min(q.min(0).min(), W - q[:, 0].max(), H - q[:, 1].max()) if ok else -1
             if not ok: continue
             a, b = seen(q, W, H); out = sum(not (0 <= x <= W and 0 <= y <= H) for x, y in q)
-            if (kind != "cut" and (m < 12 or a < .1 or a > .8)) or (kind == "cut" and not (1 <= out <= 2 and .6 < b < .97 and a > .2)): continue
+            if (easy and (m < 3 or (abs(a - want) > .04 if go < 2000 else not span[0] < a < span[1]))) or (kind != "cut" and not easy and (m < 12 or a < .1 or a > .8)) or (kind == "cut" and not (1 <= out <= 2 and .6 < b < .97 and a > .2)): continue
             if not dev and go < 2500 and abs(a - want) > .06: continue
             if dev:
                 ok, d = cam.sees(D["P"])
@@ -194,7 +201,7 @@ def make(job):
             ov = cv2.intersectConvexConvex(cv2.convexHull(np.float32(P0[:, :2])), cv2.convexHull(np.float32(Q[:, :2])))[0] / area(P0[:, :2]); vis = seen(q, W, H)[0] * W * H if ok else 1e18
             if vis - ov * mine < .5 * mine and vis > 0: s.sheet(t, Q, "flat", 0); keep.append(Q)
     if kind == "clutter": things(s, r, side, int(r.integers(3, 8)), keep, 42, paper)
-    elif r.random() < .3: things(s, r, side, int(r.integers(1, 3)), keep, 40, paper); tags.append("things")
+    elif not easy and r.random() < .3: things(s, r, side, int(r.integers(1, 3)), keep, 40, paper); tags.append("things")
     if paper:
         tint = np.float32(r.uniform(.86, 1.0) * np.array([1, r.uniform(.97, 1), r.uniform(.9, 1)])); tex = np.uint8(np.clip(tex * tint, 0, 255)); al = None; curl, lift = "flat", 0
         if kind == "curl": curl, lift = r.choice(["arch", "end", "folds"]), r.uniform(1, 4); tags.append(str(curl)); 

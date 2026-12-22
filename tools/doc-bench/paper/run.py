@@ -1,9 +1,11 @@
 """How well the app finds the sheet of paper in a photo.
 
-  python -I tools/doc-bench/paper/run.py --side dev|held|real [--quick] [--label NAME] [--seed N]
+  python -I tools/doc-bench/paper/run.py --side dev|held|real [--part plain] [--quick] [--label NAME] [--seed N]
 
 dev, held: SYNTHETIC photos of pages of the documents of that side of split.json (scenes.py, look.py; each side has its own
 surfaces, screens, shadows and camera), corners known. Made once and kept in $DATA/out/paper, private like the documents.
+--part plain: scenes of their own, scored apart: a white sheet and nothing else, on a smooth desk, far away, filling the frame, turned by 45
+degrees; and smooth desks without one.
 real: labelled PHOTOS from SmartDoc 2015 and the Mendeley corner set that tools/paper-net/prep.py kept out of training.
 Both go through rust/crates/sw-ocr/examples/paper_bench.rs: the answer for a photo and the one for a camera frame. IoU is
 taken inside the frame (a sheet may be cut off); a miss counts 0. `folded`: answers that name one corner twice. Corner error: mean distance of the true corners in the
@@ -17,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import cv2, numpy as np
 import scenes
 ROOT = os.path.abspath(f"{HERE}/../../.."); DATA = os.environ.get("DOC_BENCH_DATA", os.path.expanduser("~/datasets/docs-private")); SETS = os.environ.get("PAPER_SETS", os.path.expanduser("~/datasets")); OUT = f"{DATA}/out/paper"
-ap = argparse.ArgumentParser(); ap.add_argument("--side", choices=["dev", "held", "real"], required=True); ap.add_argument("--quick", action="store_true"); ap.add_argument("--label"); ap.add_argument("--seed", type=int, default=20261222); ap.add_argument("--threads", type=int, default=6)
+ap = argparse.ArgumentParser(); ap.add_argument("--side", choices=["dev", "held", "real"], required=True); ap.add_argument("--part", choices=["all", "plain"], default="all"); ap.add_argument("--quick", action="store_true"); ap.add_argument("--label"); ap.add_argument("--seed", type=int, default=20261222); ap.add_argument("--threads", type=int, default=6)
 VERSION = "v1"
 RUST = os.environ.get("CARGO_TARGET_DIR", f"{ROOT}/rust/target/paper-agent")
 
@@ -64,11 +66,12 @@ def photo_desks(side):
         if c: res.append([p, [int(v) for v in max(c, key=lambda b: min(b[2] - b[0], b[3] - b[1]))]])
     return res
 
-def synthetic(side, quick, seed, threads):
-    d = f"{OUT}/scenes/{VERSION}-{seed}-{side}{'-quick' if quick else ''}"; meta = f"{d}/scenes.json"
+def synthetic(side, quick, seed, threads, part="all"):
+    plain = part == "plain"
+    d = f"{OUT}/scenes/{VERSION}-{seed}-{side}{'-plain' if plain else ''}{'-quick' if quick else ''}"; meta = f"{d}/scenes.json"
     if not os.path.exists(meta):
-        os.makedirs(d, exist_ok=True); r = np.random.default_rng(seed); P = pages(side); by = collections.defaultdict(list); [by[g].append(p) for p, g, _ in P]; dark = [(p, g) for p, g, m in P if m < 130]; S = photo_desks(side); G = sorted(by); r.shuffle(G); jobs, at = [], 0
-        for paper, kinds, n in ((True, scenes.PAPER, 20 if quick else 100), (False, scenes.EMPTY, 16 if quick else 80)):
+        os.makedirs(d, exist_ok=True); r = np.random.default_rng(seed); P = [v for v in pages(side) if not plain or v[2] > 205]; by = collections.defaultdict(list); [by[g].append(p) for p, g, _ in P]; dark = [(p, g) for p, g, m in P if m < 130]; S = photo_desks(side); G = sorted(by); r.shuffle(G); jobs, at = [], 0
+        for paper, kinds, n in ((True, scenes.PLAINLY if plain else scenes.PAPER, 20 if quick else 100), (False, ["smooth"] if plain else scenes.EMPTY, 16 if quick else 80)):
             for k in kinds:
                 D = [dark[i] for i in r.permutation(len(dark))] if k == "dark" else None
                 for i in range(n):
@@ -135,20 +138,20 @@ def real(quick):
     return out
 
 if __name__ == "__main__":
-    A = ap.parse_args(); label = A.label or f"{A.side}{'-quick' if A.quick else ''}"
+    A = ap.parse_args(); label = A.label or f"{A.side}{'-plain' if A.part == 'plain' else ''}{'-quick' if A.quick else ''}"
     if A.side == "real":
         L = real(A.quick); rows = [judge(r, g) for (_, r), g in zip(L, find([p for p, _ in L], A.threads))]; res = report(rows, {"set": lambda r: r["set"]}); un = [r for r in rows if r["set"].startswith("unseen_mendeley")]
         for way in ("still", "live"): del res[way]["all"]; res[way]["set"]["unseen_mendeley_both"] = score(un, way)
         t = [p for p, r in L if r["set"] == "unseen_mendeley"][:60]; res["time_one_thread"] = {"photos": len(t), **timing(find(t, 1))}; note = "REAL photos, sets kept out of paper-net's training; val_* chose its weights"
     else:
-        paths, R = synthetic(A.side, A.quick, A.seed, A.threads); rows = [judge(r, g) for r, g in zip(R, find(paths, A.threads))]; has = lambda t: lambda r: t if t in r["tags"] else None
-        size = lambda r: None if not r["paper"] else "a 10-20 %" if r["share"] < .2 else "b 20-40 %" if r["share"] < .4 else "c over 40 %"
+        paths, R = synthetic(A.side, A.quick, A.seed, A.threads, A.part); rows = [judge(r, g) for r, g in zip(R, find(paths, A.threads))]; has = lambda t: lambda r: t if t in r["tags"] else None
+        size = lambda r: None if not r["paper"] else "0 under 10 %" if r["share"] < .1 else "a 10-20 %" if r["share"] < .2 else "b 20-40 %" if r["share"] < .4 else "c over 40 %"
         res = report(rows, {"kind": lambda r: r["kind"], "surface": lambda r: r["base"], "tag": lambda r: None, "page": lambda r: r.get("page"), "size": size, "screen": lambda r: r.get("screen"), "tilt": lambda r: None if not r["paper"] else "steep (over 30 degrees)" if r["tilt"] > .52 else "from above"})
         for way in ("still", "live"): res[way]["tag"] = {t: score([r for r in rows if t in r["tags"]], way) for t in sorted({t for r in rows for t in r["tags"]})}
         t = paths[:: max(1, len(paths) // 60)]; res["time_one_thread"] = {"photos": len(t), **timing(find(t, 1))}; note = "SYNTHETIC photos of private pages (private pictures, sums only here)"
     json.dump(rows, open(f"{OUT}/rows-{label}.json", "w")); os.makedirs(f"{HERE}/../results", exist_ok=True)
     onnx = f"{ROOT}/rust/crates/sw-ocr/assets/paper.onnx"
-    json.dump({"what": note, "side": A.side, "quick": A.quick, "seed": A.seed, "scenes": VERSION, "model_sha": hashlib.sha256(open(onnx, "rb").read()).hexdigest()[:12], "values": "[mean, low, high]: 95 % by group", **res}, open(f"{HERE}/../results/paper-{label}.json", "w"), indent=1)
+    json.dump({"what": note, "side": A.side, "part": A.part, "quick": A.quick, "seed": A.seed, "scenes": VERSION, "model_sha": hashlib.sha256(open(onnx, "rb").read()).hexdigest()[:12], "values": "[mean, low, high]: 95 % by group", **res}, open(f"{HERE}/../results/paper-{label}.json", "w"), indent=1)
     pc = lambda v: "      -      " if v is None else f"{100 * v[0]:5.1f} ({100 * v[1]:.0f}-{100 * v[2]:.0f})"
     for way in ("still", "live"):
         print(f"\n{way}: group  photos  found | IoU | IoU>=.9 | IoU>=.95 | corner err med/p90 || empty  false find | false shot")
