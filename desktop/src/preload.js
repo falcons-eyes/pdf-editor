@@ -172,7 +172,8 @@ const desktop = {
     scanFind: async (bytes) => call("pdfe:scan", "find", await toWire(bytes)),
     scanFlatten: async (bytes, quad, o) => call("pdfe:scan", "flatten", await toWire(bytes),
       Array.isArray(quad) ? quad.map((p) => (Array.isArray(p) ? p.map(Number) : p)) : quad,
-      { clean: o?.clean === true, maxSide: Number.isInteger(o?.maxSide) ? o.maxSide : 2400 }),
+      { look: o?.look, clean: o?.clean === true, bright: o?.bright, contrast: o?.contrast, maxSide: Number.isInteger(o?.maxSide) ? o.maxSide : 2400 }),
+    scanLooks: info.scanLooks === true, // the addon has flattenLook: four looks and the two sliders
   } : {}),
   // the default PDF app guide: only where it exists (main decides by platform, build and install location)
   ...(typeof info.defaultApp === "string" && info.defaultApp ? {

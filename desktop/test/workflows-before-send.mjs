@@ -875,12 +875,86 @@ async function gallery(page, mode, home) {
   await page.evaluate(() => window.__pdfe.setLang("en"));
 }
 
+/* ---------- 파일 크기: recompressing the JPEG pictures when saving ---------- */
+// a JPEG made in the page: a gradient with speckles, so quality and size matter
+const jpegIn = async (page, w, h, q) => Buffer.from(await page.evaluate(async ([w, h, q]) => {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"), grad = g.createLinearGradient(0, 0, w, h); grad.addColorStop(0, "#c33"); grad.addColorStop(1, "#37c");
+  g.fillStyle = grad; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 4000; i++) { g.fillStyle = `rgb(${(i * 7) % 256},${(i * 13) % 256},${(i * 29) % 256})`; g.fillRect((i * 97) % w, (i * 61) % h, 40, 40); }
+  const u8 = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/jpeg", q))).arrayBuffer());
+  let b = ""; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(b);
+}, [w, h, q]), "base64");
+async function pdfWith(embed) {
+  const doc = await PDFDocument.create({ updateMetadata: false }), img = await embed(doc);
+  doc.addPage([595.28, 841.89]).drawImage(img, { x: 40, y: 300, width: 480, height: 320 });
+  return Buffer.from(await doc.save());
+}
+async function imagesOf(bytes) {
+  const { PDFName, PDFRawStream } = require("pdf-lib"), doc = await PDFDocument.load(bytes, { updateMetadata: false }), out = [];
+  for (const [, o] of doc.context.enumerateIndirectObjects()) if (o instanceof PDFRawStream && String(o.dict.get(PDFName.of("Subtype"))) === "/Image") out.push({ w: +String(o.dict.get(PDFName.of("Width"))), h: +String(o.dict.get(PDFName.of("Height"))), len: o.contents.length, bytes: o.contents });
+  return out;
+}
+const shrink = (page, bytes, level) => inPage(page, async (u8, lv) => { const r = await window.__pdfeSend.shrinkPdfImages(u8, lv); let s = ""; for (let i = 0; i < r.bytes.length; i += 0x8000) s += String.fromCharCode(...r.bytes.subarray(i, i + 0x8000)); return { n: r.n, before: r.before, after: r.after, b64: btoa(s) }; }, bytes, level);
+async function fileSize(page, mode, home) {
+  const android = mode === "android";
+  const big = await pdfWith(async (d) => d.embedJpg(await jpegIn(page, 3000, 2000, 0.95)));
+  const tiny = await pdfWith(async (d) => d.embedJpg(await jpegIn(page, 800, 600, 0.5)));
+  const pngPdf = await pdfWith(async (d) => d.embedPng(png(300, 200, (x, y) => [200, 180 + (x % 40), 160 + (y % 50)])));
+  for (const [lv, side, h] of [["medium", 1600, 1067], ["small", 1000, 667]]) {
+    const r = await shrink(page, big, lv), im = (await imagesOf(Buffer.from(r.b64, "base64")))[0];
+    check(`size: ${lv} caps the long side at ${side}`, r.n === 1 && r.after < r.before && im && im.w === side && Math.abs(im.h - h) <= 1, { n: r.n, before: r.before, after: r.after, im: im && [im.w, im.h] });
+  }
+  const rp = await shrink(page, pngPdf, "small");
+  check("size: pictures that aren't JPEG are left alone", rp.n === 0 && rp.after <= rp.before, rp);
+  const rt = await shrink(page, tiny, "medium"), imT = (await imagesOf(Buffer.from(rt.b64, "base64")))[0], imT0 = (await imagesOf(tiny))[0];
+  check("size: a picture never grows", rt.n === 0 || imT.len <= imT0.len, { n: rt.n, was: imT0.len, now: imT.len });
+  const rs0 = await shrink(page, tiny, "small");
+  check("size: small never makes a picture larger either", rs0.n === 0 ? rs0.after <= rs0.before : rs0.after < rs0.before, rs0);
+  // an undecodable JPEG: the first bytes are not a JPEG any more
+  const { PDFName, PDFRawStream } = require("pdf-lib"), broken = await PDFDocument.load(Buffer.from(big), { updateMetadata: false }); // a copy: the stream bytes are views into it
+  for (const [, o] of broken.context.enumerateIndirectObjects()) if (o instanceof PDFRawStream && String(o.dict.get(PDFName.of("Subtype"))) === "/Image") o.contents.set([0xff, 0xd8, 0, 0], 0);
+  let rb = null, threw = null;
+  try { rb = await shrink(page, Buffer.from(await broken.save()), "medium"); } catch (e) { threw = String(e?.message || e); }
+  check("size: an undecodable JPEG is skipped", !threw && rb?.n === 0, threw || rb);
+
+  // the sheet: remembers, says so in the summary, and saving with 작게 writes the smaller file and says so
+  fs.writeFileSync(path.join(home, "Documents", "photo-big.pdf"), big);
+  await page.evaluate(() => window.__pdfe.setLang("ko"));
+  await openDoc(page, android, "photo-big.pdf", 1);
+  await page.evaluate(() => { const { S, placeAsset } = window.__pdfe; placeAsset(S.samples[0], 0); });
+  await openSave(page, android);
+  const seg0 = await page.evaluate(() => ({ labels: [...document.querySelectorAll("#save-size button")].map((b) => b.textContent.trim()), on: document.querySelector("#save-size button[aria-pressed=true]")?.dataset.size }));
+  check("size: 파일 크기 has three choices and starts on 원래대로", seg0.labels.join() === "원래대로,보통,작게" && seg0.on === "orig", seg0);
+  await page.evaluate(() => { document.getElementById("save-more").open = true; });
+  await page.evaluate(() => document.getElementById("save-name").value = "photo-orig");
+  await submitSave(page);
+  const origLen = await page.evaluate(() => window.__pdfeLastExport.length);
+  await clearToasts(page);
+  await openSave(page, android);
+  await page.evaluate(() => { document.getElementById("save-more").open = true; });
+  await page.click('#save-size button[data-size="small"]');
+  const on1 = await page.evaluate(() => document.getElementById("save-more-on").textContent);
+  check("size: the summary says 작게", /작게/.test(on1), on1);
+  await submitSave(page, "photo-small");
+  await page.waitForFunction(() => [...document.querySelectorAll(".toast span")].some((x) => /줄였어요/.test(x.textContent)), null, { timeout: 15000 }).catch(() => {});
+  const small = await page.evaluate(() => window.__pdfeLastExport.length), tt = await toastText(page);
+  check("size: saving small writes the smaller file and says so", small < origLen && /줄였어요/.test(tt), { origLen, small, tt });
+  await clearToasts(page);
+  await page.evaluate(() => window.__pdfe.openSaveDialog());
+  await page.waitForSelector("#dlg-save[open]");
+  const again = await page.evaluate(() => ({ on: document.querySelector("#save-size button[aria-pressed=true]")?.dataset.size, sum: document.getElementById("save-more-on").textContent, pref: window.__pdfe.S.prefs.saveSize }));
+  check("size: the sheet remembers the choice and the summary says it", again.on === "small" && again.pref === "small" && /작게/.test(again.sum), again);
+  await page.evaluate(() => { document.querySelector('#save-size button[data-size="orig"]').click(); }); await closeDlg(page, "dlg-save");
+  await page.evaluate(() => window.__pdfe.setLang("en"));
+}
+
 async function runMode(browser, mode) {
   const srv = await startServer();
   const { ctx, page, errors } = await openApp(browser, srv.port, mode);
   try {
     prefix = `[${mode}] `;
-    for (const [name, fn] of [["patterns", patterns], ["split numbers", splitNumbers], ["open suggestion", openSuggest], ["earlier version", earlierItems], ["find and cover", findAndCover], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
+    for (const [name, fn] of [["patterns", patterns], ["split numbers", splitNumbers], ["open suggestion", openSuggest], ["earlier version", earlierItems], ["find and cover", findAndCover], ["file size", fileSize], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
       try { await fn(page, mode, srv.home); }
       catch (e) { check(`${name}: ran to the end`, false, String(e?.message || e).split("\n").slice(0, 2).join(" | ") + " @ " + (String(e?.stack || "").match(/workflows-before-send\.mjs:(\d+)/)?.[1] || "?"));
         await page.evaluate(() => window.__pdfe.setLang("en")).catch(() => {}); await page.keyboard.press("Escape").catch(() => {}); await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); }).catch(() => {}); }

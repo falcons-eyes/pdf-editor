@@ -124,7 +124,7 @@ import kotlinx.coroutines.withContext
 internal interface ScanActions {
     fun close()
     fun rotate()
-    fun look(clean: Boolean)
+    fun look(look: ScanLook)
     /** corner [i] (of the upright quad) was let go after a drag or moved by TalkBack */
     fun moved(i: Int)
     fun retake()
@@ -260,15 +260,15 @@ private fun LookRow(m: ScanModel, t: ScanStrings, a: ScanActions) {
     var preview by remember(shot) { mutableStateOf<ImageBitmap?>(null) }
     val dragging = LocalDragging.current
     // again once the corners, the turn or the look settle (not on every step of a drag)
-    LaunchedEffect(shot, m.quad, m.turns, m.clean, dragging.value) {
+    LaunchedEffect(shot, m.quad, m.turns, m.look, dragging.value) {
         if (dragging.value >= 0 || m.quad.size != 4) return@LaunchedEffect
         delay(120)
         val kx = shot.shown.width / shot.w.toFloat(); val ky = shot.shown.height / shot.h.toFloat()
         val q = ScanGeometry.flatTurned(m.quad.map { P(it.x * kx, it.y * ky) }, m.turns)
-        val clean = m.clean
+        val look = m.look
         preview = withContext(Dispatchers.Default) {
             try {
-                val jpeg = ScanNative.nativeFlatten(shot.small, q, clean, PREVIEW_SIDE)
+                val jpeg = ScanNative.nativeFlattenLook(shot.small, q, look.code, 0, 0, PREVIEW_SIDE)
                 BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap()
             } catch (e: Throwable) { null }
         } ?: preview
@@ -295,21 +295,27 @@ private fun LookRow(m: ScanModel, t: ScanStrings, a: ScanActions) {
     }
 }
 
-/** 원본 / 문서 */
+/** 원본 / 컬러 / 회색조 / 흑백 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LookToggle(m: ScanModel, t: ScanStrings, a: ScanActions, modifier: Modifier) {
     SingleChoiceSegmentedButtonRow(modifier.semantics { contentDescription = t.look }) {
-        SegmentedButton(selected = !m.clean, onClick = { a.look(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2),
-            enabled = m.shot != null, modifier = Modifier.testTag("scan-look-original")) { Text(t.original, maxLines = 1) }
-        SegmentedButton(selected = m.clean, onClick = { a.look(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2),
-            enabled = m.shot != null, modifier = Modifier.testTag("scan-look-document")) { Text(t.document, maxLines = 1) }
+        val looks = listOf(
+            Triple(ScanLook.ORIGINAL, "scan-look-original", t.original),
+            Triple(ScanLook.COLOR, "scan-look-color", t.color),
+            Triple(ScanLook.GRAY, "scan-look-gray", t.gray),
+            Triple(ScanLook.BW, "scan-look-document", t.bw),
+        )
+        looks.forEachIndexed { i, (look, tag, label) ->
+            SegmentedButton(selected = m.look == look, onClick = { a.look(look) }, shape = SegmentedButtonDefaults.itemShape(i, looks.size),
+                enabled = m.shot != null, modifier = Modifier.testTag(tag)) { Text(label, maxLines = 1) }
+        }
     }
 }
 
 /**
  * A low window (a Flip's cover screen, a phone turned with little height left): the photo keeps the room, and one bar
- * holds 원본 / 문서, 다시 찍기 and 다음 쪽 찍기 (icons). The strip and the preview wait for a taller window; 완료 still counts.
+ * holds 원본 / 컬러 / 회색조 / 흑백, 다시 찍기 and 다음 쪽 찍기 (icons). The strip and the preview wait for a taller window; 완료 still counts.
  */
 @Composable
 private fun CompactBar(m: ScanModel, t: ScanStrings, a: ScanActions) {

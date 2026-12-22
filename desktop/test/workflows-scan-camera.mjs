@@ -186,8 +186,8 @@ async function stubCamera(page, n = 2) {
   }, n);
 }
 // desktop.scanFind / scanFlatten: a found quad inside the photo; the flattening is a plain white A4-ish JPEG
-async function stubFlat(page, { found = true } = {}) {
-  await page.evaluate((found) => {
+async function stubFlat(page, { found = true, looks = true } = {}) {
+  await page.evaluate(([found, looks]) => {
     window.__findCalls = []; window.__flatCalls = [];
     const S = window.__pdfe.S;
     S.desktop.scanFind = async (bytes) => {
@@ -196,6 +196,7 @@ async function stubFlat(page, { found = true } = {}) {
       window.__findCalls.push({ W, H, n: bytes.length });
       return { width: W, height: H, quad: found ? [[0.1 * W, 0.08 * H], [0.9 * W, 0.1 * H], [0.88 * W, 0.92 * H], [0.12 * W, 0.9 * H]] : null };
     };
+    S.desktop.scanLooks = looks; // an addon with flattenLook: the four looks and the sliders
     S.desktop.scanFlatten = async (bytes, quad, opts) => {
       const bmp = await createImageBitmap(new Blob([bytes]));
       window.__flatCalls.push({ W: bmp.width, H: bmp.height, quad: JSON.parse(JSON.stringify(quad)), opts: { ...opts } });
@@ -204,7 +205,7 @@ async function stubFlat(page, { found = true } = {}) {
       return new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9))).arrayBuffer());
     };
     window.__pdfeScan.sync();
-  }, found);
+  }, [found, looks]);
 }
 
 const waitPages = (page, n) => page.waitForFunction((n) => window.__pdfe.S.pages.length === n && !document.querySelector("#pg-list[aria-busy]"), n, { timeout: 30000 });
@@ -522,10 +523,26 @@ async function straighten(page, mode) {
   check("…and not past the others either", convex(s.quad), s.quad);
   // the look, a quarter turn
   await page.evaluate(() => window.__pdfeScan.flat.setQuad([[120, 72], [1080, 90], [1056, 828], [144, 810]]));
-  const look0 = await page.evaluate(() => [...document.querySelectorAll("#flat-look button")].map((b) => b.getAttribute("aria-pressed")));
-  check("the look starts as the original colours", JSON.stringify(look0) === '["true","false"]' && !(await flat(page)).clean, look0);
-  await page.click('#flat-look button[data-clean="1"]');
-  check("'Document' turns the document look on", (await flat(page)).clean === true);
+  const look0 = await page.evaluate(() => [...document.querySelectorAll("#flat-look button")].map((b) => [b.dataset.look, b.getAttribute("aria-pressed")]));
+  check("corner sheet: four looks when the addon has them", JSON.stringify(look0.map((x) => x[0])) === '["orig","color","gray","bw"]', look0);
+  check("the look starts as the original colours", look0[0][1] === "true" && look0.slice(1).every((x) => x[1] === "false") && !(await flat(page)).clean, look0);
+  await page.click('#flat-look button[data-look="bw"]');
+  s = await flat(page);
+  check("'B&W' turns the black and white look on (clean stays true)", s.clean === true && s.look === "bw", s);
+  const adj = () => page.evaluate(() => [...document.querySelectorAll("#flat-adjust input[type=range]")].map((i) => ({ hidden: !i.offsetParent, min: i.min, max: i.max, step: i.step })));
+  const adjB = await adj();
+  check("corner sheet: no sliders for B&W", adjB.length === 2 && adjB.every((a) => a.hidden), adjB);
+  check("B&W previews as grayscale(1) contrast(1.9) brightness(1.08)", await page.evaluate(() => document.getElementById("flat-img").style.filter === "grayscale(1) contrast(1.9) brightness(1.08)"));
+  await page.evaluate(() => window.__pdfeScan.flat.setLook("gray", 20, -10));
+  const adjG = await adj();
+  check("the sliders show for the other looks, −50 to 50 in steps of 5", adjG.length === 2 && adjG.every((a) => !a.hidden && a.min === "-50" && a.max === "50" && a.step === "5"), adjG);
+  const pv = await page.evaluate(() => ({ f: document.getElementById("flat-img").style.filter, want: window.__pdfeScan.lookFilter("gray", 20, -10) }));
+  check("corner sheet: the preview filter matches the look", pv.f === pv.want && /grayscale\(1\)/.test(pv.f) && /brightness\(1\.2\)/.test(pv.f), pv);
+  s = await flat(page);
+  check("setLook(gray, 20, −10) is in the state", s.look === "gray" && s.bright === 20 && s.contrast === -10 && s.clean === false, s);
+  await page.evaluate(() => { const i = document.querySelector("#flat-adjust input[type=range]"); i.value = "30"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+  check("a slider moves the brightness", (await flat(page)).bright === 30);
+  await page.evaluate(() => window.__pdfeScan.flat.setLook("gray", 20, -10));
   await page.click("#flat-rot");
   s = await flat(page);
   check("rotate: a quarter turn clockwise, the corners turn with the photo", s.rot === 1 && s.w === 900 && s.h === 1200 && Math.abs(s.quad[0][0] - (900 - 810)) < 0.01 && Math.abs(s.quad[0][1] - 144) < 0.01 && convex(s.quad), s);
@@ -545,7 +562,7 @@ async function straighten(page, mode) {
   await waitPages(page, 3);
   await page.waitForFunction(() => !document.getElementById("dlg-flat").open, null, { timeout: 5000 }).catch(() => {});
   const fc = await page.evaluate(() => window.__flatCalls);
-  check("each photo is flattened once, with its corners, the look and maxSide 2400", fc.length === 2 && fc.every((c) => c.opts.clean === true && c.opts.maxSide === 2400 && c.quad.length === 4 && c.quad.every((p) => p.length === 2)), fc);
+  check("corner sheet: the look and sliders reach the flattening (each photo once, with its corners, maxSide 2400)", fc.length === 2 && fc.every((c) => c.opts.look === "gray" && c.opts.bright === 20 && c.opts.contrast === -10 && c.opts.maxSide === 2400 && c.quad.length === 4 && c.quad.every((p) => p.length === 2)), fc);
   check("the turned photo is sent turned, its corners with it", fc[0].W === 900 && fc[0].H === 1200 && Math.abs(fc[0].quad[0][0] - 90) < 0.01 && fc[1].W === 600 && fc[1].H === 800, fc);
   const r = await page.evaluate(() => ({ ocr: window.__ocrCalls.length, sizes: window.__ocrCalls, open: document.getElementById("dlg-flat").open, name: window.__pdfe.S.doc.name }));
   check("then the pages are made the scan way: read, one a page, on the open document", r.ocr === 2 && r.sizes.every((s) => s.w === 1000 && s.h === 1414) && !r.open && r.name === "notes-flat.pdf", r);
@@ -578,6 +595,40 @@ async function straighten(page, mode) {
   await page.keyboard.press("Escape");
   await sleep(400);
   check("Esc closes the sheet and nothing is added", await page.evaluate(() => !document.getElementById("dlg-flat").open && window.__pdfe.S.pages.length === 1 && window.__flatCalls.length === 0));
+  // the looks: an older addon, sliders starting at 0, an old 문서 choice
+  await stubFlat(page);
+  const openSheet = async () => {
+    await page.evaluate(() => { window.__shimDialogNext = ["~/Pictures/second.png"]; });
+    await panelBtn(page, "pages", "#mp-pages-flat");
+    await page.waitForFunction(() => window.__pdfeScan.flat.state()?.ready, null, { timeout: 15000 });
+  };
+  const closeSheet = async () => { await page.keyboard.press("Escape"); await sleep(400); };
+  await page.evaluate(() => { delete window.__pdfe.S.desktop.scanLooks; window.__pdfe.S.prefs = { ...window.__pdfe.S.prefs, scanLook: "gray" }; });
+  await openSheet();
+  const old = await page.evaluate(() => ({ looks: [...document.querySelectorAll("#flat-look button")].map((b) => b.dataset.look), adj: [...document.querySelectorAll("#flat-adjust input")].some((i) => !!i.offsetParent), look: window.__pdfeScan.flat.state().look }));
+  check("corner sheet: two looks with an older addon", JSON.stringify(old.looks) === '["orig","bw"]' && !old.adj && old.look === "orig", old);
+  await closeSheet();
+  await page.evaluate(() => { window.__pdfe.S.desktop.scanLooks = true; });
+  await openSheet();
+  await page.evaluate(() => window.__pdfeScan.flat.setLook("color", 30, 15));
+  await closeSheet();
+  await openSheet();
+  s = await flat(page);
+  check("corner sheet: sliders start at 0 each time", s.bright === 0 && s.contrast === 0, s);
+  const labels = () => page.evaluate(() => [...document.querySelectorAll("#flat-look button")].map((b) => [b.textContent, b.title]));
+  const en = await labels();
+  await page.evaluate(() => window.__pdfe.setLang("ko"));
+  const ko = await labels();
+  await page.evaluate(() => window.__pdfe.setLang("en"));
+  check("corner sheet: the look buttons and tips change language with the page", ko[0][0] === "원본" && ko[1][0] === "컬러 문서" && ko[2][0] === "회색조" && ko[3][0] === "흑백" && ko[1][1] === "종이는 하얗게, 색은 그대로 살려요" && en[3][0] === "B&W" && en[2][1] === "No color, sharper text", { en, ko });
+  await closeSheet();
+  await page.evaluate(() => { const S = window.__pdfe.S; S.prefs = { ...S.prefs, scanClean: true }; delete S.prefs.scanLook; });
+  await openSheet();
+  s = await flat(page);
+  check("corner sheet: an old 문서 choice opens on B&W", s.look === "bw" && s.clean === true, s);
+  await page.evaluate(() => window.__pdfeScan.flat.confirm());
+  await page.waitForFunction(() => !document.getElementById("dlg-flat").open, null, { timeout: 15000 });
+  check("…and confirming writes scanLook only", await page.evaluate(() => window.__pdfe.S.prefs.scanLook === "bw"));
   // from the home: a new document
   await stubFlat(page);
   await goHome(page);
@@ -662,7 +713,7 @@ async function realAddon(page, mode) {
     window.__realOut = [];
     D.scanFind = async (bytes) => JSON.parse(await window.__realFind(b64(bytes)));
     D.scanFlatten = async (bytes, quad, o) => {
-      const out = u8(await window.__realFlatten(b64(bytes), quad.flat(), !!o.clean, o.maxSide));
+      const out = u8(await window.__realFlatten(b64(bytes), quad.flat(), o.look === "bw" || o.clean === true, o.maxSide));
       const bmp = await createImageBitmap(new Blob([out], { type: "image/jpeg" })); window.__realOut.push({ w: bmp.width, h: bmp.height }); return out;
     };
     D.ocrPage = async (png, words) => JSON.parse(await window.__realRead(b64(png), words));
@@ -705,7 +756,7 @@ async function electronBridge() {
     await page.waitForFunction(() => window.__pdfe && window.__pdfe.S.fs && window.__pdfeScan && document.documentElement.classList.contains("has-flat"), null, { timeout: 30_000 }).catch(() => {});
     const r = await page.evaluate(async () => {
       const d = await window.claude.use("desktop");
-      const out = { has: typeof d.scanFind === "function" && typeof d.scanFlatten === "function", cls: document.documentElement.classList.contains("has-flat"), cam: typeof d.scanPages };
+      const out = { looks: d.scanLooks, has: typeof d.scanFind === "function" && typeof d.scanFlatten === "function", cls: document.documentElement.classList.contains("has-flat"), cam: typeof d.scanPages };
       // a photo: dark table, a white sheet turned a little, lines of "text" on it
       const c = document.createElement("canvas"); c.width = 1600; c.height = 1200;
       const g = c.getContext("2d"); g.fillStyle = "#3a3430"; g.fillRect(0, 0, 1600, 1200);
@@ -731,6 +782,22 @@ async function electronBridge() {
     });
     check("Electron: desktop.scanFind / scanFlatten are there, and the page offers straightening (no camera flow)", r.has && r.cls && r.cam === "undefined", r);
     const q = r.find?.quad;
+    check("Electron: desktop.scanLooks is true with an addon that has flattenLook", r.looks === true, r.looks);
+    if (fs.existsSync(PAPER)) {
+      const g = await page.evaluate(async (b64) => {
+        const d = await window.claude.use("desktop");
+        const jpg = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const f = await d.scanFind(jpg);
+        const out = await d.scanFlatten(jpg, f.quad, { look: "gray", bright: 0, contrast: 0, maxSide: 2400 });
+        const bmp = await createImageBitmap(new Blob([out], { type: "image/jpeg" }));
+        const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+        const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(bmp, 0, 0);
+        let worst = 0, n = 0;
+        for (let i = 0; i < 100; i++) { const p = x.getImageData(Math.floor(((i * 37) % 100) / 100 * bmp.width), Math.floor(((i * 61) % 100) / 100 * bmp.height), 1, 1).data; worst = Math.max(worst, Math.abs(p[0] - p[1]), Math.abs(p[1] - p[2])); n++; }
+        return { worst, n, w: bmp.width, h: bmp.height };
+      }, fs.readFileSync(PAPER).toString("base64"));
+      check("Electron: scanFlatten with look gray comes out gray (100 pixels, |r − g| ≤ 2)", g.n === 100 && g.worst <= 2, g);
+    }
     check("Electron: scanFind finds the sheet in a photo", r.find?.width === 1600 && r.find?.height === 1200 && Array.isArray(q) && q.length === 4 && convex(q), r.find || r.error);
     check("Electron: scanFlatten gives a JPEG of the sheet, upright, its own shape (760 × 1040)", r.flat?.u8 && r.flat.jpeg && Math.abs(r.flat.h / r.flat.w - 1040 / 760) < 0.06, r.flat || r.error);
     check("Electron: a non-image is refused before the addon", /^EINVAL: .*JPEG or a PNG/.test(r.notImage), r.notImage);

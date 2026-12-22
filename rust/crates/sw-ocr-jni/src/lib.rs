@@ -6,7 +6,8 @@
 //!
 //! And for the scan flow's `object com.falconoon.sealworks.scan.ScanNative`: `nativeFindPaper(img) -> String`
 //! ([`sw_ocr_bridge::find_paper_bytes`]) and `nativeFlatten(img, quad, clean, maxSide) -> ByteArray`
-//! ([`sw_ocr_bridge::flatten_bytes`]). Neither needs the OCR models or `nativeInit`; failures throw
+//! ([`sw_ocr_bridge::flatten_bytes`]), and `nativeFlattenLook(img, quad, look, bright, contrast, maxSide)`
+//! ([`sw_ocr_bridge::flatten_look_bytes`]). None needs the OCR models or `nativeInit`; failures throw
 //! `RuntimeException("failed: <message>")`.
 
 use jni::objects::{JByteArray, JClass, JFloatArray, JObjectArray, JString};
@@ -103,6 +104,40 @@ pub extern "system" fn Java_com_falconoon_sealworks_scan_ScanNative_nativeFlatte
     }
 }
 
+fn flatten_look(env: &mut JNIEnv, img: &JByteArray, quad: &JFloatArray, look: jint, bright: jint, contrast: jint, max_side: jint) -> Result<Vec<u8>, String> {
+    let bytes = env.convert_byte_array(img).map_err(|e| format!("failed: {e}"))?;
+    let n = env.get_array_length(quad).map_err(|e| format!("failed: {e}"))?;
+    if n != 8 {
+        return Err(format!("failed: the corners are {n} numbers, not 8"));
+    }
+    let mut q = [0f32; 8];
+    env.get_float_array_region(quad, 0, &mut q).map_err(|e| format!("failed: {e}"))?;
+    let max_side = u32::try_from(max_side).map_err(|_| format!("failed: maxSide {max_side} is out of range"))?;
+    let look = u8::try_from(look).ok().and_then(sw_ocr_bridge::Look::from_code).ok_or_else(|| format!("failed: look {look} is not 0 to 3"))?;
+    sw_ocr_bridge::flatten_look_bytes(&bytes, &q, look, bright.clamp(-50, 50) as i8, contrast.clamp(-50, 50) as i8, max_side).map_err(|e| e.to_string())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_falconoon_sealworks_scan_ScanNative_nativeFlattenLook(
+    mut env: JNIEnv,
+    _class: JClass,
+    img: JByteArray,
+    quad: JFloatArray,
+    look: jint,
+    bright: jint,
+    contrast: jint,
+    max_side: jint,
+) -> jbyteArray {
+    let r = catch_unwind(AssertUnwindSafe(|| flatten_look(&mut env, &img, &quad, look, bright, contrast, max_side))).unwrap_or_else(|_| Err("failed: the scanner stopped unexpectedly".into()));
+    match r.and_then(|jpeg| env.byte_array_from_slice(&jpeg).map_err(|e| format!("failed: {e}"))) {
+        Ok(a) => a.into_raw(),
+        Err(m) => {
+            throw(&mut env, &m);
+            std::ptr::null_mut()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use jni::objects::{JByteArray, JClass, JFloatArray, JObject, JThrowable};
@@ -182,6 +217,16 @@ mod tests {
         let (class, msg) = describe(&mut env, &e);
         assert_eq!(class, "java.lang.RuntimeException");
         assert!(msg.starts_with("failed: "), "{msg}");
+        // the look entry point: a look the code does not know is thrown as an error string, not a panic
+        for (look, want) in [(2, "failed: "), (7, "failed: look 7 is not 0 to 3")] {
+            let (img, quad) = (env.byte_array_from_slice(b"not an image").unwrap(), env.new_float_array(8).unwrap());
+            let r = super::Java_com_falconoon_sealworks_scan_ScanNative_nativeFlattenLook(unsafe { env.unsafe_clone() }, JClass::from(JObject::null()), img, quad, look, 0, 0, 2400);
+            assert!(r.is_null());
+            let e = take(&mut env).expect("an exception");
+            let (class, msg) = describe(&mut env, &e);
+            assert_eq!(class, "java.lang.RuntimeException");
+            assert!(msg.starts_with(want), "{msg}");
+        }
         // a failure in Java: the heap is filled, so the JPEG's byte[] can't be made and OutOfMemoryError is pending
         // when the call fails. That one reaches the caller, and nothing more is called on it.
         let img = env.byte_array_from_slice(&noise()).unwrap();

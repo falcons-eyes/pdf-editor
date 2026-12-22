@@ -6,6 +6,7 @@
 //! No network code: model files ship with the app.
 
 pub mod field;
+pub mod look;
 pub mod numbers;
 pub mod paper;
 mod page_text;

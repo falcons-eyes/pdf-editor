@@ -9,7 +9,8 @@ use common::Quad;
 use image::codecs::jpeg::JpegEncoder;
 use image::{imageops, DynamicImage, ImageEncoder, Rgba, RgbaImage};
 use serde_json::Value;
-use sw_ocr_bridge::{find_paper_bytes, flatten_bytes};
+use sw_ocr::look::Look;
+use sw_ocr_bridge::{find_paper_bytes, flatten_bytes, flatten_look_bytes};
 
 const A4: f32 = 297.0 / 210.0;
 
@@ -323,4 +324,42 @@ fn turned_left(jpeg: &[u8]) -> bool {
     assert_eq!(flat.dimensions(), (30, 60));
     let dark = |x, y| flat.get_pixel(x, y)[0] < 80;
     dark(7, 52) && !dark(7, 7) && !dark(22, 7) && !dark(22, 52)
+}
+
+#[test]
+fn flatten_look_gray_comes_out_gray() {
+    let (img, truth) = paper_photo();
+    let out = flatten_look_bytes(&jpeg(&img, None), &flat8(&truth), Look::Gray, 0, 0, 600).unwrap();
+    let flat = image::load_from_memory(&out).unwrap().to_rgb8();
+    for p in flat.pixels() {
+        assert!(p[0].abs_diff(p[1]) <= 2 && p[1].abs_diff(p[2]) <= 2, "{p:?}");
+    }
+}
+
+#[test]
+fn flatten_look_orig_equals_flatten_without_clean() {
+    let (img, truth) = paper_photo();
+    let bytes = jpeg(&img, None);
+    let a = flatten_look_bytes(&bytes, &flat8(&truth), Look::Orig, 0, 0, 600).unwrap();
+    assert_eq!(a, flatten_bytes(&bytes, &flat8(&truth), false, 600).unwrap());
+}
+
+#[test]
+fn flatten_look_bw_equals_flatten_with_clean() {
+    let (img, truth) = paper_photo();
+    let bytes = jpeg(&img, None);
+    let a = flatten_look_bytes(&bytes, &flat8(&truth), Look::Bw, 0, 0, 600).unwrap();
+    assert_eq!(a, flatten_bytes(&bytes, &flat8(&truth), true, 600).unwrap());
+}
+
+#[test]
+fn flatten_look_brighter_is_brighter() {
+    let (img, truth) = paper_photo();
+    let bytes = jpeg(&img, None);
+    let mean = |bright: i8| {
+        let out = flatten_look_bytes(&bytes, &flat8(&truth), Look::Orig, bright, 0, 600).unwrap();
+        let l = image::load_from_memory(&out).unwrap().to_luma8();
+        l.pixels().map(|p| p[0] as f64).sum::<f64>() / l.len() as f64
+    };
+    assert!(mean(40) > mean(0), "{} vs {}", mean(40), mean(0));
 }

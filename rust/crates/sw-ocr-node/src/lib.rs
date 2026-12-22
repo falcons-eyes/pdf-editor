@@ -3,7 +3,8 @@
 //! thread pool, so Electron's main thread never waits on it; a failure rejects with `"<code>: <message>"`.
 //!
 //! Scanning (no models needed): `findPaper(img) -> Promise<string>` ([`sw_ocr_bridge::find_paper_bytes`]) and
-//! `flatten(img, quad, clean, maxSide) -> Promise<Buffer>` ([`sw_ocr_bridge::flatten_bytes`]), on the same pool.
+//! `flatten(img, quad, clean, maxSide) -> Promise<Buffer>` ([`sw_ocr_bridge::flatten_bytes`]), on the same pool; `flattenLook(img, quad, look, bright, contrast, maxSide)`
+//! ([`sw_ocr_bridge::flatten_look_bytes`]) adds a look.
 
 mod defaultapp;
 
@@ -97,4 +98,45 @@ impl Task for Flatten {
 #[napi(ts_return_type = "Promise<Buffer>")]
 pub fn flatten(img: Buffer, quad: Vec<f64>, clean: bool, max_side: u32) -> AsyncTask<Flatten> {
     AsyncTask::new(Flatten { img: img.to_vec(), quad, clean, max_side })
+}
+
+pub struct FlattenLook {
+    img: Vec<u8>,
+    quad: Vec<f64>,
+    look: i32,
+    bright: i32,
+    contrast: i32,
+    max_side: u32,
+}
+
+impl Task for FlattenLook {
+    type Output = Vec<u8>;
+    type JsValue = Buffer;
+
+    fn compute(&mut self) -> Result<Vec<u8>> {
+        let q: [f32; 8] = self
+            .quad
+            .iter()
+            .map(|&v| v as f32)
+            .collect::<Vec<_>>()
+            .try_into()
+            .map_err(|_| Error::from_reason(format!("failed: the corners are {} numbers, not 8", self.quad.len())))?;
+        let look = u8::try_from(self.look)
+            .ok()
+            .and_then(sw_ocr_bridge::Look::from_code)
+            .ok_or_else(|| Error::from_reason(format!("failed: look {} is not 0 to 3", self.look)))?;
+        let (bright, contrast) = (self.bright.clamp(-50, 50) as i8, self.contrast.clamp(-50, 50) as i8);
+        sw_ocr_bridge::flatten_look_bytes(&self.img, &q, look, bright, contrast, self.max_side).map_err(|e| Error::from_reason(e.to_string()))
+    }
+
+    fn resolve(&mut self, _env: Env, out: Vec<u8>) -> Result<Buffer> {
+        Ok(out.into())
+    }
+}
+
+/// [`flatten`] with a look: 0 original, 1 colour, 2 grey, 3 black and white; `bright` and `contrast` are clamped to
+/// -50..=50. A look outside 0..=3 rejects with `"failed: look N is not 0 to 3"`.
+#[napi(ts_return_type = "Promise<Buffer>")]
+pub fn flatten_look(img: Buffer, quad: Vec<f64>, look: i32, bright: i32, contrast: i32, max_side: u32) -> AsyncTask<FlattenLook> {
+    AsyncTask::new(FlattenLook { img: img.to_vec(), quad, look, bright, contrast, max_side })
 }

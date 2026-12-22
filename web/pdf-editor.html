@@ -288,7 +288,8 @@ dialog.flat-dlg { width: min(980px, calc(100vw - 32px)); }
 .flat-stage { position: relative; height: min(62vh, 640px); min-height: 260px; border-radius: 10px; overflow: hidden; touch-action: none;
   background: color-mix(in oklab, var(--bg) 70%, #000 6%); box-shadow: inset 0 0 0 1px var(--line); }
 #flat-img { position: absolute; display: block; }
-#flat-img.doc, .flat-loupe.doc { filter: grayscale(1) contrast(1.9) brightness(1.08); }
+.flat-adjust { margin-top: 10px; }
+.flat-adjust .row { margin-top: 6px; }
 .flat-quad { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .flat-shade { fill: rgba(8, 11, 22, .46); }
 .flat-edge { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
@@ -1509,6 +1510,9 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
         <label class="fld-label" for="save-range" data-i18n="save.range"></label>
         <input class="text-input" id="save-range" inputmode="numeric" autocomplete="off" spellcheck="false" data-i18n-ph="save.range.ph" aria-describedby="save-range-hint">
         <p class="hint" id="save-range-hint" style="margin:0" aria-live="polite"></p>
+        <span class="fld-label" id="save-size-lbl" data-i18n="save.size"></span>
+        <div class="seg" id="save-size" role="group" aria-labelledby="save-size-lbl" aria-describedby="save-size-hint"><button type="button" data-size="orig" aria-pressed="true" data-i18n="save.size.orig"></button><button type="button" data-size="medium" aria-pressed="false" data-i18n="save.size.medium"></button><button type="button" data-size="small" aria-pressed="false" data-i18n="save.size.small"></button></div>
+        <p class="hint" id="save-size-hint" style="margin:0" data-i18n="save.size.hint"></p>
         <label class="toggle tf-opt"><input type="checkbox" id="save-textfree" aria-describedby="save-tf-explain"><span><b data-i18n="save.tf"></b><small id="save-tf-explain" data-i18n="save.tf.explain"></small></span></label>
         <!-- 1.3 seal: No AI notice (AI 사용 거부 표시) -->
         <div class="seal-opt ai-opt" id="save-ai-wrap">
@@ -1555,9 +1559,13 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
       <canvas class="flat-loupe" id="flat-loupe" aria-hidden="true" hidden></canvas>
       <div class="flat-wait" id="flat-wait" hidden><span class="spinner" aria-hidden="true"></span></div>
     </div>
+    <div class="flat-adjust" id="flat-adjust" hidden>
+      <div class="row"><span class="lbl" id="flat-bright-l" data-i18n="flat.bright"></span><input type="range" id="flat-bright" min="-50" max="50" step="5" value="0" aria-labelledby="flat-bright-l"><span class="val" id="flat-bright-v">0</span></div>
+      <div class="row"><span class="lbl" id="flat-contrast-l" data-i18n="flat.contrast"></span><input type="range" id="flat-contrast" min="-50" max="50" step="5" value="0" aria-labelledby="flat-contrast-l"><span class="val" id="flat-contrast-v">0</span></div>
+    </div>
   </div>
   <div class="dlg-foot">
-    <div class="seg" id="flat-look" role="group" data-i18n-label="flat.look"><button type="button" data-clean="0" aria-pressed="true" data-i18n="flat.orig"></button><button type="button" data-clean="1" aria-pressed="false" data-i18n="flat.doc" data-i18n-title="flat.doc.tip"></button></div>
+    <div class="seg" id="flat-look" role="group" data-i18n-label="flat.look"></div>
     <button type="button" class="btn outline" id="flat-rot" data-i18n-label="flat.rot.label"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12.5 7.5a4.75 4.75 0 1 1-1.4-3.35"/><path d="M12.25 1.75v2.75H9.5"/></svg><span data-i18n="flat.rot" aria-hidden="true"></span></button>
     <span class="grow"></span>
     <span class="flat-nav"><button type="button" class="btn icon outline" id="flat-prev" data-i18n-label="flat.prev"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button><button type="button" class="btn icon outline" id="flat-next" data-i18n-label="flat.next"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></button></span>
@@ -2326,6 +2334,13 @@ const STR = {
   "save.range.hint": ["비워 두면 모든 쪽을 저장합니다. 몇 쪽만 저장하려면 1~3, 5처럼 적으세요. 이 문서는 {n}쪽입니다.", "Leave it empty to save every page. To save only some, type for example 1-3, 5. This document has {n} pages."],
   "save.range.bad": ["쪽 번호를 알아볼 수 없습니다. 1부터 {n} 사이의 번호를 1~3, 5처럼 적어 주세요.", "Those page numbers don't work. Use numbers from 1 to {n}, like 1-3, 5."],
   "save.range.some": ["고른 {n}쪽만 새 PDF로 저장합니다. 원본과 보관함의 작업 내용은 그대로입니다.", pl("Only the chosen page goes into the new PDF. The original and your work in the Library stay as they are.", "Only the {n} chosen pages go into the new PDF. The original and your work in the Library stay as they are.")],
+  "save.size": ["파일 크기", "File size"],
+  "save.size.orig": ["원래대로", "As is"],
+  "save.size.medium": ["보통", "Medium"],
+  "save.size.small": ["작게", "Small"],
+  "save.size.hint": ["사진이 든 쪽을 다시 압축해 파일을 줄여요. 올릴 수 있는 크기가 정해진 곳에 낼 때 쓰세요.", "Recompresses the photos on the pages so the file is smaller. Use it when the place you send to has a size limit."],
+  "save.shrunk": ["파일을 {before}에서 {after}로 줄였어요.", "Made the file smaller: {before} → {after}."],
+  "save.shrunk.none": ["줄일 사진이 없어 원래 크기로 저장했어요.", "Nothing to shrink, so it was saved as is."],
   "save.rangeSuffix": ["_{r}쪽", "_p{r}"],
   "save.tf": ["글자 없는 사본으로 저장", "Save as a text-free copy"],
   "save.tfSuffix": ["_글자없는사본", "_text-free"],
@@ -2675,8 +2690,14 @@ const STR = {
   "flat.pos": ["{corner}, 가로 {x}% · 세로 {y}%", "{corner}, {x}% across, {y}% down"],
   "flat.look": ["쪽의 색", "How the page looks"],
   "flat.orig": ["원본", "Original"],
-  "flat.doc": ["문서", "Document"],
+  "flat.doc": ["흑백", "B&W"],
   "flat.doc.tip": ["흑백으로 또렷하게 만들어요", "Crisp black and white"],
+  "flat.color": ["컬러 문서", "Color document"],
+  "flat.color.tip": ["종이는 하얗게, 색은 그대로 살려요", "Whiter paper, colors kept"],
+  "flat.gray": ["회색조", "Grayscale"],
+  "flat.gray.tip": ["색을 빼고 글자를 또렷하게 해요", "No color, sharper text"],
+  "flat.bright": ["밝기", "Brightness"],
+  "flat.contrast": ["대비", "Contrast"],
   "flat.rot": ["돌리기", "Rotate"],
   "flat.rot.label": ["오른쪽으로 90° 돌리기", "Rotate 90° clockwise"],
   "flat.prev": ["이전 사진", "Previous photo"],
@@ -3123,7 +3144,7 @@ document.addEventListener("contextmenu", (e) => { if (document.documentElement.c
 /* ================================================================
    State
    ================================================================ */
-const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true, sealTimestamp: false,
+const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true, sealTimestamp: false, saveSize: "orig",
   defaultAppAsk: { shown: 0, savesSinceLater: null, never: false } }; // the offer to make Sealworks the default PDF app (maybeOfferDefaultApp)
 const S = {
   view: "home",
@@ -5237,6 +5258,7 @@ async function openSaveDialog(opts = {}) {
   saveState.names = { plain: some ? stem(S.doc.name) + t("save.rangeSuffix", { r: rangeLabel(some) }) : S.rec?.export?.name ? stem(S.rec.export.name) : stem(S.doc.name) + t("save.suffix"), tf: stem(S.doc.name) + t("save.tfSuffix") };
   $("#save-name").value = name || (textFree ? saveState.names.tf : saveState.names.plain);
   $("#save-range").value = range || ""; $("#save-textfree").checked = !!textFree; $("#save-more").open = range != null || !!textFree;
+  setSaveSize(S.prefs.saveSize); // 파일 크기 starts on what was chosen last
   syncSaveExtras();
   saveState.dir = !S.fs ? null : OS.android && S.prefs.lastDir.saveTree ? S.prefs.lastDir.saveTree : S.rec?.export?.path ? dirname(S.rec.export.path) : S.rec?.source?.path ? dirname(S.rec.source.path) : S.prefs.lastDir.save || "~/Downloads";
   $("#save-dir-wrap").hidden = !S.fs;
@@ -5269,6 +5291,8 @@ $("#save-form").addEventListener("submit", async (e) => {
   const seal = sealOn(), msg = $("#save-msg"), ok = $("#save-ok");
   const pages = parseRange($("#save-range").value, S.pages.length), textFree = $("#save-textfree").checked;
   if (pages === false) { $("#save-more").open = true; syncSaveExtras(); $("#save-range").focus(); return; }
+  const size = saveSize();
+  if (S.prefs.saveSize !== size) { S.prefs.saveSize = size; persistPrefs(); }
   if (S.seal) { S.prefs.sealOnSave = seal; persistPrefs(); }
   // first seal: make the identity before anything is built or written
   if (seal && !SEAL.id) {
@@ -5285,15 +5309,59 @@ $("#save-form").addEventListener("submit", async (e) => {
   const fileName = name + ".pdf";
   if (S.fs) { S.prefs.openAfterSave = $("#save-open").checked; persistPrefs(); }
   $("#dlg-save").close();
-  await performSave(fileName, saveState.dir, S.fs && $("#save-open").checked, { seal, pages, textFree, ai: saveAiChoice(), clearInfo: PRE.clearInfo }); // 1.3 seal: ai; 1.4: clearInfo
+  await performSave(fileName, saveState.dir, S.fs && $("#save-open").checked, { seal, pages, textFree, ai: saveAiChoice(), clearInfo: PRE.clearInfo, size }); // 1.3 seal: ai; 1.4: clearInfo; 파일 크기
 });
 let saving = false;
-async function performSave(fileName, dir, openAfter, { seal = false, pages = null, textFree = false, ai = null, clearInfo = false } = {}) {
+/* ---------- 파일 크기: JPEG pictures recompressed on the finished PDF, before sealing ---------- */
+const SAVE_SIZES = { medium: { side: 1600, q: 0.8 }, small: { side: 1000, q: 0.65 } };
+function saveSize() { const b = $("#save-size button[aria-pressed=true]"); return SAVE_SIZES[b?.dataset.size] ? b.dataset.size : "orig"; }
+function setSaveSize(v) { const k = SAVE_SIZES[v] ? v : "orig"; for (const b of document.querySelectorAll("#save-size button")) b.setAttribute("aria-pressed", String(b.dataset.size === k)); }
+$("#save-size").addEventListener("click", (e) => { const b = e.target.closest("button[data-size]"); if (!b) return; setSaveSize(b.dataset.size); syncSaveMoreOn(); });
+// Only plain 8-bit RGB or gray JPEGs (no mask, no decode array) are re-encoded; anything that can't be decoded, or would come out larger, stays as it was.
+async function shrinkPdfImages(bytes, level) {
+  const cfg = SAVE_SIZES[level], none = { bytes, before: bytes.length, after: bytes.length, n: 0 };
+  if (!cfg) return none;
+  const { PDFDocument, PDFName, PDFNumber, PDFArray, PDFRawStream } = PDFLib;
+  let doc;
+  try { doc = await PDFDocument.load(bytes, { updateMetadata: false }); } catch { return none; }
+  const nameOf = (v) => (v instanceof PDFName ? v.decodeText() : null);
+  const filterOf = (d) => { let f = d.lookup(PDFName.of("Filter")); if (f instanceof PDFArray) { if (f.size() !== 1) return null; f = f.lookup(0); } return nameOf(f); };
+  let n = 0;
+  for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFRawStream)) continue;
+    const d = obj.dict, get = (k) => d.lookup(PDFName.of(k));
+    if (nameOf(get("Subtype")) !== "Image" || filterOf(d) !== "DCTDecode") continue;
+    const cs = nameOf(get("ColorSpace")), bpc = get("BitsPerComponent");
+    if ((cs !== "DeviceRGB" && cs !== "DeviceGray") || !(bpc instanceof PDFNumber) || bpc.asNumber() !== 8) continue;
+    if (["SMask", "Mask", "Decode", "ImageMask"].some((k) => d.has(PDFName.of(k)))) continue;
+    let bmp = null;
+    try {
+      bmp = await createImageBitmap(new Blob([obj.contents], { type: "image/jpeg" }), { imageOrientation: "none" });
+      const k = Math.min(1, cfg.side / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(bmp, 0, 0, w, h);
+      const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", cfg.q));
+      if (!blob) continue;
+      const out = new Uint8Array(await blob.arrayBuffer());
+      if (out.length >= obj.contents.length) continue;
+      doc.context.assign(ref, PDFRawStream.of(d, out));
+      d.set(PDFName.of("Width"), PDFNumber.of(w)); d.set(PDFName.of("Height"), PDFNumber.of(h));
+      d.set(PDFName.of("Length"), PDFNumber.of(out.length)); d.set(PDFName.of("ColorSpace"), PDFName.of("DeviceRGB"));
+      n++;
+    } catch { /* a JPEG the browser can't read (CMYK, broken): left as it is */ }
+    finally { bmp?.close?.(); }
+  }
+  if (!n) return none;
+  const out = await doc.save({ useObjectStreams: true });
+  return out.length < bytes.length ? { bytes: out, before: bytes.length, after: out.length, n } : none;
+}
+async function performSave(fileName, dir, openAfter, { seal = false, pages = null, textFree = false, ai = null, clearInfo = false, size = "orig" } = {}) {
   if (saving) return; saving = true;
   const btn = $("#btn-done"); const label = [...btn.childNodes];
   btn.disabled = true; btn.replaceChildren(el("span", { class: "spinner" }), el("span", { text: t(seal ? "save.sealing" : "save.saving") }));
   try {
-    let bytes = await buildPdf({ pages, textFree, ai, clearInfo }), sealed = null;
+    let bytes = await buildPdf({ pages, textFree, ai, clearInfo }), sealed = null, shrunk = null;
+    if (size !== "orig") { shrunk = await shrinkPdfImages(bytes, size); bytes = shrunk.bytes; } // before sealing: the seal covers what is written
     // seal the finished bytes; if that fails nothing is written
     if (seal) {
       bytes = await sealBytes(bytes);
@@ -5326,6 +5394,7 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
       }
       toast(t(sealed ? "save.doneSealed" : "save.done", { file: fileName }));
     }
+    if (shrunk) toast(shrunk.n ? t("save.shrunk", { before: fmtBytes(shrunk.before), after: fmtBytes(shrunk.after) }) : t("save.shrunk.none"));
     // 1.3 seal: log hook (사용 기록): sealed saves, and saves using an item marked "log every use"; never blocks the save
     logSave({ fileName, path: savedPath, bytes, sealed });
     const afterP = afterSaveCheck(bytes, fileName, { keep: pages }); // 1.4 find and cover, copy for one use: the file read back (a toast; never blocks)
@@ -7024,11 +7093,19 @@ window.addEventListener("pdfe:scanned", (e) => { if (!KIOSK.on) scanArrived(e.de
 /* ---------- the corner sheet (S4: photos from disk, straightened) ----------
    Each photo picked is shown with the paper's outline the addon found (scanFind; inset corners when it found none).
    Four handles set the corners: dragged (a loupe shows the corner magnified while dragging) or, once focused, moved
-   with the arrow keys (Shift: further); the outline never turns concave or inside out. 원본/문서 picks the look
-   (문서: clean black and white), the turn button turns the photo a quarter clockwise, and with several photos the
+   with the arrow keys (Shift: further); the outline never turns concave or inside out. the look (원본, 컬러 문서, 회색조, 흑백;
+   brightness and contrast sliders for all but 흑백) is picked below it, the turn button turns the photo a quarter clockwise, and with several photos the
    arrows step between them. Making the pages flattens each (scanFlatten, the photo turned as shown) and hands the
    results to scanToPages. The old way (사진으로 쪽 추가…) is untouched. */
-const FLAT = { list: [], i: 0, newDoc: false, clean: false, drag: null, dragEnd: 0, busy: false, gen: 0, view: null };
+const FLAT_LOOKS = ["orig", "color", "gray", "bw"];
+// the CSS chain each look is previewed with: the same chain the addon applies (sw_ocr::look), so the preview and the page agree
+function lookFilter(look, bright = 0, contrast = 0) {
+  if (look === "bw") return "grayscale(1) contrast(1.9) brightness(1.08)";
+  const b = 1 + bright / 100, c = 1 + contrast / 100, adj = `brightness(${+b.toFixed(2)}) contrast(${+c.toFixed(2)})`;
+  return look === "color" ? `brightness(1.08) contrast(1.35) saturate(1.15) ${adj}` : look === "gray" ? `grayscale(1) brightness(1.05) contrast(1.2) ${adj}` : adj;
+}
+const flatLooks = () => (S.desktop?.scanLooks === true ? FLAT_LOOKS : ["orig", "bw"]); // an older addon has only the two
+const FLAT = { list: [], i: 0, newDoc: false, look: "orig", bright: 0, contrast: 0, drag: null, dragEnd: 0, busy: false, gen: 0, view: null };
 const flatDlg = $("#dlg-flat"), flatStage = $("#flat-stage");
 const flatCur = () => FLAT.list[FLAT.i] || null;
 const flatDims = (it) => (it.rot % 2 ? [it.h0, it.w0] : [it.w0, it.h0]);
@@ -7067,7 +7144,8 @@ async function pickToFlatten({ newDoc = false } = {}) {
 async function openFlatten(items, { newDoc = false } = {}) {
   if (!scanFlatApi() || !items?.length || KIOSK.on) return;
   FLAT.gen++;
-  Object.assign(FLAT, { list: items.map((it) => ({ name: it.name || "", bytes: it.bytes, rot: 0, quad: null, found: false, ready: false, bmp: null })), i: 0, newDoc, clean: S.prefs.scanClean === true, busy: false, drag: null });
+  Object.assign(FLAT, { list: items.map((it) => ({ name: it.name || "", bytes: it.bytes, rot: 0, quad: null, found: false, ready: false, bmp: null })), i: 0, newDoc, busy: false, drag: null, bright: 0, contrast: 0,
+    look: (() => { const l = S.prefs.scanLook ?? (S.prefs.scanClean === true ? "bw" : "orig"); return flatLooks().includes(l) ? l : "orig"; })() });
   if ($("#dlg-pages").open) $("#dlg-pages").close(); // one sheet at a time; the new pages show in the document
   closeMenu(false);
   renderFlat(); drawFlat();
@@ -7124,7 +7202,17 @@ function renderFlat() {
   $("#flat-count").textContent = n > 1 ? t("flat.count", { i: FLAT.i + 1, n }) : "";
   const hint = $("#flat-hint"), lost = ready && !it.found, failed = ready && it.failed;
   hint.textContent = t(failed ? "flat.failOne" : lost ? "flat.notFound" : isTouch() ? "flat.hint.touch" : "flat.hint"); hint.classList.toggle("warn", lost || failed);
-  for (const b of $$("#flat-look button")) { b.setAttribute("aria-pressed", String((b.dataset.clean === "1") === FLAT.clean)); b.disabled = FLAT.busy; }
+  const seg = $("#flat-look"), looks = flatLooks();
+  if (seg.dataset.set !== looks.join()) {
+    seg.dataset.set = looks.join();
+    seg.replaceChildren(...looks.map((l) => { // data-i18n(-title): applyStatic keeps the words in the page's language
+      const k = l === "bw" ? "flat.doc" : "flat." + l;
+      return el("button", { type: "button", "data-look": l, "data-i18n": k, text: t(k), ...(l === "orig" ? {} : { "data-i18n-title": k + ".tip", title: t(k + ".tip") }) });
+    }));
+  }
+  for (const b of $$("#flat-look button")) { b.setAttribute("aria-pressed", String(b.dataset.look === FLAT.look)); b.disabled = FLAT.busy; }
+  $("#flat-adjust").hidden = FLAT.look === "bw" || !looks.includes("color");
+  for (const k of ["bright", "contrast"]) { const i = $("#flat-" + k); i.value = String(FLAT[k]); i.disabled = FLAT.busy; $("#flat-" + k + "-v").textContent = FLAT[k] > 0 ? "+" + FLAT[k] : String(FLAT[k]); }
   $(".flat-nav", flatDlg).hidden = n < 2;
   $("#flat-prev").hidden = $("#flat-next").hidden = n < 2;
   $("#flat-prev").disabled = FLAT.busy || FLAT.i === 0; $("#flat-next").disabled = FLAT.busy || FLAT.i >= n - 1;
@@ -7162,7 +7250,7 @@ function drawFlat() {
     cv._key = key; cv._it = it;
   }
   Object.assign(cv.style, { left: `${ox}px`, top: `${oy}px`, width: `${dw}px`, height: `${dh}px` });
-  cv.classList.toggle("doc", FLAT.clean);
+  applyLook();
   drawFlatQuad();
 }
 // the outline, the shade outside it and the handles on its corners
@@ -7203,7 +7291,7 @@ function showLoupe(c) {
   const hx = V.ox + x * V.k, hy = V.oy + y * V.k, gap = isTouch() ? 44 : 28;
   let ly = hy - size - gap; if (ly < 4) ly = Math.min(V.sh - size - 4, hy + gap);
   L.style.left = `${clamp(hx - size / 2, 4, V.sw - size - 4)}px`; L.style.top = `${ly}px`;
-  L.classList.toggle("doc", FLAT.clean);
+  L.style.filter = lookFilter(FLAT.look, FLAT.bright, FLAT.contrast);
   L.hidden = false;
 }
 const hideLoupe = () => { $("#flat-loupe").hidden = true; };
@@ -7214,7 +7302,16 @@ function flatRotate() {
   it.rot = (it.rot + 1) % 4;
   drawFlat();
 }
-function flatSetClean(on) { FLAT.clean = !!on; renderFlat(); drawFlat(); }
+// the preview (the sheet's photo and the loupe) in the chosen look
+function applyLook() {
+  const f = lookFilter(FLAT.look, FLAT.bright, FLAT.contrast);
+  $("#flat-img").style.filter = f; $("#flat-loupe").style.filter = f;
+}
+const flatStepVal = (v) => clamp(Math.round((+v || 0) / 5) * 5, -50, 50);
+function flatSetLook(look, bright = 0, contrast = 0) {
+  if (!flatLooks().includes(look)) return;
+  Object.assign(FLAT, { look, bright: flatStepVal(bright), contrast: flatStepVal(contrast) }); renderFlat(); drawFlat();
+}
 // the photo as shown (turned), as a JPEG for the addon
 async function turnedJpeg(it) {
   const [W, H] = flatDims(it), c = canvasOf(W, H), g = c.getContext("2d");
@@ -7237,7 +7334,7 @@ async function flatConfirm() {
         await flatLoad(it);
         if (it.bad) continue;
         const bytes = it.rot ? await turnedJpeg(it) : it.bytes;
-        const jpg = await api.scanFlatten(bytes, it.quad.map(([x, y]) => [x, y]), { clean: FLAT.clean, maxSide: SCAN_MAX_SIDE });
+        const jpg = await api.scanFlatten(bytes, it.quad.map(([x, y]) => [x, y]), { look: FLAT.look, bright: FLAT.bright, contrast: FLAT.contrast, maxSide: SCAN_MAX_SIDE });
         out.push({ bytes: jpg instanceof Uint8Array ? jpg : new Uint8Array(jpg), w: 0, h: 0 });
         it.failed = false;
       } catch (e) { console.warn("scanFlatten", e?.message || e); failed.push(i); }
@@ -7250,7 +7347,7 @@ async function flatConfirm() {
       return;
     }
     for (const i of failed) toast(t("flat.fail", { name: items[i].name || t("img.default") }), true);
-    if (S.prefs.scanClean !== FLAT.clean) { S.prefs.scanClean = FLAT.clean; persistPrefs(); }
+    if (S.prefs.scanLook !== FLAT.look) { S.prefs.scanLook = FLAT.look; persistPrefs(); }
     FLAT.busy = false; flatDlg.close();
     if (out.length) await scanToPages(out, { newDoc: newDoc || !S.doc || S.view !== "editor" });
   } finally { close?.(); FLAT.busy = false; SCAN.busy = false; syncScanBusy(); if (flatDlg.open) renderFlat(); }
@@ -7295,7 +7392,11 @@ flatDlg.addEventListener("close", () => {
   FLAT.list = []; FLAT.view = null;
   const cv = $("#flat-img"); cv.width = cv.height = 0; cv._key = cv._it = null;
 });
-$("#flat-look").addEventListener("click", (e) => { const b = e.target.closest("button[data-clean]"); if (b && !FLAT.busy) flatSetClean(b.dataset.clean === "1"); });
+$("#flat-look").addEventListener("click", (e) => { const b = e.target.closest("button[data-look]"); if (b && !FLAT.busy) flatSetLook(b.dataset.look, FLAT.bright, FLAT.contrast); });
+for (const k of ["bright", "contrast"]) $("#flat-" + k).addEventListener("input", (e) => {
+  if (FLAT.busy) return;
+  FLAT[k] = flatStepVal(e.target.value); $("#flat-" + k + "-v").textContent = FLAT[k] > 0 ? "+" + FLAT[k] : String(FLAT[k]); applyLook();
+});
 $("#flat-rot").addEventListener("click", flatRotate);
 $("#flat-prev").addEventListener("click", () => { if (!FLAT.busy) flatShow(FLAT.i - 1); });
 $("#flat-next").addEventListener("click", () => { if (!FLAT.busy) flatShow(FLAT.i + 1); });
@@ -7304,15 +7405,15 @@ new ResizeObserver(() => { if (flatDlg.open) drawFlat(); }).observe(flatStage);
 $("#pg-scan").addEventListener("click", () => scanWithCamera());
 $("#pg-flat").addEventListener("click", () => pickToFlatten());
 window.__pdfeScan = {
-  SCAN, FLAT, PAGES, scanToPages, scanWithCamera, sync: syncScanUi, jpegInfo, scanStamp,
+  SCAN, FLAT, PAGES, lookFilter, scanToPages, scanWithCamera, sync: syncScanUi, jpegInfo, scanStamp,
   flat: {
-    pick: pickToFlatten, open: openFlatten, rotate: flatRotate, setClean: flatSetClean, confirm: flatConfirm, cancel: () => flatDlg.close(),
+    pick: pickToFlatten, open: openFlatten, rotate: flatRotate, setLook: flatSetLook, confirm: flatConfirm, cancel: () => flatDlg.close(),
     next: () => flatShow(FLAT.i + 1), prev: () => flatShow(FLAT.i - 1),
     setQuad: (q) => { const it = flatCur(); if (it?.ready && quadOk(q, ...flatDims(it))) { it.quad = q.map(([x, y]) => [x, y]); drawFlatQuad(); return true; } return false; },
     state: () => {
       const it = flatCur(); if (!flatDlg.open || !it) return null;
       const [w, h] = it.ready && !it.bad ? flatDims(it) : [0, 0];
-      return { i: FLAT.i, n: FLAT.list.length, ready: !!it.ready && !it.bad, found: it.found, w, h, rot: it.rot, quad: it.quad?.map((p) => [...p]) || null, clean: FLAT.clean, step: it.ready ? flatStep(it) : 0, newDoc: FLAT.newDoc, busy: FLAT.busy };
+      return { i: FLAT.i, n: FLAT.list.length, ready: !!it.ready && !it.bad, found: it.found, w, h, rot: it.rot, quad: it.quad?.map((p) => [...p]) || null, look: FLAT.look, bright: FLAT.bright, contrast: FLAT.contrast, clean: FLAT.look === "bw", step: it.ready ? flatStep(it) : 0, newDoc: FLAT.newDoc, busy: FLAT.busy };
     },
   },
 };
@@ -10402,6 +10503,7 @@ function syncSaveMoreOn() {
   if ($("#save-range").value.trim()) on.push(t("save.range"));
   if ($("#save-textfree").checked) on.push(t("st.save.on.tf"));
   if ($("#save-ai").checked) on.push(t("st.save.on.ai"));
+  if (saveSize() !== "orig") on.push(t("save.size") + " " + t("save.size." + saveSize()));
   $("#save-more-on").textContent = on.length ? t("st.save.on", { list: on.join(", ") }) : "";
 }
 for (const id of ["#save-range", "#save-textfree", "#save-ai"]) $(id).addEventListener(id === "#save-range" ? "input" : "change", syncSaveMoreOn);
@@ -12862,7 +12964,7 @@ function syncSendText() {
   if (kitDlg.open) renderKit();
   if ($("#dlg-save").open) renderPreCheck();
 }
-window.__pdfeSend = { FIND, SUGGEST, OPEN_KINDS, scheduleIdSuggest, KIT, PRE, AFTER, OCR, openFindWith, findInText, findSplit, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, drawByHand, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
+window.__pdfeSend = { shrinkPdfImages, SAVE_SIZES, FIND, SUGGEST, OPEN_KINDS, scheduleIdSuggest, KIT, PRE, AFTER, OCR, openFindWith, findInText, findSplit, findInPages, findInBytes, pageText, maskOf, luhnOk, bizOk, openFind, drawByHand, openFindReview, runFind, applyFind, openKit, kitStart, kitAttach, kitActive, kitMany, kitSave, syncKitBar,
   afterSaveCheck, preItems: () => (PRE.raw ? preItems() : null), preRaw, syncSaveCheck, renderPreCheck, isCoveredIn, docKey };
 
 /* ================================================================

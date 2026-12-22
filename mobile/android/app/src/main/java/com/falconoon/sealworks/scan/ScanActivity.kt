@@ -50,8 +50,8 @@ internal class ScanModel {
     var quad by mutableStateOf<List<P>>(emptyList())
     /** the picture's quarter turns clockwise; the page comes out turned the same way */
     var turns by mutableIntStateOf(0)
-    /** 문서 (sw-ocr's clean_scan) rather than 원본; kept for the next page */
-    var clean by mutableStateOf(false)
+    /** how the page looks (sw-ocr's page looks); kept for the next page */
+    var look by mutableStateOf(ScanLook.ORIGINAL)
     /** a corner was moved on this photo (the "not found" note goes) */
     var touched by mutableStateOf(false)
     /** what the screen is busy with (its words), or null */
@@ -137,7 +137,7 @@ class ScanActivity : ComponentActivity() {
                 ScanScreen(model, strings, object : ScanActions {
                     override fun close() = back()
                     override fun rotate() { model.turns = (model.turns + 1) % 4; log("turns ${model.turns}") }
-                    override fun look(clean: Boolean) { model.clean = clean; log("clean $clean") }
+                    override fun look(look: ScanLook) { model.look = look; log("look $look") }
                     override fun moved(i: Int) { model.touched = true; log("corner $i ${model.quad.joinToString(" ") { "${it.x.toInt()},${it.y.toInt()}" }}") }
                     override fun retake() = capture()
                     override fun next() = flatten { capture() }
@@ -265,18 +265,18 @@ class ScanActivity : ComponentActivity() {
         if (model.busy != null) return
         val s = model.shot ?: return then()
         val quad = ScanGeometry.flatTurned(model.quad, model.turns)
-        val clean = model.clean
+        val look = model.look
         val turns = model.turns
         model.busy = strings.flattening
         lifecycleScope.launch {
             val page = withContext(Dispatchers.Default) {
                 try {
                     val t0 = System.currentTimeMillis()
-                    val out = ScanNative.nativeFlatten(ScanFiles.readCapped(s.file, ScanFiles.PHOTO_MAX), quad, clean, ScanNative.MAX_SIDE)
+                    val out = ScanNative.nativeFlattenLook(ScanFiles.readCapped(s.file, ScanFiles.PHOTO_MAX), quad, look.code, 0, 0, ScanNative.MAX_SIDE)
                     val f = ScanFiles.fresh(cacheDir, flow, "page")
                     f.writeBytes(out)
                     val (w, h) = ScanImages.size(out)
-                    log("page ${w}x${h} clean=$clean turns=$turns ${out.size} bytes in ${System.currentTimeMillis() - t0} ms")
+                    log("page ${w}x${h} look=$look turns=$turns ${out.size} bytes in ${System.currentTimeMillis() - t0} ms")
                     ScanPage(f, w, h, ScanImages.thumb(f)?.asImageBitmap())
                 } catch (e: Throwable) {
                     log("flatten failed: ${e.message}")
@@ -326,7 +326,7 @@ class ScanActivity : ComponentActivity() {
             out.putBoolean(SAVED_FOUND, s.found)
         }
         out.putInt(SAVED_TURNS, model.turns)
-        out.putBoolean(SAVED_CLEAN, model.clean)
+        out.putInt(SAVED_LOOK, model.look.code)
         pending?.let { out.putString(SAVED_PENDING, it.path) }
     }
 
@@ -337,7 +337,7 @@ class ScanActivity : ComponentActivity() {
      */
     private fun restore(b: Bundle) {
         pending = ScanFiles.inside(cacheDir, flow, b.getString(SAVED_PENDING))
-        model.clean = b.getBoolean(SAVED_CLEAN)
+        model.look = ScanLook.restore(if (b.containsKey(SAVED_LOOK)) b.getInt(SAVED_LOOK) else null, b.getBoolean(SAVED_CLEAN))
         val paths = b.getStringArray(SAVED_PAGES).orEmpty()
         val ws = b.getIntArray(SAVED_W) ?: IntArray(0)
         val hs = b.getIntArray(SAVED_H) ?: IntArray(0)
@@ -385,7 +385,8 @@ class ScanActivity : ComponentActivity() {
         private const val SAVED_QUAD = "sealworks.scan.quad"
         private const val SAVED_FOUND = "sealworks.scan.found"
         private const val SAVED_TURNS = "sealworks.scan.turns"
-        private const val SAVED_CLEAN = "sealworks.scan.clean"
+        private const val SAVED_LOOK = "sealworks.scan.look"
+        private const val SAVED_CLEAN = "sealworks.scan.clean" // read only, by older saves
         private const val SAVED_PENDING = "sealworks.scan.pending"
         internal const val TAG = "SealworksScan"
         /** debug builds: src/debug's stand-in camera */
