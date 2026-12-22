@@ -55,6 +55,9 @@ const DOCS = {
   contract: pageOf(`<h1>용역 계약서</h1>${PROSE}`) + pageOf(`${CLOSING}
     <div class="row">“갑” &nbsp;주식회사 한빛상사<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;서울특별시 마포구 망원로 56<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;대표이사 김 하 늘 ${M("(인)", "stamp", false)}</div>
     <div class="row">“을” &nbsp;주식회사 새솔디자인<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;서울특별시 은평구 진관2로 15<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;대표이사 홍 길 동 ${M("(인)", "stamp", true)}</div>`),
+  // the line to sign on comes after the mark: underscores for one party, a ruled line for the other, never over the name
+  after: pageOf(`<h1>용역 계약서</h1>${PROSE}${CLOSING}<div class="row">근로자: 홍길동 (서명) ${M("____________________", "sign", true)}</div>
+    <div class="row" style="margin-top:60px">사업주: 김하늘 (서명) <span class="ln" data-s="sign,false" style="width:190px"></span></div>`),
   // two parties side by side, spaced letters, a blank made of underscores, ( 인 )
   sides: pageOf(`<h1>합의서</h1>${PROSE}${CLOSING}<div class="cols"><div><p>임 대 인</p><p>주&nbsp;&nbsp;소 : 서울특별시 은평구</p><p>성&nbsp;&nbsp;명 : __________ ${M("( 인 )", "stamp", false)}</p></div>
     <div><p>임 차 인</p><p>주&nbsp;&nbsp;소 : 서울특별시 관악구</p><p>성&nbsp;&nbsp;명 : __________ ${M("( 인 )", "stamp", true)}</p></div></div>`),

@@ -6210,7 +6210,7 @@ async function docLang(pdf = S.doc?.pdf) { // pdf: 1.3 make many builds other do
     if (pdf === S.doc?.pdf && S.doc?.isSample && LANGS.includes(S.doc.sampleLang)) return S.doc.sampleLang; // an example knows its language
     if (!pdf) return LANG;
     let text = "";
-    for (let i = 1; i <= Math.min(3, pdf.numPages) && text.length < 4000; i++) text += (await (await pdf.getPage(i)).getTextContent()).items.map((x) => x.str || "").join(" ");
+    for (let i = 1; i <= Math.min(3, pdf.numPages) && text.length < 4000; i++) text += (await (await pdf.getPage(i)).getTextContent()).items.map((x) => plainStr(x.str || "")).join(" ");
     return /[가-힣]/.test(text) ? "ko" : /[A-Za-z]{3}/.test(text) ? "en" : LANG;
   } catch { return LANG; }
 }
@@ -10999,7 +10999,7 @@ async function saveForms() {
 // what identifies a document: its first page's text (normalised and hashed), or for a scan without text its page sizes
 async function docPrint(pdf, pages) {
   let text = "";
-  try { const pg = await pdf.getPage(1); text = (await pg.getTextContent()).items.map((x) => x.str || "").join(""); } catch {}
+  try { const pg = await pdf.getPage(1); text = (await pg.getTextContent()).items.map((x) => plainStr(x.str || "")).join(""); } catch {}
   const norm = text.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
   return { text: norm.length >= 8 ? await sha256Hex(new TextEncoder().encode(norm)) : null, sizes: pages.map((p) => `${Math.round(p.w)}x${Math.round(p.h)}`).join(";") };
 }
@@ -12436,6 +12436,8 @@ function findSplit(F, ocr, opts = {}) {
 const PAGE_TEXT = new WeakMap(); // pdf.js page → { text, map: [[run, char] | null], runs }
 const MEASURE = canvasOf(4, 4).getContext("2d"); MEASURE.font = "100px sans-serif";
 const CHAR_W = new Map();
+// some PDFs (Chrome on a Mac with Apple SD Gothic Neo) write their spaces as U+0001: control characters read as spaces, one for one
+const plainStr = (s) => s.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ");
 const charW = (c) => { if (!CHAR_W.has(c)) CHAR_W.set(c, MEASURE.measureText(c).width || 50); return CHAR_W.get(c); };
 async function pageText(pg, vp) {
   if (PAGE_TEXT.has(pg)) return PAGE_TEXT.get(pg);
@@ -12447,7 +12449,7 @@ async function pageText(pg, vp) {
     if (!it.str) { if (it.hasEOL) { sep("\n"); prev = null; } continue; }
     const m = pdfjsLib.Util.transform(vp.transform, it.transform);
     const h = Math.hypot(m[2], m[3]) || Math.abs(it.height) || 10, dl = Math.hypot(m[0], m[1]) || 1;
-    const r = { ox: m[4], oy: m[5], dx: m[0] / dl, dy: m[1] / dl, ux: m[2] / h, uy: m[3] / h, h, len: Math.abs(it.width) || 0, str: it.str };
+    const r = { ox: m[4], oy: m[5], dx: m[0] / dl, dy: m[1] / dl, ux: m[2] / h, uy: m[3] / h, h, len: Math.abs(it.width) || 0, str: plainStr(it.str) };
     // the share of the run's width each character takes (measured, then scaled to the run's width in the PDF)
     const ws = r.str.split("").map(charW), tw = ws.reduce((a, b) => a + b, 0) || 1;
     r.cum = [0]; for (const w of ws) r.cum.push(r.cum[r.cum.length - 1] + (w / tw) * r.len);
@@ -12753,6 +12755,12 @@ function spotsOnPage({ w: W, h: H, pieces, rules = { h: [], v: [] } }) {
     return [t, b];
   };
   const lineRule = (L, x) => rules.h.filter(([x0, x1, y]) => x0 >= x - L.h && x1 - x0 >= 12 * mm && y > L.base - 0.3 * L.h && y < L.base + 1.1 * L.h).sort((a, b) => a[0] - b[0])[0] || null;
+  // the blank or the ruled line that comes next on the line, with no words before it: [x0, x1, y] or null
+  const lineAfter = (L, x) => {
+    const words = Math.min(...L.items.filter((i) => !i.blank && i.x0 >= x - 0.5).map((i) => i.x0), Infinity), near = (x0) => x0 < words && x0 - x < 6 * L.h;
+    const b = L.items.find((i) => i.blank && i.x0 >= x - 1 && i.x1 - i.x0 >= 12 * mm), r = lineRule(L, x);
+    return b && near(b.x0) ? [b.x0, b.x1, undefined] : r && near(r[0]) ? r : null;
+  };
   const tidy = (b) => { const w = Math.min(b.w, W - 2), h = Math.min(b.h, H - 2); return { x: clamp(b.x, 1, W - 1 - w), y: clamp(b.y, 1, H - 1 - h), w, h }; };
   // a signature between x0 and x1 on a line: its foot a little under the baseline (or the ruled line)
   const signBox = (x0, x1, L, foot = L.base + 0.25 * L.h, mid = false) => {
@@ -12807,8 +12815,10 @@ function spotsOnPage({ w: W, h: H, pieces, rules = { h: [], v: [] } }) {
       else {
         const rule = e >= 0 || blank ? null : rules.h.find(([x0, x1, y]) => x1 <= f.x0 + 4 && x1 - x0 > 12 * mm && Math.abs(y - L.base) < L.h);
         const x0 = blank ? blank.x0 : rule ? rule[0] : e >= 0 ? e + 4 : Math.max(edge, f.x0 - SPOT_MM.sign[0] * mm - 4);
-        if (blank || rule || (e >= 0 && room >= 22 * mm)) { // the blank before (서명)
-          const drawn = rules.h.find(([a, b, y]) => a >= e - 2 && b <= f.x0 + 6 && b - a > 12 * mm && Math.abs(y - L.base) < L.h);
+        const drawn = rules.h.find(([a, b, y]) => a >= e - 2 && b <= f.x0 + 6 && b - a > 12 * mm && Math.abs(y - L.base) < L.h);
+        const next = blank || rule || drawn ? null : lineAfter(L, f.x1);
+        if (next) f.box = signBox(next[0], next[1], L, next[2], next[1] - next[0] < 60 * mm); // 홍길동 (서명) ____
+        else if (blank || rule || (e >= 0 && room >= 22 * mm)) { // the blank before (서명)
           const a = drawn ? drawn[0] : x0, z = Math.min(f.x0 - 2, drawn ? drawn[1] : Infinity), sw = SPOT_MM.sign[0] * mm;
           f.box = signBox(z - a > 1.7 * sw ? z - sw - 4 : a, z, L, drawn ? drawn[2] : undefined, true);
         } else { // no room before it: over the mark, from the end of the name

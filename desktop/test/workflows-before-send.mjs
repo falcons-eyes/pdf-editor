@@ -376,6 +376,20 @@ async function splitNumbers(page) {
   check("split: the number ending the line takes the wrapped part, not a ZIP code before it", JSON.stringify(zip) === JSON.stringify(["phone:(618) 508-3534"]), zip);
 }
 
+/* ---------- 1c. a PDF whose spaces are control characters (Chrome on a Mac, printing Apple SD Gothic Neo) ---------- */
+async function controlSpaces(page) {
+  const text = await page.evaluate(async () => {
+    const str = "Card 4242 4242 4242 4242".replaceAll(" ", "\u0001");
+    const pg = { getTextContent: async () => ({ items: [{ str, transform: [12, 0, 0, 12, 60, 700], width: 150, height: 12, hasEOL: true }] }) };
+    return (await window.__pdfeSend.pageText(pg, { transform: [1, 0, 0, -1, 0, 842] })).text;
+  });
+  check("control characters between words are read as spaces, one for one", text.trimEnd() === "Card 4242 4242 4242 4242", JSON.stringify(text));
+  const p = await browser.newPage(); let bytes; // the real thing, where that font is there
+  try { await p.setContent('<p style="font:15px \'Apple SD Gothic Neo\',sans-serif">카드번호 4242 4242 4242 4242</p>'); bytes = await p.pdf(); } finally { await p.close(); }
+  const got = await page.evaluate(async (b) => (await window.__pdfeSend.findInBytes(Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), { kinds: ["card"] })).matches.map((m) => m.norm), Buffer.from(bytes).toString("base64"));
+  check("a card number in a page printed by the browser is found", got.join() === "4242424242424242", got);
+}
+
 /* ---------- 2. find and cover on a PDF, the saved file, the check, a box off its number ---------- */
 /* ---------- 0. S5: when a file opens, its registration, card and passport numbers are announced ---------- */
 const suggestToast = (page) => page.evaluate(() => [...document.querySelectorAll(".toast span")].map((s) => s.textContent).find((x) => /Cover them\?/.test(x)) || "");
@@ -956,7 +970,7 @@ async function runMode(browser, mode) {
   const { ctx, page, errors } = await openApp(browser, srv.port, mode);
   try {
     prefix = `[${mode}] `;
-    for (const [name, fn] of [["patterns", patterns], ["split numbers", splitNumbers], ["open suggestion", openSuggest], ["earlier version", earlierItems], ["find and cover", findAndCover], ["file size", fileSize], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
+    for (const [name, fn] of [["patterns", patterns], ["split numbers", splitNumbers], ["control spaces", controlSpaces], ["open suggestion", openSuggest], ["earlier version", earlierItems], ["find and cover", findAndCover], ["file size", fileSize], ["checks", checks], ["kit", kit], ["gallery", gallery]]) {
       try { await fn(page, mode, srv.home); }
       catch (e) { check(`${name}: ran to the end`, false, String(e?.message || e).split("\n").slice(0, 2).join(" | ") + " @ " + (String(e?.stack || "").match(/workflows-before-send\.mjs:(\d+)/)?.[1] || "?"));
         await page.evaluate(() => window.__pdfe.setLang("en")).catch(() => {}); await page.keyboard.press("Escape").catch(() => {}); await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); }).catch(() => {}); }
