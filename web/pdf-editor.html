@@ -1949,6 +1949,10 @@ const STR = {
   "save.noPerm": ["이 폴더에는 저장할 수 없습니다. 다른 폴더를 골라 주세요.", "Can't save in this folder. Please choose another."],
   "save.fail": ["저장하지 못했습니다. 다시 시도해 주세요.", "Couldn't save. Please try again."],
   "openPath.fail": ["파일을 열지 못했습니다.", "Couldn't open the file."],
+  "share.btn": ["공유", "Share"],
+  "share.fail": ["공유 창을 열지 못했습니다. 다시 시도해 주세요.", "Couldn't open the share sheet. Please try again."],
+  "share.gone": ["파일을 찾지 못해 공유할 수 없습니다. 다시 저장해 주세요.", "The file is gone, so it can't be shared. Please save it again."],
+  "share.noApp": ["이 기기에 PDF를 받을 수 있는 앱이 없습니다.", "No app on this device can receive a PDF."],
   "reveal.fail": ["{fm}에서 보여 주지 못했습니다.", "Couldn't show it in {fm}."],
 
   // file browser
@@ -5383,7 +5387,7 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
       }
       fp = await fingerprintPath(savedPath, bytes);
       S.prefs.lastDir.save = dir; persistPrefs();
-      toast(t(sealed ? "save.doneSealed" : "save.done", { file: fileName }), { actions: [{ label: t("open"), fn: () => openPath(savedPath) }, canReveal() ? { label: t("showIn"), fn: () => revealPath(savedPath) } : null].filter(Boolean) });
+      toast(t(sealed ? "save.doneSealed" : "save.done", { file: fileName }), { actions: [{ label: t("open"), fn: () => openPath(savedPath) }, canReveal() ? { label: t("showIn"), fn: () => revealPath(savedPath) } : canShare() ? { label: t("share.btn"), fn: () => sharePath(savedPath) } : null].filter(Boolean) });
       if (openAfter) openPath(savedPath);
     } else {
       const dl = await getDownloads();
@@ -5559,6 +5563,17 @@ async function maybeOfferDefaultApp(afterP = null) {
 }
 const openPath = (p) => S.shell?.openPath(p).catch(() => toast(t("openPath.fail"), true));
 const revealPath = (p) => S.shell?.showItemInFolder(p).catch(() => toast(t("reveal.fail"), true));
+// the system's share sheet for a saved PDF: desktop.shareFile on Android; on iOS "show in folder" is that sheet.
+// name: what the receiving app shows, for a file kept in the app's own store. → true once the sheet is up
+const canShare = () => typeof S.desktop?.shareFile === "function" || (OS.ios && !!S.shell);
+async function sharePath(p, name) {
+  if (!canShare() || !p) return false;
+  try { await (S.desktop?.shareFile ? S.desktop.shareFile(p, name ? { name } : undefined) : S.shell.showItemInFolder(p)); return true; }
+  catch (e) {
+    const m = String(e?.message || e);
+    toast(t(/ENOENT/.test(m) ? "share.gone" : /ENOAPP/.test(m) ? "share.noApp" : "share.fail"), true); return false;
+  }
+}
 
 /* ================================================================
    Seal: tamper-evident PDFs (desktop.seal, standalone app only; contract in
@@ -12173,6 +12188,397 @@ async function findInBytes(bytes, opts) {
   } finally { pdf.destroy(); }
 }
 
+/* ================================================================
+   Where to sign (docs/superpowers/specs/2026-12-22-easy-flow-design.md, B8): findSignSpots(pages?) → the places a
+   person signs or stamps, best first: { page, x, y, w, h, kind: "sign" | "stamp", label, mine }, page an index into
+   S.pages, the box in the coordinates of a placed item (page points as shown, y down).
+   - Read from the text with its positions: marks ((인), ㊞, (서명), (서명 또는 인)), labels (서명, 날인, Signature, By:),
+     a party's name before a line to sign on, and, when a document has nothing better, 성명 and 대표이사 in a party's
+     block. Empty signature fields count too. Reading never starts here: words find already read from a scan are used.
+   - Running text is what goes wrong: a label counts only when it is a piece of its own (a cell, or before a colon,
+     a line or free room), a mark only when nothing but another party, a date or a number follows it.
+   - spotsOnPage is the pure part: { w, h, pieces, rules } in, spots with a score out. Lines drawn on the page (rules)
+     are read only for pages that have a cue; without them the text alone decides.
+   ================================================================ */
+const SPOT = (() => {
+  const sp = (w) => [...w].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"), any = (ws) => ws.map(sp).join("|");
+  // which side signs here: ours, theirs, or a party that could be either
+  const mine = ["임차인", "근로자", "신청인", "위임인", "보호자", "동의인", "동의자", "지원자", "피고용인", "본인"];
+  const theirs = ["임대인", "사업주", "고용주", "사용자"];
+  const other = ["연대보증인", "보증인", "매도인", "매수인", "채권자", "채무자", "대여인", "차용인", "수임인", "대리인", "입회인", "증인", "도급인", "수급인",
+    "위탁자", "수탁자", "양도인", "양수인", "발주자", "계약자", "시공자", "공급자", "청구인", "제출자", "작성자", "확인자", "의뢰인", "제안사", "고객"];
+  const rep = ["대표이사", "대표자", "대표"];
+  const en = { mine: "tenant|lessee|employee|applicant|principal|party b|parent|guardian|participant", theirs: "landlord|lessor|employer|party a",
+    other: "client|customer|contractor|consultant|designer|buyer|seller|purchaser|vendor|lender|borrower|agent|witness|licensor|licensee|company|supplier" };
+  const open = `["“”'‘’(\\[<「『【〔]`, close = `["“”'‘’)\\]>」』】〕]`;
+  const roles = (one) => new RegExp(`(^|[\\s:：,/]|${open})(${one})(?=$|[\\s:：,/(]|${close}|서\\s*명|성\\s*명)`, "gi");
+  const sign = `${sp("자필서명")}|${sp("서명")}|${sp("싸인")}|${sp("사인")}`, seal = `${sp("기명날인")}|${sp("날인")}|${sp("직인")}|${sp("도장")}|인|印`;
+  const joint = "\\s*(?:또는|혹은|및|[/·,])?\\s*";
+  return {
+    roles: [[roles(`${any(mine)}|${en.mine}|을`), true], [roles(`${any(theirs)}|${en.theirs}|갑`), false], [roles(`${any(other)}|${en.other}|병`), null], [roles(any(rep)), null]],
+    // (인) (날인) ㊞ (서명) (서명 또는 인) (서명/인) (인 또는 서명) (Signature) (Seal)
+    mark: new RegExp(`㊞|[(（\\[〔]\\s*(?:(?:${sign})(?:${joint}(?:${seal}))?|(?:${seal})(?:${joint}(?:${sign}))?|sign(?:ature|ed)?|seal)\\s*[)）\\]〕]`, "gi"),
+    hasSign: new RegExp(`${sign}|sign`, "i"),
+    // a piece that is only a label: 서명, 서명란, 임차인 서명:, 서명 또는 인, 날인
+    label: new RegExp(`^(?:\\d+[.)]\\s*)?(?<pre>[가-힣\\s()“”"]{0,14}?)(?<core>(?:${sign})(?:${joint}(?:${sp("기명날인")}|${sp("날인")}|인))?|${sp("기명날인")}|${sp("날인")}|${sp("직인")})\\s*(?:란)?\\s*(?<colon>[:：])?$`),
+    labelNot: /(?:전자|디지털|미|무|공동|원격|온라인|각자|모두|직접|함께|아래에?|후|뒤|에|를|을|은|는|이|가|의|로|및|또는|하고|하여|해서)$/,
+    labelEn: /^(?:x|(?:(?:print(?:ed)?\s+)?name\s*(?:&|and|\/)\s*)?(?:(?!digital)[a-z’'.]+\s+){0,3}signature(?:\s*(?:&|and|\/)\s*(?:name|seal|stamp))?(?:\s+of\s+(?:the\s+)?[a-z]+(?:\s+[a-z]+)?)?(?:\s*\((?!s\)?$)[a-z\s]+\))?|(?:please\s+)?sign\s+here|signed(?:\s+by)?|by|authorized\s+signatory)\s*(?<colon>[:：])?$/i,
+    labelEnNot: /\b(?:the|your|this|that|a|an|no|without|with|for|and|or|after|before|until|upon|page|date|to|is|digital|electronic)\s+signature/i,
+    one: new RegExp(`(?:성\\s*명|이\\s*름|${any(rep)})\\s*[:：]?\\s*(?:[가-힣]\\s*){2,4}\\s인$`), // 성명 홍길동 인
+    name: new RegExp(`^(?:성\\s*명|${any(rep)})\\s*[:：]?(?:\\s*[가-힣](?:\\s*[가-힣]){1,3})?$`),
+    clause: /제\s*\d+\s*조\s*$/,
+    hint: /서\s*명|날\s*인|성\s*명|대\s*표|직\s*인|[싸사]\s*인|인\s*[)）\]〕]|㊞|印|\bsign|\bby\s*[:：_]|_{4}|\bseal\b/i,
+    // two letters set far apart (성        명, (   인   )): the pieces put back together
+    split: /^(?:성|서|날|직|이)$/, splitEnd: /^(?:명|인|름)(?![가-힣])/,
+  };
+})();
+const SPOT_MM = { stamp: 20, sign: [45, 18] };
+const spotRoles = (s) => { // the party named in a piece of text: one we can tell the side of first
+  for (const [re, mine] of SPOT.roles) { re.lastIndex = 0; const m = re.exec(s); if (m) return { word: m[2].replace(/\s+/g, /[a-z]/i.test(m[2]) ? " " : ""), mine, at: m.index + m[1].length }; }
+  return null;
+};
+const spotProse = (s) => { const t = s.trim(); return t.replace(/\s/g, "").length > 44 || /(?:다|요|음|함|것)\s*[.。]$/.test(t) || (/[a-z][.;,]$/i.test(t) && t.split(/\s+/).length > 5) || t.split(/\s+/).length > 14; };
+
+// pure: { w, h, pieces: [{ text, x: [[x0, x1] per character], base, h }], rules: { h: [[x0, x1, y]], v: [[y0, y1, x]] } }
+// → [{ x, y, w, h, kind, label, mine, role, score }]
+function spotsOnPage({ w: W, h: H, pieces, rules = { h: [], v: [] } }) {
+  const mm = PT_PER_MM, edge = Math.min(24, W * 0.04);
+  /* ---- lines: chunks of text { s, x: per character, x0, x1 } and blanks (____) { blank, x0, x1 }, left to right ---- */
+  const lines = [];
+  for (const p of [...pieces].sort((a, b) => a.base - b.base)) {
+    let L = null;
+    for (let i = lines.length - 1; i >= 0 && i >= lines.length - 6 && !L; i--) if (Math.abs(lines[i].base - p.base) < 0.45 * Math.min(lines[i].h, p.h)) L = lines[i];
+    if (!L) lines.push((L = { base: p.base, h: p.h, pieces: [] }));
+    L.pieces.push(p); if (p.text.trim() && !/^[_\s]+$/.test(p.text)) L.h = Math.max(...L.pieces.map((q) => q.h));
+  }
+  for (const L of lines) {
+    const atoms = [];
+    for (const p of L.pieces) [...p.text].length === p.x.length || p.text.length === p.x.length ? p.x.forEach((b, i) => { if (b && p.text[i].trim()) atoms.push({ c: p.text[i], x0: b[0], x1: b[1], h: p.h }); }) : null;
+    atoms.sort((a, b) => a.x0 - b.x0);
+    const items = L.items = []; let cur = null;
+    for (let i = 0; i < atoms.length; i++) {
+      const a = atoms[i];
+      if (/[_＿.…·─―—-]/.test(a.c)) { // a line made of characters
+        let j = i; while (j + 1 < atoms.length && atoms[j + 1].c === a.c && atoms[j + 1].x0 - atoms[j].x1 < 0.6 * a.h) j++;
+        if (j - i + 1 >= (/[_＿]/.test(a.c) ? 3 : a.c === "…" ? 4 : 8)) { items.push({ blank: true, x0: a.x0, x1: atoms[j].x1 }); cur = null; i = j; continue; }
+      }
+      const gap = cur ? a.x0 - cur.x1 : Infinity;
+      if (gap > 1.6 * a.h) items.push((cur = { s: a.c, x: [[a.x0, a.x1]], x0: a.x0, x1: a.x1, h: a.h, L }));
+      else { if (gap > 0.18 * a.h) { cur.s += " "; cur.x.push([cur.x1, a.x0]); } cur.s += a.c; cur.x.push([a.x0, a.x1]); cur.x1 = Math.max(cur.x1, a.x1); }
+    }
+    for (let i = 0; i + 1 < items.length; i++) { // letters set far apart
+      const a = items[i], b = items[i + 1]; if (a.blank || b.blank) continue;
+      const paren = /[(（\[〔][^)）\]〕]{0,10}$/.test(a.s) && /^[^(（\[〔]{0,10}[)）\]〕]|^(?:인|印|서\s*명|날\s*인)$/.test(b.s);
+      if (b.x0 - a.x1 > (paren ? 9 : 5) * a.h || !(paren || (SPOT.split.test(a.s) && SPOT.splitEnd.test(b.s)))) continue;
+      a.s += " " + b.s; a.x.push([a.x1, b.x0], ...b.x); a.x1 = b.x1; items.splice(i + 1, 1); i--;
+    }
+  }
+  const chunks = lines.flatMap((L) => L.items.filter((c) => !c.blank));
+  const sizes = chunks.map((c) => c.h).sort((a, b) => a - b), body = sizes[sizes.length >> 1] || 10;
+  /* ---- what is around a place ---- */
+  const topOf = (c) => c.L.base - 0.85 * c.h, botOf = (c) => c.L.base + 0.2 * c.h;
+  // the table cell around a point, or null
+  const cellAt = (x, y) => {
+    let l = -1, r = Infinity, t = -1, b = Infinity;
+    for (const [y0, y1, vx] of rules.v) if (y0 - 1 <= y && y <= y1 + 1) { if (vx <= x) l = Math.max(l, vx); else r = Math.min(r, vx); }
+    for (const [x0, x1, hy] of rules.h) if (x0 - 1 <= x && x <= x1 + 1) { if (hy <= y) t = Math.max(t, hy); else b = Math.min(b, hy); }
+    return l >= 0 && t >= 0 && r < Infinity && b < Infinity && r - l > 8 && b - t > 8 && b - t < H * 0.4 ? { x0: l, y0: t, x1: r, y1: b } : null;
+  };
+  const inside = (cell) => chunks.some((c) => (c.x0 + c.x1) / 2 > cell.x0 && (c.x0 + c.x1) / 2 < cell.x1 && (topOf(c) + botOf(c)) / 2 > cell.y0 && (topOf(c) + botOf(c)) / 2 < cell.y1);
+  // free room to the right of x on a line: up to the next text, a cell's edge or the page's margin
+  const rightOf = (L, x) => {
+    let r = W - edge;
+    for (const i of L.items) if (i.x0 >= x - 0.5) r = Math.min(r, i.x0 - 3);
+    for (const [y0, y1, vx] of rules.v) if (vx > x && y0 <= L.base && y1 >= L.base - L.h * 0.5) r = Math.min(r, vx - 2);
+    return r;
+  };
+  // free height around a line between x0 and x1: other lines' text and rules
+  const heightAt = (x0, x1, L) => {
+    let t = 2, b = H - 2;
+    const over = (a0, a1) => Math.min(a1, x1) - Math.max(a0, x0) > 2;
+    for (const c of chunks) if (c.L !== L && over(c.x0, c.x1)) { if (c.L.base < L.base) t = Math.max(t, botOf(c)); else b = Math.min(b, topOf(c)); }
+    for (const [a0, a1, y] of rules.h) if (over(a0, a1)) { if (y < L.base - 0.6 * L.h) t = Math.max(t, y); else if (y > L.base + L.h) b = Math.min(b, y); }
+    return [t, b];
+  };
+  const lineRule = (L, x) => rules.h.filter(([x0, x1, y]) => x0 >= x - L.h && x1 - x0 >= 12 * mm && y > L.base - 0.3 * L.h && y < L.base + 1.1 * L.h).sort((a, b) => a[0] - b[0])[0] || null;
+  const tidy = (b) => { const w = Math.min(b.w, W - 2), h = Math.min(b.h, H - 2); return { x: clamp(b.x, 1, W - 1 - w), y: clamp(b.y, 1, H - 1 - h), w, h }; };
+  // a signature between x0 and x1 on a line: its foot a little under the baseline (or the ruled line)
+  const signBox = (x0, x1, L, foot = L.base + 0.25 * L.h, mid = false) => {
+    const w = Math.max(10 * mm, Math.min(SPOT_MM.sign[0] * mm, x1 - x0)), x = mid ? (x0 + x1 - w) / 2 : x0, [t, b] = heightAt(x, x + w, L);
+    let y1 = Math.min(foot + 3, Math.max(b, foot)), y0 = Math.max(y1 - SPOT_MM.sign[1] * mm, t + 1);
+    if (y1 - y0 < 10 * mm) y1 = Math.min(Math.max(y1, b - 1), y0 + 10 * mm);
+    if (y1 - y0 < 8 * mm) y0 = y1 - 8 * mm;
+    return tidy({ x, y: y0, w, h: y1 - y0 });
+  };
+  const cellBox = (c, kind) => {
+    const [mw, mh] = kind === "stamp" ? [SPOT_MM.stamp, SPOT_MM.stamp] : SPOT_MM.sign;
+    let w = Math.min(mw * mm, c.x1 - c.x0 - 4), h = Math.min(mh * mm, c.y1 - c.y0 - 3); if (kind === "stamp") w = h = Math.max(9 * mm, Math.min(w, h));
+    return tidy({ x: (c.x0 + c.x1 - w) / 2, y: (c.y0 + c.y1 - h) / 2, w, h });
+  };
+  const stampBox = (cx, cy, d = SPOT_MM.stamp * mm) => tidy({ x: cx - d / 2, y: cy - d / 2, w: d, h: d });
+
+  /* ---- the cues of each line ---- */
+  const cues = []; // { L, x0, x1 (the cue's own letters), from (its part of the line starts here), kind, label, score, box, role }
+  for (const L of lines) {
+    const found = [], items = L.items, prev = (x) => { let e = -1; for (const i of items) if (!i.blank) { for (const b of i.x) if (b[1] <= x + 0.5 && b[1] > e) e = b[1]; } return e; };
+    // marks
+    for (const c of items) {
+      if (c.blank) continue;
+      SPOT.mark.lastIndex = 0;
+      const ms = [...c.s.matchAll(SPOT.mark)];
+      ms.forEach((m, k) => {
+        const s0 = k ? ms[k - 1].index + ms[k - 1][0].length : 0, before = c.s.slice(s0, m.index), after = c.s.slice(m.index + m[0].length);
+        const tail = before.split(/[.。]\s/).pop();
+        if (SPOT.clause.test(before) || tail.replace(/\s/g, "").length > 26 || /(?:에|은|는|을|를|또는|및|의)\s*$/.test(before.replace(/[“”"'‘’]\s*[갑을병]\s*[“”"'‘’]?\s*$|^\s*을\s*$/, ""))) return;
+        if (after.trim() && !(/^\s/.test(after) && (k < ms.length - 1 || /^\s+[\d/]/.test(after) || spotRoles(after.trim().slice(0, 12))?.at <= 1)) && !/^\s*[,/]?\s*(?:date|일자|날짜)/i.test(after)) return;
+        if (after.trim() && spotProse(after)) return;
+        const x0 = c.x[m.index][0], x1 = c.x[m.index + m[0].length - 1][1];
+        found.push({ x0, x1, kind: SPOT.hasSign.test(m[0]) ? "sign" : "stamp", mark: true, label: m[0].replace(/\s+/g, " "), score: 80 });
+      });
+      const t = c.s.trim();
+      if (SPOT.one.test(t)) { const b = c.x[c.s.lastIndexOf("인")]; found.push({ x0: b[0], x1: b[1], kind: "stamp", mark: true, label: "인", score: 70 }); }
+      // 인 on its own after a name or a blank
+      else if (t === "인" || t === "印") {
+        const left = items.filter((i) => i.x1 <= c.x0), last = left[left.length - 1];
+        if (last && c.x0 - last.x1 < 30 * c.h && left.some((i) => !i.blank && (spotRoles(i.s) || SPOT.name.test(i.s.trim())))) found.push({ x0: c.x0, x1: c.x1, kind: "stamp", mark: true, label: "인", score: 70 });
+      }
+    }
+    for (const f of found) {
+      const e = prev(f.x0), blank = items.find((i) => i.blank && i.x1 <= f.x0 + 2 && i.x0 >= e - 1), room = f.x0 - e, cell = cellAt((f.x0 + f.x1) / 2, L.base - 0.3 * L.h);
+      if (f.kind === "stamp") {
+        // 20 mm, less where parties sit close together
+        const near = Math.min(...lines.filter((o) => o !== L && Math.abs(o.base - L.base) < 24 * mm && o.items.some((i) => !i.blank && Math.abs(i.x1 - f.x1) < 20 * mm && i.s.search(SPOT.mark) >= 0)).map((o) => Math.abs(o.base - L.base)), Infinity);
+        let d = SPOT_MM.stamp * mm; if (near < d) d = Math.max(near, 12 * mm); else { const [t, b] = heightAt(f.x0, f.x1, L); if (b - t < d) d = 18 * mm; }
+        if (cell && cell.y1 - cell.y0 < d) d = Math.max(12 * mm, Math.min(d, cell.y1 - cell.y0));
+        f.box = stampBox((f.x0 + f.x1) / 2, L.base - 0.33 * L.h, d);
+      } else if (cell && e < cell.x0 && f.x1 <= cell.x1 && cell.x1 - cell.x0 < 75 * mm) f.box = cellBox(cell, "sign"); // (서명) alone in its cell
+      else {
+        const rule = e >= 0 || blank ? null : rules.h.find(([x0, x1, y]) => x1 <= f.x0 + 4 && x1 - x0 > 12 * mm && Math.abs(y - L.base) < L.h);
+        const x0 = blank ? blank.x0 : rule ? rule[0] : e >= 0 ? e + 4 : Math.max(edge, f.x0 - SPOT_MM.sign[0] * mm - 4);
+        if (blank || rule || (e >= 0 && room >= 22 * mm)) { // the blank before (서명)
+          const drawn = rules.h.find(([a, b, y]) => a >= e - 2 && b <= f.x0 + 6 && b - a > 12 * mm && Math.abs(y - L.base) < L.h);
+          const a = drawn ? drawn[0] : x0, z = Math.min(f.x0 - 2, drawn ? drawn[1] : Infinity), sw = SPOT_MM.sign[0] * mm;
+          f.box = signBox(z - a > 1.7 * sw ? z - sw - 4 : a, z, L, drawn ? drawn[2] : undefined, true);
+        } else { // no room before it: over the mark, from the end of the name
+          const r = rightOf(L, f.x1), sw = SPOT_MM.sign[0] * mm, a = Math.max(e >= 0 ? Math.max(e + 2, f.x0 - 8) : f.x0 - 8, edge);
+          f.box = signBox(r - a >= 22 * mm ? a : Math.max(edge, r - Math.min(sw, 34 * mm)), Math.max(r, f.x1 + 4), L);
+        }
+      }
+    }
+    // labels, only where no mark says it better
+    items.forEach((c, k) => {
+      if (c.blank) return;
+      const next = items[k + 1], t = c.s.trim(), en = SPOT.labelEn.exec(t), ko = en ? null : SPOT.label.exec(t), m = en || ko;
+      if (!m || (ko && (SPOT.labelNot.test(ko.groups.pre.replace(/\s+/g, "")) || SPOT.clause.test(t))) || (en && SPOT.labelEnNot.test(t))) return;
+      if (found.some((f) => f.mark && f.x0 > c.x0 && !items.some((i) => !i.blank && i.x0 > c.x1 && i.x0 < f.x0 && (spotRoles(i.s) || i.s.replace(/\s/g, "").length > 8)))) return;
+      const colon = !!m.groups.colon, kind = ko && !SPOT.hasSign.test(ko.groups.core) ? "stamp" : "sign";
+      const strict = en && /^(?:x|by|signed(?: by)?)\b/i.test(t), numbered = /^\d+[.)]/.test(t);
+      const hit = (score, box) => found.push({ x0: c.x0, x1: c.x1, kind, label: (ko ? ko.groups.core : t).replace(/\s*[:：]$/, "").replace(/([가-힣])\s+(?=[가-힣]$)/, "$1"), score, box });
+      const at = (x0, x1, foot, mid) => (kind === "stamp" ? stampBox(Math.min((x0 + x1) / 2, x0 + 14 * mm), L.base - 0.33 * L.h, Math.min(SPOT_MM.stamp * mm, Math.max(12 * mm, x1 - x0))) : signBox(x0, x1, L, foot, mid));
+      if (next?.blank && next.x0 - c.x1 < 6 * c.h) return hit(72, at(next.x0, next.x1, undefined, next.x1 - next.x0 < 60 * mm));
+      // a caption: the line to sign on is right above it
+      const above = (x0, x1, y) => y < topOf(c) + 2 && y > topOf(c) - 1.8 * c.h && x1 - x0 >= 20 * mm && x1 - x0 < 120 * mm && Math.min(x1, c.x1) - Math.max(x0, c.x0) > 0.6 * (c.x1 - c.x0);
+      const cap = strict ? null : rules.h.find(([x0, x1, y]) => above(x0, x1, y) && !rules.v.some(([v0, v1, vx]) => v0 < y + 2 && v1 > y + 2 && (Math.abs(vx - x0) < 2 || Math.abs(vx - x1) < 2)))
+        || lines.flatMap((o) => (o === L ? [] : o.items.filter((i) => i.blank && above(i.x0, i.x1, o.base)).map((i) => [i.x0, i.x1, o.base])))[0];
+      if (cap && !colon) return hit(70, signBox(cap[0], cap[1], { base: cap[2] - 0.5, h: c.h, items: [] }, cap[2], true));
+      const rule = lineRule(L, c.x1);
+      if (rule && !items.some((i) => !i.blank && i.x0 > c.x1 && i.x0 < rule[0])) return hit(70, at(Math.max(rule[0], c.x1 + 2), rule[1], rule[2], rule[1] - rule[0] < 60 * mm));
+      if (strict && !colon) return;
+      const cell = cellAt((c.x0 + c.x1) / 2, L.base - 0.3 * c.h);
+      if (cell) {
+        const r = cellAt(cell.x1 + 3, L.base - 0.3 * c.h);
+        if (r && !inside(r) && r.x1 - r.x0 > 12 * mm) return hit(68, cellBox(r, kind));
+        if (cell.x1 - c.x1 > 22 * mm) return hit(64, cellBox({ ...cell, x0: Math.max(c.x1 + 2, cell.x1 - 60 * mm) }, kind));
+        const d = cellAt((c.x0 + c.x1) / 2, cell.y1 + 3);
+        if (d && !inside(d)) return hit(62, cellBox(d, kind));
+        if (cell.y1 - L.base > 9 * mm) return hit(60, cellBox({ ...cell, y0: L.base + 0.3 * c.h }, kind));
+        return;
+      }
+      if (numbered && !colon) return; // a heading
+      const right = rightOf(L, c.x1), alone = items.length === 1;
+      if (right - c.x1 >= 20 * mm) {
+        if (alone && !colon && !spotRoles(t) && (c.h > 1.25 * body || Math.abs((c.x0 + c.x1) / 2 - W / 2) < 12)) return; // a title
+        hit(colon ? 58 : alone ? 42 : 48, at(c.x1 + 4, right));
+        found[found.length - 1].needs = alone && !colon; // a line of its own that says only 서명: with a party, or not at all
+        return;
+      }
+      if (next && !next.blank && /^[가-힣](?:\s*[가-힣]){1,3}$/.test(next.s.trim()) && next.x0 - c.x1 < 6 * c.h && !SPOT.label.test(next.s.trim())) return; // signed in type already
+      const [, b] = heightAt(c.x0, c.x1, L);
+      if (!colon && items.length > 1 && b - botOf(c) > 9 * mm) { const mid = (c.x0 + c.x1) / 2; hit(44, cellBox({ x0: mid - 23 * mm, x1: mid + 23 * mm, y0: botOf(c) + 1, y1: Math.min(b, botOf(c) + 20 * mm) }, kind)); }
+    });
+    // a party before a line to sign on, or under one
+    items.forEach((c, k) => {
+      if (c.blank || found.some((f) => f.x1 > c.x0)) return;
+      const t = c.s.trim(), role = spotRoles(t); if (!role || role.at > 3 || spotProse(t) || t.length > 40) return;
+      const nextRole = items.slice(k + 1).find((i) => !i.blank && spotRoles(i.s)?.at <= 1 && !SPOT.name.test(i.s.trim())), end = nextRole ? nextRole.x0 : Infinity;
+      const rest = items.slice(k + 1).filter((i) => i.x0 < end), bl = rest.find((i) => i.blank), rl = lineRule(L, c.x1);
+      const [a, z, y] = bl ? [bl.x0, bl.x1, undefined] : rl && rl[0] < end ? rl : [];
+      if (a == null || z - a < 15 * mm || rest.some((i) => !i.blank && i.x0 < a && /주\s*소|전\s*화|연\s*락|일\s*자|날\s*짜|date|address|phone|tel/i.test(i.s))) {
+        const cap = rules.h.find(([x0, x1, ry]) => ry < topOf(c) + 2 && ry > topOf(c) - 1.8 * c.h && x1 - x0 >= 25 * mm && x1 - x0 < 110 * mm && c.x0 >= x0 - 4 && c.x1 <= x1 + 4 && !rules.v.some(([v0, v1, vx]) => v0 < ry + 3 && v1 > ry - 3 && vx > x0 - 3 && vx < x1 + 3));
+        if (cap && role.at <= 1) found.push({ x0: c.x0, x1: c.x1, kind: "sign", label: role.word, score: 56, box: signBox(cap[0], cap[1], { base: cap[2] - 0.5, h: c.h, items: [] }, cap[2], true) });
+        return;
+      }
+      if (/주\s*소|전\s*화|date|address|phone/i.test(t)) return;
+      found.push({ x0: c.x0, x1: Math.max(c.x1, a), kind: "sign", label: role.word, score: 60, box: signBox(a, z, L, y, z - a < 60 * mm) });
+    });
+    // nothing better: a name or a representative in a party's block (kept only when the document has nothing else)
+    items.forEach((c, k) => {
+      const t = c.s?.trim(); if (c.blank || !SPOT.name.test(t) || found.length) return;
+      const next = items[k + 1], bl = next?.blank ? next : null, nm = next && !next.blank && /^[가-힣](?:\s*[가-힣]){1,3}$/.test(next.s.trim()) ? next : null;
+      if (next && !bl && !nm) return;
+      if (lines.filter((o) => o.base > L.base + L.h && o.items.length).length > 4) return; // a form's first fields, not its end
+      const cell = nm ? null : cellAt(c.x1 + 40, L.base - 2), x = (nm || c).x1 + 4, r = rightOf(L, x), typed = nm || !/^성\s*명\s*[:：]?$|[:：]$/.test(t);
+      if (!bl && r - x < 14 * mm) return;
+      found.push({ x0: c.x0, x1: (nm || c).x1, weak: true, kind: typed ? "stamp" : "sign", label: spotRoles(t)?.word || "성명", score: 20,
+        box: typed ? stampBox(x + 8 * mm, L.base - 0.33 * L.h, 18 * mm) : signBox(bl ? bl.x0 : x, bl ? bl.x1 : cell ? Math.min(cell.x1 - 2, r) : r, L) });
+    });
+    found.sort((a, b) => a.x0 - b.x0).forEach((f, i) => cues.push({ ...f, L, from: i ? found[i - 1].x1 : -1 }));
+  }
+
+  /* ---- whose place it is: a party named before it on its line, or the nearest one above in its column ---- */
+  const parties = [];
+  for (const c of chunks) { if (spotProse(c.s)) continue; const r = spotRoles(c.s.trim()); if (r && r.at <= 4) parties.push({ ...r, x0: c.x0, x1: c.x1, y0: c.L.base, y1: c.L.base }); }
+  const ones = chunks.filter((c) => /^[가-힣]$/.test(c.s)); // 임 / 대 / 인 set down a table's first column
+  for (const a of ones) for (const b of ones) for (const c of ones) {
+    if (!(a.L.base < b.L.base && b.L.base < c.L.base) || Math.abs(a.x0 - b.x0) > a.h / 2 || Math.abs(a.x0 - c.x0) > a.h / 2 || c.L.base - a.L.base > 12 * a.h) continue;
+    const r = spotRoles(a.s + b.s + c.s); if (r) parties.push({ ...r, x0: a.x0, x1: a.x1, y0: a.L.base - 3 * a.h, y1: c.L.base + 3 * a.h });
+  }
+  for (const q of cues) {
+    const own = q.L.items.filter((i) => !i.blank && i.x1 > q.from && i.x0 < q.x1).map((i) => { // the letters between the last place and this one
+      const k0 = i.x.findIndex((b) => b[0] >= q.from - 0.5), k1 = i.x.findIndex((b) => b[0] >= q.x1); return k0 < 0 ? "" : i.s.slice(k0, k1 < 0 ? undefined : k1);
+    }).join(" ").trim();
+    let r = own ? spotRoles(own) : null;
+    if (!r || r.mine === null) {
+      let best = null;
+      const xs = q.L.items.find((i) => !i.blank && i.x1 > q.from + 1)?.x0 ?? q.x0;
+      for (const p of parties) {
+        const dy = p.y0 <= q.L.base && p.y1 >= q.L.base ? 0 : q.L.base - p.y1;
+        if (dy < 0 || dy > 16 * q.L.h || p.x0 > q.x1 || p.x0 < q.from - q.L.h || (dy === 0 && p.x0 > q.x0) || (r && p.mine === null && (!/^대표/.test(r.word) || /^대표/.test(p.word)))) continue;
+        const cost = dy + 0.35 * Math.abs(p.x0 - xs) + (p.mine === null ? 2 * q.L.h : 0) + (/^대표/.test(p.word) ? 60 : 0);
+        if (!best || cost < best.cost) best = { ...p, cost };
+      }
+      // a party of its own on the line (수임인 …) isn't overruled by one further up, only a title (대표이사) is
+      if (best && (!r || /^대표/.test(r.word))) r = best;
+    }
+    q.role = r;
+  }
+
+  /* ---- several cues for one place: one spot ---- */
+  const out = [];
+  const cut = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  for (const q of cues.filter((q) => q.box && (q.role || !(q.weak || q.needs))).sort((a, b) => b.score - a.score)) {
+    const b = q.box, hits = out.filter((o) => cut(o, b) > 0.35 * Math.min(o.w * o.h, b.w * b.h)), foot = (o) => o.y + o.h;
+    // two marks are two places, however close their lines; two signatures share the height between their lines
+    if (hits.some((o) => !(o.mark && q.mark && o.line !== q.L))) continue;
+    for (const o of hits) if (o.kind === "sign" && q.kind === "sign") { const [up, low] = foot(o) < foot(b) ? [o, b] : [b, o], y = Math.min(Math.max(low.y, foot(up) + 1), foot(low) - 6 * mm); low.h = foot(low) - y; low.y = y; }
+    out.push({ ...b, mark: !!q.mark, line: q.L, kind: q.kind, label: q.role && !/^대표/.test(q.role.word) ? q.role.word : q.label, mine: q.role ? q.role.mine : null, party: !!q.role, score: q.score });
+  }
+  return out.map(({ mark, line, ...s }) => s);
+}
+
+// some fonts name no letter for their space (Chrome's PDFs on a Mac): it comes as a control character
+const spotText = (F) => F.text.replace(/[\u0000-\u0008\u000b-\u001f\u00a0\u200b\ufeff]/g, " ");
+// a page's text (a text layer's runs, or words read from a scan) as spotsOnPage's pieces; text set sideways is left out
+function spotPieces(F, ocr) {
+  const out = [], T = spotText(F); let p = null;
+  for (let i = 0; i <= T.length; i++) {
+    const ch = T[i]; if (i === T.length || ch === "\n" || ch === "\t") { p = null; continue; }
+    const q = charQuad(F, i, ocr);
+    if (!q) { if (p) { p.text += " "; p.x.push(null); } continue; }
+    const [a, b, , d] = q, dx = b[0] - a[0], dy = b[1] - a[1], full = d[1] - a[1];
+    if (full <= 0 || Math.abs(dy) > 0.3 * Math.abs(dx) + 0.1 * full || dx < 0) { p = null; continue; }
+    const h = ocr ? full : full / 1.3, base = d[1] - (ocr ? 0.15 * full : 0.3 * h);
+    if (!p || Math.abs(p.base - base) > 0.5 * h) out.push((p = { text: "", x: [], base, h }));
+    if (ocr) { const n = p.x.filter(Boolean).length; p.h = (p.h * n + h) / (n + 1); p.base = (p.base * n + base) / (n + 1); }
+    p.text += ch; p.x.push([a[0], b[0]]);
+  }
+  return out;
+}
+// the lines drawn on a page, across and down: { h: [[x0, x1, y]], v: [[y0, y1, x]] } as shown (the page's turn applied)
+async function pageRules(pg, vp) {
+  const none = { h: [], v: [] }, O = pdfjsLib.OPS, mul = pdfjsLib.Util.transform;
+  const list = await Promise.race([pg.getOperatorList(), new Promise((r) => setTimeout(() => r(null), 800))]).catch(() => null);
+  if (!list) return none;
+  const h = [], v = [], stack = []; let m = vp.transform;
+  const seg = (x0, y0, x1, y1) => {
+    const a = pdfjsLib.Util.applyTransform([x0, y0], m), b = pdfjsLib.Util.applyTransform([x1, y1], m);
+    const dx = Math.abs(a[0] - b[0]), dy = Math.abs(a[1] - b[1]);
+    if (dy < 1 && dx > 6) h.push([Math.min(a[0], b[0]), Math.max(a[0], b[0]), (a[1] + b[1]) / 2]);
+    else if (dx < 1 && dy > 6) v.push([Math.min(a[1], b[1]), Math.max(a[1], b[1]), (a[0] + b[0]) / 2]);
+  };
+  for (let i = 0; i < list.fnArray.length && h.length + v.length < 4000; i++) {
+    const f = list.fnArray[i], a = list.argsArray[i];
+    if (f === O.save) stack.push(m); else if (f === O.restore) m = stack.pop() || m;
+    else if (f === O.transform) m = mul(m, a);
+    else if (f === O.paintFormXObjectBegin) { stack.push(m); if (a?.[0]) m = mul(m, a[0]); }
+    else if (f === O.paintFormXObjectEnd) m = stack.pop() || m;
+    else if (f === O.constructPath) {
+      const next = list.fnArray[i + 1]; if (next === O.endPath || next === O.clip || next === O.eoClip) continue; // a clip, nothing drawn
+      const [ops, c] = a; let k = 0, x = 0, y = 0, sx = 0, sy = 0;
+      for (const op of ops) {
+        if (op === O.moveTo) { x = sx = c[k++]; y = sy = c[k++]; }
+        else if (op === O.lineTo) { const nx = c[k++], ny = c[k++]; seg(x, y, nx, ny); x = nx; y = ny; }
+        else if (op === O.curveTo) { k += 6; x = c[k - 2]; y = c[k - 1]; }
+        else if (op === O.curveTo2 || op === O.curveTo3) { k += 4; x = c[k - 2]; y = c[k - 1]; }
+        else if (op === O.closePath) { seg(x, y, sx, sy); x = sx; y = sy; }
+        else if (op === O.rectangle) {
+          const rx = c[k++], ry = c[k++], w = c[k++], t = c[k++], thin = 2.5 / (Math.hypot(m[0], m[1]) || 1);
+          if (Math.abs(t) < thin) seg(rx, ry + t / 2, rx + w, ry + t / 2);
+          else if (Math.abs(w) < thin) seg(rx + w / 2, ry, rx + w / 2, ry + t);
+          else { seg(rx, ry, rx + w, ry); seg(rx, ry + t, rx + w, ry + t); seg(rx, ry, rx, ry + t); seg(rx + w, ry, rx + w, ry + t); }
+          x = sx = rx; y = sy = ry;
+        }
+      }
+    }
+  }
+  return { h, v };
+}
+// empty signature fields: page index → boxes as shown. One with a look of its own has been signed
+async function signFields(pages) {
+  const out = new Map(); let fo = null;
+  try { fo = await S.doc.pdf.getFieldObjects(); } catch {}
+  if (!fo || !Object.values(fo).some((a) => a?.some((f) => f.type === "signature"))) return out;
+  for (const p of pages) {
+    try {
+      for (const a of await p.pg.getAnnotations({ intent: "display" })) {
+        if (a.fieldType !== "Sig" || a.hasAppearance || a.hidden || !a.rect) continue;
+        const [x0, y0, x1, y1] = p.vp.convertToViewportRectangle(a.rect), b = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+        if (b.w >= 12 && b.h >= 8 && b.x > -1 && b.y > -1 && b.x + b.w < p.w + 1 && b.y + b.h < p.h + 1) (out.get(p.i) || out.set(p.i, []).get(p.i)).push({ ...b, name: a.alternativeText || "" });
+      }
+    } catch {}
+  }
+  return out;
+}
+/** Where to sign or stamp, best first. pages: indexes into S.pages (or its entries); all of them when left out. */
+async function findSignSpots(pages) {
+  const doc = S.doc; if (!doc) return [];
+  const list = (pages ? [...pages].map((p) => (typeof p === "number" ? S.pages[p] : p)) : S.pages).filter(Boolean), all = [], fields = await signFields(list);
+  let t0 = performance.now();
+  for (const p of list) {
+    if (S.doc !== doc) return []; // another document came in
+    if (performance.now() - t0 > 12) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); }
+    let F = null, ocr = false;
+    try { F = await pageText(p.pg, p.vp); } catch {}
+    if (!F?.text.trim() && OCR_TEXT.has(p.pg)) { F = OCR_TEXT.get(p.pg); ocr = true; }
+    const own = (fields.get(p.i) || []).map(({ name, ...b }) => ({ ...b, kind: "sign", label: spotRoles(name)?.word || name || t("kind.draw"), mine: spotRoles(name)?.mine ?? null, party: true, score: 130, page: p.i }));
+    const words = F && spotText(F);
+    if (words && (SPOT.hint.test(words) || spotRoles(words))) {
+      const got = spotsOnPage({ w: p.w, h: p.h, pieces: spotPieces(F, ocr), rules: ocr ? undefined : await pageRules(p.pg, p.vp) });
+      for (const g of got) {
+        // a field and the words beside it are one place: the field's box, the words' party
+        const f = own.find((o) => g.x < o.x + o.w + 12 && g.x + g.w > o.x - 12 && g.y < o.y + o.h && g.y + g.h > o.y);
+        if (f) { if (g.party && f.mine === null) { f.mine = g.mine; f.label = g.label; } } else all.push({ ...g, page: p.i });
+      }
+    }
+    all.push(...own);
+  }
+  if (S.doc !== doc) return [];
+  const keep = all.some((s) => s.score >= 40) ? all.filter((s) => s.score >= 40) : all;
+  const last = Math.max(-1, ...keep.filter((s) => s.party).map((s) => s.page)); // where the parties sign
+  const rank = (s) => s.score + (s.page === last ? 30 : 0) + (s.mine === true ? 25 : s.mine === false ? -5 : 0);
+  return keep.sort((a, b) => rank(b) - rank(a) || b.page - a.page || a.y - b.y || a.x - b.x).map(({ page, x, y, w, h, kind, label, mine }) => ({ page, x, y, w, h, kind, label, mine }));
+}
+
 /* ---------- what was decided for this document (this session only) ---------- */
 const FIND = { kinds: null, back: false, words: "", step: "setup", res: null, sel: new Set(), peek: false, focusId: null, doc: null, accepted: [], kept: [], opts: null, msg: "", abort: null, progress: null };
 const docKey = () => (!S.doc ? null : S.rec?.id || (S.doc.isSample ? `ex:${S.doc.exampleId}:${S.doc.sampleLang}` : `doc:${S.doc.name}`));
@@ -13004,6 +13410,7 @@ async function boot() {
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }
 window.__pdfe = { maybeOfferDefaultApp, openDefaultAppGuide, COVER, MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
+Object.assign(window.__pdfe, { findSignSpots, spotsOnPage, canShare, sharePath }); // where to sign; the share sheet
 boot();
 })();
 </script>

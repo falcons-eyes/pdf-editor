@@ -440,6 +440,9 @@ function build() {
       showItemInFolder: async () => {},
       trashItem: async (p) => { throw fsError("EPERM", `documents can't be moved to the trash from this app: ${p}`); },
     },
+    // the share sheet for one PDF (ACTION_SEND, read-only): a document's path or a file of the store; o.name is what the
+    // receiving app shows for a store file. Rejects ENOENT (gone), EPERM (not a PDF, access lost), ENOAPP (no app takes it)
+    shareFile: async (p, o) => { await call(Files.shareFile({ target: target(p), ...(str(o?.name) ? { name: str(o.name) } : {}) })); },
     permissions: {
       state: async (name) => (name ? (name === "full-access" ? "granted" : "unavailable") : { "full-access": "granted" }),
       request: async () => ({ "full-access": "granted" }),
