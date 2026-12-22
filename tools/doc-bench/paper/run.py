@@ -89,7 +89,7 @@ def corner_error(q, t, w, h):
     return float(min(np.linalg.norm(np.roll(v, k, 0) - t, axis=1)[ok].mean() for v in (q, q[::-1]) for k in range(4)) / diag) if ok.any() else None
 def judge(rec, got):
     """Adds what each path made of the photo. `shot`: the live scan would take it by itself (ScanLive.kt: at least a fifth of the frame, off the edges)."""
-    for way in ("still", "live", "reordered"):
+    for way in ("still", "live"):
         q = got[way]; e = {"found": q is not None}
         if q is not None: a = np.array(q); e["shot"] = bool(scenes.area(a) >= .2 and a.min() >= .012 and a.max() <= .988); e["device"] = iou(q, rec["device"]) if rec.get("device") else 0.0
         if rec["paper"]: e["iou"] = iou(q, rec["truth"]) if q is not None else 0.0; e["err"] = corner_error(q, rec["truth"], got["w"], got["h"]) if q is not None else None

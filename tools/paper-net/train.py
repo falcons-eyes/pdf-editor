@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Train paper-net. usage: train.py <cache dir> <out dir> [--steps N] [--preview]. Every batch is made on the GPU:
-labelled photos under a random camera move, sheets pasted onto other scenes, and scenes with no sheet."""
+labelled photos under a random camera move, sheets pasted onto other scenes (among them make_rooms.py's, with screens and windows; some with
+other sheets about), and scenes with no sheet. `--init` starts from trained weights, `--lr` sets the highest step.
+Every 500 steps the whole state goes to <out>/state.pt; the same command again goes on from there."""
 import argparse, os, time
 import cv2, numpy as np, torch, torch.nn.functional as F
 from net import PaperNet
 ap = argparse.ArgumentParser(); ap.add_argument("cache"); ap.add_argument("out"); ap.add_argument("--steps", type=int, default=12000)
 ap.add_argument("--batch", type=int, default=64); ap.add_argument("--preview", action="store_true"); ap.add_argument("--seed", type=int, default=1)
+ap.add_argument("--init"); ap.add_argument("--lr", type=float, default=3e-3); ap.add_argument("--none", type=float, default=.2, help="share of scenes with no sheet"); ap.add_argument("--rooms", type=float, default=.45, help="share of pasted sheets that lie in a room"); ap.add_argument("--slides", type=float, default=.2, help="share of pasted sheets that are dark or coloured pages")
 A = ap.parse_args(); dev = "mps" if torch.backends.mps.is_available() else "cpu"; torch.manual_seed(A.seed); np.random.seed(A.seed); os.makedirs(A.out, exist_ok=True)
 S, O = 256, 128
 def gpu(a): return torch.from_numpy(np.ascontiguousarray(a.transpose(0, 3, 1, 2))).to(dev)
 tr = np.load(f"{A.cache}/train.npz"); ok = np.array([cv2.isContourConvex(np.float32(q * 1000)) for q in tr["q"]]); print("photos", len(ok), "left out for a crossed label", (~ok).sum())
 X, Q, SRC = gpu(tr["x"][ok]), tr["q"][ok], tr["src"][ok]
-BG = [gpu(np.load(f"{A.cache}/{n}.npy")) for n in ("bg", "synbg")]; DOC = [gpu(np.load(f"{A.cache}/{n}.npy")) for n in ("doc", "syndoc")]
+BG = [gpu(np.load(f"{A.cache}/{n}.npy")) for n in ("bg", "synbg")]; ROOM = gpu(np.load(f"{A.cache}/synroom.npy")); DOC = [gpu(np.load(f"{A.cache}/{n}.npy")) for n in ("doc", "syndoc")]; SLIDE = gpu(np.load(f"{A.cache}/synslide.npy"))
 R = np.random.default_rng(A.seed); lin = (torch.arange(S, device=dev).float() + .5) / S; GY, GX = torch.meshgrid(lin, lin, indexing="ij")
 UNIT = np.float32([[0, 0], [1, 0], [1, 1], [0, 1]])
 def homs(src, dst): return np.stack([cv2.getPerspectiveTransform(a.astype(np.float32), b.astype(np.float32)) for a, b in zip(src, dst)])
@@ -38,8 +41,8 @@ def check_sampler():
     d = (sample(x, g[:len(x)]).cpu() - sample(x.cpu(), g[:len(x)].cpu())).abs().max().item(); assert d < 1e-3, f"GPU sampling is off by {d}"
 def d4(x): 
     k = int(R.integers(4)); x = torch.rot90(x, k, (2, 3)); return x.flip(3) if R.random() < .5 else x
-def batch(n):
-    nr, nn = n // 2, n // 10; ns = n - nr - nn
+def batch(n, corners=False):
+    nn = round(n * A.none); nr = round((n - nn) * .53); ns = n - nr - nn
     pr = np.where(SRC == 1, 1 / (SRC == 1).sum(), .6 / (SRC == 0).sum()); i = R.choice(len(X), nr, p=pr / pr.sum())
     # photos: camera move = where the frame's corners land in the photo
     z = np.exp(R.normal(-.05, .2, nr)); th = R.integers(0, 4, nr) * np.pi / 2 + R.normal(0, .12, nr); c, s = np.cos(th), np.sin(th)
@@ -49,8 +52,14 @@ def batch(n):
     qr = apply(np.linalg.inv(H), Q[i]); Hq = homs(qr, np.repeat(UNIT[None], nr, 0)); uv = coords(Hq); mr = ((uv > 0) & (uv < 1)).all(-1)[:, None].float()
 
     # sheets pasted on other scenes, their edges a little curled, casting a shadow
-    bg = d4(pick(BG, ns + nn, .6)); qs = rquad(ns, .08, .85); uv = coords(homs(qs, np.repeat(UNIT[None], ns, 0))); curl = low(ns, 2, 4, 1.0) * u(ns, 0, .012); uvc = uv + curl.permute(0, 2, 3, 1)
-    ms = ((uvc > 0) & (uvc < 1)).all(-1)[:, None].float(); doc = pick(DOC, ns, .55); d = sample(d4(doc), uvc)
+    bg = d4(pick(BG, ns + nn, .6)); rm = ROOM[torch.from_numpy(R.integers(0, len(ROOM), ns + nn)).to(dev)].float() / 255; rm = rm.flip(3) if R.random() < .5 else rm; share = np.r_[np.full(ns, A.rooms), np.full(nn, .8)]; bg = torch.where(torch.from_numpy(R.random(ns + nn) < share).to(dev)[:, None, None, None], rm, bg)
+    qs = rquad(ns, .08, .85); far = R.random(ns) < .12; qs[far] += (R.uniform(.1, .32, (far.sum(), 2)) * R.choice([-1, 1], (far.sum(), 2)))[:, None]  # some run out of the frame
+    # other sheets about: smaller than this one, or mostly out of the frame
+    for _ in range(2):
+        sz = np.sqrt((qs.max(1) - qs.min(1)).prod(1)); q3 = rquad(ns, .3, .7); c3 = q3.mean(1, keepdims=True); q3 = (q3 - c3) * (sz * R.uniform(.35, .75, ns))[:, None, None] + R.uniform(-.1, 1.1, (ns, 1, 2)); v3 = coords(homs(q3, np.repeat(UNIT[None], ns, 0))); m3 = ((v3 > 0) & (v3 < 1)).all(-1)[:, None].float() * (u(ns, 0, 1) < .18)
+        o3 = sample(d4(pick(DOC, ns, .55)), v3) * u(ns, .6, 1.1); bg = torch.cat([bg[:ns] * (1 - m3) + o3 * m3, bg[ns:]])
+    uv = coords(homs(qs, np.repeat(UNIT[None], ns, 0))); curl = low(ns, 2, 4, 1.0) * u(ns, 0, .012); uvc = uv + curl.permute(0, 2, 3, 1)
+    ms = ((uvc > 0) & (uvc < 1)).all(-1)[:, None].float(); doc = pick(DOC, ns, .55); doc = torch.where(torch.rand(ns, 1, 1, 1, device=dev) < A.slides, SLIDE[torch.from_numpy(R.integers(0, len(SLIDE), ns)).to(dev)].float() / 255, doc); d = sample(d4(doc), uvc)
     d = d * (1 + low(ns, 1, 5, .05)) * u(ns, .6, 1.1); b0, b1 = bg[:ns], bg[ns:]
     mt = u(ns, 0, 1); dm = (d * ms).sum((1, 2, 3), keepdim=True) / (3 * ms.sum((1, 2, 3), keepdim=True) + 1); bm = b0.mean((1, 2, 3), keepdim=True)
     b0 = torch.where(mt < .25, (b0 * (dm / (bm + .05)).clamp(.5, 2.5)).clamp(0, 1), b0)  # a desk as bright as the sheet
@@ -82,7 +91,7 @@ def batch(n):
     # corner heat, 1.6 px wide at 128
     gy, gx = torch.meshgrid(torch.arange(O, device=dev) + .5, torch.arange(O, device=dev) + .5, indexing="ij"); qt = torch.from_numpy(np.float32(q * O)).to(dev)
     heat = torch.exp(-((gx - qt[..., 0, None, None]) ** 2 + (gy - qt[..., 1, None, None]) ** 2) / (2 * 1.6 ** 2)).amax(1, keepdim=True)
-    return x, m, heat
+    return (x, m, heat, q) if corners else (x, m, heat)
 def decode(mask, heat):
     """The four-cornered outline of the largest area in `mask`, each corner moved to the corner heat near it."""
     k, lab, st, _ = cv2.connectedComponentsWithStats((mask > .5).astype(np.uint8))
@@ -97,20 +106,34 @@ def decode(mask, heat):
     return q / O
 def iou(a, b):
     a, b = (cv2.convexHull(np.float32(v) * 1000) for v in (a, b)); i = cv2.intersectConvexConvex(a, b)[0]; return i / (cv2.contourArea(a) + cv2.contourArea(b) - i)
+def sure(mask):
+    """The largest area's mean certainty: paper.rs reports nothing under MIN_SURE."""
+    k, lab, st, _ = cv2.connectedComponentsWithStats((mask > .5).astype(np.uint8), connectivity=4); return 0. if k < 2 else float(mask[lab == 1 + st[1:, 4].argmax()].mean())
+MIN_SURE = .8
 va = np.load(f"{A.cache}/val.npz"); VX = torch.cat([F.interpolate(gpu(va["x"][i:i + 64]).cpu().float() / 255, (S, S), mode="area").to(dev) for i in range(0, len(va["x"]), 64)])
 def evaluate(net):
     net.eval()
     with torch.no_grad(): o = torch.cat([torch.sigmoid(net(VX[i:i + 64])) for i in range(0, len(VX), 64)]).cpu().numpy()
-    net.train(); s = np.array([0 if (q := decode(*p)) is None else iou(q, t) for p, t in zip(o, va["q"])]); return [(s[va["src"] == k].mean(), (s[va["src"] == k] >= .9).mean(), (s[va["src"] == k] >= .95).mean()) for k in (0, 1)], s
+    net.train(); s = np.array([0 if (q := decode(*p)) is None else iou(q, t) for p, t in zip(o, va["q"])]); net_ok = [(s[va["src"] == k].mean(), (s[va["src"] == k] >= .9).mean(), (s[va["src"] == k] >= .95).mean()) for k in (0, 1)]
+    with torch.no_grad(): net.eval(); o = torch.cat([torch.sigmoid(net(SX[i:i + 64])) for i in range(0, len(SX), 64)]).cpu().numpy(); net.train()
+    f = np.array([(q := decode(*p)) is not None and sure(p[0]) >= MIN_SURE for p in o]); g = np.array([0 if (q := decode(*p)) is None else iou(q, t) if t[0, 0] > -5 else 0 for p, t in zip(o, SQ)]); has = SQ[:, 0, 0] > -5; return net_ok, (f[~has].mean(), (g[has] >= .9).mean())
+def synthetic_val(n=1024):
+    """Drawn scenes for choosing weights: the same maker with rooms and random numbers training never sees."""
+    global ROOM, R
+    keep = ROOM, R, A.none; ROOM = gpu(np.load(f"{A.cache}/synroom-val.npy")); R = np.random.default_rng(987); torch.manual_seed(987); A.none = .4; out = []
+    for _ in range(n // 64): x, _, _, q = batch(64, True); out.append((x, q))
+    ROOM, R, A.none = keep; torch.manual_seed(A.seed); x = torch.cat([a for a, _ in out]); q = np.concatenate([b for _, b in out]); photo = np.concatenate([np.arange(64) < round((64 - round(64 * .4)) * .53) for _ in out]); return x[torch.from_numpy(~photo).to(dev)], q[~photo]
 if __name__ == "__main__":
     check_sampler()
     if A.preview:
         x, m, h = batch(60); ims = (torch.cat([x], 0) * 255).byte().permute(0, 2, 3, 1).cpu().numpy(); mm = F.interpolate(m, (S, S))[:, 0].cpu().numpy(); hh = F.interpolate(h, (S, S))[:, 0].cpu().numpy(); t = []
         for a, b, c in zip(ims, mm, hh): a = a.copy(); cv2.drawContours(a, cv2.findContours((b > .5).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], -1, (0, 255, 0), 1); a[c > .5] = (255, 0, 0); t.append(a)
         cv2.imwrite(f"{A.out}/preview.jpg", np.vstack([np.hstack(t[r * 10:r * 10 + 10]) for r in range(6)])[:, :, ::-1]); raise SystemExit
-    net = PaperNet().to(dev); print("params", sum(p.numel() for p in net.parameters())); opt = torch.optim.AdamW(net.parameters(), 3e-3, weight_decay=.02); sch = torch.optim.lr_scheduler.OneCycleLR(opt, 3e-3, total_steps=A.steps, pct_start=.08)
-    ema = PaperNet().to(dev); ema.load_state_dict(net.state_dict()); best = 0; t0 = time.time()
-    for it in range(1, A.steps + 1):
+    SX, SQ = synthetic_val(); net = PaperNet().to(dev); A.init and net.load_state_dict(torch.load(A.init, map_location=dev)); print("params", sum(p.numel() for p in net.parameters())); opt = torch.optim.AdamW(net.parameters(), A.lr, weight_decay=.02); sch = torch.optim.lr_scheduler.OneCycleLR(opt, A.lr, total_steps=A.steps, pct_start=.08)
+    ema = PaperNet().to(dev); ema.load_state_dict(net.state_dict()); best = 0; t0 = time.time(); first = 1
+    if os.path.exists(f"{A.out}/state.pt"):
+        z = torch.load(f"{A.out}/state.pt", map_location=dev, weights_only=False); net.load_state_dict(z["net"]); ema.load_state_dict(z["ema"]); opt.load_state_dict(z["opt"]); sch.load_state_dict(z["sch"]); best, first = z["best"], z["it"] + 1; R.bit_generator.state = z["rng"]; torch.manual_seed(A.seed + z["it"]); print("on from step", first, flush=True)
+    for it in range(first, A.steps + 1):
         x, m, h = batch(A.batch); o = net(x); p = torch.sigmoid(o[:, :1]); inter = (p * m).sum((1, 2, 3)); dice = 1 - (2 * inter + 50) / (p.sum((1, 2, 3)) + m.sum((1, 2, 3)) + 50)
         loss = F.binary_cross_entropy_with_logits(o[:, :1], m) + dice.mean() + 2 * (F.binary_cross_entropy_with_logits(o[:, 1:], h, reduction="none") * (1 + 20 * h)).mean()
         opt.zero_grad(); loss.backward(); torch.nn.utils.clip_grad_norm_(net.parameters(), 5.); opt.step(); sch.step()
@@ -118,6 +141,7 @@ if __name__ == "__main__":
             dk = min(.998, it / (it + 100))
             for a, b in zip(ema.state_dict().values(), net.state_dict().values()): a.lerp_(b, 1 - dk) if a.is_floating_point() else a.copy_(b)
         if it % 500 == 0 or it == 100:
-            (sd, me), _ = evaluate(ema); sc = sd[1] + me[1] + me[2]; print(f"{it} loss {loss.item():.3f} smartdoc {sd[0]:.3f} {sd[1]:.1%} {sd[2]:.1%} | mendeley {me[0]:.3f} {me[1]:.1%} {me[2]:.1%} | {time.time() - t0:.0f}s", flush=True)
+            (sd, me), (ff, sy) = evaluate(ema); sc = sd[1] + me[1] + me[2] + sy + 1 - ff; print(f"{it} loss {loss.item():.3f} smartdoc {sd[0]:.3f} {sd[1]:.1%} {sd[2]:.1%} | mendeley {me[0]:.3f} {me[1]:.1%} {me[2]:.1%} | drawn {sy:.1%} false {ff:.1%} | {time.time() - t0:.0f}s", flush=True)
             if sc >= best: best = sc; torch.save(ema.state_dict(), f"{A.out}/best.pt")
+            torch.save(dict(net=net.state_dict(), ema=ema.state_dict(), opt=opt.state_dict(), sch=sch.state_dict(), it=it, best=best, rng=R.bit_generator.state), f"{A.out}/state.tmp"); os.replace(f"{A.out}/state.tmp", f"{A.out}/state.pt")
     torch.save(ema.state_dict(), f"{A.out}/last.pt")

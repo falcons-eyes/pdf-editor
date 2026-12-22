@@ -4,29 +4,13 @@
 //! the same picture (long side 1280, 4:2:0, `sw_ocr::live::look`); corners in shares of the upright photo. `ms` is the
 //! still answer without decoding (`copy_ms` of it is the small copy), `live_ms` the live one. `sure` and `share` are the
 //! mean certainty and the size of the largest area the network marked, before the finder's own limits, `areas` the
-//! sizes of all of them (over 0.5 % of the photo), `reordered` the still answer with [`types::order`] below, `corners` how sure the network is of the corner nearest each found one.
+//! sizes of all of them (over 0.5 % of the photo), `corners` how sure the network is of the corner nearest each found one.
 //! `--stored` leaves the EXIF turn out, for labels made on the stored pixels.
 use image::{metadata::Orientation, DynamicImage, ImageDecoder, ImageReader, RgbaImage};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 use sw_ocr::{live, rectify, Quad};
 use tract_onnx::prelude::*;
-
-/// The finder's own source once more, with another way to put the corners in order: what the answer would be if
-/// `types::order`, which can name one corner twice on a sheet turned by about 45 degrees, went round the middle instead.
-#[path = "../src/paper.rs"]
-#[allow(dead_code)]
-mod paper;
-mod types {
-    pub fn order(q: crate::Quad) -> crate::Quad {
-        let m = [0, 1].map(|k| q.iter().map(|p| p[k]).sum::<f32>() / 4.0);
-        let mut q = q;
-        q.sort_by(|a, b| (a[1] - m[1]).atan2(a[0] - m[0]).total_cmp(&(b[1] - m[1]).atan2(b[0] - m[0])));
-        let first = (0..4).min_by(|&a, &b| (q[a][0] + q[a][1]).total_cmp(&(q[b][0] + q[b][1]))).unwrap();
-        q.rotate_left(first);
-        q
-    }
-}
 
 const IN: usize = 256;
 const OUT: usize = 128;
@@ -121,8 +105,7 @@ fn one(net: &Net, path: &str, stored: bool) -> Option<serde_json::Value> {
             x * x + y * y < 9.0
         }).map(|i| corner[i]).fold(0.0, f32::max)
     });
-    let turned_right = paper::find(&small).map(|q| q.map(|p| [p[0] / sw as f32, p[1] / sh as f32]));
-    Some(serde_json::json!({"w": w, "h": h, "turned": turn != Orientation::NoTransforms, "still": still, "live": seen.quad, "reordered": turned_right, "light": seen.light, "ms": ms,
+    Some(serde_json::json!({"w": w, "h": h, "turned": turn != Orientation::NoTransforms, "still": still, "live": seen.quad, "light": seen.light, "ms": ms,
         "copy_ms": copy_ms, "live_ms": live_ms, "sure": sure, "share": areas.first().copied().unwrap_or(0.0), "areas": areas, "corners": still.map(near)}))
 }
 

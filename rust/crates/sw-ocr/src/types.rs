@@ -70,12 +70,14 @@ pub(crate) fn slice(q: &Quad, i: usize, n: usize) -> Quad {
     [lerp(q[0], q[1], t0), lerp(q[0], q[1], t1), lerp(q[3], q[2], t1), lerp(q[3], q[2], t0)]
 }
 
-/// Corners clockwise from the top-left: top-left has the smallest x + y, bottom-right the largest,
-/// top-right the smallest y - x, bottom-left the largest.
-pub fn order(q: Quad) -> Quad {
-    let pick = |f: &dyn Fn(&[f32; 2]) -> f32, max: bool| {
-        let it = q.iter().copied();
-        if max { it.max_by(|a, b| f(a).total_cmp(&f(b))).unwrap() } else { it.min_by(|a, b| f(a).total_cmp(&f(b))).unwrap() }
-    };
-    [pick(&|p| p[0] + p[1], false), pick(&|p| p[1] - p[0], false), pick(&|p| p[0] + p[1], true), pick(&|p| p[1] - p[0], true)]
+/// Corners clockwise from the top-left, the one with the smallest x + y (the upper of two that tie). They are taken in
+/// turn around their middle: naming each by its own extreme gives one corner two names on a sheet turned by about 45°.
+pub fn order(mut q: Quad) -> Quad {
+    let mid = [0, 1].map(|k| q.iter().map(|p| p[k]).sum::<f32>() / 4.0);
+    let angle = |p: &[f32; 2]| (p[1] - mid[1]).atan2(p[0] - mid[0]);
+    q.sort_by(|a, b| angle(a).total_cmp(&angle(b)));
+    let key = |i: usize| (q[i][0] + q[i][1], q[i][1]);
+    let first = (0..4).min_by(|&a, &b| key(a).0.total_cmp(&key(b).0).then(key(a).1.total_cmp(&key(b).1))).unwrap_or(0);
+    q.rotate_left(first);
+    q
 }

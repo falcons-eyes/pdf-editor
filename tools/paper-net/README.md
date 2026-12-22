@@ -13,11 +13,22 @@ Needs Python with torch, onnx, onnxruntime and opencv (5 or later), and ffmpeg.
 3. `prep.py <datasets> <cache>` splits the photos into train, val and test and makes them small.
 4. `recover_test.py <datasets> <cache>` adds the test photos step 2 left out, with labels a person read. Step 2 keeps
    photos with clear edges, so without these the test is easier than real life.
-5. `make_synth.py <cache>` draws desks and pages.
+5. `make_synth.py <cache>` draws desks and pages. Then `make_rooms.py <cache>` draws places without a sheet (monitors, laptops, tablets,
+   windows, framed pictures, clutter; a page on a screen is not paper) and pages that are not white. The shipped
+   network never saw these and takes nearly every screen and window for a sheet.
 6. `train.py <cache> <run> --preview` draws a batch with its labels: look at it before you train. Without `--preview`
-   it trains. `best.pt` is the best on val.
+   it trains. `best.pt` is the best on val and on drawn scenes from other seeds (sheets found, screens not taken for one). The state is
+   saved every 500 steps: the same command goes on after a break. `--init <weights>` starts from trained weights.
 7. `export.py <run>/best.pt ../../rust/crates/sw-ocr/assets/paper.onnx`
 8. `cargo run --release -p sw-ocr --example paper_eval -- <cache>/test-*.csv` scores the finder as the apps run it.
 
 Choose weights and settings on val, and use test only to report. SmartDoc background 05 (a white desk, cables and pens
 across the sheet) was looked at after the first model missed all of it, so it is no longer an unseen scene.
+
+`tools/doc-bench/paper` measures the finder on scenes from another generator. Nothing drawn there, and no private page, goes into training.
+
+The shipped weights come from before `make_rooms.py`: photos and `make_synth.py` only, no `--init`. Weights trained with the rooms
+(`--init` from the shipped ones, `--lr 1e-3 --steps 9000 --seed 5 --slides 0`, limit .7) were dropped. Screens and windows taken for
+paper fell from 74 % to 24 % of the held-out scenes, but a white sheet on a smooth one-colour desk was mostly missed (45 of 320
+drawn scenes found, 320 before). Before the next training, add plain desks with a sheet to the drawn scenes, to the drawn
+validation, and to the benchmark.

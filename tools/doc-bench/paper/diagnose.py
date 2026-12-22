@@ -14,11 +14,6 @@ for t in (.8, .9, .94, .96, .98, .99, .995): print(t, pc([r["still"]["found"] an
 print("\nlimit on the weakest corner's certainty")
 for t in (0, .1, .2, .3, .4, .5, .6): f = lambda r: r["corners"] is not None and min(r["corners"]) >= t; print(t, pc([r["still"]["found"] and f(r) for r in E]), pc([r["still"]["iou"] >= .9 and f(r) for r in P]), pc([r["still"]["iou"] >= .9 and f(r) for r in val]))
 
-print("\ncorners in another order (paper_bench.rs, `reordered`): found, IoU, >=.9, >=.95, answers naming a corner twice")
-for n, v in (("sheets", P), ("real val", val)):
-    for w in ("still", "reordered"): print(f"{n:9} {w:9}", pc([r[w]["found"] for r in v]), pc([r[w]["iou"] for r in v]), pc([r[w]["iou"] >= .9 for r in v]), pc([r[w]["iou"] >= .95 for r in v]), pc([r[w].get("folded", False) for r in v]))
-print("by kind, share at IoU>=.9:", {k: (pc([r["still"]["iou"] >= .9 for r in P if r["kind"] == k]), pc([r["reordered"]["iou"] >= .9 for r in P if r["kind"] == k])) for k in run.scenes.PAPER})
-
 def look(r):
     """The network's areas in a scene: at several cuts, what of the sheet they cover and what else they take."""
     im = cv2.imread(f"{d}/{r['id']}.jpg")[:, :, ::-1]; x = cv2.resize(im, (256, 256), interpolation=cv2.INTER_AREA); m = net.run(None, {"x": (x.transpose(2, 0, 1)[None] / 255).astype(np.float32)})[0][0][0]; g = cv2.resize(im.min(2), (128, 128), interpolation=cv2.INTER_AREA); out = {}
@@ -32,9 +27,9 @@ def look(r):
         out[cut] = sorted(C, key=lambda c: -c["size"])
     return out
 L = {r["id"]: look(r) for r in rows}
-print("\nwhat stays wrong (IoU < .9) with the corners in order, by the area it came from"); T = collections.defaultdict(collections.Counter)
+print("\nwhat stays wrong (IoU < .9), by the area it came from"); T = collections.defaultdict(collections.Counter)
 for r in P:
-    if r["reordered"]["iou"] >= .9: continue
+    if r["still"]["iou"] >= .9: continue
     C = L[r["id"]][.5]
     T[r["kind"]]["nothing marked" if not C else "area right (IoU>=.9), corners wrong" if C[0]["iou"] >= .9 else "another area is the sheet" if any(c["iou"] >= .8 for c in C[1:]) else "area is not the sheet" if C[0]["recall"] < .1 else "joined with something else" if C[0]["pure"] < .88 and C[0]["recall"] >= .8 else "part of the sheet" if C[0]["pure"] >= .88 else "part of the sheet and something else"] += 1
 for k in run.scenes.PAPER: print(f"{k:8}", dict(T[k].most_common()))
