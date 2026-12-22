@@ -478,8 +478,8 @@ function build() {
         throw err;
       }
     },
-    // scan with the camera (SealworksScanPlugin: the system camera, the corners, 원본 / 문서, next page or done), present
-    // only where the plugin is: [{ jpeg: base64, w, h }] in the order taken, [] when cancelled; rejects with
+    // scan with the camera (SealworksScanPlugin: the live camera that finds the paper and takes each page, then the check,
+    // where a page's corners, look and turn can be changed), present only where the plugin is: [{ jpeg: base64, w, h }] in the order taken, [] when cancelled; rejects with
     // e.code "unavailable" (the scan library did not load) or "failed". Scans whose call is gone come as "pdfe:scanned".
     ...(Capacitor.isPluginAvailable("SealworksScan") ? { scanPages } : {}),
     setLanguage,
