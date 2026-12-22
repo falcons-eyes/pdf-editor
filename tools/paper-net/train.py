@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Train paper-net. usage: train.py <cache dir> <out dir> [--steps N] [--preview]. Every batch is made on the GPU:
+labelled photos under a random camera move, sheets pasted onto other scenes, and scenes with no sheet."""
+import argparse, os, time
+import cv2, numpy as np, torch, torch.nn.functional as F
+from net import PaperNet
+ap = argparse.ArgumentParser(); ap.add_argument("cache"); ap.add_argument("out"); ap.add_argument("--steps", type=int, default=12000)
+ap.add_argument("--batch", type=int, default=64); ap.add_argument("--preview", action="store_true"); ap.add_argument("--seed", type=int, default=1)
+A = ap.parse_args(); dev = "mps" if torch.backends.mps.is_available() else "cpu"; torch.manual_seed(A.seed); np.random.seed(A.seed); os.makedirs(A.out, exist_ok=True)
+S, O = 256, 128
+def gpu(a): return torch.from_numpy(np.ascontiguousarray(a.transpose(0, 3, 1, 2))).to(dev)
+tr = np.load(f"{A.cache}/train.npz"); ok = np.array([cv2.isContourConvex(np.float32(q * 1000)) for q in tr["q"]]); print("photos", len(ok), "left out for a crossed label", (~ok).sum())
+X, Q, SRC = gpu(tr["x"][ok]), tr["q"][ok], tr["src"][ok]
+BG = [gpu(np.load(f"{A.cache}/{n}.npy")) for n in ("bg", "synbg")]; DOC = [gpu(np.load(f"{A.cache}/{n}.npy")) for n in ("doc", "syndoc")]
+R = np.random.default_rng(A.seed); lin = (torch.arange(S, device=dev).float() + .5) / S; GY, GX = torch.meshgrid(lin, lin, indexing="ij")
+UNIT = np.float32([[0, 0], [1, 0], [1, 1], [0, 1]])
+def homs(src, dst): return np.stack([cv2.getPerspectiveTransform(a.astype(np.float32), b.astype(np.float32)) for a, b in zip(src, dst)])
+def apply(H, p): v = np.einsum("bij,bkj->bki", H, np.concatenate([p, np.ones((*p.shape[:2], 1))], -1)); return v[..., :2] / v[..., 2:]
+def coords(H):
+    h = torch.from_numpy(H.astype(np.float32)).to(dev)[:, :, :, None, None]; r = [h[:, k, 0] * GX + h[:, k, 1] * GY + h[:, k, 2] for k in range(3)]
+    return torch.stack([r[0] / r[2], r[1] / r[2]], -1)
+def rquad(n, lo, hi):
+    """Outlines of n sheets: a rectangle of a likely shape, turned, tilted, inside the frame or a little out of it."""
+    asp = np.exp(R.normal(0, .45, n)); size = np.sqrt(R.uniform(lo, hi, n)); w = size * np.sqrt(asp); h = size / np.sqrt(asp); f = np.maximum(np.maximum(w, h) / 1.0, 1); w, h = w / f, h / f
+    th = np.where(R.random(n) < .75, R.normal(0, .12, n), R.uniform(-np.pi, np.pi, n)); q = (UNIT[None] - .5) * np.stack([w, h], -1)[:, None]
+    c, s = np.cos(th), np.sin(th); q = np.einsum("bij,bkj->bki", np.stack([np.stack([c, -s], -1), np.stack([s, c], -1)], -2), q)
+    q *= 1 + R.normal(0, .07, (n, 4, 1)); lim = np.abs(q).max(1); return q + .5 + R.uniform(-1, 1, (n, 2))[:, None] * np.maximum(.52 - lim, .02)[:, None]
+def low(n, c, k, amp): return F.interpolate(torch.randn(n, c, k, k, device=dev), (S, S), mode="bicubic", align_corners=False) * amp
+def u(n, a, b): return torch.rand(n, 1, 1, 1, device=dev) * (b - a) + a
+def pick(sets, n, p0):
+    t = [s[torch.from_numpy(R.integers(0, len(s), n)).to(dev)].float() / 255 for s in sets]; return torch.where(torch.rand(n, 1, 1, 1, device=dev) < p0, t[0], t[1])
+def sample(x, g):
+    """grid_sample with border edges, done on the coordinates: MPS has no such padding mode."""
+    e = .5 / x.shape[-1]; return F.grid_sample(x, g.clamp(e, 1 - e) * 2 - 1, padding_mode="zeros", align_corners=False)
+def check_sampler():
+    """MPS grid_sample has silently returned wrong pixels for some memory layouts: compare with the CPU."""
+    g = coords(np.float64([[[.8, .1, .05], [-.1, .8, .1], [0, 0, 1]]] * 8)); x = X[torch.arange(0, len(X), len(X) // 8 + 1, device=dev)].float() / 255
+    d = (sample(x, g[:len(x)]).cpu() - sample(x.cpu(), g[:len(x)].cpu())).abs().max().item(); assert d < 1e-3, f"GPU sampling is off by {d}"
+def d4(x): 
+    k = int(R.integers(4)); x = torch.rot90(x, k, (2, 3)); return x.flip(3) if R.random() < .5 else x
+def batch(n):
+    nr, nn = n // 2, n // 10; ns = n - nr - nn
+    pr = np.where(SRC == 1, 1 / (SRC == 1).sum(), .6 / (SRC == 0).sum()); i = R.choice(len(X), nr, p=pr / pr.sum())
+    # photos: camera move = where the frame's corners land in the photo
+    z = np.exp(R.normal(-.05, .2, nr)); th = R.integers(0, 4, nr) * np.pi / 2 + R.normal(0, .12, nr); c, s = np.cos(th), np.sin(th)
+    f = np.einsum("bij,bkj->bki", np.stack([np.stack([c, -s], -1), np.stack([s, c], -1)], -2), (np.repeat(UNIT[None], nr, 0) - .5) * z[:, None, None]) + .5 + R.normal(0, .05, (nr, 1, 2)) + R.normal(0, .025, (nr, 4, 2))
+    fl = R.random(nr) < .5; f[fl] = f[fl][:, [1, 0, 3, 2]]
+    H = homs(np.repeat(UNIT[None], nr, 0), f); g = coords(H); xr = sample(X[torch.from_numpy(i).to(dev)].float() / 255, g)
+    qr = apply(np.linalg.inv(H), Q[i]); Hq = homs(qr, np.repeat(UNIT[None], nr, 0)); uv = coords(Hq); mr = ((uv > 0) & (uv < 1)).all(-1)[:, None].float()
+
+    # sheets pasted on other scenes, their edges a little curled, casting a shadow
+    bg = d4(pick(BG, ns + nn, .6)); qs = rquad(ns, .08, .85); uv = coords(homs(qs, np.repeat(UNIT[None], ns, 0))); curl = low(ns, 2, 4, 1.0) * u(ns, 0, .012); uvc = uv + curl.permute(0, 2, 3, 1)
+    ms = ((uvc > 0) & (uvc < 1)).all(-1)[:, None].float(); doc = pick(DOC, ns, .55); d = sample(d4(doc), uvc)
+    d = d * (1 + low(ns, 1, 5, .05)) * u(ns, .6, 1.1); b0, b1 = bg[:ns], bg[ns:]
+    mt = u(ns, 0, 1); dm = (d * ms).sum((1, 2, 3), keepdim=True) / (3 * ms.sum((1, 2, 3), keepdim=True) + 1); bm = b0.mean((1, 2, 3), keepdim=True)
+    b0 = torch.where(mt < .25, (b0 * (dm / (bm + .05)).clamp(.5, 2.5)).clamp(0, 1), b0)  # a desk as bright as the sheet
+    pl = u(ns, 0, 1); b0 = torch.where(pl < .2, F.avg_pool2d(b0, 41, 1, 20, count_include_pad=False) + (b0 - F.avg_pool2d(b0, 41, 1, 20, count_include_pad=False)) * .1, b0)  # a desk with next to no pattern
+    # another sheet under this one, a little askew
+    t2 = R.normal(0, .06, ns); c2, s2 = np.cos(t2), np.sin(t2); mid = qs.mean(1, keepdims=True); q2 = np.einsum("bij,bkj->bki", np.stack([np.stack([c2, -s2], -1), np.stack([s2, c2], -1)], -2), qs - mid) + mid + R.normal(0, .015, (ns, 1, 2))
+    uv2 = coords(homs(q2, np.repeat(UNIT[None], ns, 0))); m2 = ((uv2 > 0) & (uv2 < 1)).all(-1)[:, None].float() * (u(ns, 0, 1) < .2); under = (dm * u(ns, .85, 1.1)).clamp(0, 1); b0 = b0 * (1 - m2) + under * m2
+    dx, dy = R.integers(-6, 7, 2); sh = F.avg_pool2d(torch.roll(ms, (int(dy), int(dx)), (2, 3)), 9, 1, 4); b0 = b0 * (1 - sh * u(ns, 0, .55))
+    a = F.avg_pool2d(ms, 3, 1, 1); xs = b0 * (1 - a) + d * a
+    hc = homs(np.repeat(UNIT[None], ns, 0), qs); cd = np.stack([sample(curl, torch.from_numpy(qs.astype(np.float32))[:, k][:, None, None].to(dev))[:, :, 0, 0].cpu().numpy() for k in range(4)], 1); qs = apply(hc, UNIT[None] - cd)
+    x = torch.cat([xr, xs, b1]); m = torch.cat([mr, ms, torch.zeros(nn, 1, S, S, device=dev)]); q = np.concatenate([qr, qs, np.full((nn, 4, 2), -9.)])
+    # a finger, a pin, a pen on the border or on the sheet, a cable across it all: the sheet's area stays what it was
+    T = lambda v: torch.from_numpy(np.asarray(v, np.float32)).to(dev)[:, None, None]
+    def colour(skin): return torch.from_numpy(np.float32(np.where(R.random((n, 1)) < skin, R.uniform([.6, .4, .3], [.95, .75, .65], (n, 3)), np.where(R.random((n, 1)) < .4, R.uniform(0, .2, (n, 1)), R.random((n, 3)))))).to(dev)[:, :, None, None]
+    for k in range(4):
+        on = T(np.float32(R.random(n) < (.2 if k < 2 else .15)))[:, None]; e = R.integers(0, 4, n); t = R.random((n, 1)); c = q[np.arange(n), e] * (1 - t) + q[np.arange(n), (e + 1) % 4] * t; th = R.uniform(0, np.pi, n); r1, r2 = R.uniform(.01, .05, n), R.uniform(.01, .16, n)
+        if k > 1: v = R.random((n, 1)); c = c * v + q.mean(1) * (1 - v)
+        ddx, ddy = GX[None] - T(c[:, 0]), GY[None] - T(c[:, 1]); co, si = T(np.cos(th)), T(np.sin(th)); pw = 2 if k % 2 == 0 else 8  # round, or straight-sided like a pen
+        el = (((ddx * co + ddy * si).abs() / T(r1)) ** pw + ((ddy * co - ddx * si).abs() / T(r2)) ** pw < 1).float()[:, None] * on; x = x * (1 - el) + colour(.5 if k < 2 else .1) * el
+    for _ in range(2):
+        on = T(np.float32(R.random(n) < .15))[:, None]; th = R.uniform(0, np.pi, n); co, si = T(np.cos(th)), T(np.sin(th)); c = np.where(q[:, :1, 0] < -1, .5, q.mean(1)) + R.normal(0, .12, (n, 2)); a1, a2, a3, w1 = R.normal(0, .8, n), R.uniform(0, .08, n), R.uniform(3, 14, n), R.uniform(.003, .011, n)
+        ddx, ddy = GX[None] - T(c[:, 0]), GY[None] - T(c[:, 1]); p, r = ddx * co + ddy * si, ddy * co - ddx * si; f = r - T(a1) * p ** 2 - T(a2) * torch.sin(p * T(a3)); df = 2 * T(a1) * p + T(a2) * T(a3) * torch.cos(p * T(a3))
+        el = (f.abs() / torch.sqrt(1 + df ** 2) < T(w1)).float()[:, None] * on; x = x * (1 - el) + colour(0) * el
+    # light and lens
+    x = x * (1 + low(n, 1, 3, 1) * u(n, 0, .22)) * (1 + .1 * torch.randn(n, 3, 1, 1, device=dev)); x = x.clamp(0, 1) ** torch.exp(torch.randn(n, 1, 1, 1, device=dev) * .3); x = (x - .5) * u(n, .5, 1.2) + .5 + torch.randn(n, 1, 1, 1, device=dev) * .08
+    gl = (low(n, 1, 4, 1) - 1.2).clamp(0, 1); x = x + gl * (torch.rand(n, 1, 1, 1, device=dev) < .2) * .5
+    w = torch.rand(n, 1, 1, 1, device=dev); x = torch.where(w < .15, F.avg_pool2d(x, 5, 1, 2), torch.where(w < .4, F.avg_pool2d(x, 3, 1, 1), x)); gr = x.mean(1, keepdim=True); x = gr + (x - gr) * u(n, 0, 1.4)
+    x = (x + torch.randn_like(x) * u(n, 0, .04)).clamp(0, 1); m = F.avg_pool2d(m, 2)
+    # corner heat, 1.6 px wide at 128
+    gy, gx = torch.meshgrid(torch.arange(O, device=dev) + .5, torch.arange(O, device=dev) + .5, indexing="ij"); qt = torch.from_numpy(np.float32(q * O)).to(dev)
+    heat = torch.exp(-((gx - qt[..., 0, None, None]) ** 2 + (gy - qt[..., 1, None, None]) ** 2) / (2 * 1.6 ** 2)).amax(1, keepdim=True)
+    return x, m, heat
+def decode(mask, heat):
+    """The four-cornered outline of the largest area in `mask`, each corner moved to the corner heat near it."""
+    k, lab, st, _ = cv2.connectedComponentsWithStats((mask > .5).astype(np.uint8))
+    if k < 2: return None
+    j = 1 + st[1:, 4].argmax(); 
+    if st[j, 4] < .03 * O * O: return None
+    hull = cv2.convexHull(cv2.findContours((lab == j).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0][0]); q = cv2.approxPolyN(hull, 4, ensure_convex=True).reshape(4, 2).astype(np.float32) + .5
+    for c in q:
+        y, x = np.mgrid[:O, :O] + .5; near = heat * ((x - c[0]) ** 2 + (y - c[1]) ** 2 < 8 ** 2); p = near.argmax()
+        if near.flat[p] > .3:
+            py, px = divmod(p, O); w = near * (abs(x - px - .5) < 3) * (abs(y - py - .5) < 3); c[:] = (w * x).sum() / w.sum(), (w * y).sum() / w.sum()
+    return q / O
+def iou(a, b):
+    a, b = (cv2.convexHull(np.float32(v) * 1000) for v in (a, b)); i = cv2.intersectConvexConvex(a, b)[0]; return i / (cv2.contourArea(a) + cv2.contourArea(b) - i)
+va = np.load(f"{A.cache}/val.npz"); VX = torch.cat([F.interpolate(gpu(va["x"][i:i + 64]).cpu().float() / 255, (S, S), mode="area").to(dev) for i in range(0, len(va["x"]), 64)])
+def evaluate(net):
+    net.eval()
+    with torch.no_grad(): o = torch.cat([torch.sigmoid(net(VX[i:i + 64])) for i in range(0, len(VX), 64)]).cpu().numpy()
+    net.train(); s = np.array([0 if (q := decode(*p)) is None else iou(q, t) for p, t in zip(o, va["q"])]); return [(s[va["src"] == k].mean(), (s[va["src"] == k] >= .9).mean(), (s[va["src"] == k] >= .95).mean()) for k in (0, 1)], s
+if __name__ == "__main__":
+    check_sampler()
+    if A.preview:
+        x, m, h = batch(60); ims = (torch.cat([x], 0) * 255).byte().permute(0, 2, 3, 1).cpu().numpy(); mm = F.interpolate(m, (S, S))[:, 0].cpu().numpy(); hh = F.interpolate(h, (S, S))[:, 0].cpu().numpy(); t = []
+        for a, b, c in zip(ims, mm, hh): a = a.copy(); cv2.drawContours(a, cv2.findContours((b > .5).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], -1, (0, 255, 0), 1); a[c > .5] = (255, 0, 0); t.append(a)
+        cv2.imwrite(f"{A.out}/preview.jpg", np.vstack([np.hstack(t[r * 10:r * 10 + 10]) for r in range(6)])[:, :, ::-1]); raise SystemExit
+    net = PaperNet().to(dev); print("params", sum(p.numel() for p in net.parameters())); opt = torch.optim.AdamW(net.parameters(), 3e-3, weight_decay=.02); sch = torch.optim.lr_scheduler.OneCycleLR(opt, 3e-3, total_steps=A.steps, pct_start=.08)
+    ema = PaperNet().to(dev); ema.load_state_dict(net.state_dict()); best = 0; t0 = time.time()
+    for it in range(1, A.steps + 1):
+        x, m, h = batch(A.batch); o = net(x); p = torch.sigmoid(o[:, :1]); inter = (p * m).sum((1, 2, 3)); dice = 1 - (2 * inter + 50) / (p.sum((1, 2, 3)) + m.sum((1, 2, 3)) + 50)
+        loss = F.binary_cross_entropy_with_logits(o[:, :1], m) + dice.mean() + 2 * (F.binary_cross_entropy_with_logits(o[:, 1:], h, reduction="none") * (1 + 20 * h)).mean()
+        opt.zero_grad(); loss.backward(); torch.nn.utils.clip_grad_norm_(net.parameters(), 5.); opt.step(); sch.step()
+        with torch.no_grad():
+            dk = min(.998, it / (it + 100))
+            for a, b in zip(ema.state_dict().values(), net.state_dict().values()): a.lerp_(b, 1 - dk) if a.is_floating_point() else a.copy_(b)
+        if it % 500 == 0 or it == 100:
+            (sd, me), _ = evaluate(ema); sc = sd[1] + me[1] + me[2]; print(f"{it} loss {loss.item():.3f} smartdoc {sd[0]:.3f} {sd[1]:.1%} {sd[2]:.1%} | mendeley {me[0]:.3f} {me[1]:.1%} {me[2]:.1%} | {time.time() - t0:.0f}s", flush=True)
+            if sc >= best: best = sc; torch.save(ema.state_dict(), f"{A.out}/best.pt")
+    torch.save(ema.state_dict(), f"{A.out}/last.pt")

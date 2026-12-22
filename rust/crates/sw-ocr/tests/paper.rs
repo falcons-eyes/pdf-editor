@@ -1,5 +1,5 @@
 mod common;
-use common::paper::{card, desk, photo, place, sheet, Desk, BLOCK};
+use common::paper::{boxed_sheet, card, desk, photo, place, sheet, Desk, BLOCK};
 use common::Quad;
 use image::{Rgba, RgbaImage};
 use sw_ocr::rectify::{find_paper, flatten};
@@ -63,13 +63,29 @@ fn finds_an_id_card_too() {
 fn no_paper_no_outline() {
     assert!(find_paper(&desk(1500, 2000, Desk::Wood, 5)).is_none());
     assert!(find_paper(&desk(2000, 1500, Desk::Grey, 6)).is_none());
+    assert!(find_paper(&desk(1500, 2000, Desk::Pegboard, 7)).is_none());
 }
 
 #[test]
-fn a_small_sheet_is_not_the_paper() {
+fn finds_the_sheet_and_not_the_box_printed_on_it() {
+    let dst = place(750.0, 1000.0, 1150.0, 1150.0 * A4, 3.0, 0.05);
+    let img = photo(&boxed_sheet(840, 1188), dst, 1500, 2000, Desk::Pegboard, 8);
+    near(&find_paper(&img).expect("sheet outline"), &dst, 0.02 * 1150.0);
+}
+
+#[test]
+fn finds_a_sheet_far_away() {
     // about 15% of the photo
     let dst = place(760.0, 1010.0, 560.0, 560.0 * A4, 5.0, 0.03);
     let img = photo(&sheet(420, 594), dst, 1500, 2000, Desk::Grey, 7);
+    near(&find_paper(&img).expect("sheet outline"), &dst, 0.02 * 1000.0);
+}
+
+#[test]
+fn a_scrap_is_not_the_paper() {
+    // about 1.5% of the photo
+    let dst = place(760.0, 1010.0, 180.0, 180.0 * A4, 5.0, 0.03);
+    let img = photo(&sheet(420, 594), dst, 1500, 2000, Desk::Grey, 9);
     assert!(find_paper(&img).is_none());
 }
 

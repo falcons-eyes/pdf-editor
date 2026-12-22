@@ -11,6 +11,8 @@ pub enum Desk {
     Wood,
     /// Mid grey.
     Grey,
+    /// Light wood nearly as bright as paper, with rows of dark holes.
+    Pegboard,
 }
 
 /// The dark block on every sheet, as shares of its width and height: [x0, y0, x1, y1].
@@ -65,6 +67,20 @@ pub fn sheet(w: u32, h: u32) -> RgbaImage {
     img
 }
 
+/// [`sheet`] with its text on a grey box: the box's edges are stronger than the sheet's on a light desk.
+pub fn boxed_sheet(w: u32, h: u32) -> RgbaImage {
+    let mut img = sheet(w, h);
+    for y in h / 5..h * 4 / 5 {
+        for x in w / 10..w * 9 / 10 {
+            let p = img.get_pixel_mut(x, y);
+            for c in 0..3 {
+                p[c] = (p[c] as u32 * 3 / 4) as u8;
+            }
+        }
+    }
+    img
+}
+
 /// A `w`×`h` desk.
 pub fn desk(w: u32, h: u32, kind: Desk, seed: u64) -> RgbaImage {
     let mut s = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
@@ -78,6 +94,11 @@ pub fn desk(w: u32, h: u32, kind: Desk, seed: u64) -> RgbaImage {
                 [128.0 + g, 96.0 + g * 0.8, 66.0 + g * 0.6]
             }
             Desk::Grey => [124.0, 124.0, 126.0],
+            Desk::Pegboard => {
+                let (dx, dy) = ((xf % 90.0) - 45.0, (yf % 90.0) - 45.0);
+                let g = 8.0 * (xf * 0.09 + 2.0 * (yf * 0.003).sin()).sin();
+                if dx * dx + dy * dy < 130.0 { [40.0, 32.0, 26.0] } else { [214.0 + g, 190.0 + g, 158.0 + g] }
+            }
         };
         let n = noise(&mut s, 10) as f32;
         let c = base.map(|v| ((v + n) * lit).clamp(0.0, 255.0) as u8);

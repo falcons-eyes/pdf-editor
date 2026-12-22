@@ -7,6 +7,7 @@
 
 pub mod field;
 pub mod numbers;
+pub mod paper;
 mod page_text;
 pub mod pipeline;
 pub mod presets;
