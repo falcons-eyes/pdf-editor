@@ -57,6 +57,8 @@ The folder name "PDF Editor" comes from the app's earlier name.
 
 The app reads only files you choose, drop onto it or share to it from another app, and writes new files only where you choose.
 
+On Android, the camera is used only while you scan and only if you allow it: the paper is found in the live picture on your device, the photos stay in the app's private storage until the scan ends, and nothing is sent anywhere. Everything else works without the camera.
+
 In Sign here mode (from version 1.3), what the person signing types, draws or adds goes only into their saved file, in the folder you chose. It is not kept in the Library.
 
 ### 3. Information inside sealed PDFs
@@ -149,6 +151,8 @@ If this policy changes, we will publish the new version here with a new effectiv
 **Android 백업.** Google 백업이 켜져 있으면 Android는 이 앱의 언어 설정만 이용자의 Google 계정에 백업합니다. 문서, 서명, 도장, 봉인 키는 백업에서 빠집니다. Android 자체의 케이블이나 Wi-Fi 이전 기능으로 새 휴대폰으로 옮기면 보관함은 함께 옮겨지지만 봉인 키는 옮겨지지 않습니다. 봉인 키는 .p12 백업으로 옮기세요.
 
 앱은 이용자가 직접 고르거나 끌어다 놓은 파일, 다른 앱에서 공유한 파일만 읽고, 이용자가 고른 위치에만 새 파일을 저장합니다.
+
+Android에서는 스캔하는 동안에만, 이용자가 허용한 경우에만 카메라를 씁니다. 화면에 비친 종이는 기기 안에서 찾고, 찍은 사진은 스캔이 끝날 때까지 앱 전용 저장공간에만 두며, 어디로도 보내지 않습니다. 카메라를 허용하지 않아도 다른 기능은 모두 쓸 수 있습니다.
 
 서명 받기 모드(1.3부터)에서 서명하는 분이 적거나 그리거나 넣은 내용은 이용자가 고른 폴더에 저장되는 그 사람의 파일에만 들어가고, 보관함에는 남지 않습니다.
 

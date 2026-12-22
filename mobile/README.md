@@ -111,7 +111,9 @@ runs in a dedicated Worker (`www/seal/`), so sealing doesn't block the page. Res
 ## Permissions and offline
 
 The merged manifest has **no** `INTERNET` (removed with `tools:node="remove"`, which also keeps a future
-plugin from adding it) and no dangerous permissions (SAF needs none). The only entry is androidx's
+plugin from adding it) and one dangerous permission, `CAMERA`, for the live scan (`scan/ScanCamera.kt`): asked
+for as the scan opens, never required (`uses-feature … required="false"`), and nothing seen leaves the device; without
+it, pictures come through the system's photo picker. SAF needs none. The only other entry is androidx's
 signature-level `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Capacitor serves the page from the APK through
 `shouldInterceptRequest` on `https://localhost`, which needs no network permission (verified in the
 emulator, including the CDP test in debug builds, which uses a local abstract socket). CSP (same as the
