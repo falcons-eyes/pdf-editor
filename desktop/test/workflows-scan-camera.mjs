@@ -31,6 +31,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { easyOff } from "./support/easy.mjs";
 
 const require = createRequire(import.meta.url);
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -95,6 +96,7 @@ async function startServer() {
   if (!port) throw new Error("no free port in 4591 to 4600");
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pdfe-wf-scancam-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "throwaway home for test/workflows-scan-camera.mjs\n");
+  easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Downloads", "Desktop", "Pictures"]) fs.mkdirSync(path.join(home, d), { recursive: true });
   for (const n of ["notes-cam", "notes-event", "notes-cancel", "notes-flat", "notes-flat-esc", "notes-kiosk", "notes-shots", "notes-orient", "notes-busy", "notes-switch-a", "notes-switch-b"]) fs.writeFileSync(path.join(home, "Documents", `${n}.pdf`), await notesPdf(n));
   fs.writeFileSync(path.join(home, "Pictures", "receipt.png"), png(1200, 900, (x, y) => [235 - (y % 20), 232, 228 - (x % 25)]));

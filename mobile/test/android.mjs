@@ -235,6 +235,7 @@ async function relaunch() {
   }
   const { c } = await attach();
   await c.waitFor(() => !!window.__pdfe?.S && !!window.__sealworksTest, 30_000);
+  await c.eval(() => { window.__pdfe.setEasy?.(false); return true; }); // these test the editor and the Library, not the phone's steps
   return c;
 }
 

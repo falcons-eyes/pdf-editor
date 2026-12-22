@@ -17,8 +17,11 @@
     const bt = (b) => ({ id: b.id, ref: K.R(b), key: b.id || "", label: T(b) || b.getAttribute("aria-label") || "",
       disabled: !!b.disabled, danger: b.classList.contains("danger"), on: b.getAttribute("aria-expanded") === "true" });
     const sb = q("#sel-bar"), side = q("#ed-side");
+    // the page's own steps fill the screen (easy flow, #flow): "flow", so the frame draws none of its bars. The first
+    // post still says where the page is: a frame brings a document back on "home" (Android, 3c)
+    const flow = !!P.flowOn?.() && !!last;
     const st = {
-      view: S.view || "home",
+      view: flow ? "flow" : S.view || "home",
       title: q("#doc-title")?.textContent || "Sealworks",
       subtitle: q("#doc-sub")?.textContent || "",
       mode: S.mode || "sign",

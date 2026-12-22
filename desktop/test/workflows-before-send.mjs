@@ -36,6 +36,7 @@ import zlib from "node:zlib";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { startDevServer } from "./support/dev-server.mjs";
+import { easyOff } from "./support/easy.mjs";
 
 const require = createRequire(import.meta.url);
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -180,6 +181,7 @@ async function startServer() {
   if (!port) throw new Error("no free port in 4561 to 4570");
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pdfe-wf-before-send-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "throwaway home for test/workflows-before-send.mjs\n");
+  easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Downloads", "Desktop", "Pictures", "Documents/Copies", "Documents/Bank"]) fs.mkdirSync(path.join(home, d), { recursive: true });
   fs.writeFileSync(path.join(home, "Documents", "personal.pdf"), await personalPdf());
   fs.writeFileSync(path.join(home, "Documents", "plain.pdf"), await plainPdf());

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { startDevServer } from "./support/dev-server.mjs";
+import { easyOff } from "./support/easy.mjs";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(DESKTOP, "..");
@@ -30,6 +31,7 @@ function check(name, ok, detail = "") {
 async function makeHome() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "sealworks-move-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "");
+  easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Pictures", "Downloads", "Desktop"]) fs.mkdirSync(path.join(home, d));
   const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica);
   for (let k = 1; k <= 6; k++) doc.addPage([595.28, 841.89]).drawText(`PAGE ${k}`, { x: 72, y: 760, size: 20, font, color: rgb(0.1, 0.1, 0.1) });
@@ -244,7 +246,7 @@ async function run(mode, browser) {
   const browser = await chromium.launch({ executablePath: chromiumPath(), headless: !argv.includes("--headed") });
   try {
     for (const m of MODES) {
-      fs.rmSync(path.join(home, "Library"), { recursive: true, force: true });
+      fs.rmSync(path.join(home, "Library"), { recursive: true, force: true }); easyOff(home);
       try { await run(m, browser); } catch (e) { check(`${m}: run finished`, false, String(e?.stack || e).split("\n").slice(0, 4).join(" | ")); }
     }
   } finally { await browser.close(); srv.kill(); fs.rmSync(home, { recursive: true, force: true }); }

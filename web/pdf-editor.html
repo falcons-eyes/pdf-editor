@@ -1260,11 +1260,123 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
   .ex-txt .ex-use { font-size: 12px; }
 }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: .4; } }
+/* ---------- easy flow (spec 2026-12-22-easy-flow): the phone app one step at a time ----------
+   #flow covers the page. A sheet step fills it; a stage step (html.fl-stage) leaves a hole (.fl-hole) between the
+   question and the buttons, and the real document (#main) is laid out in it, so placing is the editor's own. */
+.fl { position: fixed; inset: 0 0 var(--fl-kb, 0px) 0; z-index: 60; display: flex; flex-direction: column; background: var(--surface); color: var(--fg); font-size: 17px; line-height: 1.45;
+  padding: var(--sat) var(--sar) 0 var(--sal); box-sizing: border-box; overflow: hidden; }
+.fl[hidden] { display: none; }
+:lang(ko) .fl { word-break: keep-all; }
+.fl button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fl-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px 8px; }
+.fl-top .grow { flex: 1; }
+.fl-top button { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 48px; min-height: 48px; padding: 0 12px; border: none; border-radius: 12px; background: none; font-size: 16px; }
+.fl-top button[hidden], .fl-brand[hidden] { display: none; }
+.fl-top svg { width: 22px; height: 22px; flex: none; }
+#fl-back { padding-left: 6px; }
+#fl-edit { color: var(--muted); }
+.fl-brand { display: inline-flex; align-items: center; gap: 10px; padding-left: 12px; font-weight: 600; font-size: 17px; }
+.fl-brand svg { width: 26px; height: 26px; }
+.fl-prog { flex: none; height: 4px; margin: 0 20px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.fl-prog i { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--accent); transition: width .2s ease-out; }
+.fl-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 20px; }
+.fl-in { display: flex; flex-direction: column; gap: 20px; max-width: 560px; margin: 0 auto; min-height: 100%; box-sizing: border-box; }
+.fl-in.fwd { animation: fl-fwd .2s ease-out; }
+.fl-in.back { animation: fl-bwd .2s ease-out; }
+@keyframes fl-fwd { from { transform: translateX(36px); opacity: 0; } }
+@keyframes fl-bwd { from { transform: translateX(-36px); opacity: 0; } }
+.fl-q { display: grid; gap: 8px; }
+.fl-q h1 { margin: 0; font-size: 26px; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: anywhere; outline: none; }
+.fl-q p { margin: 0; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.fl-q p.warn { color: var(--seal); font-weight: 500; }
+.fl-foot { flex: none; display: grid; gap: 4px; padding: 10px 20px calc(12px + var(--sab)); background: var(--surface); }
+.fl-foot > * { width: 100%; max-width: 560px; margin-inline: auto; box-sizing: border-box; }
+.fl-btn { min-height: 56px; padding: 10px 16px; border-radius: 14px; border: none; background: var(--accent); color: var(--accent-fg) !important; font-size: 18px !important; font-weight: 600 !important; line-height: 1.3; }
+.fl-btn:active:not(:disabled) { background: color-mix(in oklab, var(--accent) 86%, black); }
+.fl-btn:disabled { opacity: .4; cursor: default; }
+.fl-quiet { min-height: 48px; padding: 8px 16px; border-radius: 12px; border: none; background: none; color: var(--muted) !important; font-size: 17px !important; font-weight: 500 !important; }
+.fl-quiet:active { background: var(--panel); }
+.fl-btn[hidden], .fl-quiet[hidden] { display: none; }
+.fl button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.fl-note { margin: 0 auto 6px; padding: 12px 14px; border-radius: 12px; background: var(--seal-soft); color: var(--fg); font-size: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.fl-note[hidden] { display: none; }
+.fl-note span { flex: 1 1 60%; }
+.fl-note button { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); font-weight: 600; }
+/* rows: one job a line */
+.fl-rows { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.fl-row { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); text-align: left; font-size: 18px; box-sizing: border-box; }
+.fl-row:active { background: var(--accent-soft); }
+.fl-row > svg:first-child, .fl-row .fl-ic { width: 26px; height: 26px; flex: none; color: var(--accent); }
+.fl-row .fl-txt { flex: 1; min-width: 0; display: grid; gap: 2px; font-weight: 600; }
+.fl-row small { font-size: 15px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+.fl-row .fl-go { width: 18px; height: 18px; flex: none; color: var(--faint); }
+.fl-row .fl-val { flex: none; color: var(--accent); font-weight: 600; font-size: 16px; }
+.fl-sec { display: grid; gap: 4px; }
+.fl-sec-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fl-sec-h h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--muted); }
+.fl-link { min-height: 48px; padding: 0 4px; border: none; background: none; color: var(--accent) !important; font-weight: 600 !important; font-size: 16px !important; }
+.fl-recent { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 2px; border: none; border-top: 1px solid var(--line); background: none; text-align: left; }
+.fl-recent svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
+.fl-recent span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-recent small { flex: none; color: var(--muted); font-size: 14px; }
+/* the page as the answer */
+.fl-shot { flex: 1 1 auto; display: grid; place-items: center; min-height: 0; margin: 0; padding: 18px; border-radius: 16px; background: var(--bg); }
+.fl-shot.small { flex: none; padding: 12px; }
+.fl-shot canvas { max-width: 100%; height: auto; background: #fff; box-shadow: var(--paper-shadow); }
+.fl-wait { flex: 1; display: grid; place-content: center; justify-items: center; gap: 16px; color: var(--muted); min-height: 160px; }
+.fl-wait .spinner { width: 36px; height: 36px; border-width: 4px; }
+.fl-wait .bar { width: min(240px, 60vw); height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.fl-wait .bar i { display: block; height: 100%; background: var(--accent); }
+/* the bottom sheet behind the quiet second button */
+.fl-veil { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: center; background: rgba(10, 14, 30, .5); padding: calc(var(--sat) + 24px) var(--sar) 0 var(--sal); }
+.fl-sheet { width: 100%; max-width: 600px; max-height: 100%; overflow-y: auto; box-sizing: border-box; background: var(--surface); border-radius: 22px 22px 0 0; padding: 22px 20px calc(12px + var(--sab)); display: grid; gap: 14px; animation: fl-up .2s ease-out; }
+@keyframes fl-up { from { transform: translateY(60px); opacity: 0; } }
+.fl-sheet h2 { margin: 0; font-size: 21px; font-weight: 700; outline: none; }
+/* a stage step: the document between the question and the buttons */
+.fl-hole { display: none; }
+html.fl-stage .fl { background: none; pointer-events: none; }
+html.fl-stage .fl > :not(.fl-hole) { pointer-events: auto; }
+html.fl-stage .fl-top, html.fl-stage .fl-main { background: var(--surface); }
+html.fl-stage .fl::before { content: ""; position: absolute; inset: 0 0 auto 0; height: var(--sat); background: var(--surface); }
+html.fl-stage .fl-main { flex: none; max-height: 40%; padding: 8px 20px 14px; border-bottom: 1px solid var(--line); }
+html.fl-stage .fl-in { min-height: 0; gap: 10px; }
+html.fl-stage .fl-q h1 { font-size: 23px; }
+html.fl-stage .fl-q p { font-size: 15px; }
+html.fl-stage .fl-foot { border-top: 1px solid var(--line); }
+html.fl-stage .fl-hole { display: block; flex: 1 1 0; min-height: 0; }
+html.fl-stage #main { position: fixed; left: var(--fl-x, 0); top: var(--fl-y, 0); width: var(--fl-w, 100%); height: var(--fl-h, 100%); }
+html.fl-stage :is(.titlebar, .mode-bar, .bottombar, .status, #sel-bar, #fab-hist, #fbar, #ed-side) { display: none !important; }
+html.fl-stage .stage > .sample-bar { display: none !important; }
+html.fl-stage .stage > .pages { margin-top: 0 !important; padding: 14px 12px 40px !important; }
+html.fl-stage .stage::before { display: none !important; }
+@media (min-width: 560px) and (max-height: 520px) {
+  .fl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 34%); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .fl-top { grid-area: 1 / 1 / 2 / 3; min-height: 48px; }
+  .fl-prog { grid-area: 2 / 1 / 3 / 3; }
+  .fl-main { grid-area: 3 / 1 / 5 / 2; }
+  .fl-foot { grid-area: 3 / 2 / 5 / 3; align-self: end; }
+  .fl-shot { min-height: 150px; }
+  html.fl-stage .fl-hole { grid-area: 1 / 1 / 5 / 2; }
+  html.fl-stage .fl-top { grid-area: 1 / 2 / 2 / 3; }
+  html.fl-stage .fl-prog { grid-area: 2 / 2 / 3 / 3; margin: 0; border-radius: 0; }
+  html.fl-stage .fl-main { grid-area: 3 / 2 / 4 / 3; max-height: none; border: none; padding: 8px 16px; }
+  html.fl-stage .fl-foot { grid-area: 4 / 2 / 5 / 3; border: none; padding-inline: 16px; }
+  html.fl-stage .fl-q h1 { font-size: 20px; }
+  html.fl-stage .fl-foot .fl-btn { min-height: 48px; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 </style>
 
 <!-- Visible text comes from the string table in the script: data-i18n (text), data-i18n-rich (text with **bold**),
      data-i18n-tip / -label / -ph / -title (attributes), data-k (shortcut, shown as ⌘ on a Mac and Ctrl on Windows). -->
+<!-- easy flow (spec 2026-12-22-easy-flow): the phone app one step at a time; drawn by flowRender -->
+<section class="fl" id="flow" hidden>
+  <header class="fl-top"><button type="button" id="fl-back"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg><span data-i18n="fl.back"></span></button><span class="fl-brand" id="fl-brand"></span><span class="grow"></span><button type="button" id="fl-edit" data-i18n="fl.edit"></button><button type="button" id="fl-more" aria-haspopup="menu" aria-expanded="false" data-i18n-label="more.label"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="3.25" r="1.35"/><circle cx="8" cy="8" r="1.35"/><circle cx="8" cy="12.75" r="1.35"/></svg></button></header>
+  <div class="fl-prog" id="fl-prog" role="progressbar" aria-valuemin="1" hidden><i></i></div>
+  <main class="fl-main" id="fl-main"></main>
+  <div class="fl-hole" id="fl-hole"></div>
+  <footer class="fl-foot"><p class="fl-note" id="fl-note" role="alert" hidden></p><button type="button" class="fl-btn" id="fl-cta"></button><button type="button" class="fl-quiet" id="fl-second"></button></footer>
+</section>
 <div id="app">
   <header class="titlebar">
     <button class="btn outline back" id="btn-back" data-i18n-tip="nav.back" data-k="⇧⌘H" data-i18n-label="nav.back.label" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg><span class="hide-narrow" data-i18n="lib.name"></span></button>
@@ -1301,6 +1413,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
     <main class="home-main" id="home-main" tabindex="-1">
       <div class="home-wrap">
         <div class="home-head">
+          <button class="btn outline" id="btn-easy-home" type="button" data-i18n="fl.home" hidden></button>
           <div><h1 data-i18n="lib.name"></h1><p class="hint" id="home-sub" style="margin:0"></p></div>
           <div class="home-tools">
             <label class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><input id="doc-search" type="search" data-i18n-ph="home.search.ph" data-i18n-label="home.search" autocomplete="off"></label>
@@ -2878,6 +2991,43 @@ const STR = {
   "verify.dropAnother@a": ["다른 PDF도 확인할 수 있습니다.", "You can check another PDF too."],
   "sandbox.firstRun@a": ["다른 앱에서 열거나 공유한 PDF는 앱을 쓰는 동안만 원본을 확인할 수 있습니다. ‘새 PDF 열기’로 고른 파일은 다음에도 계속 확인합니다.", "PDFs opened or shared from another app can be checked against their original only while Sealworks is open. Files you choose with “Open new PDF” stay checkable next time."],
   "home.explain.sandbox@a": ["**권한** 다른 앱에서 열거나 공유한 원본은 앱을 쓰는 동안만 확인합니다. ‘새 PDF 열기’로 고르면 계속 확인합니다.", "**Permission** Originals opened or shared from another app are checked only while Sealworks is open. Choose them with “Open new PDF” to keep checking."],
+  // easy flow (spec 2026-12-22-easy-flow): the phone app one step at a time
+  "fl.easy": ["간편하게 쓰기", "Simple steps"],
+  "fl.easy.off": ["간편하게 쓰기를 껐어요. 메뉴에서 다시 켤 수 있어요.", "Simple steps are off. You can turn them back on in the menu."],
+  "fl.back": ["뒤로", "Back"],
+  "fl.edit": ["직접 편집", "Edit freely"],
+  "fl.other": ["그 외", "Other"],
+  "fl.close": ["닫기", "Close"],
+  "fl.step": ["{n}단계 중 {i}단계", "Step {i} of {n}"],
+  "fl.home": ["처음 화면으로", "Back to start"],
+  "fl.home.q": ["무엇을 할까요?", "What would you like to do?"],
+  "fl.scan": ["종이 찍기", "Scan paper"],
+  "fl.open": ["PDF 열기", "Open a PDF"],
+  "fl.sign": ["서명·도장 넣기", "Add a signature or stamp"],
+  "fl.cover": ["번호 가리기", "Cover numbers"],
+  "fl.id": ["신분증 사본 만들기", "Make an ID copy"],
+  "fl.recent": ["최근 문서", "Recent documents"],
+  "fl.all": ["모두 보기", "See all"],
+  "fl.examples": ["예시로 해 보기", "Try an example"],
+  "fl.opening": ["문서를 열고 있어요", "Opening the document"],
+  "fl.reading": ["사진 속 글자를 읽고 있어요", "Reading the text in your photos"],
+  "fl.of": ["{n}쪽 가운데 {i}쪽", "Page {i} of {n}"],
+  "fl.look": ["문서를 살펴보고 있어요", "Looking at the document"],
+  "fl.next.card": ["신분증을 찍었네요. 제출용 사본을 만들까요?", "This looks like an ID card. Make a copy to hand in?"],
+  "fl.next.card.go": ["사본 만들기", "Make a copy"],
+  "fl.next.ids": ["{list}을 찾았어요. 가릴까요?", "Found {list}. Cover them?"],
+  "fl.next.ids.go": ["가리기", "Cover them"],
+  "fl.next.sign": ["{n}쪽에 서명할 곳이 있어요", "Page {n} has a place to sign"],
+  "fl.next.sign.go": ["서명하기", "Sign it"],
+  "fl.next.unsaved": ["아직 저장하지 않은 것이 있어요", "Some of your work isn't saved yet"],
+  "fl.next.scanned": ["{n}쪽짜리 PDF를 만들었어요", pl("Made a 1-page PDF", "Made a {n}-page PDF")],
+  "fl.next.q": ["이 문서로 무엇을 할까요?", "What would you like to do with this document?"],
+  "fl.next.other": ["다른 일 하기", "Do something else"],
+  "fl.save.go": ["저장하기", "Save"],
+  "fl.send": ["저장하고 보내기", "Save and send"],
+  "fl.preview": ["첫 쪽 미리 보기", "Preview of the first page"],
+  "fl.oops": ["잘 안됐어요. 다시 해 주세요.", "That didn't work. Please try again."],
+  // easy flow: strings end
   // iOS: the shell's "show in folder" opens the share sheet (a saved file goes on by mail, Messages or Save to Files)
   "showIn@i": ["공유", "Share"],
   "home.reveal@i": ["원본 PDF 공유", "Share the original PDF"],
@@ -3072,7 +3222,8 @@ for (const d of $$("dialog")) d.addEventListener("close", toastHost);
 const docToasts = new Set();
 const closeDocToasts = () => { for (const close of [...docToasts]) close(); };
 function toast(msg, opts = {}) {
-  const { err = false, ms = err ? 6000 : 3400, actions = [], doc = false } = typeof opts === "boolean" ? { err: opts } : opts;
+  const { err = false, ms = err ? 6000 : 3400, actions = [], doc = false, progress = null } = typeof opts === "boolean" ? { err: opts } : opts;
+  if (flowOn()) return flowToast(msg, { err, actions, progress }); // the steps have no toasts: an error shows above the button, reading as a step
   const t = el("div", { class: "toast" + (err ? " err" : "") + (actions.length ? "" : " plain"), role: err ? "alert" : null }, el("span", { text: msg }));
   let timer = 0;
   const close = () => { clearTimeout(timer); t.remove(); docToasts.delete(close); };
@@ -3145,6 +3296,7 @@ document.addEventListener("contextmenu", (e) => { if (document.documentElement.c
    State
    ================================================================ */
 const DEFAULT_PREFS = { lastDir: {}, recentDirs: [], railHidden: false, openAfterSave: false, homeSide: false, editorSide: true, sealTimestamp: false, saveSize: "orig",
+  easy: true, // the phone app one step at a time (간편하게 쓰기); only ever on there, see easyOn
   defaultAppAsk: { shown: 0, savesSinceLater: null, never: false } }; // the offer to make Sealworks the default PDF app (maybeOfferDefaultApp)
 const S = {
   view: "home",
@@ -3170,6 +3322,9 @@ const compactMQ = matchMedia("(max-width: 879px), (pointer: coarse) and (max-hei
 const coarseMQ = matchMedia("(pointer: coarse)");
 const isCompact = () => compactMQ.matches;
 const isTouch = () => document.documentElement.classList.contains("touch");
+// the phone app one step at a time (spec 2026-12-22-easy-flow): what is on screen; the steps are in FLOW_STEPS
+const FLOW = { step: null, goal: null, hist: [], d: {}, spec: null, run: 0, next: null, resume: null, lib: false, busy: null, note: "", sheet: null, touched: false, skip: false, scan: null, picking: false };
+const flowOn = () => !!FLOW.step;
 function syncTouch() { document.documentElement.classList.toggle("touch", coarseMQ.matches || S.mobile); }
 syncTouch();
 document.documentElement.dataset.view = "home";
@@ -3613,14 +3768,14 @@ function toggleSide() {
 const APP_NAME = "Sealworks"; // product name (the data folder keeps the old "PDF Editor" name for existing users)
 function syncWindowTitle() { document.title = S.view === "editor" && S.doc && !S.doc.isSample ? `${S.doc.name} — ${APP_NAME}` : APP_NAME; }
 function showHome() {
-  if (S.view === "home") { renderHome(); return; }
+  if (S.view === "home") { renderHome(); flowHome(); return; }
   autosave.flush();
   if (S.doc?.isSample && S.doc.exampleId !== "freelance") makeSampleAssets().then(syncLibrary).catch(() => {}); // back to the first example's items
   S.view = "home"; document.documentElement.dataset.view = "home"; closeMenu(false); closeSheet(false); syncSelBar(); stopCoverDraw(); closeDocToasts();
   window.__pdfeFindBar?.close(false);
   $("#home").hidden = false; $("#main").hidden = true; $("#tb-editor").hidden = true; $("#btn-back").hidden = true; $("#btn-done").hidden = true; $("#btn-verify-text").hidden = false;
   syncWindowTitle();
-  applySide(); syncDocTitle(); renderHome(); syncStatus(); refreshFileChecks();
+  applySide(); syncDocTitle(); renderHome(); syncStatus(); refreshFileChecks(); flowHome();
 }
 function showEditor() {
   S.view = "editor"; document.documentElement.dataset.view = "editor"; closeMenu(false); closeSheet(false);
@@ -3679,6 +3834,7 @@ function syncDocBar() {
 
 /* ---------- 보관함 (home) rendering ---------- */
 function renderHome() {
+  flowRecents(); $("#btn-easy-home").hidden = !easyOn();
   const list = $("#doc-list"), empty = $("#home-empty");
   const q = S.homeQuery.trim().toLowerCase();
   const recT = (r) => Math.max(r.openedAt || 0, r.editedAt || 0, r.export?.at || 0);
@@ -3854,11 +4010,11 @@ function openMenu(items, { anchor = null, at = null, label = "" } = {}) {
   // an item may lift over the menu or its backdrop
   let pressed = false;
   box.addEventListener("pointerdown", () => { pressed = true; });
-  const item = (it, radio = false) => el("button", {
-    type: "button", role: radio ? "menuitemradio" : "menuitem", tabindex: "-1", class: it.danger ? "danger" : null, lang: it.lang || null,
-    "aria-checked": radio ? String(!!it.checked) : null, "aria-disabled": it.disabled ? "true" : null,
+  const item = (it, radio = "check" in it) => el("button", {
+    type: "button", role: "check" in it ? "menuitemcheckbox" : radio ? "menuitemradio" : "menuitem", tabindex: "-1", class: it.danger ? "danger" : null, lang: it.lang || null,
+    "aria-checked": radio ? String(!!(it.checked || it.check)) : null, "aria-disabled": it.disabled ? "true" : null,
     onclick: (e) => { if (it.disabled || (e.pointerType && !pressed)) return; closeMenu(!it.keepFocus); it.fn(); },
-  }, it.iconNode || (it.icon ? icon(it.icon) : null), el("span", { text: it.label }), radio && it.checked ? el("span", { class: "chk", "aria-hidden": "true", text: "✓" }) : null);
+  }, it.iconNode || (it.icon ? icon(it.icon) : null), el("span", { text: it.label }), radio && (it.checked || it.check) ? el("span", { class: "chk", "aria-hidden": "true", text: "✓" }) : null);
   for (const it of items.filter(Boolean)) {
     if (it.sep) box.append(el("div", { role: "separator" }));
     else if (it.group) box.append(el("div", { role: "group", "aria-label": it.group }, el("div", { class: "cap", "aria-hidden": "true", text: it.group }), ...it.items.map((x) => item(x, true))));
@@ -3900,10 +4056,11 @@ function closeMenu(restore = true) {
 // ⋮ on the Library (compact title bar): what the hidden toolbar buttons, the status bar and the menu bar offer on a desktop
 const defaultAppItem = () => ({ label: t(DFLT.state === "yes" ? "dflt.menuYes" : "dflt.menu"), icon: "file", fn: openDefaultAppGuide });
 function moreItems() {
-  const items = [{ label: t("lib.items"), icon: "pen", fn: () => openSheet("home") },
-    { label: t("form.list"), iconNode: svgIcon(FICONS.form), fn: () => { openSheet("home"); requestAnimationFrame(() => $("#forms-side")?.scrollIntoView({ block: "start" })); } }, // 1.3 forms
-    { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }]; // 1.4 copy for one use
+  const items = [{ label: t("lib.items"), icon: "pen", fn: () => { flowLibrary(); openSheet("home"); } },
+    { label: t("form.list"), iconNode: svgIcon(FICONS.form), fn: () => { flowLibrary(); openSheet("home"); requestAnimationFrame(() => $("#forms-side")?.scrollIntoView({ block: "start" })); } }, // 1.3 forms
+    flowOn() ? null : { label: t("kit.menu"), iconNode: svgIcon(PICONS.cover), fn: () => openKit() }].filter(Boolean); // 1.4 copy for one use (the easy home has its own row)
   if (S.seal) items.push({ sep: true }, { label: t("seal.verifyDots"), icon: "shield", fn: openVerify }, { label: t("sealer.open"), icon: "key", fn: openSealer });
+  if (easyCan()) items.push({ sep: true }, { label: t("fl.easy"), check: S.prefs.easy !== false, fn: () => setEasy(S.prefs.easy === false) });
   items.push({ sep: true }, { group: t("lang.label"), items: LANGS.map((l) => ({ label: LANG_NAMES[l], lang: l, checked: l === LANG, fn: () => setLang(l) })) },
     ...(defaultAppApi() ? [{ sep: true }, defaultAppItem()] : []),
     { sep: true }, { label: t("about.btn"), icon: "info", fn: openAbout });
@@ -3912,6 +4069,7 @@ function moreItems() {
 $("#btn-more").addEventListener("click", (e) => openMenu(moreItems(), { anchor: e.currentTarget, label: t("more.label") }));
 // touch and hold a placed item: everything the inspector's buttons do
 function openItemMenu(o, at) {
+  if (flowOn()) return openMenu([{ label: t(o.gan ? "gan.remove" : "insp.delete"), icon: "trash", danger: true, fn: () => { select(o.id); deleteSel(); flowDeleted(); } }], { at, label: ovLabel(o) });
   if (o.gan) return openMenu([
     { label: t("sel.adjust"), icon: "sliders", fn: () => openSheet("editor", "insp") },
     { sep: true },
@@ -4093,6 +4251,7 @@ compactMQ.addEventListener("change", () => {
   if (!isCompact()) { closeSheet(false); for (const s of $$(".side")) s.style.removeProperty("--sheet-h"); }
   syncSelBar();
   if (S.view === "editor") setTimeout(() => (S.fit ? applyFit() : scheduleRender()), 0);
+  flowLayoutChanged();
 });
 coarseMQ.addEventListener("change", () => { syncTouch(); syncLibrary(); syncInspector(); });
 
@@ -4120,6 +4279,7 @@ function handleBack() {
   if (KIOSK.on) return kioskBack(); // 1.3 sign here mode: back never leaves it
   hideTip();
   if (MENU.el) { closeMenu(); return true; }
+  if (flowOn() && !$("dialog[open]")) return flowBack();
   if (COVER.drawing) { stopCoverDraw(); return true; }
   const dlg = $$("dialog[open]").pop();
   if (dlg) {
@@ -4129,7 +4289,8 @@ function handleBack() {
   }
   if (SHEET.side) { closeSheet(); return true; }
   if (window.__pdfeFindBar?.state().open) { window.__pdfeFindBar.close(); return true; } // the find bar
-  if (S.view === "editor") { showHome(); $("#home-main").focus?.({ preventScroll: true }); return true; }
+  if (S.view === "editor") { leaveEditor(); if (!flowOn()) $("#home-main").focus?.({ preventScroll: true }); return true; }
+  if (easyOn()) { flowHome(true); return true; } // 모두 보기: back to the steps' own home
   return false;
 }
 // what can be shown in Finder / File Explorer (Android's Files app can't be pointed at a document)
@@ -4162,6 +4323,7 @@ function stopReads() {
 }
 async function openPdfBytes(bytes, name, { sample = false, sampleLang = null, exampleId = null, path = null, recId = null, stat = null, quiet = false, keep = null, srcHash = null } = {}) {
   stopReads();
+  const editing = S.view === "editor" && !flowOn() ? S.rec?.id : null; // open in 직접 편집: the same document again stays there
   if (!pdfjsLib) { toast(t("engine.fail"), true); return false; }
   // 1.3 pages: a document whose pages were changed in the app opens as the Library's copy, not the unchanged original
   if (!sample && !recId) {
@@ -4252,10 +4414,11 @@ async function openPdfBytes(bytes, name, { sample = false, sampleLang = null, ex
   if (window.__pdfeSend) scheduleIdSuggest({ sample, edit: !!keep }); // S5: registration, card and passport numbers, said once
   if (window.__pdfeSend) syncKitBar(); // 1.4 copy for one use: its bar only on its document
   if (!keep) scheduleFormMatch({ sample }); // 1.3 forms: offer a saved form for the same document
+  if (!keep) flowArrived({ sample, editing });
   return true;
 }
 async function openRecord(rec) {
-  if (S.rec?.id === rec.id && S.doc) { showEditor(); return; }
+  if (S.rec?.id === rec.id && S.doc) { showEditor(); flowArrived({}); return; }
   // the 보관함 copy first: Finder's original may have been moved, renamed or edited
   let bytes = rec.copy ? await Store.getCopy(rec.id) : null;
   let readErr = null;
@@ -6873,7 +7036,7 @@ async function readPhotos(imgs, { lock = true } = {}) {
   if (lock) syncPagesBusy(true);
   try {
     for (let i = 0; i < imgs.length && !ctl.signal.aborted && ocrBridge(); i++) {
-      close?.(); close = toast(t("photo.reading", { i: i + 1, n: imgs.length }), { ms: 120000, actions: [{ label: t("find.stop"), fn: () => ctl.abort() }] });
+      close?.(); close = toast(t("photo.reading", { i: i + 1, n: imgs.length }), { ms: 120000, progress: [i + 1, imgs.length], actions: [{ label: t("find.stop"), fn: () => ctl.abort() }] });
       const r = await Promise.race([readPhoto(imgs[i]), stopped]);
       if (r) imgs[i].ocr = r;
     }
@@ -6955,6 +7118,7 @@ function syncScanUi() {
   const root = document.documentElement;
   root.classList.toggle("has-scan", !!scanCam()); root.classList.toggle("has-flat", !!scanFlatApi());
   renderScanEntry(); syncScanBusy();
+  if (FLOW.step === "home" && !FLOW.busy) flowRender({ focus: false }); // 종이 찍기 only where there is a camera
 }
 function syncScanBusy() { for (const b of $$(SCAN_BTNS)) b.disabled = SCAN.busy || PAGES.busy; }
 // the Library home: a new document from the camera (or, on a desktop, from photos straightened)
@@ -7047,7 +7211,8 @@ async function scanToPages(list, { newDoc = false } = {}) {
     for (const im of imgs) await addPicturePage(out, [im], 1);
     bytes = new Uint8Array(await out.save({ useObjectStreams: true }));
   } catch (e) { console.warn("scan → document", e); toast(t("pages.fail"), true); return null; }
-  if (!(await openPdfBytes(bytes, name + ".pdf"))) return null;
+  FLOW.scan = scanShape(imgs);
+  try { if (!(await openPdfBytes(bytes, name + ".pdf"))) return null; } finally { FLOW.scan = null; }
   const said = t(instead ? "scan.madeInstead" : "scan.made", { n });
   toast(said, instead ? { doc: true, ms: 8000 } : { doc: true }); announce(said);
   return { pages: n };
@@ -7080,7 +7245,7 @@ function scanArrived(got, { newDoc = false } = {}) {
   const run = SCAN.chain.then(async () => {
     if (KIOSK.on) return null;
     SCAN.busy = true; syncScanBusy(); // scanToPages waits for a page edit to finish first
-    try { return await scanToPages(list, { newDoc: newDoc || !S.doc || S.view !== "editor" }); }
+    try { return await scanToPages(list, { newDoc: newDoc || !S.doc || S.view !== "editor" || flowOn() }); }
     finally { SCAN.busy = false; syncScanBusy(); }
   });
   SCAN.chain = run.catch(() => null);
@@ -9974,6 +10139,7 @@ async function setupDesktop() {
     await tellShellLanguage();
     // the app's private store is always there (no permission to ask for); documents come through the system's pickers
     if (desktop.fs) { S.perm = "granted"; await enableDisk(); renderHome(); }
+    flowHome(); // the phone app starts one step at a time
     // PDFs opened or shared from another app (ACTION_VIEW / ACTION_SEND), including the one that started the app
     desktop.onOpenFile?.((path) => { if (S.fs) openPdfPath(path); else toast(t("access.offOpen"), true); });
     S.offBack = desktop.onBack?.(handleBack);
@@ -10059,6 +10225,7 @@ function rerenderAll() {
   syncStampsText(); // 1.3 stamps, forms, make many
   syncKioskText(); // 1.3 sign here mode
   if (window.__pdfeSend) syncSendText(); // 1.4 before sending
+  if (flowOn()) flowRender({ focus: false });
   if (S.view === "home" || !S.doc?.isSample) { if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {}); }
   // the example document is rebuilt in the new language (it is never kept, so nothing is lost)
   else if (S.doc.sampleLang !== LANG) loadExample(S.doc.exampleId || "freelance");
@@ -10677,7 +10844,7 @@ async function formDocBytes(f) { const rec = f.docId && S.docs.find((d) => d.id 
 async function openForm(f) {
   const { rec, bytes } = await formDocBytes(f);
   if (rec && bytes) {
-    await openRecord(rec);
+    FLOW.skip = true; try { await openRecord(rec); } finally { FLOW.skip = false; } // a form's items go on in the editor
     if (S.rec?.id !== rec.id) return;
     if (!same(S.overlays.map(formItem), f.items)) applyForm(f, { replace: true });
     return;
@@ -12226,18 +12393,24 @@ function scheduleIdSuggest({ sample = false, edit = false } = {}) {
   if (sample || S.prefs.findOnOpen === false || (edit && !up)) return;
   setTimeout(async () => {
     const key = docKey(), live = () => token === SUGGEST.token && docKey() === key && S.view === "editor";
-    if (!key || !live() || SUGGEST.asked.has(key) || S.prefs.findOnOpen === false) return;
-    const opts = { kinds: OPEN_KINDS, back: !!S.prefs.findBack, words: [] };
-    let res; try { res = await findInPages(S.pages, opts); } catch (e) { console.warn("open: find", e); return; }
-    if (!live() || SUGGEST.asked.has(key)) return;
-    findForDoc();
-    res.matches = res.matches.filter((m) => !keptOnPurpose(m));
-    const open = res.matches.filter((m) => !isCoveredIn(m, S.overlays));
+    if (!key || !live() || flowOn() || SUGGEST.asked.has(key) || S.prefs.findOnOpen === false) return;
+    let got; try { got = await findOpenIds(live); } catch (e) { console.warn("open: find", e); return; }
+    if (!got || SUGGEST.asked.has(key)) return;
+    const { res, opts, open } = got;
     if (!open.length) return;
     SUGGEST.asked.add(key);
     const close = toast(t("open.ids", { list: kindCounts(open) }), { ms: 12000, doc: true, actions: [{ label: t("open.ids.cover"), fn: () => openSuggestReview(res, opts, key, token) }] });
     SUGGEST.up = { key, close };
   }, 900);
+}
+// the numbers in the open document's text that nothing covers yet (null: live() says it's no longer wanted)
+async function findOpenIds(live = () => true) {
+  const opts = { kinds: OPEN_KINDS, back: !!S.prefs.findBack, words: [] };
+  const res = await findInPages(S.pages, opts);
+  if (!live()) return null;
+  findForDoc();
+  res.matches = res.matches.filter((m) => !keptOnPurpose(m));
+  return { res, opts, open: res.matches.filter((m) => !isCoveredIn(m, S.overlays)) };
 }
 function openSuggestReview(res, opts, key, token) {
   SUGGEST.up = null;
@@ -12968,9 +13141,343 @@ window.__pdfeSend = { shrinkPdfImages, SAVE_SIZES, FIND, SUGGEST, OPEN_KINDS, sc
   afterSaveCheck, preItems: () => (PRE.raw ? preItems() : null), preRaw, syncSaveCheck, renderPreCheck, isCoveredIn, docKey };
 
 /* ================================================================
+   Easy flow (spec 2026-12-22-easy-flow, part B): the phone app one step at a time. One question a screen, its answer
+   already filled in, one wide button that says what it does and at most one quiet second one. FLOW holds what is on
+   screen: { goal, step, hist } and d, what this document's steps know so far. A step is a function in FLOW_STEPS that
+   returns { shape: "sheet" | "stage", title, sub, body, cta, second, progress }; flowGo moves on, flowBack goes one
+   back. Everything a step does goes through the editor's own functions, so it is in the document, on its undo stack
+   and in the Library whatever the person does next. 직접 편집 puts the steps away and leaves the editor as it always was.
+   ================================================================ */
+const easyCan = () => S.mobile && OS.android && isCompact();
+const easyOn = () => easyCan() && S.prefs.easy !== false && !KIOSK.on;
+const flEl = $("#flow"), flMain = $("#fl-main"), flCta = $("#fl-cta"), flSecond = $("#fl-second"), flNoteEl = $("#fl-note");
+$("#fl-brand").append($(".brand-mark").cloneNode(true), APP_NAME);
+const FLOW_STEPS = {}, FLOW_STARTS = {}; // FLOW_STARTS: a job (sign, cover, id, save) → how it begins on the open document
+const FLICONS = {
+  open: '<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3M8.25 7.5v4.5M6 9.75h4.5"/>',
+  sign: '<path d="M2 13.75h12M3 11.25 3.5 8.5 10 2l2.5 2.5L6 11z"/>',
+  card: '<rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5"/><circle cx="5.25" cy="7" r="1.4"/><path d="M3.25 10.75a2 2 0 0 1 4 0M9.25 6.5h3M9.25 9.25h3"/>',
+  send: '<path d="M8 10V2M5 4.75 8 1.75l3 3M3 8.5v5.25h10V8.5"/>',
+};
+
+/* ---------- moving between steps ---------- */
+// true for as long as nothing has moved on: what an answer that comes late asks first
+const flowLive = () => { const run = FLOW.run; return () => FLOW.run === run && flowOn(); };
+function flowGo(step, { replace = false, back = false, goal = FLOW.goal } = {}) {
+  if (flEl.hidden) { closeMenu(false); closeSheet(false); hideTip(); $("#toasts").textContent = ""; flEl.hidden = false; }
+  if (FLOW.step && !replace && !back) FLOW.hist.push({ step: FLOW.step, goal: FLOW.goal });
+  flowLeave();
+  Object.assign(FLOW, { step, goal, busy: null, note: "", touched: false, run: FLOW.run + 1 });
+  flowRender({ dir: back ? -1 : 1 });
+  FLOW.spec.enter?.();
+}
+function flowLeave() { closeFlowSheet(false); const l = FLOW.spec?.leave; FLOW.spec = null; l?.(); }
+function flowBack() {
+  if (FLOW.sheet) { closeFlowSheet(); return true; }
+  if (FLOW.busy) { FLOW.busy.stop?.(); return true; }
+  if (FLOW.spec?.back?.()) return true;
+  if (FLOW.step === "home") return false; // Android leaves the app
+  const prev = FLOW.hist.pop();
+  if (prev) flowGo(prev.step, { back: true, goal: prev.goal }); else showHome();
+  return true;
+}
+// the steps go away and the page below shows as it always was
+function flowClose() {
+  if (!flowOn()) return;
+  flowLeave();
+  Object.assign(FLOW, { step: null, busy: null, note: "", run: FLOW.run + 1 });
+  flEl.hidden = true; document.documentElement.classList.remove("fl-stage"); $("#app").inert = false;
+  if (S.view === "editor") requestAnimationFrame(() => { if (S.fit) applyFit(); else scheduleRender(); });
+}
+// the first screen, when the steps are on and the Library isn't being looked at (모두 보기)
+function flowHome(fromLibrary = false) {
+  if (fromLibrary) FLOW.lib = false;
+  if (S.view !== "home") return;
+  if (!easyOn() || FLOW.lib) { flowClose(); $("#btn-easy-home").hidden = !easyOn(); return; }
+  if (FLOW.step === "home") { flowRender({ focus: false }); return; }
+  Object.assign(FLOW, { hist: [], d: {}, resume: null, next: null });
+  flowGo("home", { replace: true, back: flowOn() || fromLibrary, goal: null });
+}
+function flowLibrary() { if (!flowOn()) return; FLOW.lib = true; flowClose(); renderHome(); $("#home-main").focus({ preventScroll: true }); }
+function setEasy(on) {
+  S.prefs.easy = !!on; persistPrefs(); FLOW.lib = false; FLOW.resume = null;
+  if (S.view === "home") { renderHome(); flowHome(); }
+  if (!on) { flowClose(); toast(t("fl.easy.off"), { ms: 5000 }); }
+}
+// 직접 편집: the editor as it always was; its back arrow returns to the step it was opened from
+function flowEdit(mode = null) {
+  FLOW.resume = { doc: docKey(), step: FLOW.step, goal: FLOW.goal, hist: [...FLOW.hist], d: FLOW.d };
+  flowClose(); syncBackWords();
+  if (mode) setMode(mode);
+  $("#stage").focus({ preventScroll: true });
+}
+function leaveEditor() {
+  const r = FLOW.resume;
+  if (S.view !== "editor" || !easyOn() || flowOn() || !r || r.doc !== docKey()) { FLOW.resume = null; syncBackWords(); showHome(); return; }
+  select(null); closeSheet(false); stopCoverDraw(); FLOW.resume = null; syncBackWords();
+  Object.assign(FLOW, { hist: r.hist, d: { ...r.d, look: null } });
+  flowGo(FLOW_KEEPS[r.step]?.() ? r.step : "next", { replace: true, back: true, goal: r.goal });
+}
+const FLOW_KEEPS = {}; // the steps 직접 편집 can come back to, each saying whether it still makes sense
+function syncBackWords() {
+  const b = $("#btn-back"), on = !!FLOW.resume;
+  b.dataset.i18nLabel = on ? "fl.back" : "nav.back.label"; b.setAttribute("aria-label", t(b.dataset.i18nLabel));
+  const s = b.querySelector("span"); s.dataset.i18n = on ? "fl.back" : "lib.name"; s.textContent = t(s.dataset.i18n);
+}
+// the window left (or came back to) the phone layout
+function flowLayoutChanged() {
+  if (S.view === "home") { flowHome(); return; }
+  if (flowOn() && !easyOn()) flowEdit();
+}
+
+/* ---------- drawing a step ---------- */
+function flowRender({ dir = 0, focus = true } = {}) {
+  const spec = FLOW.busy ? flowBusySpec(FLOW.busy) : FLOW_STEPS[FLOW.step](), stageOn = spec.shape === "stage", root = document.documentElement;
+  if (!FLOW.busy) FLOW.spec = spec;
+  root.classList.toggle("fl-stage", stageOn); $("#app").inert = !stageOn;
+  const home = FLOW.step === "home";
+  $("#fl-back").hidden = home; $("#fl-brand").hidden = !home; $("#fl-more").hidden = !home || !!FLOW.busy;
+  $("#fl-edit").hidden = home || !!FLOW.busy || !S.doc || S.view !== "editor" || spec.edit === false;
+  const pr = $("#fl-prog"), [i, n] = spec.progress || [];
+  pr.hidden = !(n >= 3);
+  if (n) { pr.setAttribute("aria-valuemax", n); pr.setAttribute("aria-valuenow", i); pr.setAttribute("aria-valuetext", t("fl.step", { i, n })); pr.firstChild.style.width = `${(i / n) * 100}%`; }
+  const h1 = el("h1", { tabindex: "-1", id: "fl-title", text: spec.title });
+  const box = el("div", { class: "fl-in" + (dir > 0 ? " fwd" : dir < 0 ? " back" : "") }, el("div", { class: "fl-q" }, h1, spec.sub ? el("p", { id: "fl-sub", class: spec.warn ? "warn" : null, text: spec.sub }) : null));
+  add(box, ...[spec.body].flat(3));
+  const had = flMain.contains(document.activeElement);
+  flMain.replaceChildren(box); if (dir) flMain.scrollTop = 0;
+  flowButton(flCta, spec.cta); flowButton(flSecond, spec.second);
+  flowNoteShow(); flowMeasure();
+  if (stageOn && stage.clientWidth) { if (S.fit) applyFit(); else scheduleRender(); updateNear(); }
+  if ((focus || had) && !$("dialog[open]")) (spec.focus?.() || h1).focus({ preventScroll: true });
+}
+function flowButton(b, o) {
+  b.hidden = !o; if (!o) { b.onclick = null; b.textContent = ""; return; }
+  b.textContent = o.label; b.disabled = !!o.disabled; b.onclick = () => flowAct(o.fn);
+}
+// one press at a time: a second tap while the first is still working does nothing
+async function flowAct(fn) {
+  if (FLOW.acting) return;
+  FLOW.acting = true; FLOW.touched = true;
+  try { await fn(); } catch (e) { console.error(e); flowNote(t("fl.oops")); } finally { FLOW.acting = false; }
+}
+function flowMeasure() {
+  const r = $("#fl-hole").getBoundingClientRect(), st = document.documentElement.style;
+  if (!r.width) return;
+  for (const [k, v] of [["x", r.left], ["y", r.top], ["w", r.width], ["h", r.height]]) st.setProperty(`--fl-${k}`, `${v}px`);
+}
+new ResizeObserver(flowMeasure).observe($("#fl-hole"));
+// a keyboard that covers the page instead of resizing it: the steps end above it
+{
+  const vv = window.visualViewport;
+  const sync = () => document.documentElement.style.setProperty("--fl-kb", `${vv && vv.scale === 1 ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0}px`);
+  vv?.addEventListener("resize", sync); vv?.addEventListener("scroll", sync);
+}
+flEl.addEventListener("pointerdown", () => { FLOW.touched = true; }, true);
+flEl.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); handleBack(); }
+  else if (e.target.matches("input")) { e.stopPropagation(); if (e.key === "Enter" && !e.isComposing && !flCta.disabled && !flCta.hidden) { e.preventDefault(); flCta.click(); } }
+});
+$("#fl-back").onclick = () => { closeMenu(false); flowBack(); };
+$("#fl-edit").onclick = () => flowEdit();
+$("#fl-more").onclick = (e) => openMenu(moreItems(), { anchor: e.currentTarget, label: t("more.label") });
+
+/* ---------- what went wrong, and what takes a while ---------- */
+function flowNote(msg, act = null) { FLOW.note = msg; FLOW.noteAct = act; flowNoteShow(); }
+function flowNoteShow() {
+  flNoteEl.hidden = !FLOW.note; flNoteEl.textContent = "";
+  if (FLOW.note) add(flNoteEl, el("span", { text: FLOW.note }), FLOW.noteAct && el("button", { type: "button", onclick: () => { const f = FLOW.noteAct.fn; flowNote(""); f(); } }, FLOW.noteAct.label));
+}
+// a toast while the steps show: an error goes above the button, a reading becomes the screen, the rest is on screen already
+function flowToast(msg, { err, actions, progress }) {
+  const none = () => {}; none.el = el("i");
+  if (progress) {
+    const b = { title: t("fl.reading"), i: progress[0], n: progress[1], stop: actions[0]?.fn, stopLabel: actions[0]?.label };
+    flowBusy(b);
+    const close = () => setTimeout(() => { if (FLOW.busy === b) flowBusy(null); }, 150); // the next page's follows at once
+    close.el = none.el; return close;
+  }
+  if (err) flowNote(msg, actions[0] || null);
+  return none;
+}
+function flowBusy(b) {
+  const was = FLOW.busy; if (!was && !b) return;
+  FLOW.busy = b;
+  flowRender({ dir: 0, focus: !was || !b });
+}
+const flowWait = (i, n) => el("div", { class: "fl-wait", role: "status" }, el("span", { class: "spinner", "aria-hidden": "true" }),
+  n > 1 ? el("div", { class: "bar", "aria-hidden": "true" }, el("i", { style: `width:${((i - 0.5) / n) * 100}%` })) : null, n > 1 ? el("span", { text: t("fl.of", { i, n }) }) : null);
+const flowBusySpec = (b) => ({ title: b.title, sub: b.sub, edit: false, body: flowWait(b.i, b.n),
+  second: b.stop ? { label: b.stopLabel || t("find.stop"), fn: () => { flSecond.disabled = true; b.stop(); } } : null });
+// something that is usually quick: says so only when it isn't
+async function flowOpening(run) {
+  const live = flowLive(), b = { title: t("fl.opening") }, timer = setTimeout(() => { if (live() && !FLOW.busy) flowBusy(b); }, 250);
+  try { return await run(); } finally { clearTimeout(timer); if (FLOW.busy === b) flowBusy(null); }
+}
+
+/* ---------- the bottom sheet behind the second button: rows ({ label, sub, icon, value, on, keep, fn }) or any nodes ---------- */
+function flowRow({ label, sub, icon: ic, value = null, on = null, fn }, { act = true } = {}) {
+  return el("button", { type: "button", class: "fl-row", role: on == null ? null : "switch", "aria-checked": on == null ? null : String(on), onclick: () => (act ? flowAct(fn) : fn()) },
+    ic ? (typeof ic === "string" ? svgIcon(ic) : ic) : null, el("span", { class: "fl-txt" }, el("span", { text: label }), sub ? el("small", { text: sub }) : null),
+    value ? el("span", { class: "fl-val", text: value }) : on == null ? (() => { const s = icon("next"); s.classList.add("fl-go"); return s; })() : null);
+}
+function openFlowSheet(title, content) {
+  closeFlowSheet(false);
+  const make = () => [content()].flat(2).map((x) => (x instanceof Node || !x ? x : flowRow({ ...x, fn: () => { if (!x.keep) closeFlowSheet(false); return x.fn(); } })));
+  const h = el("h2", { tabindex: "-1", id: "fl-sheet-title", text: title }), body = el("div", { class: "fl-rows" });
+  add(body, ...make());
+  const veil = el("div", { class: "fl-veil" }, el("div", { class: "fl-sheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "fl-sheet-title" }, h, body,
+    el("button", { type: "button", class: "fl-quiet", id: "fl-sheet-close", onclick: () => closeFlowSheet() }, t("fl.close"))));
+  veil.addEventListener("click", (e) => { if (e.target === veil) closeFlowSheet(); });
+  FLOW.sheet = { veil, from: document.activeElement, redraw: () => { const i = [...body.children].indexOf(document.activeElement); body.textContent = ""; add(body, ...make()); body.children[i]?.focus(); } };
+  for (const n of flEl.children) n.inert = true;
+  flEl.append(veil); h.focus({ preventScroll: true });
+}
+function closeFlowSheet(refocus = true) {
+  const s = FLOW.sheet; if (!s) return;
+  FLOW.sheet = null; s.veil.remove(); for (const n of flEl.children) n.inert = false;
+  if (refocus) { flowRender({ focus: false }); (s.from?.isConnected ? s.from : $("#fl-title"))?.focus({ preventScroll: true }); }
+}
+
+/* ---------- pictures of a page: all of it, or a crop, with what is placed on it ---------- */
+async function flowDrawPage(p, { w, h, crop = null, extra = null }) {
+  const b = crop || { x: 0, y: 0, w: p.w, h: p.h }, s = Math.min(w / b.w, h / b.h), k = s * Math.min(window.devicePixelRatio || 1, 2);
+  const c = canvasOf(Math.max(1, Math.round(b.w * k)), Math.max(1, Math.round(b.h * k))), g = c.getContext("2d", { alpha: false });
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  c.style.width = `${Math.round(b.w * s)}px`;
+  await p.pg.render({ canvasContext: g, viewport: p.pg.getViewport({ scale: k, offsetX: -b.x * k, offsetY: -b.y * k }) }).promise;
+  g.setTransform(k, 0, 0, k, -b.x * k, -b.y * k);
+  for (const o of S.overlays.filter((x) => x.page === p.i && !x.slot).sort((a, z) => ovIsWm(z) - ovIsWm(a))) {
+    g.save(); g.globalAlpha = o.opacity ?? 1; g.translate(o.x + o.w / 2, o.y + o.h / 2); g.rotate(((o.rot || 0) * Math.PI) / 180);
+    if (o.cover) { g.fillStyle = o.cover === "white" ? "#fff" : "#000"; g.fillRect(-o.w / 2, -o.h / 2, o.w, o.h); }
+    else {
+      const img = overlayEls.get(o.id)?.querySelector("img");
+      try {
+        if (img?.src) { await img.decode(); const half = o.gan ? img.naturalWidth / 2 : 0; g.drawImage(img, o.gan?.side === "r" ? half : 0, 0, half || img.naturalWidth, img.naturalHeight, -o.w / 2, -o.h / 2, o.w, o.h); }
+      } catch { /* a picture still being made: the page without it */ }
+    }
+    g.restore();
+  }
+  extra?.(g);
+  return c;
+}
+// the first page as a figure; drawn when ready, its room kept meanwhile
+function flowShot(small = false) {
+  const p = S.pages[0], fig = el("figure", { class: "fl-shot" + (small ? " small" : ""), role: "img", "aria-label": t("fl.preview") });
+  if (!p) return null;
+  const w = Math.min(innerWidth - 96, small ? 170 : 300), h = small ? Math.min(170, innerHeight * 0.2) : Math.max(140, Math.min(380, innerHeight * 0.4));
+  fig.style.minHeight = `${Math.round(Math.min(h, (w * p.h) / p.w) + (small ? 24 : 36))}px`;
+  flowDrawPage(p, { w, h }).then((c) => fig.replaceChildren(c)).catch(() => {});
+  return fig;
+}
+
+/* ---------- B2: home ---------- */
+FLOW_STEPS.home = () => {
+  const cam = !!scanCam();
+  const rows = [cam ? { label: t("fl.open"), icon: FLICONS.open, fn: () => flowPick() } : null, { label: t("fl.sign"), icon: FLICONS.sign, fn: () => flowPick("sign") },
+    { label: t("fl.cover"), icon: PICONS.cover, fn: () => flowPick("cover") }, { label: t("fl.id"), icon: FLICONS.card, fn: () => flowStart("id") }].filter(Boolean);
+  requestAnimationFrame(flowRecents);
+  return { title: t("fl.home.q"),
+    body: [el("div", { class: "fl-rows" }, ...rows.map((r) => flowRow(r))), el("section", { class: "fl-sec", id: "fl-recents", "aria-labelledby": "fl-recents-h" })],
+    cta: cam ? { label: t("fl.scan"), fn: () => { flowScan(); } } : { label: t("fl.open"), fn: () => flowPick() } };
+};
+function flowRecents() {
+  const box = $("#fl-recents"); if (!box || FLOW.step !== "home") return;
+  const at = (r) => Math.max(r.openedAt || 0, r.editedAt || 0, r.export?.at || 0);
+  const docs = [...S.docs].sort((a, b) => at(b) - at(a)).slice(0, 3);
+  box.replaceChildren();
+  add(box, el("div", { class: "fl-sec-h" }, el("h2", { id: "fl-recents-h", text: docs.length ? t("fl.recent") : "" }), el("button", { type: "button", class: "fl-link", id: "fl-all", onclick: flowLibrary }, t(docs.length ? "fl.all" : "fl.examples"))),
+    ...docs.map((d) => el("button", { type: "button", class: "fl-recent", onclick: () => flowAct(() => flowOpening(() => openRecord(d))) }, icon("doc"), el("span", { text: stem(d.name) }), el("small", { text: relTime(at(d)) }))));
+}
+// a document for a job (null: to look at what it needs): the picker, then straight to it
+async function flowPick(goal = null) {
+  FLOW.next = goal; FLOW.note = ""; flowNoteShow();
+  if (!S.fs) { choosePdf(); return; }
+  const picked = await browse({ kind: "pdf" });
+  if (!picked?.length) { FLOW.next = null; return; }
+  await flowOpening(() => openPdfPath(picked[0]));
+  FLOW.next = null;
+}
+// the camera; its pages become a new document that arrives like any other
+async function flowScan(goal = null) {
+  flowNote(""); FLOW.next = goal;
+  try { return await scanWithCamera({ newDoc: true }); } finally { FLOW.next = null; }
+}
+// a job on the open document (or, for an ID copy, before there is one)
+function flowStart(goal, opts) { return FLOW_STARTS[goal] ? FLOW_STARTS[goal](opts) : flowEdit(goal === "cover" ? "cover" : "sign"); }
+
+/* ---------- B3: a document arrived ---------- */
+function flowArrived({ sample = false, editing = null } = {}) {
+  if (sample || FLOW.skip || FORMS.pending || !easyOn() || (editing && editing === S.rec?.id)) { if (sample || FLOW.skip) flowClose(); return; }
+  if (FLOW.scan && S.rec) { S.rec.scan = FLOW.scan; persistDocs(); }
+  const goal = FLOW.next;
+  Object.assign(FLOW, { next: null, resume: null, lib: false, goal: null, hist: [], d: { doc: docKey() } }); syncBackWords();
+  SUGGEST.asked.add(docKey()); // S5's question is this screen's
+  if (goal) { FLOW.step = null; flowStart(goal); } else flowGo("next", { replace: true });
+}
+// scans as rec.scan: how many, and whether each has an ID card's shape (85.6 × 54 mm), with where it lies on its page
+const CARD_RATIO = 85.6 / 54;
+function scanShape(imgs) {
+  if (!easyOn()) return null;
+  const isCard = ({ w, h }) => Math.abs(Math.max(w, h) / Math.min(w, h) / CARD_RATIO - 1) <= 0.05;
+  return { n: imgs.length, card: imgs.length <= 2 && imgs.every(isCard), rects: imgs.map((im) => picBoxes([im], 1)[0]) };
+}
+const placedSig = () => S.overlays.some((o) => !o.cover && !o.slot && !ovIsWm(o));
+// looked for while the first screen shows, never holding it up: numbers in the text, places to sign
+function flowLook() {
+  const d = FLOW.d; if (d.look) return d.look;
+  const key = docKey(), live = () => docKey() === key, look = (d.look = { ids: null, spots: null });
+  const ids = S.prefs.findOnOpen === false ? null : findOpenIds(live).then((r) => { look.ids = r; });
+  const spots = flowSpots().then((r) => { look.spots = r; });
+  look.ready = Promise.allSettled([ids, spots]);
+  return look;
+}
+// places to sign (B8: findSignSpots, best first), those with something on them already left out
+async function flowSpots() {
+  if (typeof findSignSpots !== "function") return [];
+  try { return (await findSignSpots(S.pages)) || []; } catch (e) { console.warn("places to sign", e); return []; }
+}
+const spotFree = (s, but = null) => !S.overlays.some((o) => !o.cover && !o.slot && !ovIsWm(o) && o.id !== but && o.page === s.page && Math.abs(o.x + o.w / 2 - s.x - s.w / 2) < Math.max(o.w, s.w) / 2 && Math.abs(o.y + o.h / 2 - s.y - s.h / 2) < Math.max(o.h, s.h) / 2);
+// what holds now, in the order it is asked
+function flowFinds() {
+  const { ids, spots } = FLOW.d.look || {}, out = [];
+  if (S.rec?.scan?.card && !(KIT.recId === S.rec.id && KIT.on)) out.push({ key: "card", title: t("fl.next.card"), go: t("fl.next.card.go"), hint: "", fn: () => flowStart("id", { open: true }) });
+  const open = ids?.res.matches.filter((m) => !isCoveredIn(m, S.overlays) && !keptOnPurpose(m)) || [];
+  if (open.length) out.push({ key: "cover", title: t("fl.next.ids", { list: kindCounts(open).replace(/ (?=\d)/g, "\u00a0") }), go: t("fl.next.ids.go"), hint: kindCounts(open), fn: () => flowStart("cover", { found: ids }) });
+  const spot = !placedSig() && spots?.filter((s) => spotFree(s)).sort((a, b) => (a.mine === false) - (b.mine === false))[0];
+  if (spot) out.push({ key: "sign", title: t("fl.next.sign", { n: spot.page + 1 }), go: t("fl.next.sign.go"), hint: t("fl.next.sign", { n: spot.page + 1 }), fn: () => flowStart("sign") });
+  if (S.overlays.length && S.rec && exportOf({ ...S.rec, overlays: snap() }) !== "same") out.push({ key: "save", title: t("fl.next.unsaved"), sub: itemList(S.overlays), go: t("fl.save.go"), hint: itemList(S.overlays), fn: () => flowStart("save") });
+  return out;
+}
+function flowJobs(finds) {
+  const hint = (k) => finds.find((f) => f.key === k)?.hint || null, found = finds.find((f) => f.key === "cover"), card = finds.find((f) => f.key === "card");
+  return [card ? { label: t("fl.id"), icon: FLICONS.card, fn: card.fn } : null,
+    { label: t("fl.sign"), sub: hint("sign"), icon: FLICONS.sign, fn: () => flowStart("sign") },
+    { label: t("fl.cover"), sub: hint("cover"), icon: PICONS.cover, fn: () => (found ? found.fn() : flowStart("cover")) },
+    { label: t("fl.send"), sub: hint("save"), icon: FLICONS.send, fn: () => flowStart("save") },
+    { label: t("fl.edit"), icon: ICONS.sliders, fn: () => flowEdit() }].filter(Boolean);
+}
+FLOW_KEEPS.next = () => true;
+FLOW_STEPS.next = () => {
+  const d = FLOW.d, enter = async () => {
+    const live = flowLive(), look = flowLook();
+    if (!d.looked) { await Promise.race([look.ready, new Promise((r) => setTimeout(r, 450))]); d.looked = true; if (!live()) return; flowRender(); }
+    await look.ready;
+    if (live() && !FLOW.touched && !FLOW.sheet) flowRender({ focus: false }); // late, and nothing touched yet
+  };
+  if (!d.looked) return { title: t("fl.look"), body: [flowShot(), el("span", { class: "sr-only", role: "status" })], enter };
+  if (!d.look) enter();
+  const finds = flowFinds(), q = finds[0], more = { label: t("fl.next.other"), fn: () => openFlowSheet(t("fl.next.q"), () => flowJobs(finds)) };
+  if (q) return { title: q.title, sub: q.sub || stem(S.doc.name), body: flowShot(), cta: { label: q.go, fn: q.fn }, second: more, enter };
+  if (S.rec?.scan) return { title: t("fl.next.scanned", { n: S.pages.length }), body: flowShot(), cta: { label: t("fl.save.go"), fn: () => flowStart("save") }, second: more, enter };
+  return { title: t("fl.next.q"), sub: stem(S.doc.name), body: [flowShot(true), el("div", { class: "fl-rows" }, ...flowJobs(finds).map((r) => flowRow(r)))], enter };
+};
+function flowDeleted() { FLOW.spec?.deleted?.(); }
+
+/* ================================================================
    Wiring & boot
    ================================================================ */
-$("#btn-back").onclick = showHome; $("#btn-side").onclick = toggleSide;
+$("#btn-back").onclick = leaveEditor; $("#btn-easy-home").onclick = () => flowHome(true); $("#btn-side").onclick = toggleSide;
 $("#btn-open").onclick = choosePdf; $("#btn-open-2").onclick = choosePdf; $("#btn-open-empty").onclick = choosePdf;
 $("#btn-undo").onclick = undo; $("#btn-redo").onclick = redo;
 $("#fab-undo").onclick = undo; $("#fab-redo").onclick = redo;
@@ -13003,7 +13510,7 @@ async function boot() {
   // example items show in the library until the first real signature is added
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }
-window.__pdfe = { maybeOfferDefaultApp, openDefaultAppGuide, COVER, MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
+window.__pdfe = { maybeOfferDefaultApp, openDefaultAppGuide, COVER, MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, FLOW, flowOn, easyOn, setEasy, flowGo, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome: leaveEditor, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
 boot();
 })();
 </script>
