@@ -23,11 +23,10 @@ import java.util.concurrent.Executors
 
 /**
  * Scan with the camera (desktop.scanPages in mobile/src/android-desktop.js): [scanPages] opens the native scan flow
- * (ScanActivity: the system camera, the corners, 원본 / 문서, next page or done) and resolves `{ flow, pages: [{ w, h }] }`,
- * the flattened pages in the order taken (`{ pages: [] }` when the person cancels). The page then reads each page's
- * JPEG with [page], one call per page (so no answer carries more than one page: thirty colour pages in one answer
- * are well over a phone's heap), and [release]s the flow, which removes its folder. Pages are never removed before
- * the page has them.
+ * (ScanActivity: the live camera, the check, the corners) and resolves `{ flow, pages: [{ w, h }] }`, the flattened
+ * pages in the order taken (`{ pages: [] }` when the person cancels). The page then reads each page's JPEG with [page],
+ * one call per page (so no answer carries more than one page: thirty colour pages in one answer are well over a phone's
+ * heap), and [release]s the flow, which removes its folder. Pages are never removed before the page has them.
  *
  * A flow the page didn't take (the app's process died while the flow was up, so the call that asked is gone, or the
  * page went away before releasing it) is handed over as the event `scanned` with the same `{ flow, pages }`, kept
@@ -114,11 +113,10 @@ class SealworksScanPlugin : Plugin() {
     }
 
     /**
-     * Debug builds only. { photos?: [names in filesDir/test-docs, or absolute paths inside filesDir], noCamera?: bool,
-     * standIn?: name }: the next captures take these photos instead of opening the camera, one each (the emulator
-     * test's way past the camera); noCamera makes the camera app look missing; once the photos have run out, standIn
-     * sends the capture to the debug build's stand-in camera (src/debug ScanStandInCamera, a process of its own), which
-     * writes that photo when told to take one. -> { queued, dir, running }
+     * Debug builds only. { photos?: [names in filesDir/test-docs, or absolute paths inside filesDir], noCamera?: bool }:
+     * the next scan takes these photos instead of the camera's (ScanTest: the first by itself as the camera screen
+     * opens, then one for each press of the shutter; the camera is never opened, nor its permission asked for); noCamera
+     * makes the device look like it has none. {} puts the camera back. -> { queued, dir, running }
      */
     @PluginMethod
     fun testHook(call: PluginCall) {
@@ -131,8 +129,7 @@ class SealworksScanPlugin : Plugin() {
             val s = a!!.getString(i)
             list.add(photo(s) ?: run { call.reject("ENOENT: no such photo: $s", "ENOENT"); return })
         }
-        val standIn = call.getString("standIn")?.let { s -> photo(s) ?: run { call.reject("ENOENT: no such photo: $s", "ENOENT"); return } }
-        ScanTest.set(list, call.getBoolean("noCamera", false) == true, standIn)
+        ScanTest.set(list, call.getBoolean("noCamera", false) == true)
         call.resolve(JSObject().put("queued", ScanTest.queued).put("dir", ScanFiles.root(context.cacheDir).path).put("running", ScanActivity.runningFlow != null))
     }
 }

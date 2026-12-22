@@ -1,81 +1,19 @@
 package com.falconoon.sealworks.scan
 
-import android.graphics.Bitmap
 import java.io.File
 import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The scan flow's own bookkeeping: a flow brought back after the process died, its files, what it hands over. */
+/** The scan flow's own bookkeeping: its files, what it hands over (its steps are ScanModelTest's). */
 class ScanFlowTest {
     private val cache: File = Files.createTempDirectory("scan-cache").toFile()
     @After fun cleanUp() { cache.deleteRecursively() }
-
-    /** a Bitmap for the model's bookkeeping (android.jar has only stubs; nothing here draws it) */
-    private fun anyBitmap(): Bitmap {
-        val f = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }
-        val unsafe = f.get(null)
-        return unsafe.javaClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, Bitmap::class.java) as Bitmap
-    }
-    private fun page(name: String) = ScanPage(File(cache, name), 1000, 1400)
-    private fun shot(name: String) = ScanShot(File(cache, name), 4000, 3000, anyBitmap(), ByteArray(0), true)
-
-    /* ---------------- a flow brought back after the process died ---------------- */
-
-    @Test fun pagesComeBackAtOnceSoACancelledCameraKeepsThem() {
-        // 3 pages taken, the camera up for the 4th, the process died; the camera answers "cancelled" on the way back
-        val m = ScanModel()
-        m.beginRestore(listOf(page("p1"), page("p2"), page("p3")))
-        assertEquals("the pages count before any thumbnail is drawn", 3, m.count)
-        var countSeen = -1
-        m.cameraBack { countSeen = m.count }
-        m.endRestore(null, emptyList(), 0)
-        assertEquals("the cancel sees the 3 pages (and so doesn't throw them away)", 3, countSeen)
-    }
-
-    @Test fun aCameraResultWaitsForThePhotoBeingFixedToComeBack() {
-        // a retake was up when the process died: the photo being fixed comes back from disk (decoded off the main thread)
-        val m = ScanModel()
-        m.beginRestore(emptyList())
-        var handled = false
-        var countSeen = -1
-        var shotSeen: ScanShot? = null
-        m.cameraBack { handled = true; countSeen = m.count; shotSeen = m.shot }
-        assertFalse("the camera's answer waits for the restore", handled)
-        val old = shot("old")
-        m.endRestore(old, listOf(P(0f, 0f), P(10f, 0f), P(10f, 10f), P(0f, 10f)), 1)
-        assertTrue(handled)
-        // cancelled: the photo being fixed counts, so the flow stays; ok: the new photo replaces this one (and its file)
-        assertEquals(1, countSeen)
-        assertSame(old, shotSeen)
-        assertEquals(1, m.turns)
-        // once back, a camera answer is handled at once
-        var again = false
-        m.cameraBack { again = true }
-        assertTrue(again)
-    }
-
-    @Test fun withoutARestoreACameraResultIsHandledAtOnce() {
-        val m = ScanModel()
-        var handled = false
-        m.cameraBack { handled = true }
-        assertTrue(handled)
-    }
-
-    @Test fun aThumbnailArrivesLater() {
-        val p = page("p1")
-        assertNull(p.thumb)
-        // the strip redraws when it comes (Compose state); nothing else about the page changes
-        p.thumb = null
-        assertEquals(1000, p.w)
-    }
 
     /* ---------------- each flow has its own folder ---------------- */
 
@@ -146,6 +84,24 @@ class ScanFlowTest {
         assertEquals(64L * 1024 * 1024, ScanFiles.PHOTO_MAX)
     }
 
+    @Test fun aPickedPictureIsCopiedOnlyUpToTheCap() {
+        val f = File(cache, "picked.jpg")
+        ScanFiles.copyCapped(ByteArray(200_000) { it.toByte() }.inputStream(), f, 200_000)
+        assertEquals(200_000L, f.length())
+        assertThrows(ScanFiles.TooBig::class.java) { ScanFiles.copyCapped(ByteArray(200_001).inputStream(), f, 200_000) }
+        // what sw-ocr reads as it is; a HEIC photo ("....ftypheic") is written again first
+        val b = { v: List<Int> -> ByteArray(v.size) { v[it].toByte() } }
+        assertTrue(ScanImages.plain(b(listOf(0xFF, 0xD8, 0xFF, 0xE1)))); assertTrue(ScanImages.plain(b(listOf(0x89, 0x50, 0x4E, 0x47))))
+        assertFalse(ScanImages.plain(b(listOf(0, 0, 0, 0x18)))); assertFalse(ScanImages.plain(ByteArray(0)))
+    }
+
+    @Test fun theLookAndTheModeAreRemembered() {
+        ScanPrefs(cache).let { assertNull(it.look); assertTrue(it.auto); it.look = ScanLook.BW.code; it.auto = false }
+        ScanPrefs(cache).let { assertEquals(3, it.look); assertFalse(it.auto) }
+        File(cache, "scan.json").writeText("{broken")
+        ScanPrefs(cache).let { assertNull(it.look); assertTrue(it.auto) }
+    }
+
     /* ---------------- the photo's orientation: ExifInterface (the screen) and Rust agree ---------------- */
 
     @Test fun theScreensCopyMustHaveThePhotosShape() {
@@ -162,9 +118,14 @@ class ScanFlowTest {
 
     /* ---------------- the manifest ---------------- */
 
-    @Test fun noDependencyCanMergeTheCameraPermissionIn() {
-        val m = listOf(File("src/main/AndroidManifest.xml"), File("app/src/main/AndroidManifest.xml")).first { it.isFile }.readText()
-        assertTrue(Regex("""<uses-permission\s+android:name="android\.permission\.CAMERA"\s+tools:node="remove"\s*/>""").containsMatchIn(m))
-        assertNotNull(Regex("""<uses-permission\s+android:name="android\.permission\.INTERNET"\s+tools:node="remove"\s*/>""").find(m))
+    private fun manifest() = listOf(File("src/main/AndroidManifest.xml"), File("app/src/main/AndroidManifest.xml")).first { it.isFile }.readText()
+
+    @Test fun theCameraIsAskedForButNotRequiredAndTheNetworkNever() {
+        val m = manifest()
+        assertTrue(Regex("""<uses-permission\s+android:name="android\.permission\.CAMERA"\s*/>""").containsMatchIn(m))
+        // CAMERA alone would make the store hide the app from devices without one
+        for (f in listOf("camera", "camera.any", "camera.flash", "camera.autofocus"))
+            assertTrue(f, Regex("""<uses-feature\s+android:name="android\.hardware\.${Regex.escape(f)}"\s+android:required="false"\s*/>""").containsMatchIn(m))
+        assertTrue(Regex("""<uses-permission\s+android:name="android\.permission\.INTERNET"\s+tools:node="remove"\s*/>""").containsMatchIn(m))
     }
 }

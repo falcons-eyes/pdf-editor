@@ -1,15 +1,16 @@
 package com.falconoon.sealworks.scan
 
 import java.io.File
+import java.io.InputStream
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * The scan flow's files, in cacheDir/scan/<flow>/, one folder per flow (res/xml/file_paths.xml shares cacheDir/scan/,
- * and only it, with the camera app for the one photo it is writing): the photos the camera took (shot-*.jpg), the
- * flattened pages (page-*.jpg) and, once the person is done, the list of pages in the order taken (pages.json).
+ * The scan flow's files, in cacheDir/scan/<flow>/, one folder per flow, shared with no other app: the photos taken or
+ * picked (shot-*.jpg, kept until the flow ends so a page can still be changed), the flattened pages (page-*.jpg) and,
+ * once the person is done, the list of pages in the order taken (pages.json).
  *
  * A flow's folder is its own: a flow being handed over never touches the next one's photo. It goes when the screen is
  * cancelled, when the page has read the pages (SealworksScanPlugin.release), or, for a flow cut short with no page list
@@ -103,6 +104,21 @@ internal object ScanFiles {
             }
         }
         return done.sortedBy { it.lastModified() }.map { it.name }
+    }
+
+    /** [from] into [to], given up once it is over [max] */
+    fun copyCapped(from: InputStream, to: File, max: Long) {
+        to.outputStream().use { out ->
+            val buf = ByteArray(1 shl 16)
+            var n = 0L
+            while (true) {
+                val k = from.read(buf)
+                if (k < 0) break
+                n += k
+                if (n > max) throw TooBig("failed: the picture is too large (more than ${max shr 20} MB)")
+                out.write(buf, 0, k)
+            }
+        }
     }
 
     /** [f]'s bytes, refused before reading when it is over [max] (a photo from an odd camera, a corrupt file) */
