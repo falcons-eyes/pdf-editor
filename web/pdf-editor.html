@@ -1303,6 +1303,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
 .fl-note span { flex: 1 1 60%; }
 .fl-note button { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); font-weight: 600; }
 /* rows: one job a line */
+.fl-later { display: flex; align-items: center; gap: 8px; margin: -10px 0 0; color: var(--muted); font-size: 15px; }
 .fl-rows { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .fl-row { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); text-align: left; font-size: 18px; box-sizing: border-box; }
 .fl-row:active { background: var(--accent-soft); }
@@ -1319,9 +1320,60 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
 .fl-recent svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
 .fl-recent span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fl-recent small { flex: none; color: var(--muted); font-size: 14px; }
+.fl-field { display: grid; gap: 8px; }
+.fl-input, .fl .fl-fields input { width: 100%; box-sizing: border-box; min-height: 56px; padding: 12px 14px; border: 1.5px solid var(--line-strong); border-radius: 14px; background: var(--surface); color: var(--fg); font: inherit; font-size: 18px; }
+.fl-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fl-fields { display: grid; gap: 16px; }
+.fl-fields label { display: block; margin-bottom: 6px; font-size: 16px; font-weight: 600; }
+.fl-hint { margin: 0; color: var(--muted); font-size: 15px; }
+.fl-hint:empty { display: none; }
+.fl-hint.warn { color: var(--seal); font-weight: 500; }
+.fl-choose { display: grid; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); font-size: 18px; font-weight: 600; }
+.fl-choose > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fl-choose button { min-height: 48px; padding: 6px 4px; border: 1.5px solid var(--line-strong); border-radius: 12px; background: var(--surface); font-size: 16px; font-weight: 500; }
+.fl-choose button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.fl-row[role=switch]::after { content: ""; flex: none; width: 48px; height: 28px; border-radius: 14px; background: radial-gradient(circle at 14px 14px, #fff 10.5px, transparent 11px) var(--line-strong); }
+.fl-row[role=switch][aria-checked=true]::after { background: radial-gradient(circle at 34px 14px, #fff 10.5px, transparent 11px) var(--accent); }
+.fl-done { display: grid; place-items: center; width: 88px; height: 88px; margin: 24px auto 4px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.fl-done svg { width: 48px; height: 48px; }
+.fl-file { display: grid; gap: 4px; justify-items: center; text-align: center; }
+.fl-file strong { font-size: 18px; word-break: keep-all; overflow-wrap: anywhere; }
+.fl-file small { font-size: 15px; color: var(--muted); }
+/* what was found: the page cut out around it, with the cover drawn on it when it will be covered */
+.fl-cards { display: grid; gap: 12px; }
+.fl-card { display: grid; gap: 0; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); text-align: left; }
+.fl-card .fl-pic { display: block; height: 92px; overflow: hidden; background: #fff; border-bottom: 1px solid var(--line); }
+.fl-card .fl-pic canvas { display: block; margin: 0 auto; max-width: 100%; }
+.fl-card .fl-cap { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; }
+.fl-card .fl-cap span { flex: 1; font-weight: 600; font-size: 17px; }
+.fl-card .fl-cap small { display: block; font-weight: 400; font-size: 15px; color: var(--muted); }
+.fl-card[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fl-tick { flex: none !important; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line-strong); box-sizing: border-box; color: transparent; }
+.fl-tick svg { width: 18px; height: 18px; }
+.fl-card[aria-pressed=true] .fl-tick { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+.fl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.fl-tile { display: grid; place-items: center; height: 128px; padding: 14px; border: 1px solid var(--line-strong); border-radius: 16px; background: #fff; }
+.fl-tile:active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fl-tile img { max-width: 100%; max-height: 98px; object-fit: contain; }
+.fl-pad { display: grid; gap: 4px; justify-items: end; }
+.fl-pad .pad-wrap { width: 100%; box-sizing: border-box; border-radius: 16px; }
+.fl-pad .pad-wrap canvas { height: clamp(150px, 38dvh, 340px); }
+.fl-pad .pad-hint { font-size: 15px; }
+.fl-looks { display: grid; gap: 10px; }
+.fl-looks button { min-height: 72px; padding: 12px; border: 1.5px solid var(--line-strong); border-radius: 14px; background: #fff; }
+.fl-looks button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.fl-looks img { display: block; margin: 0 auto; max-width: 90%; max-height: 44px; }
+.fl-gan { position: relative; display: flex; justify-content: center; gap: 2px; padding: 32px 0; border-radius: 16px; background: var(--bg); }
+.fl-gan i { width: 112px; aspect-ratio: 210 / 297; background: repeating-linear-gradient(#fff 0 14px, #dfe3ec 14px 17px) content-box, linear-gradient(#fff, #fff) border-box; padding: 18px 16px 30px; box-sizing: border-box; box-shadow: var(--paper-shadow); }
+.fl-gan img { position: absolute; left: 50%; top: 50%; width: 62px; transform: translate(-50%, -50%); }
+.fl-idcard { flex: 1; display: grid; place-items: center; color: var(--accent); }
+.fl-idcard svg { width: 132px; height: 132px; stroke-width: .7; }
+.fl-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.fl-chips button { min-height: 48px; padding: 8px 18px; border: 1px solid var(--line-strong); border-radius: 24px; background: var(--panel); font-size: 17px; }
 /* the page as the answer */
 .fl-shot { flex: 1 1 auto; display: grid; place-items: center; min-height: 0; margin: 0; padding: 18px; border-radius: 16px; background: var(--bg); }
 .fl-shot.small { flex: none; padding: 12px; }
+.fl-shot.near { flex: none; padding: 8px; }
 .fl-shot canvas { max-width: 100%; height: auto; background: #fff; box-shadow: var(--paper-shadow); }
 .fl-wait { flex: 1; display: grid; place-content: center; justify-items: center; gap: 16px; color: var(--muted); min-height: 160px; }
 .fl-wait .spinner { width: 36px; height: 36px; border-width: 4px; }
@@ -1336,6 +1388,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
 .fl-hole { display: none; }
 html.fl-stage .fl { background: none; pointer-events: none; }
 html.fl-stage .fl > :not(.fl-hole) { pointer-events: auto; }
+html.fl-stage .fl-prog { box-shadow: -20px 0 0 var(--surface), 20px 0 0 var(--surface); overflow: visible; }
 html.fl-stage .fl-top, html.fl-stage .fl-main { background: var(--surface); }
 html.fl-stage .fl::before { content: ""; position: absolute; inset: 0 0 auto 0; height: var(--sat); background: var(--surface); }
 html.fl-stage .fl-main { flex: none; max-height: 40%; padding: 8px 20px 14px; border-bottom: 1px solid var(--line); }
@@ -1358,7 +1411,7 @@ html.fl-stage .stage::before { display: none !important; }
   .fl-shot { min-height: 150px; }
   html.fl-stage .fl-hole { grid-area: 1 / 1 / 5 / 2; }
   html.fl-stage .fl-top { grid-area: 1 / 2 / 2 / 3; }
-  html.fl-stage .fl-prog { grid-area: 2 / 2 / 3 / 3; margin: 0; border-radius: 0; }
+  html.fl-stage .fl-prog { grid-area: 2 / 2 / 3 / 3; margin: 0; border-radius: 0; box-shadow: none; }
   html.fl-stage .fl-main { grid-area: 3 / 2 / 4 / 3; max-height: none; border: none; padding: 8px 16px; }
   html.fl-stage .fl-foot { grid-area: 4 / 2 / 5 / 3; border: none; padding-inline: 16px; }
   html.fl-stage .fl-q h1 { font-size: 20px; }
@@ -3019,7 +3072,7 @@ const STR = {
   "fl.look": ["문서를 살펴보고 있어요", "Looking at the document"],
   "fl.next.card": ["신분증을 찍었네요. 제출용 사본을 만들까요?", "This looks like an ID card. Make a copy to hand in?"],
   "fl.next.card.go": ["사본 만들기", "Make a copy"],
-  "fl.next.ids": ["{list}을 찾았어요. 가릴까요?", "Found {list}. Cover them?"],
+  "fl.next.ids": ["{list}을 찾았어요. 가릴까요?", pl("Found a number to cover. Cover it?", "Found {n} numbers to cover. Cover them?")],
   "fl.next.ids.go": ["가리기", "Cover them"],
   "fl.next.sign": ["{n}쪽에 서명할 곳이 있어요", "Page {n} has a place to sign"],
   "fl.next.sign.go": ["서명하기", "Sign it"],
@@ -3031,6 +3084,119 @@ const STR = {
   "fl.send": ["저장하고 보내기", "Save and send"],
   "fl.preview": ["첫 쪽 미리 보기", "Preview of the first page"],
   "fl.oops": ["잘 안됐어요. 다시 해 주세요.", "That didn't work. Please try again."],
+  "fl.later": ["글자를 읽는 중 {i}/{n}", "Reading the text, {i} of {n}"],
+  "fl.go": ["다음", "Next"],
+  "fl.keep": ["그대로 두기", "Leave as is"],
+  "fl.save.check": ["저장하기 전에 확인하고 있어요", "Checking before saving"],
+  "fl.save.q": ["이 이름으로 저장할까요?", "Save with this name?"],
+  "fl.save.sum.sig": ["서명 {n}개", pl("1 signature", "{n} signatures")],
+  "fl.save.sum.stamp": ["도장 {n}개", pl("1 stamp", "{n} stamps")],
+  "fl.save.sum.cover": ["가린 곳 {n}곳", pl("1 place covered", "{n} places covered")],
+  "fl.save.sum.mark": ["제출용 무늬", "one-use pattern"],
+  "fl.save.sum.none": ["{n}쪽 그대로 저장해요", pl("1 page, as it is", "{n} pages, as they are")],
+  "fl.save.sum.signed": ["{file}_서명", "{file}_signed"],
+  "fl.save.sum.covered": ["{file}_가림", "{file}_covered"],
+  "fl.save.seal": ["봉인하기", "Seal the file"],
+  "fl.save.seal.d": ["누가 파일을 고치면 받는 사람이 알 수 있어요", "The recipient can tell if anyone changes the file"],
+  "fl.save.more": ["자세히", "More options"],
+  "fl.save.more.d": ["저장 위치, 저장할 쪽", "Where to save, which pages"],
+  "fl.save.other.off": ["봉인 안 함, 크기 {size}", "Not sealed, size: {size}"],
+  "fl.save.other.on": ["봉인함, 크기 {size}", "Sealed, size: {size}"],
+  "fl.save.add": ["더 넣기", "Add another"],
+  "fl.save.sealer": ["봉인에 어떤 이름을 넣을까요?", "Whose name goes on the seal?"],
+  "fl.save.sealer.d": ["받는 사람에게 이 이름이 보여요. 한 번만 적으면 돼요.", "The recipient sees this name. You only enter it once."],
+  "fl.save.sealer.go": ["봉인해서 저장하기", "Seal and save"],
+  "fl.save.reading": ["사진 속 글자를 읽고 있어요", "Reading the text in the photos"],
+  "fl.save.reading.d": ["다 읽으면 저장한 PDF에서 글자를 찾고 복사할 수 있어요", "Once it's read, you can search and copy the text in the saved PDF"],
+  "fl.save.reading.skip": ["글자 없이 저장", "Save without the text"],
+  "fl.save.saving": ["저장하고 있어요", "Saving"],
+  "fl.save.canceled": ["저장하지 않았어요. 저장하려면 다시 눌러 주세요.", "Not saved. Tap again to save."],
+  "fl.done": ["저장했어요", "Saved"],
+  "fl.done.sealed": ["봉인해서 저장했어요", "Sealed and saved"],
+  "fl.done.send": ["보내기", "Send"],
+  "fl.done.home": ["처음으로", "Back to start"],
+  "fl.done.open": ["열기", "Open"],
+  "fl.must.ids": ["{list}이 아직 보여요. 가릴까요?", pl("1 number can still be seen. Cover it?", "{n} numbers can still be seen. Cover them?")],
+  "fl.must.hidden": ["눈에 안 보이는 글자가 {n}곳 있어요", pl("There's hidden text in 1 place", "There's hidden text in {n} places")],
+  "fl.must.hidden.d": ["{pages}쪽에 있어요. 받는 사람이 복사하면 읽을 수 있어요. 글자를 빼면 모든 쪽이 그림으로 저장돼요.", "On page {pages}. The recipient can read it by copying the text. Without text, every page is saved as a picture."],
+  "fl.must.hidden.go": ["글자 빼기", "Take the text out"],
+  "fl.must.fields": ["빈칸을 채워 주세요", "Fill in the blanks"],
+  "fl.must.fields.d": ["비워 두면 빈칸으로 저장돼요", "Anything left empty is saved blank"],
+  "fl.must.slots": ["서명 받을 칸은 저장되지 않아요", "Boxes to sign aren't saved in the file"],
+  "fl.must.slots.d": ["직접 편집에서 ‘서명 받기’로 먼저 서명을 받을 수 있어요", "You can collect the signatures first with “Sign here” in Edit freely"],
+  "fl.must.slots.go": ["칸 없이 저장하기", "Save without the boxes"],
+  "fl.must.gan": ["간인이 빠진 쪽이 있어요", "Some page breaks have no seal"],
+  "fl.must.gan.d": ["{list}쪽 사이에 간인이 없어요", "No seal between pages {list}"],
+  "fl.must.gan.go": ["간인 다시 찍기", "Stamp across the pages again"],
+  "fl.sign.q": ["무엇을 넣을까요?", "What would you like to add?"],
+  "fl.sign.none": ["서명을 그려 주세요", "Draw your signature"],
+  "fl.sign.none.d": ["손가락으로 칸 안에 써 주세요", "Sign in the box with your finger"],
+  "fl.sign.use": ["이 서명 쓰기", "Use this signature"],
+  "fl.sign.again": ["다시 쓰기", "Clear and redo"],
+  "fl.sign.draw": ["새로 그리기", "Draw a new one"],
+  "fl.sign.photo": ["도장 사진 고르기", "Choose a photo of a stamp"],
+  "fl.sign.text": ["글자로 만들기", "Type it instead"],
+  "fl.sign.text.q": ["어떤 글자를 넣을까요?", "What should it say?"],
+  "fl.sign.text.ph": ["예: 홍길동", "e.g. Jordan Lee"],
+  "fl.sign.text.look": ["글자 모양", "Lettering"],
+  "fl.sign.text.use": ["이 글자 쓰기", "Use this text"],
+  "fl.place.q": ["여기에 넣을까요?", "Put it here?"],
+  "fl.place.spot": ["{page}쪽 서명할 자리예요. 끌어서 옮길 수 있어요.", "This is where to sign on page {page}. Drag to move it."],
+  "fl.place.free": ["끌어서 옮기거나, 넣을 곳을 눌러 주세요", "Drag it, or tap where it should go"],
+  "fl.place.go": ["여기에 넣기", "Put it here"],
+  "fl.place.next": ["다음 자리", "Next place"],
+  "fl.gan.q": ["쪽 사이에 간인도 찍을까요?", "Stamp across the pages too?"],
+  "fl.gan.d": ["이어진 두 쪽에 도장이 반씩 찍혀요", "Half of the stamp goes on each of two facing pages"],
+  "fl.gan.go": ["간인 찍기", "Stamp across the pages"],
+  "fl.gan.skip": ["건너뛰기", "Skip"],
+  "fl.cover.find": ["가릴 번호를 찾고 있어요", "Looking for numbers to cover"],
+  "fl.cover.stop": ["그만 찾기", "Stop looking"],
+  "fl.cover.q": ["{n}곳을 가릴까요?", pl("Cover this 1 place?", "Cover these {n} places?")],
+  "fl.cover.d": ["가리지 않을 곳은 눌러서 빼 주세요", "Tap one to leave it uncovered"],
+  "fl.cover.go": ["{n}곳 가리기", pl("Cover 1 place", "Cover {n} places")],
+  "fl.cover.skip": ["가리지 않고 넘어가기", "Go on without covering"],
+  "fl.cover.on": ["가려요", "Will be covered"],
+  "fl.cover.off": ["그대로 둬요", "Stays visible"],
+  "fl.cover.card": ["{page}쪽 {kind}", "{kind}, page {page}"],
+  "fl.cover.hand": ["직접 고르기", "Choose places myself"],
+  "fl.cover.none": ["가릴 번호를 찾지 못했어요", "No numbers to cover were found"],
+  "fl.cover.none.d": ["번호가 없다는 뜻은 아니에요. 사진 속 번호나 다르게 쓴 번호는 놓칠 수 있으니 문서를 확인해 주세요.", "That doesn't mean there are none. Numbers in photos or written in an unusual way can be missed, so look over the document."],
+  "fl.cover.all": ["찾은 번호는 모두 가렸어요", "Every number found is covered"],
+  "fl.cover.failed": ["글자를 읽지 못해서 찾지 못했어요", "Couldn't read the text, so nothing was looked for"],
+  "fl.cover.unread": ["{list}쪽은 글자를 읽지 못했어요. 번호가 있는지 눈으로 확인해 주세요.", pl("Page {list} couldn't be read. Check it for numbers yourself.", "Pages {list} couldn't be read. Check them for numbers yourself.")],
+  "fl.cover.read": ["{list}쪽은 사진에서 읽었어요. 잘못 읽었을 수 있으니 눈으로 확인해 주세요.", pl("Page {list} was read from a photo and may be misread. Check it yourself.", "Pages {list} were read from photos and may be misread. Check them yourself.")],
+  "fl.cover.handn": ["직접 고른 {n}곳은 이미 가렸어요", pl("The 1 place you chose is already covered", "The {n} places you chose are already covered")],
+  "fl.draw.q": ["가릴 곳을 눌러 주세요", "Tap what to cover"],
+  "fl.draw.d": ["누른 글자가 가려져요. 상자는 끌어서 옮길 수 있어요.", "The text you tap is covered. Drag a box to move it."],
+  "fl.draw.rm": ["이 상자 지우기", "Remove this box"],
+  "fl.id.shoot": ["신분증을 찍어 주세요", "Take a photo of the ID card"],
+  "fl.id.shoot.d": ["뒷면도 내야 하면 앞면에 이어서 찍어 주세요", "If the back is needed too, take it right after the front"],
+  "fl.id.shoot.go": ["신분증 찍기", "Take the photo"],
+  "fl.id.photo": ["사진에서 고르기", "Choose from photos"],
+  "fl.id.to": ["어디에 낼까요?", "Who is it for?"],
+  "fl.id.to.d": ["받는 곳과 날짜가 사본에 함께 적혀요", "The recipient and the date are written across the copy"],
+  "fl.id.to.recent": ["최근에 낸 곳", "Recent recipients"],
+  "fl.id.kind": ["어떤 서류인가요?", "What kind of document is it?"],
+  "fl.id.kindnow": ["{kind} 사본", "{kind} copy"],
+  "fl.id.see": ["사본 미리 보기", "Preview the copy"],
+  "fl.id.make": ["번호를 찾아 가리고 있어요", "Finding and covering the numbers"],
+  "fl.id.check": ["이대로 만들까요?", "Make it like this?"],
+  "fl.id.ok": ["{list}을 가렸어요. 다른 번호가 보이지 않는지 확인해 주세요.", "Covered: {list}. Check that no other numbers show."],
+  "fl.id.rough": ["번호를 찾지 못해서 짐작으로 가렸어요. 번호가 다 가려졌는지 꼭 확인해 주세요.", "No number was found, so the box is a guess. Make sure the number is fully covered."],
+  "fl.id.none": ["가릴 번호를 찾지 못해서 아무것도 가리지 않았어요. 번호가 보이면 직접 가려 주세요.", "No number was found, so nothing is covered. If you see one, cover it yourself."],
+  "fl.id.go": ["이대로 만들기", "Make the copy"],
+  "fl.id.hand": ["직접 가리기", "Cover it myself"],
+  "fl.after.ok": ["저장한 파일을 다시 읽어 봤어요. 가린 {n}곳은 글자로 남지 않았어요.", pl("The saved file was read back. The covered place isn't in it as text.", "The saved file was read back. None of the {n} covered places are in it as text.")],
+  "fl.after.none": ["저장한 파일을 다시 읽어 봤어요. 찾는 모양의 번호가 글자로 남아 있지 않아요.", "The saved file was read back. None of the numbers checked for are in it as text."],
+  "fl.after.left": ["가린 곳 가운데 {n}곳이 파일에 아직 글자로 남아 있어요. 이 파일은 보내지 말고 다시 저장해 주세요.", pl("1 covered place is still in the file as text. Don't send this file; save it again.", "{n} covered places are still in the file as text. Don't send this file; save it again.")],
+  "fl.after.open": ["가리지 않은 번호가 {n}곳 있어요({list}). 받는 사람이 볼 수 있어요.", pl("1 number isn't covered ({list}). The recipient can see it.", "{n} numbers aren't covered ({list}). The recipient can see them.")],
+  "fl.after.kept": ["빼 둔 {n}곳은 그대로 보여요.", pl("The 1 you left out can still be seen.", "The {n} you left out can still be seen.")],
+  "fl.after.noText": ["사진으로 된 {n}쪽은 눈으로 확인해 주세요.", pl("Check the photo page yourself.", "Check the {n} photo pages yourself.")],
+  "fl.kind.id": ["주민등록번호 뒷자리를 가려요", "Covers the back half of the registration number"],
+  "fl.kind.license": ["주민등록번호 뒷자리를 가려요", "Covers the back half of the registration number"],
+  "fl.kind.bank": ["잔액과 거래 내역을 가리고 계좌번호는 남겨요", "Covers the balance and transactions, keeps the account number"],
+  "fl.kind.biz": ["대표자 주민등록번호가 있으면 뒷자리를 가려요", "Covers the back half of the owner's registration number, if it's there"],
+  "fl.kind.other": ["가릴 곳은 직접 골라요", "You choose what to cover"],
   // easy flow: strings end
   // iOS: the shell's "show in folder" opens the share sheet (a saved file goes on by mail, Messages or Save to Files)
   "showIn@i": ["공유", "Share"],
@@ -4686,14 +4852,19 @@ function ganPieces(assetId, fullW, yFrac, { fx = { removeBg: false, ink: null },
 }
 function ganinSel() {
   const o = getOv(S.sel); if (!canGanin(o)) return;
-  const pieces = ganPieces(o.assetId, Math.min(o.w, 40 * PT_PER_MM), 0.42, { fx: o.fx, opacity: o.opacity });
-  if (!pieces.length) return;
+  const here = stampGan(o); if (!here) return;
+  overlayEls.get(here.id)?.focus({ preventScroll: true });
+  toast(t("gan.done", { n: S.pages.length }), { ms: 5000 });
+}
+// half of o's stamp on both sides of every page break (o: the stamp, or a piece already across some) → the piece selected
+function stampGan(o) {
+  const p = S.pages[o.page], pieces = o.gan ? ganPieces(o.assetId, o.w * 2, (o.y + o.h / 2) / p.h, { fx: o.fx, opacity: o.opacity }) : ganPieces(o.assetId, Math.min(o.w, 40 * PT_PER_MM), 0.42, { fx: o.fx, opacity: o.opacity });
+  if (!pieces.length) return null;
   // again with the same stamp: the new one replaces the old
   const here = pieces.find((x) => x.page === o.page) || pieces[0]; // the piece on the page in front of the user is selected
   act(() => { S.overlays = S.overlays.filter((x) => !(x.gan && x.assetId === o.assetId)); S.overlays.push(...pieces); S.sel = here.id; });
-  overlayEls.get(here.id)?.focus({ preventScroll: true });
-  toast(t("gan.done", { n: S.pages.length }), { ms: 5000 });
   announce(t("gan.done", { n: S.pages.length }));
+  return here;
 }
 function undo() {
   flushKeyGesture();
@@ -5333,6 +5504,7 @@ async function buildPdf({ pages: only = null, textFree = false, ai = null, src =
       throw new Error(t("build.odd"));
     }
   }
+  if (out && !src) await laterLayer(out, { all: true }); // scans read behind the screen: their text, and no marks
   if (fresh) out = await rebuildForSave(out, keep, asPicture, D);
   const where = new Map(keep.map((i, j) => [i, j]));
   const embedded = new Map(); const pages = out.getPages();
@@ -5420,6 +5592,15 @@ async function openSaveDialog(opts = {}) {
   const { range = null, textFree = false, check = false, name = null } = opts instanceof Event ? {} : opts || {};
   PRE.resume = null; // back in the save dialog: nothing to come back to
   if (!S.overlays.length && !pagesEdited() && range == null && !textFree && !check) { toast(t("save.nothing"), { doc: true, actions: [{ label: t("save.nothing.tf"), fn: () => openSaveDialog({ textFree: true }) }] }); return; }
+  await saveReset({ range, textFree, name });
+  syncSaveCheck({ open: check }); // 1.4 before you send: read in the background, shown when ready
+  $("#dlg-save").showModal();
+  if (check) { $("#save-check").scrollIntoView({ block: "start" }); $("#save-check > summary").focus(); }
+  else { const inp = range != null ? $("#save-range") : $("#save-name"); inp.focus(); inp.select(); }
+  checkSaveTarget();
+}
+// the dialog's choices as a save starts (the dialog, and the steps' own save screen: flowSaveCheck)
+async function saveReset({ range = null, textFree = false, name = null }) {
   const some = range != null ? parseRange(range, S.pages.length) : null;
   // a copy of some pages, or a text-free copy, is named apart from the document's own saved file
   saveState.names = { plain: some ? stem(S.doc.name) + t("save.rangeSuffix", { r: rangeLabel(some) }) : S.rec?.export?.name ? stem(S.rec.export.name) : stem(S.doc.name) + t("save.suffix"), tf: stem(S.doc.name) + t("save.tfSuffix") };
@@ -5438,11 +5619,6 @@ async function openSaveDialog(opts = {}) {
   exampleSaveDefaults(); // 1.3 examples: the No AI example starts with the notice on
   syncSaveFields(); syncSaveMoreOn(); // 1.3 stamps, forms: fields to fill, what's on under "More options"
   syncSaveSlots(); // 1.3 sign here mode: slots aren't in the file
-  syncSaveCheck({ open: check }); // 1.4 before you send: read in the background, shown when ready
-  $("#dlg-save").showModal();
-  if (check) { $("#save-check").scrollIntoView({ block: "start" }); $("#save-check > summary").focus(); }
-  else { const inp = range != null ? $("#save-range") : $("#save-name"); inp.focus(); inp.select(); }
-  checkSaveTarget();
 }
 $("#save-name").addEventListener("input", checkSaveTargetSoon);
 $("#save-seal").addEventListener("change", () => { renderSaveSeal(); checkSaveTarget(); if (sealOn() && !SEAL.id) $("#save-seal-name")?.focus(); });
@@ -5454,30 +5630,35 @@ $("#save-dir-btn").addEventListener("click", async () => {
 });
 $("#save-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const name = cleanName($("#save-name").value); if (!name) return;
+  const r = await submitSave({ openAfter: S.fs && $("#save-open").checked, dialog: true });
+  if (r && FLOW.step === "save.name") flowSaved(r);
+});
+// saves what the dialog's controls say → performSave's answer, or null (nothing written; the dialog says why)
+async function submitSave({ openAfter = false, dialog = false } = {}) {
+  const name = cleanName($("#save-name").value); if (!name) return null;
   const seal = sealOn(), msg = $("#save-msg"), ok = $("#save-ok");
   const pages = parseRange($("#save-range").value, S.pages.length), textFree = $("#save-textfree").checked;
-  if (pages === false) { $("#save-more").open = true; syncSaveExtras(); $("#save-range").focus(); return; }
+  if (pages === false) { $("#save-more").open = true; syncSaveExtras(); $("#save-range").focus(); return null; }
   const size = saveSize();
   if (S.prefs.saveSize !== size) { S.prefs.saveSize = size; persistPrefs(); }
   if (S.seal) { S.prefs.sealOnSave = seal; persistPrefs(); }
   // first seal: make the identity before anything is built or written
   if (seal && !SEAL.id) {
     const sealer = saveState.sealName.trim(), org = saveState.sealOrg.trim();
-    if (!sealer) { msg.className = "save-msg warn"; msg.textContent = t("save.seal.needName"); $("#save-seal-name")?.focus(); return; }
+    if (!sealer) { msg.className = "save-msg warn"; msg.textContent = t("save.seal.needName"); $("#save-seal-name")?.focus(); return null; }
     ok.disabled = true; ok.textContent = t("save.seal.creating");
     try { SEAL.id = await S.seal.createIdentity({ name: sealer, ...(org ? { org } : {}) }); }
     catch (err) {
       if (/^EEXIST/.test(String(err?.message))) await loadSealIdentity();
-      if (!SEAL.id) { await checkSaveTarget(); msg.className = "save-msg warn"; msg.textContent = t("seal.createFail", { msg: errMsg(err) }); return; }
+      if (!SEAL.id) { await checkSaveTarget(); msg.className = "save-msg warn"; msg.textContent = t("seal.createFail", { msg: errMsg(err) }); if (!dialog) toast(msg.textContent, true); return null; }
     }
     renderSealInfo();
   }
   const fileName = name + ".pdf";
-  if (S.fs) { S.prefs.openAfterSave = $("#save-open").checked; persistPrefs(); }
+  if (S.fs && dialog) { S.prefs.openAfterSave = $("#save-open").checked; persistPrefs(); }
   $("#dlg-save").close();
-  await performSave(fileName, saveState.dir, S.fs && $("#save-open").checked, { seal, pages, textFree, ai: saveAiChoice(), clearInfo: PRE.clearInfo, size }); // 1.3 seal: ai; 1.4: clearInfo; 파일 크기
-});
+  return performSave(fileName, saveState.dir, openAfter, { seal, pages, textFree, ai: saveAiChoice(), clearInfo: PRE.clearInfo, size }); // 1.3 seal: ai; 1.4: clearInfo; 파일 크기
+}
 let saving = false;
 /* ---------- 파일 크기: JPEG pictures recompressed on the finished PDF, before sealing ---------- */
 const SAVE_SIZES = { medium: { side: 1600, q: 0.8 }, small: { side: 1000, q: 0.65 } };
@@ -5522,8 +5703,9 @@ async function shrinkPdfImages(bytes, level) {
   const out = await doc.save({ useObjectStreams: true });
   return out.length < bytes.length ? { bytes: out, before: bytes.length, after: out.length, n } : none;
 }
+// → { path, fileName, sealed, shrunk, afterP } once written; null when nothing was (a toast says why)
 async function performSave(fileName, dir, openAfter, { seal = false, pages = null, textFree = false, ai = null, clearInfo = false, size = "orig" } = {}) {
-  if (saving) return; saving = true;
+  if (saving) return null; saving = true;
   const btn = $("#btn-done"); const label = [...btn.childNodes];
   btn.disabled = true; btn.replaceChildren(el("span", { class: "spinner" }), el("span", { text: t(seal ? "save.sealing" : "save.saving") }));
   try {
@@ -5543,8 +5725,8 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
         // no permission for that folder (the store build's sandbox): the user confirms the place once in the save panel
         if (!isPermErr(e) || !S.desktop?.dialog?.save) throw e;
         const chosen = await S.desktop.dialog.save({ start: dir, name: fileName, title: t("save.panelTitle") });
-        if (!chosen) { toast(t("save.canceled")); return; }
-        if (S.rec?.source?.path && chosen === S.rec.source.path) { toast(t("save.sameAsSrc"), true); return; }
+        if (!chosen) { toast(t("save.canceled")); return null; }
+        if (S.rec?.source?.path && chosen === S.rec.source.path) { toast(t("save.sameAsSrc"), true); return null; }
         savedPath = chosen; fileName = basename(chosen); dir = dirname(chosen);
         await S.fs.writeFile(savedPath, bytes);
       }
@@ -5564,8 +5746,8 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
     if (shrunk) toast(shrunk.n ? t("save.shrunk", { before: fmtBytes(shrunk.before), after: fmtBytes(shrunk.after) }) : t("save.shrunk.none"));
     // 1.3 seal: log hook (사용 기록): sealed saves, and saves using an item marked "log every use"; never blocks the save
     logSave({ fileName, path: savedPath, bytes, sealed });
-    const afterP = afterSaveCheck(bytes, fileName, { keep: pages }); // 1.4 find and cover, copy for one use: the file read back (a toast; never blocks)
-    maybeOfferDefaultApp(afterP); // after the first 완료 (and once more after 나중에): offer to make this the default PDF app; never blocks
+    const afterP = afterSaveCheck(bytes, fileName, { keep: pages, quiet: flowOn() }); // 1.4 find and cover, copy for one use: the file read back (a toast; never blocks)
+    if (!flowOn()) maybeOfferDefaultApp(afterP); // not over the steps' own last screen; after the first 완료 (and once more after 나중에): offer to make this the default PDF app; never blocks
     if (S.rec && (pages || textFree)) { // some pages, or a text-free copy (1.3): listed among the saved files, not "the" saved file of this work
       S.rec.exportLog = [...(S.rec.exportLog || []), { name: fileName, path: savedPath, at: Date.now(), ...(pages ? { part: true } : {}), ...(textFree ? { textFree: true } : {}), ...(sealed ? { sealed: true } : {}) }].slice(-20);
       persistDocs();
@@ -5581,12 +5763,14 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
       persistDocs();
     }
     syncDocTitle(); syncDocBar();
+    return { path: savedPath, fileName, sealed: !!sealed, shrunk, afterP };
   } catch (e) {
     const code = e?.code;
     if (code === "declined") toast(t("save.canceled"));
     else if (code === "rate_limited") toast(t("save.busy"));
     else if (/^EACCES|^EPERM/.test(String(e?.message))) toast(t("save.noPerm"), true);
     else toast(e?.message && !code ? e.message : t("save.fail"), true);
+    return null;
   } finally { saving = false; btn.replaceChildren(...label); syncDone(); }
 }
 /* ---------- offer to make Sealworks the default PDF app (desktop.defaultApp; absent in the browser and where unsupported) ----------
@@ -6906,6 +7090,7 @@ async function reloadDoc(bytes, overlays, { history, future, focus = null, gans 
   if (focus != null && S.pages[focus]) stage.scrollTop = Math.max(0, S.pages[focus].el.offsetTop - 16);
   else stage.scrollTop = top;
   updateCurrentPage(); scheduleRender();
+  if (LATER.photos.size) laterPages().then((l) => { for (const { p, ph } of l) if (ph.im.ocr || ph.im.failed != null) laterKnown(p, ph); if (l.length && !laterBusy() && S.rec) laterSettle(S.rec.id).catch(() => {}); });
   return true;
 }
 // undo and redo of a page edit: swap in the other bytes and items (and keep the Library's copy in step)
@@ -7065,11 +7250,12 @@ async function readPhoto(im) {
     const c = canvasOf(im.w, im.h), g = c.getContext("2d", { alpha: false });
     g.drawImage(bmp, 0, 0, im.w, im.h); bmp.close?.();
     const png = pngBytes(c); c.width = c.height = 0;
-    const v = await read(png, []);
+    const v = await read(png, []); im.failed = false;
     const kx = v?.width > 0 ? im.w / v.width : 1, ky = v?.height > 0 ? im.h / v.height : kx, text = String(v?.text || "");
     const boxes = Array.from(text, (ch, k) => (Array.isArray(v.boxes?.[k]) && v.boxes[k].length === 8 && v.boxes[k].every(Number.isFinite) ? v.boxes[k].map((x, j) => x * (j % 2 ? ky : kx)) : null));
     return text.trim() ? { text, boxes } : null;
   } catch (e) {
+    im.failed = true;
     if (/^unavailable:/.test(String(e?.message))) OCR.off = true;
     console.warn("reading a photo", e?.message || e);
     return null;
@@ -7115,6 +7301,84 @@ async function drawPhotoText(out, page, ocr, b) {
   }
   if (ops.length) page.pushOperators(L.pushGraphicsState(), L.beginText(), L.setTextRenderingMode(L.TextRenderingMode.Invisible), ...ops, L.endText(), L.popGraphicsState());
 }
+/* ---------- scans read after their document is open (easy flow, B3) ----------
+   Reading takes seconds a page on a phone, so with the steps on a scanned document opens with its pictures and is read
+   behind the screen. Each page carries a mark (/SwScan) that names its photo; the mark goes along with the page through
+   page edits, undo and the Library's copy. What is read is known to find and to the places to sign at once (OCR_TEXT).
+   The invisible layer is written wherever the bytes are next made: into the open document's bytes and the Library's copy
+   when the reading is done, without reloading anything (placed items, undo and the screen stay as they are), and into
+   every saved file. A saved file never has a mark. */
+const LATER = { photos: new Map(), job: null }; // photos: mark → { im, box }; job: the reading under way { i, n, id, done }
+const laterBusy = () => !!LATER.job && LATER.job.id === S.rec?.id;
+function laterMark(out, imgs) {
+  const { PDFName, PDFString } = window.PDFLib;
+  out.getPages().forEach((pg, k) => { const id = uid(); imgs[k].mark = id; LATER.photos.set(id, { im: imgs[k], box: picBoxes([imgs[k]], 1)[0] }); pg.node.set(PDFName.of("SwScan"), PDFString.of(id)); });
+}
+const laterMarkOf = (pg) => { const v = pg.node.get(window.PDFLib.PDFName.of("SwScan")); return v ? v.decodeText?.() ?? null : null; };
+// the layer on the pages of a loaded document whose photo has been read; all: the marks of the rest go too (a saved file)
+async function laterLayer(out, { all = false } = {}) {
+  let n = 0;
+  for (const pg of out.getPages()) {
+    const id = laterMarkOf(pg); if (!id) continue;
+    const ph = LATER.photos.get(id), read = ph && (ph.im.ocr || ph.im.failed === false);
+    if (ph?.im.ocr) { try { await drawPhotoText(out, pg, ph.im.ocr, ph.box); } catch (e) { console.warn("scan text layer", e); } }
+    if (read || all) { pg.node.delete(window.PDFLib.PDFName.of("SwScan")); n++; }
+  }
+  return n;
+}
+// what a photo said, on the open page that shows it (page points, through the page's own turn)
+function laterKnown(p, ph) {
+  const { im, box } = ph;
+  if (im.failed) { OCR_FAILED.add(p.pg); return; }
+  const quads = [];
+  if (im.ocr) Array.from(im.ocr.text).forEach((ch, k) => {
+    const b = im.ocr.boxes[k], q = b && [0, 2, 4, 6].flatMap((j) => p.vp.convertToViewportPoint(box.x + b[j] * box.s, A4[1] - (box.y + b[j + 1] * box.s)));
+    for (let u = 0; u < ch.length; u++) quads.push(q);
+  });
+  OCR_TEXT.set(p.pg, { text: im.ocr?.text || "", ocr: { quads } }); OCR_FAILED.delete(p.pg); OCR.gen++;
+}
+// the open document's pages and the photos they show: read off its marks once
+async function laterPages() {
+  const D = S.doc; if (!D || !LATER.photos.size) return [];
+  if (!D.marks) { try { D.marks = (await window.PDFLib.PDFDocument.load(D.bytes, { updateMetadata: false })).getPages().map(laterMarkOf); } catch { D.marks = []; } }
+  return S.doc === D ? D.marks.map((id, i) => ({ p: S.pages[i], ph: LATER.photos.get(id) })).filter((x) => x.p && x.ph) : [];
+}
+function laterRead(imgs) {
+  const id = S.rec?.id, job = { i: 1, n: imgs.length, id }; if (!id) return;
+  const waits = imgs.map(() => { let ok; const p = new Promise((r) => { ok = r; }); return { p, ok }; });
+  S.doc.marks = imgs.map((im) => im.mark);
+  // a find that wants a page being read waits for this reading instead of starting its own
+  S.pages.forEach((p, k) => { if (imgs[k]) OCR_PENDING.set(p.pg, waits[k].p.then(() => { OCR_PENDING.delete(p.pg); if (!OCR_TEXT.has(p.pg)) throw new Error("not read"); return OCR_TEXT.get(p.pg); })), OCR_PENDING.get(p.pg).catch(() => {}); });
+  LATER.job = job;
+  job.done = (async () => {
+    for (let k = 0; k < imgs.length; k++) {
+      job.i = k + 1; flowLaterSync();
+      if (ocrBridge()) { const r = await readPhoto(imgs[k]); if (r) imgs[k].ocr = r; } else imgs[k].failed = true;
+      for (const { p, ph } of await laterPages()) if (ph.im === imgs[k]) laterKnown(p, ph);
+      waits[k].ok();
+      if (k < imgs.length - 1) flowLaterFound();
+    }
+    try { await laterSettle(id); } catch (e) { console.warn("scan text layer", e); } // the next save writes it all the same
+    if (LATER.job === job) LATER.job = null;
+    flowLaterFound();
+  })();
+}
+// the layer into the document's bytes and the Library's copy; nothing on screen is loaded again
+async function laterSettle(id) {
+  if (!LATER.photos.size) return;
+  for (let k = 0; k < 100 && PAGES.busy; k++) await new Promise((r) => setTimeout(r, 100));
+  const rec = S.docs.find((d) => d.id === id); if (!rec) return;
+  for (let k = 0; k < 100 && !rec.copy; k++) await new Promise((r) => setTimeout(r, 50)); // its first copy is still being written
+  const D = S.rec?.id === id ? S.doc : null, from = D ? D.bytes : new Uint8Array(await Store.getCopy(id));
+  const out = await window.PDFLib.PDFDocument.load(from, { updateMetadata: false });
+  if (!(await laterLayer(out))) return;
+  const bytes = new Uint8Array(await out.save({ useObjectStreams: true })), hash = await hashBytes(bytes);
+  if (D && (S.doc !== D || D.bytes !== from || PAGES.busy)) return laterSettle(id); // the pages changed meanwhile: on what they are now
+  if (D) { D.bytes = bytes; D.size = bytes.byteLength; }
+  await Store.putCopy(id, bytes);
+  Object.assign(rec, { size: bytes.byteLength, copyHash: hash }); persistDocs();
+}
+
 /* ---------- scan with the camera (spec 2026-12-16-scan-camera) ----------
    Every platform hands the page flattened JPEGs: the Android app's own scan flow, VisionKit on an iPhone or iPad,
    Continuity Camera on a Mac (all desktop.scanPages), or photos from disk straightened in the corner sheet below
@@ -7204,6 +7468,7 @@ async function scanImage({ bytes }) {
 // SCAN.waitMs, or another document comes up while they're read, they become a new document and a toast says why. Read
 // either way: pages that stay busy don't hold the reading up (it goes on without them), so that document's pages are
 // as searchable as any scan's.
+// While the steps are on (easy flow) a new document opens with its pictures at once and is read behind the screen (LATER).
 async function scanToPages(list, { newDoc = false } = {}) {
   if (KIOSK.on || !window.PDFLib) return null;
   const imgs = [];
@@ -7214,7 +7479,8 @@ async function scanToPages(list, { newDoc = false } = {}) {
   const n = imgs.length, into = !newDoc && S.doc && S.view === "editor" ? docKey() : null;
   for (const until = Date.now() + SCAN.waitMs; PAGES.busy && Date.now() < until; ) await new Promise((r) => setTimeout(r, 100));
   const stuck = PAGES.busy; // still busy: these go into a document of their own, read without waiting on those pages
-  await readPhotos(imgs, { lock: !stuck });
+  const later = !into && easyOn() && !!ocrBridge();
+  if (!later) await readPhotos(imgs, { lock: !stuck });
   if (into && !stuck && docKey() === into && S.view === "editor" && !PAGES.busy)
     return applyPagePlan([...allPages(), ...imgs.map((im) => ({ imgs: [im], per: 1 }))], { focus: S.pages.length, done: t("scan.added", { n }), toastDone: true });
   const instead = !!into; // meant for the open document, which changed or stayed busy: a document of their own
@@ -7224,10 +7490,12 @@ async function scanToPages(list, { newDoc = false } = {}) {
     const out = await window.PDFLib.PDFDocument.create();
     out.setTitle(name);
     for (const im of imgs) await addPicturePage(out, [im], 1);
+    if (later) laterMark(out, imgs);
     bytes = new Uint8Array(await out.save({ useObjectStreams: true }));
   } catch (e) { console.warn("scan → document", e); toast(t("pages.fail"), true); return null; }
   FLOW.scan = scanShape(imgs);
   try { if (!(await openPdfBytes(bytes, name + ".pdf"))) return null; } finally { FLOW.scan = null; }
+  if (later) laterRead(imgs);
   const said = t(instead ? "scan.madeInstead" : "scan.made", { n });
   toast(said, instead ? { doc: true, ms: 8000 } : { doc: true }); announce(said);
   return { pages: n };
@@ -8037,6 +8305,7 @@ function padDraw() {
   for (const s of [...pad.strokes, pad.cur].filter(Boolean)) strokePath(g, s.pts, dpr, s.color, s.width);
   $("#pad-hint").hidden = pad.strokes.length > 0 || !!pad.cur;
   $("#pad-save").disabled = pad.strokes.length === 0;
+  pad.onDraw?.(); // the steps' own button (easy flow)
 }
 // one stroke at a time (a second finger or a resting palm is ignored); once a stylus has touched the pad, fingers
 // are taken for the hand resting on the screen. Finger and stylus input is smoothed (no pressure: same line for all).
@@ -8086,16 +8355,24 @@ function swatchRow(container, colors, getter, setter) {
 }
 const padSwatches = () => swatchRow($("#pad-colors"), INKS.slice(1), () => pad.color, (c) => { pad.color = c; for (const s of pad.strokes) s.color = c; padDraw(); });
 padSwatches();
-$("#pad-save").onclick = async () => {
-  const pts = pad.strokes.flatMap((s) => s.pts); if (!pts.length) return;
+// what is on the pad, cut to its ink (null: nothing drawn)
+function padPicture() {
+  const pts = pad.strokes.flatMap((s) => s.pts); if (!pts.length) return null;
   const m = 8, scale = 3;
   const minX = Math.min(...pts.map((p) => p.x)) - m, minY = Math.min(...pts.map((p) => p.y)) - m;
   const maxX = Math.max(...pts.map((p) => p.x)) + m, maxY = Math.max(...pts.map((p) => p.y)) + m;
   const c = canvasOf(Math.ceil((maxX - minX) * scale), Math.ceil((maxY - minY) * scale));
   const g = c.getContext("2d"); g.translate(-minX * scale, -minY * scale);
   for (const s of pad.strokes) strokePath(g, s.pts, scale, s.color, s.width);
+  return c;
+}
+async function padAsset(c = padPicture()) {
+  return c && makeAssetFromSource(c.toDataURL("image/png"), { kind: "draw", name: t("draw.name", { date: new Date().toLocaleDateString(LOCALE(), { month: "numeric", day: "numeric" }) }) });
+}
+$("#pad-save").onclick = async () => {
+  const c = padPicture(); if (!c) return;
   if (pad.onDone) { const done = pad.onDone; pad.onDone = null; $("#dlg-draw").close(); done(c); return; } // 1.3 sign here mode: into the slot, never the Library
-  const a = await makeAssetFromSource(c.toDataURL("image/png"), { kind: "draw", name: t("draw.name", { date: new Date().toLocaleDateString(LOCALE(), { month: "numeric", day: "numeric" }) }) });
+  const a = await padAsset(c);
   $("#dlg-draw").close(); await addToLibrary(a); if (S.view === "editor") placeAsset(a.id); else toast(t("draw.added"));
 };
 // the add button names where the item goes: in the editor it is also placed on the page (a sign-here slot sets its own words)
@@ -12950,19 +13227,23 @@ function applyFind() {
   const R = FIND.res; if (!R) return;
   const chosen = R.matches.filter((m) => !m.covered && FIND.sel.has(m.id)), skipped = R.matches.filter((m) => !m.covered && !FIND.sel.has(m.id));
   if (!chosen.length) return;
-  const fill = coverFill(), made = [];
+  coverMatches(chosen, skipped);
+  FIND.peek = false; FIND.step = "setup"; FIND.res = null; FIND.focusId = null; findDlg.close(); syncFindMarks(); syncKitBar();
+  // came here from the pre-send check (확인하고 가리기, 찾기): the way back to the save dialog, with the name typed there
+  const back = PRE.resume?.doc === docKey() ? { label: t("pre.back"), fn: () => openSaveDialog({ check: true, name: PRE.resume?.name || null }) } : null;
+  toast(t("find.placed", { n: chosen.length }), { ms: back ? 30000 : 10000, doc: true, actions: [{ label: t("undo"), fn: undo }, back].filter(Boolean) });
+}
+// boxes over the chosen finds, and what was decided for this document; skipped: left as they are on purpose
+function coverMatches(chosen, skipped) {
+  const fill = coverFill(), made = [], key = (m) => `${m.page}|${m.norm}`, gone = new Set(chosen.map(key));
+  FIND.accepted.push(...chosen.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm })));
+  FIND.kept = [...FIND.kept.filter((k) => !gone.has(key(k))), ...skipped.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm }))];
+  if (!chosen.length) return;
   act(() => {
     for (const m of chosen) for (const b of m.boxes) { const o = { id: uid(), cover: fill, page: m.page, x: b.x, y: b.y, w: b.w, h: b.h, rot: 0, opacity: 1, fx: {}, found: m.kind }; S.overlays.push(o); made.push(o); }
     S.sel = made[0]?.id || null;
   });
-  const key = (m) => `${m.page}|${m.norm}`, gone = new Set(chosen.map(key));
-  FIND.accepted.push(...chosen.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm })));
-  FIND.kept = [...FIND.kept.filter((k) => !gone.has(key(k))), ...skipped.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm }))];
-  FIND.peek = false; FIND.step = "setup"; FIND.res = null; FIND.focusId = null; findDlg.close(); syncFindMarks(); syncKitBar();
   announce(t("find.placed", { n: chosen.length }));
-  // came here from the pre-send check (확인하고 가리기, 찾기): the way back to the save dialog, with the name typed there
-  const back = PRE.resume?.doc === docKey() ? { label: t("pre.back"), fn: () => openSaveDialog({ check: true, name: PRE.resume?.name || null }) } : null;
-  toast(t("find.placed", { n: chosen.length }), { ms: back ? 30000 : 10000, doc: true, actions: [{ label: t("undo"), fn: undo }, back].filter(Boolean) });
 }
 // the proposed boxes on the pages while the list is open (or set aside to look)
 const findMarks = new Map();
@@ -12997,7 +13278,7 @@ async function afterSaveCheck(bytes, fileName, { D = null, quiet = false, keep =
     const kept = inDoc.matches.filter((m) => !isCoveredIn(m, src.overlays) && keptOnPurpose(m)).length;
     const out = await findInBytes(bytes, opts), outNorms = new Set(out.matches.map((m) => m.norm)), hay = out.text.join("\n").replace(/\s+/g, "").toLowerCase();
     const left = under.filter((m) => (m.kind === "word" ? hay.includes(m.norm) : outNorms.has(m.norm)));
-    const R = { file: fileName, checked: under.length, left: left.length, open: open.length, kept, noText: inDoc.noText.length, ok: !left.length && !open.length };
+    const R = { file: fileName, checked: under.length, left: left.length, open: open.length, kept, noText: inDoc.noText.length, list: kindCounts(open), scans: inDoc.noText.length + (inDoc.ocrRead?.length || 0) + (inDoc.ocrPending?.length || 0), ok: !left.length && !open.length };
     R.line = left.length ? t("after.left", { n: left.length }) : open.length ? t("after.open", { n: open.length, list: kindCounts(open) })
       : under.length ? t("after.ok", { n: under.length }) : t("after.none");
     if (kept && R.ok) R.line += " " + t("after.kept", { n: kept });
@@ -13267,12 +13548,28 @@ async function kitStart(src) {
     }
     if (!S.doc || S.view !== "editor") return;
   } else { kitDlg.close(); if (!S.doc) return; showEditor(); }
-  Object.assign(KIT, { on: true, list: to, recId: S.rec?.id || null, exId: S.doc.isSample ? S.doc.exampleId : null });
-  AFTER.last = null;
+  kitOn(to);
   await kitDress(picRects);
+}
+// the open document is a copy for these recipients from now on
+function kitOn(list) {
+  Object.assign(KIT, { on: true, list, recId: S.rec?.id || null, exId: S.doc.isSample ? S.doc.exampleId : null });
+  AFTER.last = null;
 }
 // the pattern on every page, rough boxes on photo pages, then the kind's numbers in the text for the person to confirm
 async function kitDress(picRects) {
+  const show = await kitPlace(picRects);
+  if (show) requestAnimationFrame(() => { const p = S.pages[show.page]; if (p) stage.scrollTop = p.el.offsetTop + (show.y + show.h / 2) * S.zoom - stage.clientHeight / 2; });
+  let closeToast = null;
+  const res = await kitRead((i, n) => { closeToast?.(); closeToast = toast(t("find.reading", { i, n }), { ms: 120000 }); });
+  closeToast?.();
+  if (!res) return; // stopped, or another document is open now
+  for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
+  if (res.matches.some((m) => !m.covered)) openFindReview(res, FIND.opts);
+  else toast(t(show ? "kit.placed.rough" : res.noText.length ? "kit.placed.noText" : res.ocrRead?.length ? "kit.placed.read" : "kit.placed"), { ms: 12000, doc: true, actions: [{ label: t("kit.save"), fn: kitSave }] });
+}
+// the pattern and the rough boxes, and the recipient in the pattern's words → the first rough box
+async function kitPlace(picRects) {
   const spec = KIT_SPEC[KIT.kind], field = t("kit.field"), a = await kitPattern();
   const items = S.pages.map((p) => ({ id: uid(), assetId: a.id, page: p.i, x: 0, y: 0, w: p.w, h: p.h, rot: 0, opacity: WM_ALPHA, fx: { removeBg: false, ink: null } }));
   if (picRects && spec.box) picRects.forEach((r, i) => {
@@ -13280,25 +13577,21 @@ async function kitDress(picRects) {
     const [fx, fy, fw, fh] = spec.box;
     items.push({ id: uid(), cover: coverFill(), page: i, x: r.x + fx * r.w, y: r.y + fy * r.h, w: fw * r.w, h: fh * r.h, rot: 0, opacity: 1, fx: {}, found: "kit" });
   });
-  act(() => { S.overlays = S.overlays.filter((o) => o.assetId !== a.id); S.overlays.push(...items); S.sel = items.find((o) => o.cover)?.id || null; });
+  act(() => { S.overlays = S.overlays.filter((o) => o.assetId !== a.id && !(picRects && o.found === "kit")); S.overlays.push(...items); S.sel = items.find((o) => o.cover)?.id || null; });
   setField(field, KIT.list[0]);
   findForDoc();
   FIND.opts = { kinds: spec.find, back: spec.back, words: [] };
   syncKitBar();
-  const show = items.find((o) => o.cover);
-  if (show) requestAnimationFrame(() => { const p = S.pages[show.page]; if (p) stage.scrollTop = p.el.offsetTop + (show.y + show.h / 2) * S.zoom - stage.clientHeight / 2; });
+  return items.find((o) => o.cover) || null;
+}
+// the kind's numbers, scans read as well; null when stopped or another document came up meanwhile
+async function kitRead(onProgress) {
   KIT.abort?.abort();
   const ctl = new AbortController(), doc = docKey();
   KIT.abort = ctl;
-  let closeToast = null;
-  const onProgress = (i, n) => { closeToast?.(); closeToast = toast(t("find.reading", { i, n }), { ms: 120000 }); };
   const res = await findInPages(S.pages, { ...FIND.opts, ocr: "run", signal: ctl.signal, onProgress }).catch((e) => (e?.name === "AbortError" ? null : { matches: [], noText: [] }));
-  closeToast?.();
   if (KIT.abort === ctl) KIT.abort = null;
-  if (!res || ctl.signal.aborted || docKey() !== doc) return; // stopped, or another document is open now
-  for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
-  if (res.matches.some((m) => !m.covered)) openFindReview(res, FIND.opts);
-  else toast(t(show ? "kit.placed.rough" : res.noText.length ? "kit.placed.noText" : res.ocrRead?.length ? "kit.placed.read" : "kit.placed"), { ms: 12000, doc: true, actions: [{ label: t("kit.save"), fn: kitSave }] });
+  return !res || ctl.signal.aborted || docKey() !== doc ? null : res;
 }
 // one Library item for the pattern, reused (the same words with {받는 곳} / {recipient})
 async function kitPattern() {
@@ -13563,6 +13856,8 @@ const FLICONS = {
   open: '<path d="M4 1.75h5.5L12.5 4.75v9.5H4z"/><path d="M9.5 1.75v3h3M8.25 7.5v4.5M6 9.75h4.5"/>',
   sign: '<path d="M2 13.75h12M3 11.25 3.5 8.5 10 2l2.5 2.5L6 11z"/>',
   card: '<rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5"/><circle cx="5.25" cy="7" r="1.4"/><path d="M3.25 10.75a2 2 0 0 1 4 0M9.25 6.5h3M9.25 9.25h3"/>',
+  stamp: '<circle cx="8" cy="8" r="6"/><path d="M5.25 6h5.5M8 6v5M6 11h4"/>',
+  text: '<path d="M3 4.25V3h10v1.25M8 3v10M6 13h4"/>',
   send: '<path d="M8 10V2M5 4.75 8 1.75l3 3M3 8.5v5.25h10V8.5"/>',
 };
 
@@ -13580,10 +13875,11 @@ function flowGo(step, { replace = false, back = false, goal = FLOW.goal } = {}) 
 function flowLeave() { closeFlowSheet(false); const l = FLOW.spec?.leave; FLOW.spec = null; l?.(); }
 function flowBack() {
   if (FLOW.sheet) { closeFlowSheet(); return true; }
-  if (FLOW.busy) { FLOW.busy.stop?.(); return true; }
+  if (FLOW.busy) { (FLOW.busy.back || FLOW.busy.stop)?.(); return true; }
   if (FLOW.spec?.back?.()) return true;
   if (FLOW.step === "home") return false; // Android leaves the app
-  const prev = FLOW.hist.pop();
+  let prev = FLOW.hist.pop();
+  while (prev && FLOW_KEEPS[prev.step]?.() === false) prev = FLOW.hist.pop(); // a question that is answered isn't asked again
   if (prev) flowGo(prev.step, { back: true, goal: prev.goal }); else showHome();
   return true;
 }
@@ -13624,6 +13920,17 @@ function leaveEditor() {
   Object.assign(FLOW, { hist: r.hist, d: { ...r.d, look: null } });
   flowGo(FLOW_KEEPS[r.step]?.() ? r.step : "next", { replace: true, back: true, goal: r.goal });
 }
+// scans still being read behind the screen: one quiet line on the first screen, kept up to date in place
+const flowLater = () => (laterBusy() ? el("p", { id: "fl-later", class: "fl-later", role: "status" }, el("span", { class: "spinner", "aria-hidden": "true" }), el("span", { text: t("fl.later", { i: LATER.job.i, n: LATER.job.n }) })) : null);
+function flowLaterSync() { const n = $("#fl-later span:last-child"); if (n && laterBusy()) n.textContent = t("fl.later", { i: LATER.job.i, n: LATER.job.n }); FLOW.onLater?.(); }
+// a page has been read: look again; the question changes only while nothing was touched
+async function flowLaterFound() {
+  flowLaterSync(); if (!laterBusy()) $("#fl-later")?.remove();
+  if (FLOW.d.doc !== docKey() || !flowOn()) return;
+  const live = flowLive(); FLOW.d.look = null;
+  await flowLook().ready;
+  if (live() && FLOW.step === "next" && !FLOW.busy && !FLOW.touched && !FLOW.sheet) flowRender({ focus: false });
+}
 const FLOW_KEEPS = {}; // the steps 직접 편집 can come back to, each saying whether it still makes sense
 function syncBackWords() {
   const b = $("#btn-back"), on = !!FLOW.resume;
@@ -13659,7 +13966,7 @@ function flowRender({ dir = 0, focus = true } = {}) {
 }
 function flowButton(b, o) {
   b.hidden = !o; if (!o) { b.onclick = null; b.textContent = ""; return; }
-  b.textContent = o.label; b.disabled = !!o.disabled; b.onclick = () => flowAct(o.fn);
+  b.textContent = o.label; b.disabled = !!o.disabled; b.onclick = o.now ? o.fn : () => flowAct(o.fn); // now: stops what the last press started
 }
 // one press at a time: a second tap while the first is still working does nothing
 async function flowAct(fn) {
@@ -13714,7 +14021,7 @@ function flowBusy(b) {
 const flowWait = (i, n) => el("div", { class: "fl-wait", role: "status" }, el("span", { class: "spinner", "aria-hidden": "true" }),
   n > 1 ? el("div", { class: "bar", "aria-hidden": "true" }, el("i", { style: `width:${((i - 0.5) / n) * 100}%` })) : null, n > 1 ? el("span", { text: t("fl.of", { i, n }) }) : null);
 const flowBusySpec = (b) => ({ title: b.title, sub: b.sub, edit: false, body: flowWait(b.i, b.n),
-  second: b.stop ? { label: b.stopLabel || t("find.stop"), fn: () => { flSecond.disabled = true; b.stop(); } } : null });
+  second: b.stop ? { now: true, label: b.stopLabel || t("find.stop"), fn: () => { flSecond.disabled = true; b.stop(); } } : null });
 // something that is usually quick: says so only when it isn't
 async function flowOpening(run) {
   const live = flowLive(), b = { title: t("fl.opening") }, timer = setTimeout(() => { if (live() && !FLOW.busy) flowBusy(b); }, 250);
@@ -13758,6 +14065,7 @@ async function flowDrawPage(p, { w, h, crop = null, extra = null }) {
     if (o.cover) { g.fillStyle = o.cover === "white" ? "#fff" : "#000"; g.fillRect(-o.w / 2, -o.h / 2, o.w, o.h); }
     else {
       const img = overlayEls.get(o.id)?.querySelector("img");
+      for (let i = 0; i < 40 && img && !img.getAttribute("src") && img.isConnected; i++) await new Promise((r) => setTimeout(r, 50)); // a pattern or a background taken out: still being made
       try {
         if (img?.src) { await img.decode(); const half = o.gan ? img.naturalWidth / 2 : 0; g.drawImage(img, o.gan?.side === "r" ? half : 0, 0, half || img.naturalWidth, img.naturalHeight, -o.w / 2, -o.h / 2, o.w, o.h); }
       } catch { /* a picture still being made: the page without it */ }
@@ -13767,13 +14075,17 @@ async function flowDrawPage(p, { w, h, crop = null, extra = null }) {
   extra?.(g);
   return c;
 }
-// the first page as a figure; drawn when ready, its room kept meanwhile
-function flowShot(small = false) {
-  const p = S.pages[0], fig = el("figure", { class: "fl-shot" + (small ? " small" : ""), role: "img", "aria-label": t("fl.preview") });
-  if (!p) return null;
-  const w = Math.min(innerWidth - 96, small ? 170 : 300), h = small ? Math.min(170, innerHeight * 0.2) : Math.max(140, Math.min(380, innerHeight * 0.4));
-  fig.style.minHeight = `${Math.round(Math.min(h, (w * p.h) / p.w) + (small ? 24 : 36))}px`;
-  flowDrawPage(p, { w, h }).then((c) => fig.replaceChildren(c)).catch(() => {});
+// a page as a figure, drawn when ready with its room kept meanwhile: the first one, or the page a find is on ({ page,
+// boxes }), as wide as the screen and marked lightly; a page too tall for the screen is cut around the find
+function flowShot(small = false, find = null) {
+  const p = S.pages[find?.page ?? 0]; if (!p) return null;
+  const fig = el("figure", { class: "fl-shot" + (small ? " small" : find ? " near" : ""), role: "img", "aria-label": find ? t("page.n", { n: p.i + 1 }) : t("fl.preview") });
+  const w = small ? 170 : find ? Math.min(innerWidth - 58, 540) : Math.min(innerWidth - 96, 300), h = small ? Math.min(170, innerHeight * 0.2) : find ? Math.max(150, innerHeight * 0.56) : Math.max(140, Math.min(380, innerHeight * 0.4));
+  let crop = null;
+  if (find && (w * p.h) / p.w > h) { const ch = (h * p.w) / w, b = find.boxes[0]; crop = { x: 0, w: p.w, h: ch, y: clamp(b.y + b.h / 2 - ch / 2, 0, p.h - ch) }; }
+  fig.style.minHeight = `${Math.round(Math.min(h, (w * p.h) / p.w) + (small ? 24 : find ? 16 : 36))}px`;
+  const extra = find && ((g) => { g.fillStyle = "rgba(255, 196, 0, .28)"; g.strokeStyle = "#c62a22"; g.lineWidth = 1.5; for (const b of find.boxes) { g.fillRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6); g.strokeRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6); } });
+  flowDrawPage(p, { w, h, crop, extra }).then((c) => fig.replaceChildren(c)).catch(() => {});
   return fig;
 }
 
@@ -13817,7 +14129,7 @@ function flowArrived({ sample = false, editing = null } = {}) {
   if (sample || FLOW.skip || FORMS.pending || !easyOn() || (editing && editing === S.rec?.id)) { if (sample || FLOW.skip) flowClose(); return; }
   if (FLOW.scan && S.rec) { S.rec.scan = FLOW.scan; persistDocs(); }
   const goal = FLOW.next;
-  Object.assign(FLOW, { next: null, resume: null, lib: false, goal: null, hist: [], d: { doc: docKey() } }); syncBackWords();
+  Object.assign(FLOW, { next: null, resume: null, lib: false, goal: null, hist: [], d: { doc: docKey(), looked: !!FLOW.scan } }); // a scan has something to say at once syncBackWords();
   SUGGEST.asked.add(docKey()); // S5's question is this screen's
   if (goal) { FLOW.step = null; flowStart(goal); } else flowGo("next", { replace: true });
 }
@@ -13842,15 +14154,16 @@ function flowLook() {
 async function flowSpots() {
   try { return (await findSignSpots(S.pages)) || []; } catch (e) { console.warn("places to sign", e); return []; }
 }
+const flowCounts = (list) => kindCounts(list).replace(/ (?=\d)/g, "\u00a0"); // "카드번호 1곳" stays on one line
 const spotFree = (s, but = null) => !S.overlays.some((o) => !o.cover && !o.slot && !ovIsWm(o) && o.id !== but && o.page === s.page && Math.abs(o.x + o.w / 2 - s.x - s.w / 2) < Math.max(o.w, s.w) / 2 && Math.abs(o.y + o.h / 2 - s.y - s.h / 2) < Math.max(o.h, s.h) / 2);
 // what holds now, in the order it is asked
 function flowFinds() {
   const { ids, spots } = FLOW.d.look || {}, out = [];
   if (S.rec?.scan?.card && !(KIT.recId === S.rec.id && KIT.on)) out.push({ key: "card", title: t("fl.next.card"), go: t("fl.next.card.go"), hint: "", fn: () => flowStart("id", { open: true }) });
   const open = ids?.res.matches.filter((m) => !isCoveredIn(m, S.overlays) && !keptOnPurpose(m)) || [];
-  if (open.length) out.push({ key: "cover", title: t("fl.next.ids", { list: kindCounts(open).replace(/ (?=\d)/g, "\u00a0") }), go: t("fl.next.ids.go"), hint: kindCounts(open), fn: () => flowStart("cover", { found: ids }) });
+  if (open.length) out.push({ key: "cover", title: t("fl.next.ids", { n: open.length, list: flowCounts(open) }), go: t("fl.next.ids.go"), hint: kindCounts(open), show: { page: open[0].page, boxes: open.filter((m) => m.page === open[0].page).flatMap((m) => m.boxes) }, fn: () => flowStart("cover", { found: ids }) });
   const spot = !placedSig() && spots?.filter((s) => spotFree(s)).sort((a, b) => (a.mine === false) - (b.mine === false))[0];
-  if (spot) out.push({ key: "sign", title: t("fl.next.sign", { n: spot.page + 1 }), go: t("fl.next.sign.go"), hint: t("fl.next.sign", { n: spot.page + 1 }), fn: () => flowStart("sign") });
+  if (spot) out.push({ key: "sign", title: t("fl.next.sign", { n: spot.page + 1 }), go: t("fl.next.sign.go"), hint: t("fl.next.sign", { n: spot.page + 1 }), show: { page: spot.page, boxes: [spot] }, fn: () => flowStart("sign") });
   if (S.overlays.length && S.rec && exportOf({ ...S.rec, overlays: snap() }) !== "same") out.push({ key: "save", title: t("fl.next.unsaved"), sub: itemList(S.overlays), go: t("fl.save.go"), hint: itemList(S.overlays), fn: () => flowStart("save") });
   return out;
 }
@@ -13864,7 +14177,8 @@ function flowJobs(finds) {
 }
 FLOW_KEEPS.next = () => true;
 FLOW_STEPS.next = () => {
-  const d = FLOW.d, enter = async () => {
+  const d = FLOW.d; Object.assign(d, { steps: 0, writing: false }); // nothing is under way here
+  const enter = async () => {
     const live = flowLive(), look = flowLook();
     if (!d.looked) { await Promise.race([look.ready, new Promise((r) => setTimeout(r, 450))]); d.looked = true; if (!live()) return; flowRender(); }
     await look.ready;
@@ -13873,10 +14187,378 @@ FLOW_STEPS.next = () => {
   if (!d.looked) return { title: t("fl.look"), body: [flowShot(), el("span", { class: "sr-only", role: "status" })], enter };
   if (!d.look) enter();
   const finds = flowFinds(), q = finds[0], more = { label: t("fl.next.other"), fn: () => openFlowSheet(t("fl.next.q"), () => flowJobs(finds)) };
-  if (q) return { title: q.title, sub: q.sub || stem(S.doc.name), body: flowShot(), cta: { label: q.go, fn: q.fn }, second: more, enter };
-  if (S.rec?.scan) return { title: t("fl.next.scanned", { n: S.pages.length }), body: flowShot(), cta: { label: t("fl.save.go"), fn: () => flowStart("save") }, second: more, enter };
-  return { title: t("fl.next.q"), sub: stem(S.doc.name), body: [flowShot(true), el("div", { class: "fl-rows" }, ...flowJobs(finds).map((r) => flowRow(r)))], enter };
+  if (q) return { title: q.title, sub: q.sub || stem(S.doc.name), body: [flowLater(), flowShot(false, q.show)], cta: { label: q.go, fn: q.fn }, second: more, enter };
+  if (S.rec?.scan) return { title: t("fl.next.scanned", { n: S.pages.length }), body: [flowLater(), flowShot()], cta: { label: t("fl.save.go"), fn: () => flowStart("save") }, second: more, enter };
+  return { title: t("fl.next.q"), sub: stem(S.doc.name), body: [flowLater(), flowShot(true), el("div", { class: "fl-rows" }, ...flowJobs(finds).map((r) => flowRow(r)))], enter };
 };
+/* ---------- B7: save and done ----------
+   The save dialog's own controls hold what is chosen (saveReset fills them, submitSave reads them); the steps show the
+   name and leave the rest behind 그 외. What must be looked at (preItems) is asked first, one thing a screen. */
+FLOW_STARTS.save = () => flowSaveCheck();
+const flowSkip = () => (FLOW.d.skip ||= new Set());
+const flowMusts = () => (PRE.raw ? preItems().filter((x) => x.must && !flowSkip().has(x.key)) : []);
+// something slow under a busy screen (after 250 ms); null when the person went back meanwhile
+async function flowUnder(b, run) {
+  let gone = false; const live = flowLive();
+  b.back = () => { gone = true; flowBusy(null); };
+  const timer = setTimeout(() => { if (live() && !gone && !FLOW.busy) flowBusy(b); }, 250);
+  try { const r = await run(); return gone || !live() ? null : { r }; } finally { clearTimeout(timer); if (FLOW.busy === b) flowBusy(null); }
+}
+async function flowSaveCheck() {
+  const first = !/^save\./.test(FLOW.step);
+  const ok = await flowUnder({ title: t("fl.save.check") }, async () => { if (first) { await saveReset({}); $("#save-name").value = await flowSaveName(); } findForDoc(); await preRaw().catch((e) => console.warn("before you send", e)); });
+  if (ok) flowSaveNext();
+}
+function flowSaveNext() {
+  const replace = FLOW.step === "save.look";
+  if (flowMusts().length) flowGo("save.look", { replace, goal: FLOW.goal });
+  else if (FLOW.d.writing) flowWrite();
+  else flowGo("save.name", { replace });
+}
+// the name to start from: the file saved last time while it is still as the app left it, else one no file has yet
+async function flowSaveName() {
+  const x = S.rec?.export, kit = kitActive(), sig = S.overlays.some((o) => !o.cover && !o.slot && !ovIsWm(o)), cover = S.overlays.some((o) => o.cover);
+  if (x?.path && saveState.dir && dirname(x.path) === saveState.dir && (await fileStateOf(x).catch(() => null)) !== "changed") return stem(x.name);
+  const base = cleanName(kit ? kitFile(KIT.list[0] || t("kit.to.who")) : sig ? t("fl.save.sum.signed", { file: stem(S.doc.name) }) : cover ? t("fl.save.sum.covered", { file: stem(S.doc.name) }) : stem(S.doc.name));
+  if (!S.fs || !saveState.dir) return base;
+  try { return stem((await freeName(saveState.dir, base)).name); } // a folder the app can't look into: the save panel asks, but never the original's own name
+  catch { return joinPath(saveState.dir, base + ".pdf") === S.rec?.source?.path ? `${base} (2)` : base; }
+}
+function flowSummary() {
+  const n = { sig: 0, stamp: 0, cover: 0, mark: 0 }, gans = new Set();
+  for (const o of S.overlays) {
+    if (o.slot) continue;
+    if (o.gan) { if (!gans.has(o.gan.g)) { gans.add(o.gan.g); n.stamp++; } continue; }
+    if (ovIsWm(o)) n.mark = 1; else n[o.cover ? "cover" : S.assets.get(o.assetId)?.kind === "seal" ? "stamp" : "sig"]++;
+  }
+  const parts = ["sig", "stamp", "cover", "mark"].filter((k) => n[k]).map((k) => t("fl.save.sum." + k, { n: n[k] }));
+  return parts.length ? parts.join(", ") : t("fl.save.sum.none", { n: S.pages.length });
+}
+FLOW_KEEPS["save.look"] = () => flowMusts().length > 0;
+FLOW_STEPS["save.look"] = () => {
+  const x = FLOW.d.must = flowMusts()[0] || FLOW.d.must, skip = () => { flowSkip().add(x.key); flowSaveNext(); }, keep = { label: t("fl.keep"), fn: skip };
+  if (x.key === "pii") {
+    const open = PRE.raw.find.matches.filter((m) => !isCoveredIn(m, S.overlays) && !keptOnPurpose(m));
+    return { title: t("fl.must.ids", { n: open.length, list: flowCounts(open) }), body: el("div", { class: "fl-cards" }, ...open.slice(0, 4).map((m) => flowFindPic(m, false))),
+      cta: { label: t("fl.next.ids.go"), fn: () => flowStart("cover", { found: { res: { ...PRE.raw.find, matches: PRE.raw.find.matches.map((m) => ({ ...m })) }, opts: lastOpts() } }) }, second: keep };
+  }
+  if (x.key === "hidden") {
+    const hid = PRE.raw.hidden.findings.filter((f) => f.sev !== "maybe");
+    return { title: t("fl.must.hidden", { n: hid.length }), sub: t("fl.must.hidden.d", { pages: pageList([...new Set(hid.map((f) => f.page - 1))]) }), body: flowShot(),
+      cta: { label: t("fl.must.hidden.go"), fn: () => { $("#save-textfree").checked = true; flowSaveNext(); } }, second: keep };
+  }
+  if (x.key === "fields") return { title: t("fl.must.fields"), sub: t("fl.must.fields.d"), body: el("div", { class: "fl-fields" }, ...fieldInputs(itemsFields(S.overlays), S.fields, setField, "fl-fld-")), cta: { label: t("fl.go"), fn: skip } };
+  if (x.key === "gan") {
+    const list = /\d.*\d/.exec(x.text)?.[0] || "", o = S.overlays.find((v) => v.gan);
+    return { title: t("fl.must.gan"), sub: t("fl.must.gan.d", { list }), body: flowShot(), cta: { label: t("fl.must.gan.go"), fn: () => { stampGan(o); select(null); flowSaveNext(); } }, second: keep };
+  }
+  return { title: t("fl.must.slots"), sub: t("fl.must.slots.d"), body: flowShot(), cta: { label: t("fl.must.slots.go"), fn: skip } };
+};
+FLOW_KEEPS["save.name"] = () => true;
+FLOW_STEPS["save.name"] = () => {
+  const d = FLOW.d; d.writing = false;
+  const msg = el("p", { class: "fl-hint", id: "fl-name-msg", role: "status" });
+  const inp = el("input", { class: "fl-input", id: "fl-name", type: "text", value: $("#save-name").value, autocomplete: "off", spellcheck: "false", maxlength: "120", enterkeyhint: "done", "aria-label": t("save.name"), "aria-describedby": "fl-name-msg" });
+  // the dialog's own look at the place it goes to; the file saved last time is simply saved again
+  const look = async () => {
+    await checkSaveTarget();
+    if (!msg.isConnected) return;
+    const again = $("#save-msg").textContent === t("save.existsMine");
+    msg.textContent = again || $("#save-msg").textContent === t("save.checkLater") ? "" : $("#save-msg").textContent;
+    flCta.disabled = $("#save-ok").disabled; flCta.textContent = $("#save-ok").textContent === t("save.replace") && !again ? t("save.replace") : t("fl.save.go");
+  };
+  const soon = debounce(look, 200);
+  inp.addEventListener("input", () => { $("#save-name").value = inp.value; flCta.disabled = !cleanName(inp.value); soon(); });
+  return { title: t("fl.save.q"), sub: flowSummary(), progress: FLOW.d.steps ? [FLOW.d.steps, FLOW.d.steps] : null,
+    body: [el("div", { class: "fl-field" }, inp, msg), flowRow({ label: t("fl.other"), sub: t(sealOn() ? "fl.save.other.on" : "fl.save.other.off", { size: t("save.size." + saveSize()) }), icon: ICONS.sliders, fn: flowSaveOther })],
+    cta: { label: t("fl.save.go"), disabled: !cleanName(inp.value), fn: flowWrite },
+    second: FLOW.goal === "sign" ? { label: t("fl.save.add"), fn: () => flowStart("sign") } : null, enter: look };
+};
+function flowSaveOther() {
+  openFlowSheet(t("fl.other"), () => [
+    S.seal ? { label: t("fl.save.seal"), sub: t("fl.save.seal.d"), icon: icon("lock"), on: sealOn(), keep: true, fn: () => { $("#save-seal").checked = S.prefs.sealOnSave = !sealOn(); persistPrefs(); renderSaveSeal(); FLOW.sheet?.redraw(); } } : null,
+    el("div", { class: "fl-choose", role: "group", "aria-label": t("save.size") }, el("span", { text: t("save.size") }), el("div", {}, ...["orig", "medium", "small"].map((k) => el("button", { type: "button", "aria-pressed": String(saveSize() === k), onclick: () => { setSaveSize(k); syncSaveMoreOn(); FLOW.sheet?.redraw(); } }, t("save.size." + k))))),
+    { label: t("fl.save.more"), sub: t("fl.save.more.d"), icon: ICONS.sliders, fn: () => { syncSaveExtras(); renderSaveSeal(); renderPreCheck(); $("#dlg-save").showModal(); checkSaveTarget(); } }]);
+}
+$("#dlg-save").addEventListener("close", () => { if (FLOW.step === "save.name" && !FLOW.busy) flowRender({ focus: false }); });
+FLOW_STEPS["save.sealer"] = () => {
+  const inp = el("input", { class: "fl-input", id: "fl-sealer", type: "text", value: saveState.sealName, autocomplete: "name", maxlength: "80", enterkeyhint: "done", placeholder: t("sealer.namePh"), "aria-label": t("sealer.nameLbl") });
+  inp.addEventListener("input", () => { saveState.sealName = inp.value; flCta.disabled = !inp.value.trim(); });
+  return { title: t("fl.save.sealer"), sub: t("fl.save.sealer.d"), body: el("div", { class: "fl-field" }, inp), focus: () => inp, cta: { label: t("fl.save.sealer.go"), disabled: !saveState.sealName.trim(), fn: flowWrite } };
+};
+async function flowWrite() {
+  const job = laterBusy() ? LATER.job : null;
+  if (job) { // the scan's text goes into the file: wait for it here, or don't
+    let skip, off = false; const said = new Promise((r) => { skip = r; });
+    const b = { title: t("fl.save.reading"), sub: t("fl.save.reading.d"), i: job.i, n: job.n, stopLabel: t("fl.save.reading.skip"), stop: () => skip("skip"), back: () => { off = true; skip("back"); } };
+    flowBusy(b);
+    FLOW.onLater = () => { if (FLOW.busy === b && b.i !== job.i) { b.i = job.i; flowRender({ focus: false }); } };
+    const how = await Promise.race([job.done, said]);
+    FLOW.onLater = null; flowBusy(null);
+    if (off || !flowOn()) return;
+    if (how !== "skip") { await preRaw().catch(() => {}); if (flowMusts().length) { FLOW.d.writing = true; flowSaveNext(); return; } } // what the reading found is asked before it is saved
+  }
+  if (sealOn() && !SEAL.id && !saveState.sealName.trim()) { flowGo("save.sealer"); return; }
+  flowNote(""); flowBusy({ title: t("fl.save.saving"), back: () => {} });
+  const r = await submitSave({ openAfter: false });
+  flowBusy(null);
+  if (r) flowSaved(r); else if (!FLOW.note) flowNote(t("fl.save.canceled"));
+}
+function flowSaved(r) {
+  FLOW.d.saved = r; FLOW.d.after = null; FLOW.resume = null;
+  FLOW.hist = [];
+  flowGo("save.done", { replace: true });
+  r.afterP?.then((a) => { FLOW.d.after = a; if (FLOW.step === "save.done" && a) flowRender({ focus: false }); });
+}
+// what reading the saved file back found (afterSaveCheck), in the steps' words
+const flowAfterLine = (a) => [a.left ? t("fl.after.left", { n: a.left }) : a.open ? t("fl.after.open", { n: a.open, list: a.list }) : a.checked ? t("fl.after.ok", { n: a.checked }) : t("fl.after.none"),
+  a.kept && a.ok ? t("fl.after.kept", { n: a.kept }) : "", a.scans ? t("fl.after.noText", { n: a.scans }) : ""].filter(Boolean).join(" ");
+FLOW_STEPS["save.done"] = () => {
+  const { path, fileName, sealed, shrunk } = FLOW.d.saved, a = FLOW.d.after, home = () => { showHome(); return true; };
+  const send = { label: t("fl.done.send"), fn: () => sharePath(path, fileName) }, open = { label: t("fl.done.open"), icon: icon("file"), fn: () => openPath(path) };
+  return { title: t(sealed ? "fl.done.sealed" : "fl.done"), edit: false, back: home,
+    body: [el("div", { class: "fl-done", "aria-hidden": "true" }, svgIcon('<path d="M3.5 8.5 6.5 11.5 12.5 4.75"/>')),
+      el("div", { class: "fl-file" }, el("strong", { text: fileName }), path ? el("small", { text: prettyDir(dirname(path)) }) : null, shrunk?.n ? el("small", { text: t("save.shrunk", { before: fmtBytes(shrunk.before), after: fmtBytes(shrunk.after) }) }) : null),
+      a ? el("p", { class: "fl-hint" + (a.ok ? "" : " warn"), role: a.ok ? "status" : "alert", text: flowAfterLine(a) }) : null,
+      canShare() && path ? flowRow(open) : null],
+    cta: canShare() && path ? send : { label: open.label, fn: open.fn }, second: { label: t("fl.done.home"), fn: home } };
+};
+
+/* ---------- B4: a signature or a stamp ---------- */
+const flowTiles = () => userAssets().filter((a) => !a.hidden && a.kind !== "mark" && a.tpl?.look !== "wm").sort((a, b) => (b.lastUsed || b.created || 0) - (a.lastUsed || a.created || 0));
+const flowGanAsk = (a) => a?.kind === "seal" && S.pages.length > 1 && !S.overlays.some((o) => o.gan);
+FLOW_STARTS.sign = () => { Object.assign(FLOW.d, { pending: null, steps: 3 }); flowGo(flowTiles().length ? "sign.pick" : "sign.draw", { goal: "sign" }); };
+const flowPhotoRow = () => ({ label: t("fl.sign.photo"), icon: FLICONS.stamp, fn: flowStampPhoto });
+const flowTextRow = () => ({ label: t("fl.sign.text"), icon: FLICONS.text, fn: () => flowGo("sign.text") });
+FLOW_KEEPS["sign.pick"] = () => flowTiles().length > 0;
+FLOW_STEPS["sign.pick"] = () => ({ title: t("fl.sign.q"), progress: [1, FLOW.d.steps],
+  body: el("div", { class: "fl-tiles" }, ...flowTiles().slice(0, 30).map((a) => el("button", { type: "button", class: "fl-tile", "aria-label": a.name || t("kind." + a.kind), onclick: () => flowAct(() => flowPlace(a)) }, el("img", { src: a.src, alt: "" })))),
+  second: { label: t("fl.other"), fn: () => openFlowSheet(t("fl.sign.q"), () => [{ label: t("fl.sign.draw"), icon: FLICONS.sign, fn: () => flowGo("sign.draw") }, flowPhotoRow(), flowTextRow()]) } });
+// the pad of the draw dialog, here for as long as the step shows
+FLOW_KEEPS["sign.draw"] = FLOW_KEEPS["sign.text"] = () => false; // what they make is a tile now
+FLOW_STEPS["sign.draw"] = () => {
+  const wrap = $("#pad").parentNode, size = () => { flCta.disabled = !pad.strokes.length; };
+  return { title: t("fl.sign.none"), sub: t("fl.sign.none.d"), progress: [1, FLOW.d.steps],
+    body: el("div", { class: "fl-pad" }, wrap, el("button", { type: "button", class: "fl-link", id: "fl-pad-clear", onclick: () => { pad.strokes = []; padDraw(); } }, t("fl.sign.again"))),
+    cta: { label: t("fl.sign.use"), disabled: !pad.strokes.length, fn: async () => { const a = await padAsset(); if (a) { await addToLibrary(a); await flowPlace(a); } } },
+    second: { label: t("fl.other"), fn: () => openFlowSheet(t("fl.sign.q"), () => [flowPhotoRow(), flowTextRow()]) },
+    enter: () => { Object.assign(pad, { strokes: [], cur: null, pen: false, onDraw: size }); padResize(); },
+    leave: () => { pad.onDraw = null; $("#dlg-draw .dlg-body").prepend(wrap); } };
+};
+async function flowStampPhoto() {
+  let src = null, name = "";
+  if (S.fs) { const [p] = (await browse({ kind: "image", title: t("fl.sign.photo") })) || []; if (!p) return; name = basename(p); try { src = await bytesToDataURL(await S.fs.readFile(p), mimeOf(p)); } catch { flowNote(t("open.readFail", { name })); return; } }
+  else { const [f] = await pickFiles("image/png,image/jpeg,image/webp", false); if (!f) return; name = f.name; src = await readFile(f, "url"); }
+  let a; try { a = await makeAssetFromSource(src, { kind: "seal", name: stem(name) }); } catch { flowNote(t("img.cantRead", { name })); return; }
+  await addToLibrary(a); await flowPlace(a);
+}
+FLOW_STEPS["sign.text"] = () => {
+  const d = FLOW.d; d.font ||= "pen"; d.text ??= "";
+  const inp = el("input", { class: "fl-input", id: "fl-text", type: "text", value: d.text, maxlength: "80", autocomplete: "off", enterkeyhint: "done", placeholder: t("fl.sign.text.ph"), "aria-label": t("fl.sign.text.q") });
+  const looks = el("div", { class: "fl-looks", role: "group", "aria-label": t("fl.sign.text.look") });
+  const paint = async () => {
+    const v = inp.value.trim() || t("fl.sign.text.ph").replace(/^\S+\s/, ""), run = (looks.run = (looks.run || 0) + 1), out = [];
+    for (const f of ["pen", "serif", "sans"]) { const c = await renderText(v, f, INK_BLUE); out.push(el("button", { type: "button", "aria-pressed": String(d.font === f), "aria-label": t("text." + f), onclick: () => { d.font = f; for (const b of looks.children) b.setAttribute("aria-pressed", String(b.dataset.f === f)); }, "data-f": f }, el("img", { src: c.toDataURL("image/png"), alt: "" }))); }
+    if (looks.run === run) looks.replaceChildren(...out);
+  };
+  inp.addEventListener("input", () => { d.text = inp.value; flCta.disabled = !inp.value.trim(); paint(); });
+  paint();
+  return { title: t("fl.sign.text.q"), progress: [1, d.steps], body: [el("div", { class: "fl-field" }, inp), looks], focus: () => inp,
+    cta: { label: t("fl.sign.text.use"), disabled: !d.text.trim(), fn: async () => { const v = inp.value.trim(), c = await renderText(v, d.font, INK_BLUE), a = await makeAssetFromSource(c.toDataURL("image/png"), { kind: "text", name: v }); d.text = ""; await addToLibrary(a); await flowPlace(a); } } };
+};
+// a, on the best place found for it, or the middle of the page in view; what was being placed gives way
+async function flowPlace(a) {
+  const d = FLOW.d, live = flowLive(), look = flowLook();
+  await Promise.race([look.ready, new Promise((r) => setTimeout(r, 1200))]); if (!live()) return;
+  if (getOv(d.pending)) { const id = d.pending; act(() => { S.overlays = S.overlays.filter((o) => o.id !== id); S.sel = null; }); }
+  const want = a.kind === "seal" ? "stamp" : "sign", rank = (s) => (s.mine === false ? 2 : 0) + (s.kind === want ? 0 : 1);
+  d.spots = (look.spots || []).filter((s) => spotFree(s)).sort((x, y) => rank(x) - rank(y)); d.at = 0; d.sure = false;
+  const s = d.spots[0];
+  placeAsset(a.id, s ? s.page : S.cur, s ? { x: s.x + s.w / 2, y: s.y + s.h / 2 } : null);
+  const o = getOv(S.sel); d.pending = o.id; d.steps = flowGanAsk(a) ? 4 : 3;
+  if (s) flowFitTo(o, s);
+  if (FLOW.step !== "sign.pick") { if (FLOW.hist.at(-1)?.step === "sign.pick") FLOW.hist.pop(); FLOW.step = "sign.pick"; } // Back: the tiles, with the new one first
+  flowGo("sign.place");
+}
+function flowFitTo(o, s) {
+  const { w, h } = defaultSize(S.assets.get(o.assetId), s.page), k = clamp(Math.min((s.w * 1.15) / w, (s.h * 1.7) / h), 0.4, 1);
+  Object.assign(o, { page: s.page, w: w * k, h: h * k }); o.x = s.x + s.w / 2 - o.w / 2; o.y = s.y + s.h / 2 - o.h / 2;
+  clampInside(o); syncOverlays(); autosave();
+}
+function flowCenter(o) {
+  const p = S.pages[o?.page]; if (!p) return;
+  stage.scrollTo({ top: p.el.offsetTop + (o.y + o.h / 2) * S.zoom - stage.clientHeight / 2, behavior: "auto" });
+}
+FLOW_KEEPS["sign.place"] = () => !!getOv(FLOW.d.pending);
+FLOW_STEPS["sign.place"] = () => {
+  const d = FLOW.d, s = d.spots?.[d.at], o = getOv(d.pending), onSpot = s && o && o.page === s.page && Math.abs(o.x + o.w / 2 - s.x - s.w / 2) < 2 && Math.abs(o.y + o.h / 2 - s.y - s.h / 2) < 2;
+  return { shape: "stage", title: t("fl.place.q"), sub: onSpot ? t("fl.place.spot", { page: s.page + 1 }) : t("fl.place.free"), progress: [2, d.steps],
+    cta: { label: t("fl.place.go"), fn: () => { d.sure = true; select(null); if (flowGanAsk(S.assets.get(getOv(d.pending)?.assetId))) flowGo("sign.gan"); else flowStart("save"); } },
+    second: d.spots?.length > 1 ? { label: t("fl.place.next"), fn: () => { d.at = (d.at + 1) % d.spots.length; act(() => {}); flowFitTo(getOv(d.pending), d.spots[d.at]); flowRender({ focus: false }); flowCenter(getOv(d.pending)); announce(t("fl.place.spot", { page: d.spots[d.at].page + 1 })); } } : null,
+    enter: () => { d.sure = false; select(d.pending); flowCenter(getOv(d.pending)); },
+    back: () => { if (!d.sure && getOv(d.pending)) { act(() => { S.overlays = S.overlays.filter((x) => x.id !== d.pending); S.sel = null; }); d.pending = null; } return false; },
+    deleted: () => { d.pending = null; flowBack(); }, leave: () => select(null) };
+};
+FLOW_KEEPS["sign.gan"] = () => flowGanAsk(S.assets.get(getOv(FLOW.d.pending)?.assetId));
+FLOW_STEPS["sign.gan"] = () => {
+  const o = getOv(FLOW.d.pending), a = S.assets.get(o?.assetId);
+  return { title: t("fl.gan.q"), sub: t("fl.gan.d"), progress: [3, 4], body: el("div", { class: "fl-gan", "aria-hidden": "true" }, el("i"), el("i"), a ? el("img", { src: a.src, alt: "" }) : null),
+    cta: { label: t("fl.gan.go"), fn: () => { if (o) stampGan(o); select(null); flowStart("save"); } }, second: { label: t("fl.gan.skip"), fn: () => flowStart("save") } };
+};
+
+/* ---------- B5: cover numbers ---------- */
+FLOW_STARTS.cover = ({ found = null } = {}) => { findForDoc(); FLOW.d.steps = 3; FLOW.d.hand = []; if (found) flowReview(found.res, found.opts); else flowGo("cover.find", { goal: "cover" }); };
+FLOW_KEEPS["cover.find"] = () => false;
+FLOW_STEPS["cover.find"] = () => {
+  const d = FLOW.d, opts = { kinds: [...new Set([...FIND.kinds, ...OPEN_KINDS])], back: !!FIND.back, words: [] };
+  return { title: t("fl.cover.find"), progress: [1, 3], body: flowWait(d.prog?.[0], d.prog?.[1]), second: { now: true, label: t("fl.cover.stop"), fn: () => { flSecond.disabled = true; d.ctl?.abort(); } },
+    enter: async () => {
+      const live = flowLive(), ctl = (d.ctl = new AbortController()); d.prog = null;
+      const onProgress = (i, n) => { d.prog = [i, n]; if (live() && !ctl.signal.aborted) flowRender({ focus: false }); };
+      let res;
+      const stopped = new Promise((_, no) => ctl.signal.addEventListener("abort", () => no(abortError()), { once: true })); stopped.catch(() => {});
+      try { res = await Promise.race([findInPages(S.pages, { ...opts, ocr: "run", signal: ctl.signal, onProgress }), stopped]); } // a stop doesn't wait for the page being read
+      catch (e) { // stopped: what is known without reading any further, and which pages that leaves out
+        if (e?.name !== "AbortError") console.warn("find", e);
+        res = await findInPages(S.pages, opts).catch(() => ({ matches: [], noText: [], ocrRead: [], ocrPending: [], failed: true }));
+      }
+      if (live()) flowReview(res, opts, true);
+    },
+    leave: () => d.ctl?.abort() };
+};
+const flowOpenOf = (c) => c.res.matches.filter((m) => !isCoveredIn(m, S.overlays) && !keptOnPurpose(m));
+function flowReview(res, opts, replace = false) {
+  FLOW.d.cover = { res, opts, doc: S.doc, off: new Set() };
+  flowGo("cover.review", { replace, goal: "cover" });
+}
+// pages the search can't vouch for, said wherever its result is
+function flowFindNotes(res) {
+  const un = [...new Set([...res.noText, ...(res.ocrPending || [])])].sort((a, b) => a - b), read = res.ocrRead || [];
+  return [un.length ? el("p", { class: "fl-hint", text: t("fl.cover.unread", { list: pageList(un), n: un.length }) }) : null, read.length ? el("p", { class: "fl-hint", text: t("fl.cover.read", { list: pageList(read), n: read.length }) }) : null].filter(Boolean);
+}
+// the page around a find, with the cover on it when it is to be covered; on: null shows it without a choice
+function flowFindPic(m, on, toggle = null) {
+  const p = S.pages[m.page], b = m.box, W = Math.min(innerWidth - 42, 560), H = 92, scale = Math.min(2.2, Math.max(0.75, Math.min((W * 0.62) / b.w, 30 / b.h))), cw = Math.min(p.w, W / scale), ch = Math.min(p.h, H / scale);
+  const crop = { w: cw, h: ch, x: clamp(b.x + b.w / 2 - cw / 2, 0, p.w - cw), y: clamp(b.y + b.h / 2 - ch / 2, 0, p.h - ch) }, pic = el("span", { class: "fl-pic", "aria-hidden": "true" });
+  const draw = (shown) => flowDrawPage(p, { w: W, h: H, crop, extra: (g) => { for (const r of m.boxes) { if (shown) { g.fillStyle = coverFill() === "white" ? "#fff" : "#000"; g.fillRect(r.x, r.y, r.w, r.h); } else { g.strokeStyle = "#c62a22"; g.lineWidth = 1.5 / scale; g.strokeRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2); } } } }).then((c) => pic.replaceChildren(c)).catch(() => {});
+  const state = el("small"), mark = el("span", { class: "fl-tick", "aria-hidden": "true" }, svgIcon('<path d="M3.5 8.5 6.5 11.5 12.5 4.75"/>'));
+  const cap = el("span", { class: "fl-cap" }, el("span", {}, t("fl.cover.card", { page: m.page + 1, kind: t("find.k." + m.kind) }), toggle ? state : null), toggle ? mark : null);
+  const card = el(toggle ? "button" : "div", { class: "fl-card", type: toggle ? "button" : null }, pic, cap);
+  const sync = () => { if (toggle) { card.setAttribute("aria-pressed", String(on)); state.textContent = t(on ? "fl.cover.on" : "fl.cover.off"); } draw(on); };
+  if (toggle) card.onclick = () => { FLOW.touched = true; on = !on; toggle(on); sync(); };
+  sync();
+  return card;
+}
+FLOW_KEEPS["cover.review"] = () => { const c = FLOW.d.cover; return !!c && c.doc === S.doc && !c.applied; };
+FLOW_STEPS["cover.review"] = () => {
+  const d = FLOW.d, c = d.cover, open = flowOpenOf(c), done = c.res.matches.length - open.length, hand = { label: t("fl.cover.hand"), fn: () => flowGo("cover.draw") }, save = { label: t("fl.save.go"), fn: () => flowStart("save") };
+  const mine = (d.hand || []).filter((id) => getOv(id)).length, mineLine = mine ? el("p", { class: "fl-hint", text: t("fl.cover.handn", { n: mine }) }) : null, notes = flowFindNotes(c.res);
+  if (!open.length) {
+    if (c.res.failed) return { title: t("fl.cover.failed"), sub: t("fl.cover.none.d"), progress: [2, 3], body: [...notes, flowShot()], cta: hand, second: save };
+    if (done) return { title: t("fl.cover.all"), sub: t("find.caution"), progress: [2, 3], body: [...notes, mineLine, flowShot()], cta: save, second: hand };
+    return { title: t("fl.cover.none"), sub: t("fl.cover.none.d"), progress: [2, 3], body: [...notes, mineLine, flowShot()], cta: hand, second: save };
+  }
+  const n = () => open.filter((m) => !c.off.has(m.id)).length, label = () => (n() ? t("fl.cover.go", { n: n() }) : t("fl.cover.skip"));
+  return { title: t("fl.cover.q", { n: open.length }), sub: t("fl.cover.d"), progress: [2, 3],
+    body: [el("div", { class: "fl-cards" }, ...open.slice(0, 200).map((m) => flowFindPic(m, !c.off.has(m.id), (on) => { if (on) c.off.delete(m.id); else c.off.add(m.id); flCta.textContent = label(); }))), ...notes, mineLine],
+    cta: { label: label(), fn: () => { c.applied = true; FIND.opts = c.opts; coverMatches(open.filter((m) => !c.off.has(m.id)), open.filter((m) => c.off.has(m.id))); select(null); flowStart("save"); } }, second: hand };
+};
+FLOW_KEEPS["cover.draw"] = () => (FLOW.d.hand || []).some((id) => getOv(id));
+FLOW_STEPS["cover.draw"] = () => {
+  const d = FLOW.d, mine = (d.hand ||= []).filter((id) => getOv(id)), sel = getOv(S.sel)?.cover ? S.sel : null;
+  const on = () => { if (FLOW.goal === "id") return flowBack(); if (d.cover?.doc === S.doc && flowOpenOf(d.cover).length) return flowBack(); return flowStart("save"); };
+  return { shape: "stage", title: t("fl.draw.q"), sub: t("fl.draw.d"), progress: [FLOW.goal === "id" ? 3 : 2, d.steps || 3], cta: { label: mine.length ? t("fl.cover.go", { n: mine.length }) : t("fl.draw.q"), disabled: !mine.length, fn: on },
+    second: sel ? { label: t("fl.draw.rm"), fn: () => { deleteSel(); flowRender({ focus: false }); } } : null,
+    enter: () => { const c = S.overlays.find((o) => o.cover); const un = d.cover?.res.noText?.[0]; if (c) flowCenter(c); else if (un != null) goToPage(un); }, deleted: () => flowRender({ focus: false }), leave: () => select(null) };
+};
+// a tap on a page: covers the word or number under the finger, or puts a box there
+async function flowCoverAt(p, at) {
+  let box = null;
+  try {
+    let F = await pageText(p.pg, p.vp), ocr = false;
+    if (!F.text.replace(/\s/g, "") && OCR_TEXT.has(p.pg)) { F = OCR_TEXT.get(p.pg); ocr = true; }
+    for (const m of F.text.matchAll(/\d[\d\- ]{4,}\d|\S+/g)) {
+      const b = (ocr ? ocrBoxes(F, m.index, m.index + m[0].length, p.w, p.h) : textBoxes(F, m.index, m.index + m[0].length, p.w, p.h)).find((r) => at.x >= r.x - 4 && at.x <= r.x + r.w + 4 && at.y >= r.y - 5 && at.y <= r.y + r.h + 5);
+      if (b) { box = b; break; }
+    }
+  } catch (e) { console.warn("word under the finger", e); }
+  if (FLOW.step !== "cover.draw") return;
+  const w = Math.min(45 * PT_PER_MM, p.w * 0.5), h = 9 * PT_PER_MM, o = placeCover(p.i, box || { x: clamp(at.x - w / 2, 0, p.w - w), y: clamp(at.y - h / 2, 0, p.h - h), w, h });
+  FLOW.d.hand.push(o.id); flowRender({ focus: false });
+}
+// taps on the page while a stage step shows are the step's (a tap on an item stays the editor's)
+pagesEl.addEventListener("click", (e) => {
+  if (!/^(sign\.place|cover\.draw)$/.test(FLOW.step || "")) return;
+  if (e.target.closest(".ov") || HOLD.fired) { setTimeout(() => { if (FLOW.step === "cover.draw") flowRender({ focus: false }); }); return; }
+  e.stopPropagation();
+  const p = S.pages[+e.target.closest(".page")?.dataset.i]; if (!p) return;
+  const at = pagePoint(p, e.clientX, e.clientY);
+  if (FLOW.step === "cover.draw") { flowCoverAt(p, at); return; }
+  const o = getOv(FLOW.d.pending); if (!o) return;
+  act(() => { Object.assign(o, { page: p.i, x: at.x - o.w / 2, y: at.y - o.h / 2 }); clampInside(o); S.sel = o.id; });
+  flowRender({ focus: false });
+}, true);
+// scrolled away from what is being placed: it comes along to the page in view
+const flowFollow = debounce(() => {
+  const o = getOv(FLOW.d.pending); if (FLOW.step !== "sign.place" || !o || drag) return;
+  const r = overlayEls.get(o.id)?.getBoundingClientRect(), v = stage.getBoundingClientRect(); if (!r || (r.bottom > v.top + 8 && r.top < v.bottom - 8)) return;
+  const p = nearestPage(v.top + v.height / 2) || S.pages[S.cur], y = clamp((v.top + v.height / 2 - p.el.getBoundingClientRect().top) / S.zoom, o.h / 2, p.h - o.h / 2);
+  act(() => { Object.assign(o, { page: p.i, x: (p.w - o.w) / 2, y: y - o.h / 2 }); S.sel = o.id; }); flowRender({ focus: false });
+}, 250);
+stage.addEventListener("scroll", () => { if (FLOW.step === "sign.place") flowFollow(); }, { passive: true });
+
+/* ---------- B6: a copy of an ID card for one use (the copy maker's own pattern, boxes and finding) ---------- */
+FLOW_STARTS.id = () => { const d = FLOW.d; d.steps = 4; d.kind ||= "id"; flowGo(S.doc && S.view === "editor" ? "id.to" : "id.shoot", { goal: "id" }); };
+FLOW_STEPS["id.shoot"] = () => {
+  const cam = !!scanCam(), photo = { label: t("fl.id.photo"), fn: async () => {
+    const list = [];
+    if (S.fs) { for (const p of (await browse({ kind: "image", multiple: true, title: t("fl.id.photo") })) || []) { try { list.push({ bytes: await S.fs.readFile(p) }); } catch { flowNote(t("open.readFail", { name: basename(p) })); } } }
+    else for (const f of await pickFiles("image/png,image/jpeg,image/webp", true)) list.push({ bytes: new Uint8Array(await f.arrayBuffer()) });
+    if (!list.length) return;
+    FLOW.next = "id"; try { await flowOpening(() => scanToPages(list.slice(0, 20), { newDoc: true })); } finally { FLOW.next = null; }
+  } };
+  return { title: t("fl.id.shoot"), sub: t("fl.id.shoot.d"), progress: [1, 4], body: el("div", { class: "fl-idcard", "aria-hidden": "true" }, svgIcon(FLICONS.card)), cta: cam ? { label: t("fl.id.shoot.go"), fn: () => { flowScan("id"); } } : photo, second: cam ? photo : null };
+};
+FLOW_KEEPS["id.shoot"] = () => S.view !== "editor";
+FLOW_STEPS["id.to"] = () => {
+  const d = FLOW.d, recent = (Array.isArray(S.prefs.kitTo) ? S.prefs.kitTo : []).slice(0, 4), go = () => { d.to = d.to.trim(); flowGo("id.make"); };
+  const inp = el("input", { class: "fl-input", id: "fl-to", type: "text", value: (d.to ??= ""), maxlength: "80", autocomplete: "off", enterkeyhint: "done", placeholder: t("kit.to.ph"), "aria-label": t("kit.to") });
+  inp.addEventListener("input", () => { d.to = inp.value; flCta.disabled = !d.to.trim(); });
+  return { title: t("fl.id.to"), sub: t("fl.id.to.d"), progress: [2, 4],
+    body: [el("div", { class: "fl-field" }, inp), recent.length ? el("div", { class: "fl-chips", role: "group", "aria-label": t("fl.id.to.recent") }, ...recent.map((r) => el("button", { type: "button", onclick: () => { d.to = r; flowAct(go); } }, r))) : null,
+      d.kind !== "id" ? el("p", { class: "fl-hint", text: t("fl.id.kindnow", { kind: t("kit.k." + d.kind) }) }) : null],
+    cta: { label: t("fl.id.see"), disabled: !d.to.trim(), fn: go },
+    second: { label: t("fl.other"), fn: () => openFlowSheet(t("fl.id.kind"), () => KIT_KINDS.map((k) => ({ label: t("kit.k." + k), sub: t("fl.kind." + k), icon: k === "id" || k === "license" ? FLICONS.card : icon("file"), value: d.kind === k ? "✓" : null, fn: () => { d.kind = k; flowRender({ focus: false }); } }))) } };
+};
+FLOW_KEEPS["id.to"] = () => S.view === "editor";
+FLOW_KEEPS["id.make"] = () => false;
+FLOW_STEPS["id.make"] = () => ({ title: t("fl.id.make"), progress: [3, 4], body: flowWait(FLOW.d.prog?.[0], FLOW.d.prog?.[1]), enter: async () => {
+  const d = FLOW.d, live = flowLive(); d.prog = null;
+  S.prefs.kitTo = [d.to, ...(Array.isArray(S.prefs.kitTo) ? S.prefs.kitTo : []).filter((x) => x !== d.to)].slice(0, 6); persistPrefs();
+  KIT.kind = d.kind; KIT.to = d.to; kitOn([d.to]);
+  await kitPlace(S.rec?.scan?.rects || null); select(null);
+  const res = await kitRead((i, n) => { d.prog = [i, n]; if (live()) flowRender({ focus: false }); });
+  if (!live() || !res) return;
+  // a number read where it is replaces the rough box on its page
+  const exact = new Set(res.matches.map((m) => m.page)), rough = S.overlays.filter((o) => o.found === "kit");
+  if (rough.some((o) => exact.has(o.page))) act(() => { S.overlays = S.overlays.filter((o) => !(o.found === "kit" && exact.has(o.page))); S.sel = null; });
+  coverMatches(res.matches.filter((m) => !isCoveredIn(m, S.overlays)), []); select(null);
+  d.made = { res, doc: S.doc };
+  flowGo("id.check", { replace: true });
+}, leave: () => { KIT.abort?.abort(); KIT.abort = null; } });
+FLOW_KEEPS["id.check"] = () => FLOW.d.made?.doc === S.doc;
+FLOW_STEPS["id.check"] = () => {
+  const { res } = FLOW.d.made, rough = S.overlays.some((o) => o.found === "kit"), hand = S.overlays.some((o) => o.cover && !o.found);
+  const got = res.matches.filter((m) => isCoveredIn(m, S.overlays)), rects = S.rec?.scan?.rects || [], unread = !got.length ? [] : flowFindNotes({ ...res, ocrRead: [] });
+  const shots = S.pages.slice(0, 4).map((p, i) => {
+    const r = rects[i], pad = 14, crop = r && { x: Math.max(0, r.x - pad), y: Math.max(0, r.y - pad), w: Math.min(p.w, r.w + pad * 2), h: Math.min(p.h, r.h + pad * 2) }, fig = el("figure", { class: "fl-shot small", role: "img", "aria-label": t("page.goto", { n: i + 1 }) });
+    flowDrawPage(p, { w: Math.min(innerWidth - 64, 520), h: innerHeight * 0.5, crop }).then((c) => fig.replaceChildren(c)).catch(() => {});
+    return fig;
+  });
+  return { title: t("fl.id.check"), sub: got.length ? t("fl.id.ok", { list: flowCounts(got) }) : rough ? t("fl.id.rough") : hand ? t("find.caution") : t("fl.id.none"), warn: !got.length && !hand, progress: [3, 4],
+    body: [...unread, ...shots], cta: { label: t("fl.id.go"), fn: () => flowStart("save") }, second: { label: t("fl.id.hand"), fn: () => flowGo("cover.draw") } };
+};
+
 function flowDeleted() { FLOW.spec?.deleted?.(); }
 
 /* ================================================================
