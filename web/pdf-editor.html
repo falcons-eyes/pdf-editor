@@ -1397,6 +1397,7 @@ html.fl-stage .fl-q h1 { font-size: 23px; }
 html.fl-stage .fl-q p { font-size: 15px; }
 html.fl-stage .fl-foot { border-top: 1px solid var(--line); }
 html.fl-stage .fl-hole { display: block; flex: 1 1 0; min-height: 0; }
+html.fl-stage .ov .h.rot { display: none; } /* a finger moving the signature kept turning it; turning is in 직접 편집 */
 html.fl-stage #main { position: fixed; left: var(--fl-x, 0); top: var(--fl-y, 0); width: var(--fl-w, 100%); height: var(--fl-h, 100%); }
 html.fl-stage :is(.titlebar, .mode-bar, .bottombar, .status, #sel-bar, #fab-hist, #fbar, #ed-side) { display: none !important; }
 html.fl-stage .stage > .sample-bar { display: none !important; }
@@ -3111,6 +3112,8 @@ const STR = {
   "fl.save.reading.skip": ["글자 없이 저장", "Save without the text"],
   "fl.save.saving": ["저장하고 있어요", "Saving"],
   "fl.save.canceled": ["저장하지 않았어요. 저장하려면 다시 눌러 주세요.", "Not saved. Tap again to save."],
+  "fl.save.sealFail": ["봉인하지 못해서 저장하지 않았어요.", "Couldn't seal it, so it wasn't saved."],
+  "fl.save.noSeal": ["봉인 없이 저장", "Save without sealing"],
   "fl.done": ["저장했어요", "Saved"],
   "fl.done.sealed": ["봉인해서 저장했어요", "Sealed and saved"],
   "fl.done.send": ["보내기", "Send"],
@@ -3701,6 +3704,16 @@ async function makeAssetFromSource(src, { kind, name, sample = false }) {
   return { id: uid(), kind, name, src: out, mime, w, h, hasAlpha, autoRemoveBg, created: Date.now(), sample };
 }
 function canvasOf(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+// a canvas as a file, or null when it can't be one. Not toBlob: Android's WebView does that only when the page is idle,
+// 4 s for a page and 12 s while a waiting circle turns; this takes about 50 ms.
+function canvasBytes(c, type = "image/png", q) {
+  const url = c.toDataURL(type, q), at = url.indexOf(",") + 1;
+  if (!url.startsWith("data:image/")) return null;
+  const bin = atob(url.slice(at)), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function canvasBlob(c, type = "image/png", q) { const b = canvasBytes(c, type, q); return b && new Blob([b], { type: b[0] === 0xff ? "image/jpeg" : "image/png" }); }
 
 const fxCache = new Map();
 const fxKey = (a, fx) => `${a.id}|${fx.removeBg ? 1 : 0}|${fx.ink || ""}`;
@@ -3726,7 +3739,7 @@ function processed(asset, fx) {
       d[i + 3] = a;
     }
     g.putImageData(id, 0, 0);
-    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    const blob = canvasBlob(c, "image/png");
     return { url: URL.createObjectURL(blob), blob, plain: false };
   })();
   fxCache.set(key, p);
@@ -5545,7 +5558,7 @@ async function halfPng(url, a, side) {
   const img = await loadImage(url), hw = Math.max(1, Math.round(a.w / 2));
   const c = canvasOf(hw, a.h);
   c.getContext("2d").drawImage(img, side === "l" ? 0 : -(a.w - hw), 0, a.w, a.h);
-  return new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+  return new Uint8Array(await (canvasBlob(c, "image/png")).arrayBuffer());
 }
 const cleanName = (s) => s.replace(/[\/\\:*?"<>|\u0000-\u001f]/g, "_").replace(/\s+/g, " ").trim().replace(/\.pdf$/i, "").slice(0, 180)
   .replace(/[. ]+$/, "").replace(/^(con|prn|aux|nul|com\d|lpt\d)$/i, "$&_");
@@ -5659,7 +5672,7 @@ async function submitSave({ openAfter = false, dialog = false } = {}) {
   $("#dlg-save").close();
   return performSave(fileName, saveState.dir, openAfter, { seal, pages, textFree, ai: saveAiChoice(), clearInfo: PRE.clearInfo, size }); // 1.3 seal: ai; 1.4: clearInfo; 파일 크기
 }
-let saving = false;
+let saving = false, sealFailed = false; // sealFailed: the last save stopped at the seal
 /* ---------- 파일 크기: JPEG pictures recompressed on the finished PDF, before sealing ---------- */
 const SAVE_SIZES = { medium: { side: 1600, q: 0.8 }, small: { side: 1000, q: 0.65 } };
 function saveSize() { const b = $("#save-size button[aria-pressed=true]"); return SAVE_SIZES[b?.dataset.size] ? b.dataset.size : "orig"; }
@@ -5688,7 +5701,7 @@ async function shrinkPdfImages(bytes, level) {
       const k = Math.min(1, cfg.side / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
       const c = document.createElement("canvas"); c.width = w; c.height = h;
       const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(bmp, 0, 0, w, h);
-      const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", cfg.q));
+      const blob = canvasBlob(c, "image/jpeg", cfg.q);
       if (!blob) continue;
       const out = new Uint8Array(await blob.arrayBuffer());
       if (out.length >= obj.contents.length) continue;
@@ -5705,7 +5718,7 @@ async function shrinkPdfImages(bytes, level) {
 }
 // → { path, fileName, sealed, shrunk, afterP } once written; null when nothing was (a toast says why)
 async function performSave(fileName, dir, openAfter, { seal = false, pages = null, textFree = false, ai = null, clearInfo = false, size = "orig" } = {}) {
-  if (saving) return null; saving = true;
+  if (saving) return null; saving = true; sealFailed = false;
   const btn = $("#btn-done"); const label = [...btn.childNodes];
   btn.disabled = true; btn.replaceChildren(el("span", { class: "spinner" }), el("span", { text: t(seal ? "save.sealing" : "save.saving") }));
   try {
@@ -5765,7 +5778,7 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
     syncDocTitle(); syncDocBar();
     return { path: savedPath, fileName, sealed: !!sealed, shrunk, afterP };
   } catch (e) {
-    const code = e?.code;
+    const code = e?.code; sealFailed = !!e?.seal;
     if (code === "declined") toast(t("save.canceled"));
     else if (code === "rate_limited") toast(t("save.busy"));
     else if (/^EACCES|^EPERM/.test(String(e?.message))) toast(t("save.noPerm"), true);
@@ -5937,7 +5950,7 @@ async function sealBytes(bytes, batch = null) {
   try { return new Uint8Array(await S.seal.sign(bytes, sealOpts(batch))); }
   catch (e) {
     if (isCancel(e)) throw Object.assign(new Error(t("save.canceled")), { code: "declined" });
-    throw new Error(t("seal.signFail", { msg: errMsg(e) }));
+    throw Object.assign(new Error(t("seal.signFail", { msg: errMsg(e) })), { seal: true });
   }
 }
 const fmtDate = (ms) => (ms ? new Date(ms).toLocaleDateString(LOCALE(), { year: "numeric", month: "long", day: "numeric" }) : t("verify.unknown"));
@@ -7195,7 +7208,7 @@ async function pictureOf(src, maxSide) {
   const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
   const c = canvasOf(w, h), g = c.getContext("2d");
   g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
-  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
+  const blob = canvasBlob(c, "image/jpeg", 0.9);
   return { bytes: new Uint8Array(await blob.arrayBuffer()), w, h };
 }
 // the grid (columns × rows) that shows these pictures largest
@@ -7609,7 +7622,7 @@ function flatLoad(it) {
     catch { it.bad = true; it.ready = true; return; }
     if (!png && !jpg) { // WebP, GIF, BMP: the addon reads JPEG or PNG
       const c = canvasOf(bmp.width, bmp.height), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0);
-      it.bytes = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/jpeg", 0.95))).arrayBuffer()); c.width = c.height = 0;
+      it.bytes = new Uint8Array(await (canvasBlob(c, "image/jpeg", 0.95)).arrayBuffer()); c.width = c.height = 0;
     }
     Object.assign(it, { bmp, w0: bmp.width, h0: bmp.height });
     const find = async () => { try { return await scanFlatApi()?.scanFind(it.bytes); } catch (e) { console.warn("scanFind", e?.message || e); return null; } };
@@ -7764,7 +7777,7 @@ function flatSetLook(look, bright = 0, contrast = 0) {
 async function turnedJpeg(it) {
   const [W, H] = flatDims(it), c = canvasOf(W, H), g = c.getContext("2d");
   g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); drawTurned(g, it);
-  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.95)); c.width = c.height = 0;
+  const blob = canvasBlob(c, "image/jpeg", 0.95); c.width = c.height = 0;
   return new Uint8Array(await blob.arrayBuffer());
 }
 // every photo flattened (the addon), then pages the scan way. A photo the addon can't flatten (its corners too far off)
@@ -8140,7 +8153,7 @@ async function pagePicture(p, overlays = S.overlays) { // overlays: 1.3 make man
     g.fillRect((-o.w / 2) * s - 1, (-o.h / 2) * s - 1, o.w * s + 2, o.h * s + 2); // a pixel past the edge: nothing peeks out
     g.restore();
   }
-  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
+  const blob = canvasBlob(c, "image/jpeg", 0.9);
   c.width = 0; c.height = 0;
   return new Uint8Array(await blob.arrayBuffer());
 }
@@ -9497,7 +9510,7 @@ function roomPic(kind) {
   return { c };
 }
 
-const jpgOfCanvas = async (c, q = 0.88) => ({ bytes: new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/jpeg", q))).arrayBuffer()), w: c.width, h: c.height });
+const jpgOfCanvas = async (c, q = 0.88) => ({ bytes: new Uint8Array(await (canvasBlob(c, "image/jpeg", q)).arrayBuffer()), w: c.width, h: c.height });
 // where addPicturePage puts each picture (page points, y down): the same grid and margins
 function picBoxes(imgs, per) {
   const [W, H] = A4, [cols, rows] = sheetGrid(imgs, per);
@@ -10717,7 +10730,7 @@ const wmColorOf = (o, a) => o?.fx?.ink || a.tpl.color || WM_COLORS[0].color;
 const TPL_URLS = new Map();
 function tplUrl(key, make) {
   if (!TPL_URLS.has(key)) {
-    TPL_URLS.set(key, make().then((c) => new Promise((r) => c.toBlob((b) => r(URL.createObjectURL(b)), "image/png"))));
+    TPL_URLS.set(key, make().then((c) => URL.createObjectURL(canvasBlob(c))));
     if (TPL_URLS.size > 400) { const [k0, p0] = TPL_URLS.entries().next().value; TPL_URLS.delete(k0); p0.then((u) => setTimeout(() => URL.revokeObjectURL(u), 5000)); }
   }
   return TPL_URLS.get(key);
@@ -10857,7 +10870,7 @@ function drawInBox(page, img, o, p, flat, opacity = o.opacity) {
   const theta = (((flat ? 0 : p.pg.rotate || 0) - (o.rot || 0)) * Math.PI) / 180, c = Math.cos(theta), s = Math.sin(theta);
   page.drawImage(img, { x: pcx + (-o.w / 2) * c - (-o.h / 2) * s, y: pcy + (-o.w / 2) * s + (-o.h / 2) * c, width: o.w, height: o.h, rotate: degrees((theta * 180) / Math.PI), opacity });
 }
-const canvasPng = async (c) => new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+const canvasPng = async (c) => new Uint8Array(await (canvasBlob(c, "image/png")).arrayBuffer());
 // one placed item with fields, on output page `vals.page` of `vals.pages`: a picture of the filled text, or the
 // pattern as text (as a picture in a text-free copy, which must hold no text at all)
 // what was drawn in the last file built, per output page (for tests and the demo scripts)
@@ -12528,7 +12541,6 @@ async function readScan(p) {
   const s = Math.min(OCR_SCALE, OCR_MAX_SIDE / Math.max(p.w, p.h)), vp = p.pg.getViewport({ scale: s, rotation: p.vp.rotation });
   const c = canvasOf(Math.max(1, Math.floor(vp.width)), Math.max(1, Math.floor(vp.height)));
   await p.pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp }).promise;
-  // toDataURL, not toBlob: Android's WebView takes about 4 s for any toBlob, 40 ms for this (A4 at 300 dpi)
   const png = pngBytes(c);
   c.width = c.height = 0;
   let v;
@@ -12543,11 +12555,7 @@ async function readScan(p) {
   OCR_TEXT.set(p.pg, F); OCR_FAILED.delete(p.pg); OCR.gen++;
   return F;
 }
-function pngBytes(c) {
-  const url = c.toDataURL("image/png"), bin = atob(url.slice(url.indexOf(",") + 1)), out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
+const pngBytes = (c) => canvasBytes(c);
 // the engine starts with the first read (Vision loads its models once after an install: up to 25 s): when find
 // opens on a document with a scan, a blank read starts it while the person picks what to find
 async function ocrWarm() {
@@ -14302,7 +14310,14 @@ async function flowWrite() {
   flowNote(""); flowBusy({ title: t("fl.save.saving"), back: () => {} });
   const r = await submitSave({ openAfter: false });
   flowBusy(null);
-  if (r) flowSaved(r); else if (!FLOW.note) flowNote(t("fl.save.canceled"));
+  if (r) flowSaved(r);
+  else if (sealFailed) flowNote(t("fl.save.sealFail"), { label: t("fl.save.noSeal"), fn: () => flowAct(flowWriteUnsealed) });
+  else if (!FLOW.note) flowNote(t("fl.save.canceled"));
+}
+// this file only: the choice to seal stays for the next one
+async function flowWriteUnsealed() {
+  $("#save-seal").checked = false;
+  try { await flowWrite(); } finally { $("#save-seal").checked = S.prefs.sealOnSave = true; persistPrefs(); renderSaveSeal(); }
 }
 function flowSaved(r) {
   FLOW.d.saved = r; FLOW.d.after = null; FLOW.resume = null;
@@ -14387,17 +14402,22 @@ function flowFitTo(o, s) {
 }
 function flowCenter(o) {
   const p = S.pages[o?.page]; if (!p) return;
-  stage.scrollTo({ top: p.el.offsetTop + (o.y + o.h / 2) * S.zoom - stage.clientHeight / 2, behavior: "auto" });
+  stage.scrollTo({ top: p.el.offsetTop + (o.y + o.h / 2) * S.zoom - stage.clientHeight / 2, left: p.el.offsetLeft + (o.x + o.w / 2) * S.zoom - stage.clientWidth / 2, behavior: "auto" });
+}
+// a found place is shown close up (the item about 0.4 of the screen wide), so the handles don't hide what is being placed
+function flowNear(o) {
+  if (o && FLOW.d.spots?.length) { const fit = fitZoom("width"); setZoom(clamp((stage.clientWidth * 0.4) / o.w, fit, fit * 3)); }
+  flowCenter(o);
 }
 FLOW_KEEPS["sign.place"] = () => !!getOv(FLOW.d.pending);
 FLOW_STEPS["sign.place"] = () => {
   const d = FLOW.d, s = d.spots?.[d.at], o = getOv(d.pending), onSpot = s && o && o.page === s.page && Math.abs(o.x + o.w / 2 - s.x - s.w / 2) < 2 && Math.abs(o.y + o.h / 2 - s.y - s.h / 2) < 2;
   return { shape: "stage", title: t("fl.place.q"), sub: onSpot ? t("fl.place.spot", { page: s.page + 1 }) : t("fl.place.free"), progress: [2, d.steps],
     cta: { label: t("fl.place.go"), fn: () => { d.sure = true; select(null); if (flowGanAsk(S.assets.get(getOv(d.pending)?.assetId))) flowGo("sign.gan"); else flowStart("save"); } },
-    second: d.spots?.length > 1 ? { label: t("fl.place.next"), fn: () => { d.at = (d.at + 1) % d.spots.length; act(() => {}); flowFitTo(getOv(d.pending), d.spots[d.at]); flowRender({ focus: false }); flowCenter(getOv(d.pending)); announce(t("fl.place.spot", { page: d.spots[d.at].page + 1 })); } } : null,
-    enter: () => { d.sure = false; select(d.pending); flowCenter(getOv(d.pending)); },
+    second: d.spots?.length > 1 ? { label: t("fl.place.next"), fn: () => { d.at = (d.at + 1) % d.spots.length; act(() => {}); flowFitTo(getOv(d.pending), d.spots[d.at]); flowRender({ focus: false }); flowNear(getOv(d.pending)); announce(t("fl.place.spot", { page: d.spots[d.at].page + 1 })); } } : null,
+    enter: () => { d.sure = false; select(d.pending); flowNear(getOv(d.pending)); },
     back: () => { if (!d.sure && getOv(d.pending)) { act(() => { S.overlays = S.overlays.filter((x) => x.id !== d.pending); S.sel = null; }); d.pending = null; } return false; },
-    deleted: () => { d.pending = null; flowBack(); }, leave: () => select(null) };
+    deleted: () => { d.pending = null; flowBack(); }, leave: () => { select(null); S.fit ||= "width"; applyFit(); } };
 };
 FLOW_KEEPS["sign.gan"] = () => flowGanAsk(S.assets.get(getOv(FLOW.d.pending)?.assetId));
 FLOW_STEPS["sign.gan"] = () => {

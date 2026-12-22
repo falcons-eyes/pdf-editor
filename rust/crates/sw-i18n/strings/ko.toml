@@ -1420,6 +1420,8 @@
 "fl.save.reading.skip" = "글자 없이 저장"
 "fl.save.saving" = "저장하고 있어요"
 "fl.save.canceled" = "저장하지 않았어요. 저장하려면 다시 눌러 주세요."
+"fl.save.sealFail" = "봉인하지 못해서 저장하지 않았어요."
+"fl.save.noSeal" = "봉인 없이 저장"
 "fl.done" = "저장했어요"
 "fl.done.sealed" = "봉인해서 저장했어요"
 "fl.done.send" = "보내기"

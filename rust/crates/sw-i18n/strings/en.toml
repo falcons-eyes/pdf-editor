@@ -1420,6 +1420,8 @@
 "fl.save.reading.skip" = "Save without the text"
 "fl.save.saving" = "Saving"
 "fl.save.canceled" = "Not saved. Tap again to save."
+"fl.save.sealFail" = "Couldn't seal it, so it wasn't saved."
+"fl.save.noSeal" = "Save without sealing"
 "fl.done" = "Saved"
 "fl.done.sealed" = "Sealed and saved"
 "fl.done.send" = "Send"

@@ -379,10 +379,20 @@ PARTS.save = async (browser) => {
   await cta(P); await until(P, "cover.review"); check("가리기 there: the numbers, each with its card", (await at(P)).cta === "3곳 가리기" && !(await items(P)).length);
   await cta(P); await until(P, "save.name"); check("covered, and not asked again", (await at(P)).sub === "가린 곳 3곳", await at(P));
   await row(P, "그 외"); await sleep(60); if ((await P.page.getAttribute(".fl-sheet [role=switch]", "aria-checked")) !== "true") await row(P, "봉인하기"); await back(P);
+  // Android's WebView does a toBlob only when the page is idle: under the turning circle that took 12 s. Nothing here may wait for one.
+  await P.page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = () => {}; });
   await P.page.evaluate(() => { window.__shimSaveNext = "~/Downloads/봉인.pdf"; }); await cta(P); await until(P, "save.sealer");
   await P.page.fill("#fl-main input", "홍길동"); await cta(P); await until(P, "save.done", 15000);
   const signed = await P.page.evaluate(() => window.__shimLog.filter((x) => x[0] === "seal.sign").length); // the stand-in signs without a real seal
   check("봉인해서 저장하기: it went through the seal, and has no number", signed === 1 && (await at(P)).title === "봉인해서 저장했어요" && !(await saved(P, await lastSave(P))).text.includes("900101"), [signed, await at(P)]);
+  // a seal whose key is gone (a phone restored from another): there is a way on, and the choice to seal stays
+  await back(P); await until(P, "home"); await share(P, "안내문.pdf"); await row(P, "저장하고 보내기"); await until(P, "save.name");
+  await P.page.evaluate(() => { const S = window.__pdfe.S; S.seal = { ...S.seal, sign: async () => { throw new Error("EIO: 봉인 키를 열 수 없습니다"); } }; window.__shimSaveNext = "~/Downloads/봉인없이.pdf"; });
+  await cta(P); await sleep(400); await until(P, "save.name"); v = await at(P);
+  check("the seal can't be made: says so and offers to save without it", v.note?.startsWith("봉인하지 못해서 저장하지 않았어요.") && v.note.includes("봉인 없이 저장"), v);
+  await shot(P, "55-seal-failed");
+  await P.page.tap("#fl-note button"); await until(P, "save.done");
+  check("봉인 없이 저장: saved, not called sealed, and sealing stays on for the next one", (await at(P)).title === "저장했어요" && await P.page.evaluate(() => window.__pdfe.S.prefs.sealOnSave === true && document.querySelector("#save-seal").checked), await at(P));
   await P.close();
 };
 /* ---------- B4 ---------- */
@@ -445,6 +455,11 @@ PARTS.places = async (browser) => {
   fs.writeFileSync(path.join(P.home, "Documents", "두 곳.pdf"), await pdf("two", [["Agreement", "Text of it.", "", "Signature: ______________________"], ["Annex", "More text.", "", "", "Signature: ______________________"]]));
   await addAsset(P, "draw", "서명"); await share(P, "두 곳.pdf"); await P.page.waitForFunction(() => document.getElementById("fl-title").textContent.includes("서명할 곳"));
   await cta(P); await until(P, "sign.pick"); await P.page.tap(".fl-tile"); await until(P, "sign.place");
+  await sleep(150);
+  const near = await P.page.evaluate(() => { const o = document.querySelector("#stage .ov.sel, .ov.sel").getBoundingClientRect(), h = document.querySelector("#fl-hole").getBoundingClientRect(); return { share: o.width / h.width, inside: o.left >= h.left && o.right <= h.right && o.top >= h.top && o.bottom <= h.bottom }; });
+  check("the place is shown close up: the signature can be read, and all of it is on screen", near.share >= 0.3 && near.inside, near);
+  check("no handle that turns it: a finger moving it kept hitting that", await P.page.evaluate(() => { const h = document.querySelector("#stage .ov .h.rot"); return !h || getComputedStyle(h).display === "none"; }));
+
   const a = (await items(P))[0].page; check("two places: 다음 자리 is there", (await at(P)).second === "다음 자리", await at(P));
   await second(P); await sleep(300); const b = await items(P);
   check("다음 자리 moves the one signature to the other place", b.length === 1 && b[0].page !== a && (await at(P)).sub.startsWith(`${b[0].page + 1}쪽 서명할 자리예요`), b);
