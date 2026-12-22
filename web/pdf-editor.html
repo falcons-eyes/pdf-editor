@@ -1949,6 +1949,10 @@ const STR = {
   "save.noPerm": ["이 폴더에는 저장할 수 없습니다. 다른 폴더를 골라 주세요.", "Can't save in this folder. Please choose another."],
   "save.fail": ["저장하지 못했습니다. 다시 시도해 주세요.", "Couldn't save. Please try again."],
   "openPath.fail": ["파일을 열지 못했습니다.", "Couldn't open the file."],
+  "share.btn": ["공유", "Share"],
+  "share.fail": ["공유 창을 열지 못했습니다. 다시 시도해 주세요.", "Couldn't open the share sheet. Please try again."],
+  "share.gone": ["파일을 찾지 못해 공유할 수 없습니다. 다시 저장해 주세요.", "The file is gone, so it can't be shared. Please save it again."],
+  "share.noApp": ["이 기기에 PDF를 받을 수 있는 앱이 없습니다.", "No app on this device can receive a PDF."],
   "reveal.fail": ["{fm}에서 보여 주지 못했습니다.", "Couldn't show it in {fm}."],
 
   // file browser
@@ -5383,7 +5387,7 @@ async function performSave(fileName, dir, openAfter, { seal = false, pages = nul
       }
       fp = await fingerprintPath(savedPath, bytes);
       S.prefs.lastDir.save = dir; persistPrefs();
-      toast(t(sealed ? "save.doneSealed" : "save.done", { file: fileName }), { actions: [{ label: t("open"), fn: () => openPath(savedPath) }, canReveal() ? { label: t("showIn"), fn: () => revealPath(savedPath) } : null].filter(Boolean) });
+      toast(t(sealed ? "save.doneSealed" : "save.done", { file: fileName }), { actions: [{ label: t("open"), fn: () => openPath(savedPath) }, canReveal() ? { label: t("showIn"), fn: () => revealPath(savedPath) } : canShare() ? { label: t("share.btn"), fn: () => sharePath(savedPath) } : null].filter(Boolean) });
       if (openAfter) openPath(savedPath);
     } else {
       const dl = await getDownloads();
@@ -5559,6 +5563,17 @@ async function maybeOfferDefaultApp(afterP = null) {
 }
 const openPath = (p) => S.shell?.openPath(p).catch(() => toast(t("openPath.fail"), true));
 const revealPath = (p) => S.shell?.showItemInFolder(p).catch(() => toast(t("reveal.fail"), true));
+// the system's share sheet for a saved PDF: desktop.shareFile on Android; on iOS "show in folder" is that sheet.
+// name: what the receiving app shows, for a file kept in the app's own store. → true once the sheet is up
+const canShare = () => typeof S.desktop?.shareFile === "function" || (OS.ios && !!S.shell);
+async function sharePath(p, name) {
+  if (!canShare() || !p) return false;
+  try { await (S.desktop?.shareFile ? S.desktop.shareFile(p, name ? { name } : undefined) : S.shell.showItemInFolder(p)); return true; }
+  catch (e) {
+    const m = String(e?.message || e);
+    toast(t(/ENOENT/.test(m) ? "share.gone" : /ENOAPP/.test(m) ? "share.noApp" : "share.fail"), true); return false;
+  }
+}
 
 /* ================================================================
    Seal: tamper-evident PDFs (desktop.seal, standalone app only; contract in
@@ -13004,6 +13019,7 @@ async function boot() {
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }
 window.__pdfe = { maybeOfferDefaultApp, openDefaultAppGuide, COVER, MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
+Object.assign(window.__pdfe, { canShare, sharePath }); // the share sheet
 boot();
 })();
 </script>

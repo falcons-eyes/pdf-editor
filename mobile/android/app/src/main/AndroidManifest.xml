@@ -80,6 +80,11 @@
 
     <!-- apps that can open a PDF (for the "open in another app" chooser on Android 11+) -->
     <queries>
+        <!-- is there an app to share a saved PDF with (SealworksFilesPlugin.shareFile) -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="application/pdf" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/pdf" />

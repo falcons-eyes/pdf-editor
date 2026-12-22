@@ -51,6 +51,7 @@ Everything in `docs/design/android.md`, with these values and additions:
 | `access.request(path, {kind})` | the open panel at that document (or folder); picking the same file returns the same page path |
 | `onOpenFile(cb)` | `ACTION_VIEW` / `ACTION_SEND` / `ACTION_SEND_MULTIPLE` of `application/pdf` (`content://`), at cold start and while running; queued until a callback registers |
 | `shell.openPath(p)` | `ACTION_VIEW` chooser ("Open with" / "다른 앱으로 열기"); store files go out through the FileProvider, read-only, per request |
+| **`shareFile(p, { name }?)`** | **addition.** The share sheet: `ACTION_SEND` of `application/pdf`, read-only grant, this app left out. A store file goes through the FileProvider under `name` (a library copy is stored under an id); a document keeps its provider's name. `ENOENT` gone, `EPERM` not a PDF or access lost, `ENOAPP` no app takes PDFs. iOS has no such member: there `shell.showItemInFolder(p)` is the share sheet, and the page's `sharePath` uses whichever is there |
 | `shell.showItemInFolder` / `trashItem` | resolves (no-op) / `EPERM` |
 | `openExternal(url)` | https only (`EINVAL` otherwise), in the browser |
 | `setLanguage(lang)` | saved (SharedPreferences), used for native strings and seal errors; first run follows the system (ko* → ko) |
