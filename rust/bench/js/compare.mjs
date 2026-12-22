@@ -50,7 +50,7 @@ const HELPERS = `(() => {
       info.imgs.push(g.getImageData(0, 0, c.width, c.height));
       info.text.push((await pg.getTextContent()).items.map((t) => t.str).join("").length);
     }
-    pdf.destroy();
+    pdf.loadingTask.destroy();
     return info;
   };
   C.pdfPair = async (ua, ub) => {

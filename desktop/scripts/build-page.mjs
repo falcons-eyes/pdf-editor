@@ -1,6 +1,6 @@
 // Assemble desktop/app/ from web/pdf-editor.html so the app runs fully offline:
-//   index.html = artifact skeleton head + page + tail, with the cdnjs scripts and Google Fonts
-//   rewritten to local copies; lib/ (pdf.js, pdf-lib), fonts/ (@fontsource woff2), vendor/pdfjs/.
+//   index.html = artifact skeleton head + page + tail, with the cdnjs script and Google Fonts
+//   rewritten to local copies; lib/ (pdf-lib), fonts/ (@fontsource woff2), vendor/pdfjs/ (pdf.js).
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -31,7 +31,6 @@ const copy = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true })
 
 // cdnjs script -> local file (the npm file must match the page's SRI hash, i.e. be the same build)
 const LIBS = [
-  { re: /https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/([\d.]+)\/pdf\.min\.js/, pkg: "pdfjs-dist", file: "build/pdf.min.js", out: "lib/pdf.min.js", license: "LICENSE" },
   { re: /https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf-lib\/([\d.]+)\/pdf-lib\.min\.js/, pkg: "pdf-lib", file: "dist/pdf-lib.min.js", out: "lib/pdf-lib.min.js", license: "LICENSE.md" },
 ];
 
@@ -94,11 +93,15 @@ if (remote) fail(`remote resources left in the page:\n  ${remote.join("\n  ")}`)
 
 fs.writeFileSync(path.join(OUT, "index.html"), SKELETON_HEAD + page + SKELETON_TAIL);
 
-// ---- vendor/pdfjs (worker, packed cmaps and standard fonts) ----
+// ---- vendor/pdfjs (pdf.js, its worker and decoders, packed cmaps and standard fonts) ----
 for (const f of fs.readdirSync(path.join(WEB, "vendor", "pdfjs"))) copy(path.join(WEB, "vendor", "pdfjs", f), path.join(OUT, "vendor", "pdfjs", f));
-const worker = path.join(OUT, "vendor", "pdfjs", "pdf.worker.min.js");
-if (!fs.existsSync(worker)) fail("web/vendor/pdfjs/pdf.worker.min.js missing");
-if (sri(worker) !== sri(path.join(pkgDir("pdfjs-dist"), "build", "pdf.worker.min.js"))) console.warn("build-page: vendor worker differs from pdfjs-dist build/pdf.worker.min.js");
+// the scripts must be the installed npm version's, so what ships is what package-lock.json (and its alerts) says
+for (const [f, from] of [["pdf.min.js", "legacy/build/pdf.min.mjs"], ["pdf.worker.min.js", "legacy/build/pdf.worker.min.mjs"],
+  ["openjpeg_nowasm_fallback.js", "wasm/openjpeg_nowasm_fallback.js"], ["jbig2_nowasm_fallback.js", "wasm/jbig2_nowasm_fallback.js"]]) {
+  const file = path.join(OUT, "vendor", "pdfjs", f);
+  if (!fs.existsSync(file)) fail(`web/vendor/pdfjs/${f} missing: run python3 web/pack_pdfjs_data.py desktop/node_modules/pdfjs-dist`);
+  if (sri(file) !== sri(path.join(pkgDir("pdfjs-dist"), from))) fail(`web/vendor/pdfjs/${f} is not the installed pdfjs-dist's ${from}: run python3 web/pack_pdfjs_data.py desktop/node_modules/pdfjs-dist`);
+}
 
 // ---- licenses/: Sealworks' license files + every bundled component's license text (About › Licenses) ----
 // loaded by path so the copy mobile/scripts/build-www.mjs runs (HERE = desktop/scripts) finds it too

@@ -76,10 +76,9 @@ const SKELETON_HEAD =
 const SKELETON_TAIL = "</body></html>";
 const sri = (file) => "sha384-" + createHash("sha384").update(fs.readFileSync(file)).digest("base64");
 const LIBS = [
-  { re: /https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/([\d.]+)\/pdf\.min\.js/, pkg: "pdfjs-dist", file: "build/pdf.min.js", out: "lib/pdf.min.js" },
   { re: /https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf-lib\/([\d.]+)\/pdf-lib\.min\.js/, pkg: "pdf-lib", file: "dist/pdf-lib.min.js", out: "lib/pdf-lib.min.js" },
 ];
-/** web/pdf-editor.html as the desktop app ships it: skeleton, local pdf.js / pdf-lib (SRI-checked), local fonts */
+/** web/pdf-editor.html as the desktop app ships it: skeleton, local pdf-lib (SRI-checked), pdf.js from web/vendor/pdfjs, local fonts */
 export function appPage() {
   let page = fs.readFileSync(path.join(WEB, "pdf-editor.html"), "utf8");
   const files = {};

@@ -118,7 +118,7 @@ PDF Editor 데스크톱 앱(`desktop/`, Electron)을 **회사 명의(조직 개�
 - **production 의존성**(`desktop/package-lock.json`에서 확인): `@signpdf/signpdf` MIT, `@signpdf/utils` MIT, `pdf-lib` MIT, `@pdf-lib/standard-fonts` MIT, `@pdf-lib/upng` MIT, `pako` MIT AND Zlib, `tslib` 0BSD, **`node-forge` (BSD-3-Clause OR GPL-2.0)**.
   - node-forge는 **둘 중 하나를 고르는 이중 라이선스**입니다. **BSD-3-Clause를 선택**한다고 고지에 적으면 GPL 의무(소스 공개, 추가 제한 금지)는 생기지 않습니다. GPL-2.0을 고를 이유가 없습니다.
   - 그 밖에 GPL 의존성은 없습니다.
-- **번들되는 개발 의존성 산출물**(`desktop/scripts/build-page.mjs`가 `app/`에 복사): pdf.js `pdfjs-dist` Apache-2.0(빌드 때 `app/lib/LICENSE-pdfjs-dist.txt`로 복사됨. NOTICE 파일은 패키지에 없음), 글꼴 IBM Plex Mono·IBM Plex Sans KR·Nanum Myeongjo·Nanum Pen Script 모두 **OFL-1.1**(앱에 넣어 배포 가능, 글꼴만 따로 팔지 않으면 됨), `web/vendor/pdfjs/`의 `LICENSE_FOXIT`, `LICENSE_LIBERATION`, `LICENSE_CMAPS`(Adobe CMaps, BSD-3-Clause. `cmaps-ko.json`에 들어 있음).
+- **번들되는 개발 의존성 산출물**(`desktop/scripts/build-page.mjs`가 `app/`에 복사): pdf.js `pdfjs-dist` Apache-2.0(`app/vendor/pdfjs/LICENSE.txt`로 들어감. NOTICE 파일은 패키지에 없음), 글꼴 IBM Plex Mono·IBM Plex Sans KR·Nanum Myeongjo·Nanum Pen Script 모두 **OFL-1.1**(앱에 넣어 배포 가능, 글꼴만 따로 팔지 않으면 됨), `web/vendor/pdfjs/`의 `LICENSE_FOXIT`, `LICENSE_LIBERATION`, `LICENSE_OPENJPEG`, `LICENSE_JBIG2`, `LICENSE_CMAPS`(Adobe CMaps, BSD-3-Clause. `cmaps-ko.json`에 들어 있음).
 - **Electron/Chromium**: Electron MIT, Chromium 구성 요소 고지는 번들의 `LICENSES.chromium.html`. 일부 구성 요소(예: FFmpeg)는 LGPL로 동적 링크됩니다. App Store 배포와 LGPL 동적 링크의 관계는 일반적으로 허용되는 것으로 알려져 있으나 공식 확인은 못 했습니다(`⚠ 확인 필요`, 법무). 이 앱은 오디오·비디오를 쓰지 않습니다. 앱 라이선스가 수정·리버스 엔지니어링을 금지하므로, LGPL 구성 요소에는 LGPL이 그대로 적용되고 Sealworks 라이선스가 그 권리를 제한하지 않는다고 `THIRD_PARTY_NOTICES.md`에 밝혀 두었습니다(`⚠ 확인 필요`, 법무).
 
 ---

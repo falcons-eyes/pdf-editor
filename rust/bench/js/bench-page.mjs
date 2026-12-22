@@ -56,12 +56,12 @@ const CASES = {
     run: `async () => { const B = window.__bench, u8 = await B.load("text50.pdf"); const t0 = performance.now();
       const pdf = await window.__pdfeSeal.openScanDoc(u8);
       for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i); const c = await B.renderInto(pg, 160 / pg.getViewport({ scale: 1 }).width, pdfjsLib.AnnotationMode.ENABLE); c.width = 0; }
-      const t = performance.now() - t0; pdf.destroy(); return t; }`,
+      const t = performance.now() - t0; pdf.loadingTask.destroy(); return t; }`,
     out: async (page) => {
       fs.mkdirSync(path.join(JS_OUT, "c2-thumbs"), { recursive: true });
       const n = await page.evaluate(async () => { const B = window.__bench, pdf = await window.__pdfeSeal.openScanDoc(await B.load("text50.pdf")); B.thumbs = [];
         for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i); B.thumbs.push(await B.png(await B.renderInto(pg, 160 / pg.getViewport({ scale: 1 }).width, pdfjsLib.AnnotationMode.ENABLE))); }
-        pdf.destroy(); return B.thumbs.length; });
+        pdf.loadingTask.destroy(); return B.thumbs.length; });
       for (let i = 0; i < n; i++) await pngOut(page, `async (i) => window.__bench.thumbs[${i}]`, `c2-thumbs/${String(i + 1).padStart(2, "0")}.png`);
       return { thumbs: n };
     },
@@ -144,11 +144,11 @@ const CASES = {
 function ttfp(scale) {
   return `async () => { const B = window.__bench, u8 = await B.load("text50.pdf"); const t0 = performance.now();
     const pdf = await window.__pdfeSeal.openScanDoc(u8); const pg = await pdf.getPage(1); const c = await B.renderInto(pg, ${scale});
-    const t = performance.now() - t0; c.width = 0; pdf.destroy(); return t; }`;
+    const t = performance.now() - t0; c.width = 0; pdf.loadingTask.destroy(); return t; }`;
 }
 function firstPage(scale, file) {
   return async (page) => {
-    const n = await pngOut(page, `async () => { const B = window.__bench, pdf = await window.__pdfeSeal.openScanDoc(await B.load("text50.pdf")); const c = await B.renderInto(await pdf.getPage(1), ${scale}); const png = await B.png(c); pdf.destroy(); return png; }`, file);
+    const n = await pngOut(page, `async () => { const B = window.__bench, pdf = await window.__pdfeSeal.openScanDoc(await B.load("text50.pdf")); const c = await B.renderInto(await pdf.getPage(1), ${scale}); const png = await B.png(c); pdf.loadingTask.destroy(); return png; }`, file);
     return { png: file, bytes: n };
   };
 }

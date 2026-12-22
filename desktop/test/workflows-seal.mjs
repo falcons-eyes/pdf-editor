@@ -76,7 +76,6 @@ function chromiumPath() {
   return undefined;
 }
 const LIBS = {
-  "pdf.min.js": path.join(DESKTOP, "node_modules", "pdfjs-dist", "build", "pdf.min.js"),
   "pdf-lib.min.js": path.join(DESKTOP, "node_modules", "pdf-lib", "dist", "pdf-lib.min.js"),
 };
 async function openApp(browser, port, mode, lang) {
@@ -137,7 +136,7 @@ const pageText = (page, bytes) => inPage(page, async (u8) => {
   const pdf = await window.__pdfeSeal.openScanDoc(u8);
   const out = [];
   for (let i = 1; i <= pdf.numPages; i++) out.push((await (await pdf.getPage(i)).getTextContent()).items.map((x) => x.str).join(""));
-  pdf.destroy(); return out;
+  pdf.loadingTask.destroy(); return out;
 }, bytes);
 async function shot(page, name, { toasts = false } = {}) {
   fs.mkdirSync(OUT, { recursive: true });

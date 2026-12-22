@@ -83,7 +83,6 @@ function chromiumPath() {
   return undefined;
 }
 const LIBS = {
-  "pdf.min.js": path.join(DESKTOP, "node_modules", "pdfjs-dist", "build", "pdf.min.js"),
   "pdf-lib.min.js": path.join(DESKTOP, "node_modules", "pdf-lib", "dist", "pdf-lib.min.js"),
 };
 async function openApp(browser, port, mode) {
@@ -119,7 +118,7 @@ const fromPage = async (page, expr) => Buffer.from(await page.evaluate(async (e)
 const pageText = (page, bytes) => inPage(page, async (u8) => {
   const pdf = await window.__pdfeSeal.openScanDoc(u8), out = [];
   for (let i = 1; i <= pdf.numPages; i++) out.push((await (await pdf.getPage(i)).getTextContent()).items.map((x) => x.str).join(""));
-  pdf.destroy(); return out;
+  pdf.loadingTask.destroy(); return out;
 }, bytes);
 const scan = (page, bytes) => inPage(page, (u8) => window.__pdfeSeal.scanHiddenText(u8), bytes);
 const clearToasts = (page) => page.evaluate(() => { for (const t of document.querySelectorAll(".toast")) t.remove(); });
@@ -314,7 +313,7 @@ async function runMode(browser, mode) {
         await page.waitForFunction(() => !!window.__pdfeLastExport, null, { timeout: 45000 }).catch(() => {});
         await sleep(800);
         const saved = await fromPage(page, "async () => window.__pdfeLastExport");
-        const md = await inPage(page, async (u8) => { const pdf = await window.__pdfeSeal.openScanDoc(u8); const m = await pdf.getMetadata(); pdf.destroy(); return window.__pdfeSeal.aiNoticeIn(m?.metadata?.getRaw?.() || ""); }, saved);
+        const md = await inPage(page, async (u8) => { const pdf = await window.__pdfeSeal.openScanDoc(u8); const m = await pdf.getMetadata(); pdf.loadingTask.destroy(); return window.__pdfeSeal.aiNoticeIn(m?.metadata?.getRaw?.() || ""); }, saved);
         const text = (await pageText(page, saved)).join(" ");
         check("noai: the saved file carries the notice (XMP) and the line at the foot", md && text.replace(/\s/g, "").includes((await T("ai.line")).replace(/\s/g, "").slice(0, 12)), text.slice(-80));
         await clearToasts(page);
