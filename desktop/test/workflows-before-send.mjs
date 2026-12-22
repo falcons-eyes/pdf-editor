@@ -347,6 +347,13 @@ async function writtenForms(page) {
   // a corporation's registration number has a resident number's shape
   const corp = []; for (const s of ["법인등록번호 110111-1234567", "법인번호 : 110111-1234567", "법 인 등 록 번 호\n110111-1234567", "Corporate registration no. 110111-1234567"]) { const g = await run(s); if (g.some((x) => /^(rrn|frn):/.test(x))) corp.push(`${s} → ${g}`); }
   check("forms: a corporation's number is never called a resident's", !corp.length, corp.join(" | "));
+  // its own kind, off at first: the back half starts with 0, or its label stands right before it
+  const corpKind = (text, kinds) => page.evaluate(([t, o]) => window.__pdfeSend.findInText(t, o).map((m) => `${m.kind}:${t.slice(m.s, m.e)}`).join(","), [text, kinds ? { kinds } : {}]);
+  const every = [...all.kinds, "corp"], wrong = [];
+  for (const [text, want] of [["법인등록번호 110111-1234567", "corp:110111-1234567"], ["법 인 등 록 번 호\n110111-0123456", "corp:110111-0123456"], ["Corporate registration no. 110111-1234567", "corp:110111-1234567"], ["법인등록번호 : 1101110123456", "corp:1101110123456"], ["(주)한빛상사 110111 – 0123456", "corp:110111 – 0123456"],
+    ["주민등록번호 900101-1234567", "rrn:900101-1234567"], ["주민(법인)등록번호 900101-1234567", "rrn:900101-1234567"], ["법인등록번호 110111-0123456 주민등록번호 900101-1234567", "corp:110111-0123456,rrn:900101-1234567"], ["제품코드 1101110123456", ""], ["문서 110111 0123456", ""], ["일련 5110111-0123456", ""]]) { const g = await corpKind(text, every); if (g !== want) wrong.push(`${text} → ${g || "nothing"}`); }
+  check("forms: a corporation's number is its own kind, and a resident's stays one", !wrong.length, wrong.join(" | "));
+  const off = await corpKind("법인등록번호 110111-0123456"); check("forms: a corporation's number is not looked for unless chosen", off === "", off);
   await finds("forms: a resident's number on a form for both stays one", [["법인등록번호 110111-1234567 주민등록번호 900101-1234567", "rrn:900101-1234567"], ["주민(법인)등록번호 900101-1234567", "rrn:900101-1234567"], ["법인등록번호\t주민등록번호\n110111-1234567\t900101-1234567", "rrn:900101-1234567"], ["주민등록번호(법인등록번호) 900101-1234567", "rrn:900101-1234567"]]);
 }
 
@@ -563,7 +570,7 @@ async function findAndCover(page, mode, home) {
   await page.evaluate((z) => window.__pdfe.setZoom(z), android ? 0.6 : 1);
   await openFindDlg(page, android);
   const on = await page.evaluate(() => [...document.querySelectorAll('#find-body .find-kinds input:checked')].map((i) => i.id.replace("find-k-", "")));
-  check("find: the dialog opens with the usual kinds checked, business numbers off", ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport"].every((k) => on.includes(k)) && !on.includes("bizno"), on.join(","));
+  check("find: the dialog opens with the usual kinds checked, business and corporation numbers off", ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport"].every((k) => on.includes(k)) && !on.includes("bizno") && !on.includes("corp"), on.join(","));
   check("find: the dialog says what it checks and that photos and scans need your own eyes", /photos or scans can't be found/.test(await page.locator("#find-body .find-scope").innerText()));
   await page.fill("#find-words", "Northwind");
   shots.push(await shot(page, `${mode}-find-setup`));

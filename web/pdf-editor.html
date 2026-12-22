@@ -2813,6 +2813,8 @@ const STR = {
   "find.k.passport.d": ["M12345678 모양, 여권이라는 말 옆", "Like M12345678, next to the word passport"],
   "find.k.bizno": ["사업자등록번호", "Business registration number"],
   "find.k.bizno.d": ["123-45-67890 모양", "Korean, like 123-45-67890"],
+  "find.k.corp": ["법인등록번호", "Corporate registration number"],
+  "find.k.corp.d": ["110111-0123456 모양", "Korean, like 110111-0123456"],
   "find.k.word": ["직접 넣은 낱말", "Your word"],
   "find.k.draft": ["초안 표시", "Draft label"],
   "find.back": ["주민등록번호는 뒷자리만 가리기", "Cover only the back half of registration numbers"],
@@ -12275,9 +12277,9 @@ window.__pdfeKiosk = { KIOSK, open: openKiosk, begin: beginKiosk, exit: ksExit, 
      shapes left uncovered in the document are counted (a box moved off the number shows up here).
    The matched text lives in memory for this session only; a cover box keeps just its kind (found: "rrn").
    ================================================================ */
-const FIND_KINDS = ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno"]; // the dialog's order
+const FIND_KINDS = ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno", "corp"]; // the dialog's order
 const FIND_ON = ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport"];              // checked at first
-const FIND_RANK = ["email", "card", "rrn", "frn", "mobile", "phone", "bizno", "passport", "account"]; // overlapping shapes: the first wins
+const FIND_RANK = ["email", "card", "rrn", "frn", "corp", "mobile", "phone", "bizno", "passport", "account"]; // overlapping shapes: the first wins
 const NUMERIC = new Set(FIND_RANK);
 // words around a number that decide what it is (the same line before it, or the line above: a table's label)
 const FIND_CTX = {
@@ -12376,6 +12378,11 @@ function findInText(raw, { kinds = FIND_ON, back = false, words = [], draft = fa
   }
   if (on.has("bizno")) each(/(?<![\d-])\d{3}( ?[.-] ?)\d{2}\1\d{5}(?![\d-])/g, (m, s, e) => { if (bizOk(digitsOf(m[0]))) push("bizno", s, e); });
   if (on.has("bizno")) each(/(?<![\d-])\d{10}(?![\d-])/g, (m, s, e) => { if (bizOk(m[0]) && /사\s*업\s*자|business\s*(?:reg|no|lic)/i.test(T.slice(Math.max(0, s - 30), s))) push("bizno", s, e); }); // no dashes: beside its label
+  // a corporation's: the back half starts with 0, as no person's does; any other only right after its label
+  if (on.has("corp")) each(/(?<![\d-])\d{6}( ?- ?|[ .])?(\d)\d{6}(?![\d-])/g, (m, s, e) => {
+    const own = T.slice(Math.max(0, s - 40), s);
+    if ((m[2] === "0" && /-/.test(m[1] || "")) || (FIND_CTX.corp.test(own) && !/주\s*민|생\s*년|외\s*국\s*인/.test(own))) push("corp", s, e);
+  });
   if (on.has("passport")) each(/(?<![A-Za-z0-9])[MSRODG](?:\d{8}| ?\d{4} \d{4}|\d{3}[A-Z]\d{4})(?![A-Za-z0-9])/g, (m, s, e) => { if (/^[A-Z]\d{3}[A-Z]/.test(m[0]) || near(s, FIND_CTX.passport)) push("passport", s, e); });
   if (on.has("account")) {
     // 10 to 14 digits, in groups or not: next to a bank word, or in three groups or more; never right after 주문, 송장, 사원 …

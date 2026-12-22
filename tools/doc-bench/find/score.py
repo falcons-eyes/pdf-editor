@@ -58,10 +58,10 @@ def boot(vals, reps=1000):
     if len(a) < 2 or a[:, 1].sum() == 0: return None
     rng = np.random.default_rng(5); k = rng.integers(0, len(a), (reps, len(a))); s = a[k].sum(1); ok = s[:, 1] > 0
     return [round(float(x), 4) for x in np.percentile(s[ok, 0] / s[ok, 1], [2.5, 97.5])]
-def table(tr, fp, pages, gof):
+def table(tr, fp, pages, gof, app=APP):
     out = {}; npages = sum(pages.values())
     for k in KINDS + ["all"]:
-        rows = [t for t in tr if t["kind"] == k or k == "all" and t["kind"] in APP]; fs = [f for f in fp if f["kind"] == k or k == "all"]
+        rows = [t for t in tr if t["kind"] == k or k == "all" and t["kind"] in app]; fs = [f for f in fp if f["kind"] == k or k == "all"]
         if not rows and not fs: continue
         g = collections.defaultdict(lambda: [0, 0]); dd = collections.defaultdict(list); hit = right = part = 0
         for t in rows:
@@ -91,9 +91,10 @@ if __name__ == "__main__":
                 gof = {d["doc"]: d["doc"] for d in found}
             else: gof = {i: v["group"] for i, v in sp.items()}
             o = {}
-            for which in ["default", "bizno"]:
+            for which in ["default", "bizno", "corp"]:
+                if not any(which in d for d in found): continue   # reads kept from before that set
                 tr, fp, pages, failed = score(T, found, gof, which)
-                o[which] = {"documents": len(pages), "pages": sum(pages.values()), "failed_documents": failed, "kinds": table(tr, fp, pages, gof)}
+                o[which] = {"documents": len(pages), "pages": sum(pages.values()), "failed_documents": failed, "kinds": table(tr, fp, pages, gof, APP + ["corp"] if which == "corp" else APP)}
                 if which == "bizno": save_jsonl(f"{OUT}/errors-{name}.jsonl", [{"miss": 1, **t} for t in tr if t["share"] < 0.85 or t["as"] != t["kind"]] + [{"false": 1, **x} for x in fp])
             if name.startswith("synth"):
                 forms = collections.defaultdict(lambda: [0, 0])

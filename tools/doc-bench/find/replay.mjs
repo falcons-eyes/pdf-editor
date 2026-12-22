@@ -53,7 +53,7 @@ if (process.argv[1].endsWith("replay.mjs")) {
         else { let last = -1, k = 0; A.PAGE_TEXT.set(pg, { text: p.text, runs: p.runs.map(([ox, oy, dx, dy, ux, uy, h, cum]) => ({ ox, oy, dx, dy, ux, uy, h, cum })), map: p.map.map((r) => { if (r === null) return null; if (r !== last) { last = r; k = 0; } return [r, k++]; }) }); row.read.push(p.i); }
         pages.push({ i: p.i, pg, vp: {}, w: p.w, h: p.h });
       }
-      for (const [name, kinds] of [["default", A.FIND_ON], ["bizno", A.FIND_KINDS]]) {
+      for (const [name, kinds] of [["default", A.FIND_ON], ["bizno", A.FIND_KINDS.filter((k) => k !== "corp")], ["corp", A.FIND_KINDS]]) {
         const t0 = performance.now(), r = await A.findInPages(pages, { kinds }), t = performance.now() - t0; ms += t; worst = Math.max(worst, t);
         row[name] = r.matches.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm, boxes: m.boxes.map((b) => [b.x, b.y, b.x + b.w, b.y + b.h].map((v) => Math.round(v * 100) / 100)) }));
       }

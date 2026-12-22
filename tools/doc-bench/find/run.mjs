@@ -1,5 +1,5 @@
 // node tools/doc-bench/find/run.mjs --side dev|held [--ocr] [--synth] [--score]
-//   The app's findInPages (default kinds, and with the business number) on the labelled documents of one side, then
+//   The app's findInPages (default kinds, with the business number, and with the corporation number too) on the labelled documents of one side, then
 //   score.py → results/find-<side>.json. --ocr: also the same pages drawn and read by Vision and PaddleOCR.
 //   --synth: also the made-up numbers of synth.mjs. --score: only score what was found before.
 import { execFileSync } from "node:child_process";
@@ -18,10 +18,10 @@ const TABS = Number(process.env.TABS || 6), only = process.env.ENGINES?.split(",
 const split = JSON.parse(fs.readFileSync(path.join(DATA, "split.json"), "utf8")), ids = Object.keys(split).filter((i) => split[i].side === side);
 
 const FIND = async ({ src, pick, scan }) => {
-  const { FIND_ON, FIND_KINDS } = { FIND_ON: ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport"], FIND_KINDS: ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno"] };
+  const { FIND_ON, WITH_BIZNO } = { FIND_ON: ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport"], WITH_BIZNO: ["rrn", "frn", "mobile", "phone", "email", "account", "card", "passport", "bizno"] };
   const { pdf, pages } = await window.__bench.open(src, pick, scan), { findInPages } = window.__pdfeSend, out = {};
   if (scan) window.__bench.ocr();
-  for (const [name, kinds] of [["default", FIND_ON], ["bizno", FIND_KINDS]]) {
+  for (const [name, kinds] of [["default", FIND_ON], ["bizno", WITH_BIZNO], ["corp", [...WITH_BIZNO, "corp"]]]) {
     const r = await findInPages(pages, { kinds, ocr: scan ? "run" : undefined });
     out[name] = r.matches.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm, boxes: m.boxes.map((b) => [b.x, b.y, b.x + b.w, b.y + b.h].map((v) => Math.round(v * 100) / 100)) }));
     out.read = (scan ? r.ocrRead : pages.map((p) => p.i).filter((i) => !r.noText.includes(i) && !r.ocrPending.includes(i))); out.unread = r.noText;
