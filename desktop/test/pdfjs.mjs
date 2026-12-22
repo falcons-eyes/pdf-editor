@@ -18,6 +18,7 @@ const require = createRequire(import.meta.url);
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(DESKTOP, "..");
 const { _electron: electron } = require("playwright");
+const { PDFDocument } = require("pdf-lib");
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
 
 const results = [];
@@ -113,6 +114,24 @@ async function main() {
       return [p.w, p.h, ...p.vp.convertToPdfPoint(10, 20)];
     }, turnedUserUnit().toString("base64"));
     check("a turned page with its own unit keeps the PDF's sizes and places", JSON.stringify(place) === "[160,200,20,10]", JSON.stringify(place));
+    // a filled-in form must look filled in where people sign it
+    const doc = await PDFDocument.create(), sheet = doc.addPage([300, 200]), form = doc.getForm();
+    const name = form.createTextField("name"), tick = form.createCheckBox("tick"), empty = form.createCheckBox("empty");
+    name.setText("HONG GILDONG");
+    name.addToPage(sheet, { x: 20, y: 140, width: 200, height: 24, borderWidth: 0 });
+    tick.addToPage(sheet, { x: 20, y: 80, width: 40, height: 40 });
+    empty.addToPage(sheet, { x: 120, y: 80, width: 40, height: 40 });
+    tick.check();
+    const seen = await page.evaluate(async (b64) => {
+      const P = window.__pdfe;
+      await P.openPdfBytes(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), "form.pdf");
+      P.showEditor();
+      for (let i = 0; i < 100 && !P.S.pages[0].canvas; i++) await new Promise((r) => setTimeout(r, 100));
+      const c = P.S.pages[0].canvas, k = c.width / 300, g = c.getContext("2d");
+      const dark = (x, y, w, h) => { const d = g.getImageData(x * k, y * k, w * k, h * k).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++; return n; };
+      return { text: dark(22, 38, 196, 20), tick: dark(26, 86, 28, 28), empty: dark(126, 86, 28, 28) };
+    }, Buffer.from(await doc.save()).toString("base64"));
+    check("the editor shows a form's text and ticks", seen.text > 50 && seen.tick > 20 && seen.empty === 0, JSON.stringify(seen));
     check("no page errors, and pdf.js runs in its worker", problems.length === 0, problems.slice(0, 3).join(" | "));
   } catch (e) {
     check("run", false, e?.stack || String(e));

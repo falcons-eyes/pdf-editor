@@ -4327,7 +4327,9 @@ async function renderPage(p) {
   const c = el("canvas", { class: "render" });
   c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
   rendering++;
-  p.task = p.pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS });
+  // ENABLE draws form fields as they are filled in, like the thumbnails and the saved file. (ENABLE_FORMS leaves them for
+  // live inputs, which this page doesn't have: values were missing, and ticked boxes looked empty.)
+  p.task = p.pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE });
   try {
     await p.task.promise;
     if (p.canvas) { p.canvas.replaceWith(c); p.canvas.width = 0; p.canvas.height = 0; } else p.el.prepend(c);
