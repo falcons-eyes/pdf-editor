@@ -663,6 +663,7 @@ const srv = await startServer(home);
 const browser = await chromium.launch({ executablePath: chromiumPath(), headless: !argv.includes("--headed") });
 try {
   for (const m of MODES) {
+    for (const c of browser.contexts()) await c.close(); // the run before must not go on writing into the new store
     fs.rmSync(path.join(home, "Library"), { recursive: true, force: true }); easyOff(home);
     try { await run(m, browser); } catch (e) { check(`${m}: run finished`, false, String(e?.stack || e).split("\n").slice(0, 14).join(" | ")); }
   }
