@@ -190,6 +190,8 @@ DESKTOP_SHIM = r"""<script>
       window: { setOptions: async () => ({}), getOptions: async () => ({}), show: async () => {}, hide: async () => {} },
       Menu: { setApplicationMenu: async () => {}, popup: async () => {} },
       shell: { openPath: async (p) => log("openPath", p), showItemInFolder: async () => {}, trashItem: async () => { throw fail("EPERM: not available on Android"); } },
+      // window.__shimShareFail = "ENOENT" | "ENOAPP" | "EPERM": the next share fails that way
+      shareFile: async (p, o) => { log("shareFile", p, o?.name); const c = window.__shimShareFail; window.__shimShareFail = undefined; if (c) throw fail(`${c}: share`); if (!(await fs.exists(p))) throw fail(`ENOENT: no such file: ${p}`); },
       onBack: (cb) => { backCb = cb; },
     });
     window.__shimBack = () => { const r = backCb ? !!backCb() : false; log("back", r); if (!r) { log("exit"); window.__shimExited = (window.__shimExited || 0) + 1; } return r; };

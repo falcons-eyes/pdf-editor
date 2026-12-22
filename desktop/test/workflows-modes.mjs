@@ -453,10 +453,10 @@ async function run(mode, browser) {
   await page.click("#save-ok");
   await page.waitForFunction(() => !document.querySelector("#btn-done .spinner") && window.__pdfe.S.rec?.export, null, { timeout: 20000 });
   await sleep(300);
-  // the save toast: open, and show in Finder on the desktop; Android has no folder to show (the offer to become the
+  // the save toast: open, and show in Finder on the desktop; Android has no folder to show, it shares (the offer to become the
   // default PDF app, once after a save, is a toast of its own)
   const toastBtns = await saveToast(page);
-  check(tag("save toast: open" + (android ? ", no show-in-folder" : " and show in Finder")), JSON.stringify(toastBtns) === JSON.stringify(android ? [await tr("open")] : [await tr("open"), "Show in Finder"]), toastBtns);
+  check(tag("save toast: open" + (android ? " and share, no show-in-folder" : " and show in Finder")), JSON.stringify(toastBtns) === JSON.stringify(android ? [await tr("open"), await tr("share.btn")] : [await tr("open"), "Show in Finder"]), toastBtns);
   ds = await doneSt();
   check(tag("after saving 완료 is off and says it's saved"), ds.disabled && ds.state === "saved" && ds.tip === (await tr("done.saved")), ds);
   const sub = await page.evaluate(() => { const s = document.getElementById("doc-sub"), st = s.querySelector(".fstate"), r = st?.getBoundingClientRect(); return { shown: getComputedStyle(s).display !== "none" && !!r && r.width > 0, state: st?.textContent || "", h: s.getBoundingClientRect().height, tb: document.querySelector(".titlebar").getBoundingClientRect().height }; });

@@ -2831,6 +2831,18 @@ async function main() {
   }, saved.path);
   check("shell: openPath -> ACTION_VIEW with the document URI; showItemInFolder resolves; trashItem EPERM; http links EINVAL", /^content:\/\//.test(ow.last || "") && ow.reveal === "resolved" && ow.trash === "EPERM" && ow.ext === "EINVAL", JSON.stringify(ow));
 
+  // ---- the share sheet (test hook records the URI): a document, a store file under a name of its own, what can't go out ----
+  const sf = await c.eval(async (p) => {
+    const d = await window.claude.use("desktop"), dir = "~/Library/Application Support/PDF Editor", err = async (q) => { try { await q; return "resolved"; } catch (e) { return String(e.message).split(":")[0]; } };
+    const last = async () => (await window.__sealworksTest.Files.testHook({ enable: true })).lastShared || "";
+    const doc = await err(d.shareFile(p)), docUri = await last();
+    await d.fs.writeFile(`${dir}/_share-test.pdf`, await d.fs.readFile(p));
+    const store = await err(d.shareFile(`${dir}/_share-test.pdf`, { name: "월세 계약서.pdf" })), storeUri = decodeURIComponent(await last());
+    await d.fs.rm(`${dir}/_share-test.pdf`, { force: true });
+    return { doc, docUri, store, storeUri, gone: await err(d.shareFile(`${dir}/_share-test.pdf`)), other: await err(d.shareFile(`${dir}/prefs.json`)) };
+  }, saved.path);
+  check("shareFile: a document and a store file (under its given name) go out; a missing file is ENOENT, one that isn't a PDF never goes", sf.doc === "resolved" && /^content:/.test(sf.docUri) && sf.store === "resolved" && sf.storeUri.includes("월세 계약서.pdf") && sf.gone === "ENOENT" && ["EPERM", "ENOENT"].includes(sf.other), JSON.stringify(sf));
+
   // ---- the real system panels (no test hook): save panel creates a document, open panel picks it ----
   await c.eval(async () => { await window.__sealworksTest.Files.testHook({ enable: false }); return true; });
   const realName = `real_saf_${Date.now() % 100000}.pdf`;

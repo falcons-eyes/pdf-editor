@@ -289,6 +289,10 @@
 "save.fail" = "Couldn't save. Please try again."
 "openPath.fail" = "Couldn't open the file."
 "reveal.fail" = "Couldn't show it in {fm}."
+"share.btn" = "Share"
+"share.fail" = "Couldn't open the share sheet. Please try again."
+"share.gone" = "The file is gone, so it can't be shared. Please save it again."
+"share.noApp" = "No app on this device can receive a PDF."
 
 # file browser
 "fb.pdf" = "Open new PDF"

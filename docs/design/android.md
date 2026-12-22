@@ -31,6 +31,7 @@ dialog.save({ start?, name, title? }) → string | null                         
 access.request(path, {kind}) → string | null                                      // re-pick when a permission was lost
 onOpenFile(cb)                                                                     // ACTION_VIEW / ACTION_SEND of a PDF (incl. cold start)
 shell: { openPath(path) → open in another app (ACTION_VIEW chooser), showItemInFolder → resolves (no-op), trashItem → EPERM }
+shareFile(path, { name }?)                                                         // ACTION_SEND chooser, application/pdf, read grant; ENOENT, EPERM, ENOAPP (iOS: shell.showItemInFolder shares)
 openExternal(https url); links: { privacy, support, repo }
 setLanguage(lang); Menu.setApplicationMenu → no-op; window.* → no-op; app.dock → no-op
 seal: same API as desktop (identity, createIdentity, exportIdentity, importIdentity,
