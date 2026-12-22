@@ -79,6 +79,10 @@ internal interface ScanActions {
     fun discard()
     fun keep()
     fun messageSeen()
+    /** 다시 해 보기: what couldn't be made, once more */
+    fun again()
+    /** 다시 찍기 after a photo that couldn't be used: the camera, ready for the same page */
+    fun takeAgain()
 }
 
 /**
@@ -101,9 +105,10 @@ internal fun ScanScreen(m: ScanModel, t: ScanStrings, a: ScanActions) {
     }
     m.message?.let { why ->
         // what to do next, and a button that does it
-        val big = why == ScanMessage.TooBig
-        Question(title = null, body = if (big) t.tooBig else t.failed, yes = if (big) t.pick else t.retake, yesTag = "scan-message-next", no = t.close, noTag = "scan-message-close",
-            onYes = { a.messageSeen(); if (big) a.pick() else if (m.step != ScanStep.Camera) a.more() }, onNo = { a.messageSeen() })
+        val body = when (why) { ScanMessage.TooBig -> t.tooBig; ScanMessage.NotMade -> t.notMade; ScanMessage.Failed -> t.failed }
+        val yes = when (why) { ScanMessage.TooBig -> t.pick; ScanMessage.NotMade -> t.again; ScanMessage.Failed -> t.retake }
+        Question(title = null, body = body, yes = yes, yesTag = "scan-message-next", no = t.close, noTag = "scan-message-close",
+            onYes = { a.messageSeen(); when (why) { ScanMessage.TooBig -> a.pick(); ScanMessage.NotMade -> a.again(); ScanMessage.Failed -> a.takeAgain() } }, onNo = { a.messageSeen() })
     }
     if (m.askDiscard) Question(t.discardQ, t.discardBody(m.pages.size), t.discard, "scan-discard", t.keep, "scan-keep", danger = true, onYes = { a.discard() }, onNo = { a.keep() })
 }

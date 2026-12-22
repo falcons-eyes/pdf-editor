@@ -219,9 +219,16 @@ class LiveTrackerTest {
 
     @Test fun aFailedShotIsTriedAgain() {
         looks(1200, page()); assertEquals(1, shots)
-        t.failed()
+        t.failed(now)
+        assertEquals("it says so", LiveLine.Missed, look(page()).line)
         looks(1200, page())
         assertEquals(2, shots)
+    }
+
+    @Test fun aFailedShotIsSaidInManualModeTooAndThenTheShutterIsOffered() {
+        t.auto = false; looks(500, page()); t.shot(now); looks(200, page()); t.failed(now)
+        assertEquals(LiveLine.Missed, look(page()).line)
+        looks(3500, page()); assertEquals(LiveLine.Manual, view.line)
     }
 
     @Test fun aCameraOpenedAgainStartsAfresh() {
@@ -230,6 +237,28 @@ class LiveTrackerTest {
         assertEquals(LiveLine.Search, look(null).line)
         looks(1200, page())
         assertEquals(2, shots)
+    }
+
+    @Test fun backFromTheCheckTheSamePageIsNotTakenAgain() {
+        looks(1200, page()); assertEquals(1, shots)
+        now += 5000; t.back()
+        looks(600, null) // the camera opens and hasn't found the paper yet
+        looks(5000, page(cx = 0.55f))
+        assertEquals(1, shots); assertEquals(LiveLine.Next, view.line)
+        looks(400, null); looks(1200, page())
+        assertEquals("another page put in its place", 2, shots)
+    }
+
+    @Test fun backFromTheCheckWithThePaperGoneOrMovedTheNextIsTaken() {
+        looks(1200, page(w = 0.5f, h = 0.5f)); now += 5000; t.back()
+        looks(1400, null); looks(1200, page(w = 0.5f, h = 0.5f)); assertEquals("gone", 2, shots)
+        now += 5000; t.back()
+        looks(1300, page(cy = 0.73f, w = 0.5f, h = 0.5f)); assertEquals("moved", 3, shots)
+    }
+
+    @Test fun aPageNotTakenYetIsTakenAfterTheCheck() {
+        looks(1200, page()); looks(500, null); t.back()
+        looks(1200, page()); assertEquals(2, shots)
     }
 
     /* ---------------- what it says ---------------- */

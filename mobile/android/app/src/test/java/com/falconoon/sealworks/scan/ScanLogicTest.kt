@@ -174,7 +174,7 @@ class ScanLogicTest {
     @Test fun wordsInBothLanguages() {
         val ko = ScanStrings.of("ko"); val en = ScanStrings.of("en")
         // the spec's own words (2026-12-22-easy-flow-design.md, A)
-        assertEquals(listOf("종이를 비춰 주세요", "조금 더 가까이 비춰 주세요", "그대로 잠깐만요", "찍었어요", "다음 쪽을 비춰 주세요", "어두워요. 손전등을 켜 보세요.", "셔터를 눌러 직접 찍어 주세요"),
+        assertEquals(listOf("종이를 비춰 주세요", "조금 더 가까이 비춰 주세요", "그대로 잠깐만요", "찍었어요", "다음 쪽을 비춰 주세요", "어두워요. 손전등을 켜 보세요.", "셔터를 눌러 직접 찍어 주세요", "찍지 못했어요. 다시 찍어 주세요."),
             LiveLine.entries.map { ko.line(it) })
         assertEquals("카메라를 켜면 종이를 바로 찾아 드려요", ko.refused); assertEquals("카메라 허용하기", ko.allow); assertEquals("사진에서 고르기", ko.pick)
         assertEquals("이대로 쓸까요?", ko.checkQ); assertEquals("이대로 쓰기", ko.use); assertEquals("고치기", ko.fix); assertEquals("한 장 더 찍기", ko.more)

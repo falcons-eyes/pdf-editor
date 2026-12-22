@@ -147,8 +147,8 @@ private fun Instead(m: ScanModel, t: ScanStrings, a: ScanActions, title: String,
             if (body != null) Text(body, Modifier.padding(top = 12.dp), color = Color.White.copy(alpha = 0.72f), fontSize = 16.sp, lineHeight = 24.sp)
         }
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            WideButton(main, tag, onClick = onMain)
-            if (orPick) QuietButton(t.pick, "scan-pick") { a.pick() }
+            WideButton(main, tag, busy = if (m.importing) t.importing else null, onClick = onMain)
+            if (orPick) QuietButton(t.pick, "scan-pick", enabled = !m.importing) { a.pick() }
         }
     }
 }
@@ -355,7 +355,7 @@ private fun Beside(m: ScanModel, t: ScanStrings, a: ScanActions, places: Places,
  */
 @Composable
 private fun StateLine(m: ScanModel, t: ScanStrings, modifier: Modifier, back: Color) {
-    val words = t.line(m.line)
+    val words = if (m.importing) t.importing else t.line(m.line)
     var said by remember { mutableStateOf(words) }
     LaunchedEffect(words) { delay(600); said = words }
     Text(words, modifier.clip(RoundedCornerShape(24.dp)).background(back).padding(horizontal = 18.dp, vertical = 9.dp)

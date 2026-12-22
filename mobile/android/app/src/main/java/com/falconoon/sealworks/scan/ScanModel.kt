@@ -32,6 +32,10 @@ internal class ScanPage(val photo: File) {
     var turns by mutableIntStateOf(0)
     /** the page flattened last; its key says whether that still holds */
     var flat by mutableStateOf<ScanFlat?>(null)
+    /** set as it was when a change couldn't be made (FlatKey of what it is set to now): left alone until something changes */
+    var stuck by mutableStateOf<FlatKey?>(null)
+    /** that change, for trying it again */
+    var wanted: FlatKey? = null
     /** a small picture: of the photo at first, then of the flattened page */
     var thumb by mutableStateOf<ImageBitmap?>(null)
 
@@ -43,7 +47,11 @@ internal enum class ScanStep { Camera, Check, Corners }
 /** What the camera screen can show: [Opening] and [Up] the preview, the others a question with a way on. */
 internal enum class CameraState { Opening, Up, Refused, Trouble, None }
 
-internal enum class ScanMessage { Failed, TooBig }
+/** [NotMade]: a page couldn't be flattened; it is still there, as it was */
+internal enum class ScanMessage { Failed, TooBig, NotMade }
+
+/** Photos on their way into the flow (one shot, or what was picked at once), and the page they take the place of ([of], 다시 찍기). */
+internal class ScanComing(val of: ScanPage?, val picked: Boolean)
 
 /** The next piece of background work. */
 internal sealed interface ScanJob {
@@ -106,13 +114,33 @@ internal class ScanModel {
 
     val current: ScanPage? get() = pages.getOrNull(at)
 
+    /** the volume keys are the shutter's, also while the camera opens (elsewhere they are the volume) */
+    val volumeKeys: Boolean get() = step == ScanStep.Camera && (camera == CameraState.Up || camera == CameraState.Opening)
+
     /* ---------------- pages ---------------- */
 
-    /** a photo was taken or picked: the last page, or in the place of the one being taken again (the check then goes on) */
-    fun add(p: ScanPage) {
-        val old = replacing
+    private val coming = mutableStateListOf<ScanComing>()
+    /** photos are still being taken, written or copied in */
+    val waiting: Boolean get() = coming.isNotEmpty()
+    /** pictures are being copied in from the picker: nothing is shot by itself meanwhile */
+    val importing: Boolean get() = coming.any { it.picked }
+    /** the page being taken again has its new photo on the way: one is enough */
+    val retaken: Boolean get() = replacing != null && coming.any { it.of === replacing }
+
+    /** photos were asked for: what they replace is settled now, whatever screen is up when they come */
+    fun expect(picked: Boolean = false): ScanComing = ScanComing(replacing, picked).also { coming.add(it) }
+
+    /** what [c] stood for is here ([got] may be empty), and [why] some of it isn't */
+    fun arrived(c: ScanComing, got: List<ScanPage>, why: ScanMessage? = null) {
+        if (!coming.remove(c)) return
+        got.forEachIndexed { i, p -> add(p, if (i == 0) c.of else null) }
+        if (why != null) { finishing = false; message = why }
+    }
+
+    /** a photo was taken or picked: the last page, or in the place of [old], the one taken again (the check then goes on) */
+    fun add(p: ScanPage, old: ScanPage? = replacing) {
         val i = if (old == null) -1 else pages.indexOf(old)
-        replacing = null
+        if (old === replacing) replacing = null
         if (i < 0) { pages.add(p); return }
         drop(old!!)
         pages[i] = p
@@ -136,13 +164,16 @@ internal class ScanModel {
     /** [p] is flattened as it is now set */
     fun ready(p: ScanPage): Boolean = p.flat != null && p.flat?.key == p.key(look)
 
+    /** [p] is being made, or will be */
+    fun working(p: ScanPage): Boolean = !ready(p) && (p.quad == null || p.stuck != p.key(look))
+
     /* ---------------- the work behind the screens: one job at a time, the page in view first, then in order ---------------- */
 
     fun nextJob(): ScanJob? {
         val seen = if (step == ScanStep.Camera) null else current
         for (p in listOfNotNull(seen) + pages) {
             val key = p.key(look) ?: return ScanJob.Find(p)
-            if (p.flat?.key != key) return ScanJob.Flatten(p, key)
+            if (p.flat?.key != key && p.stuck != key) return ScanJob.Flatten(p, key)
         }
         return null
     }
@@ -165,13 +196,33 @@ internal class ScanModel {
         p.flat = flat
     }
 
-    /** [p]'s photo can't be used: it goes, with [why] */
-    fun failed(p: ScanPage, why: ScanMessage) {
+    /**
+     * [job] couldn't be done. A photo that can't be read goes, with [why]. A page that couldn't be flattened (a full
+     * disk, no memory) stays as it was, and isn't tried again until something changes or [again].
+     */
+    fun failed(job: ScanJob, why: ScanMessage) {
+        val p = job.page
         if (p !in pages) return
-        delete(p)
+        when (job) {
+            is ScanJob.Find -> { delete(p); message = why }
+            is ScanJob.Flatten -> {
+                if (job.key != p.key(look)) return // changed meanwhile: that is tried on its own
+                p.wanted = job.key
+                p.flat?.let { p.quad = it.key.quad; p.turns = it.key.turns }
+                p.stuck = p.key(look)
+                message = ScanMessage.NotMade
+            }
+        }
         finishing = false
-        message = why
     }
+
+    /** what couldn't be made is tried once more, for every page it failed on */
+    fun again() {
+        message = null
+        for (p in pages) if (p.stuck != null) { p.wanted?.let { p.quad = it.quad; p.turns = it.turns }; free(p) }
+    }
+
+    private fun free(p: ScanPage) { p.stuck = null; p.wanted = null }
 
     /* ---------------- the steps ---------------- */
 
@@ -190,8 +241,9 @@ internal class ScanModel {
     fun more() { step = ScanStep.Camera; replacing = null; finishing = false }
     fun retake() { replacing = current ?: return; step = ScanStep.Camera; finishing = false }
     fun fixCorners() { if (current?.quad != null) { step = ScanStep.Corners; moved = true } }
-    fun setCorners(q: List<P>) { current?.let { it.quad = q; it.doubtful = false }; step = ScanStep.Check }
-    fun turn() { current?.let { it.turns = (it.turns + 1) % 4 } }
+    fun setCorners(q: List<P>) { current?.let { it.quad = q; it.doubtful = false; free(it) }; step = ScanStep.Check }
+    fun turn() { current?.let { it.turns = (it.turns + 1) % 4; free(it) } }
+    fun chooseLook(l: ScanLook) { look = l; pages.forEach(::free) }
 
     /**
      * 이대로 쓰기, and again when the work it waited for is done: the page in view is accepted as it is, a page still in
@@ -202,7 +254,9 @@ internal class ScanModel {
         finishing = false
         val doubt = pages.indexOfFirst { it.doubtful }
         if (doubt >= 0) { at = doubt; moved = true; return ScanNext.Look }
-        if (nextJob() != null) { finishing = true; return ScanNext.Wait }
+        // a page never made can't be left out: tried again. One that has its page is used as it is shown
+        for (p in pages) if (p.flat == null) free(p)
+        if (waiting || nextJob() != null) { finishing = true; return ScanNext.Wait }
         return ScanNext.Finish
     }
 
@@ -227,7 +281,8 @@ internal class ScanModel {
             val o = JSONObject().put("photo", p.photo.name).put("w", p.w).put("h", p.h).put("turns", p.turns).put("doubt", p.doubtful)
             p.live?.let { o.put("live", quadJson(it)) }
             p.quad?.let { o.put("quad", quadJson(it)) }
-            p.flat?.takeIf { ready(p) }?.let { o.put("flat", it.file.name).put("fw", it.w).put("fh", it.h) }
+            // in another look than the one chosen (not made yet, or it couldn't be) it is still worth keeping
+            p.flat?.takeIf { it.key == p.key(it.key.look) }?.let { o.put("flat", it.file.name).put("fw", it.w).put("fh", it.h).put("flook", it.key.look.code) }
             list.put(o)
         }
         return JSONObject().put("pages", list).put("at", at).put("step", step.name).put("replacing", pages.indexOf(replacing)).put("look", look.code).toString()
@@ -245,7 +300,7 @@ internal class ScanModel {
                 live = quadOf(s.optJSONArray("live"))
                 w = s.optInt("w"); h = s.optInt("h"); turns = s.optInt("turns"); doubtful = s.optBoolean("doubt")
                 quad = quadOf(s.optJSONArray("quad"))?.takeIf { w > 0 && h > 0 }
-                val f = inFlow(s.optString("flat")); val k = key(look)
+                val f = inFlow(s.optString("flat")); val k = key(ScanLook.of(s.optInt("flook", look.code)))
                 if (f != null && k != null) flat = ScanFlat(f, s.optInt("fw"), s.optInt("fh"), k)
             }
         }

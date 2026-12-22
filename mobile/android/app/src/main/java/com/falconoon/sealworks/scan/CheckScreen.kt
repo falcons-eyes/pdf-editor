@@ -157,7 +157,7 @@ private fun PagePicture(m: ScanModel, p: ScanPage, name: String) {
     Box(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp).semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
         if (img != null) Image(img, null, Modifier.aspectRatio(img.width / img.height.toFloat()).clip(RoundedCornerShape(8.dp)).background(Color.White)
             .border(1.dp, cs.outlineVariant, RoundedCornerShape(8.dp)), contentScale = ContentScale.Fit)
-        if (!m.ready(p)) Surface(shape = RoundedCornerShape(50), color = cs.surfaceContainerHigh, shadowElevation = 3.dp, modifier = Modifier.testTag("scan-working")) {
+        if (m.working(p)) Surface(shape = RoundedCornerShape(50), color = cs.surfaceContainerHigh, shadowElevation = 3.dp, modifier = Modifier.testTag("scan-working")) {
             CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 3.dp)
         }
     }

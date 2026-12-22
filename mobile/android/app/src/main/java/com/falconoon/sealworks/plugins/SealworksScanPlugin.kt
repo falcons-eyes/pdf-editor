@@ -4,11 +4,15 @@ import android.app.Activity
 import android.content.Intent
 import android.util.Base64
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.result.ActivityResult
 import com.falconoon.sealworks.BuildConfig
 import com.falconoon.sealworks.scan.ScanActivity
+import com.falconoon.sealworks.scan.ScanCame
 import com.falconoon.sealworks.scan.ScanFiles
 import com.falconoon.sealworks.scan.ScanNative
+import com.falconoon.sealworks.scan.ScanReturn
+import com.falconoon.sealworks.scan.ScanStrings
 import com.falconoon.sealworks.scan.ScanTest
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
@@ -30,7 +34,12 @@ import java.util.concurrent.Executors
  *
  * A flow the page didn't take (the app's process died while the flow was up, so the call that asked is gone, or the
  * page went away before releasing it) is handed over as the event `scanned` with the same `{ flow, pages }`, kept
- * until the page listens (retainUntilConsumed); a flow cut short with no page list is swept when the plugin loads.
+ * until the page listens (retainUntilConsumed); a flow cut short with nothing to go on from is swept when the plugin loads.
+ *
+ * The launcher's icon and a PDF from another app close the scan screen (MainActivity is singleTask). Its flow is still
+ * there then (ScanFiles.interrupted), and ScanReturn decides as MainActivity comes forward: the same scan is opened
+ * again, for the same call, or it waits behind the PDF, its call answered as cancelled, until the icon is tapped or the
+ * page asks for a scan.
  * Rejects with code "unavailable" when libsw_ocr_jni.so did not load (corner finding and flattening are Rust).
  */
 @CapacitorPlugin(name = "SealworksScan")
@@ -38,6 +47,10 @@ class SealworksScanPlugin : Plugin() {
     private val io = Executors.newSingleThreadExecutor()
     /** a scan flow is open: a second request (a double tap) is answered as cancelled, as SealworksFiles' panels are */
     @Volatile private var open = false
+    /** the scan screen was closed by the system just now, and the call it was for (null: that page is gone) */
+    private var cut = false
+    private var cutCall: PluginCall? = null
+    private var came = ScanCame.Nothing
     /** the flows handed to the page (resolved or sent as "scanned") and not released yet: each is handed over once */
     private val handed = Collections.synchronizedSet(HashSet<String>())
 
@@ -51,9 +64,35 @@ class SealworksScanPlugin : Plugin() {
     fun scanPages(call: PluginCall) {
         ScanNative.loadError?.let { call.reject("unavailable: the scan library did not load: ${it.message}", "unavailable"); return }
         if (open) { call.resolve(JSObject().put("pages", JSArray())); return }
+        start(call, ScanFiles.interrupted(context.cacheDir)) // a scan that was cut short goes on
+    }
+
+    private fun start(call: PluginCall, flow: String?) {
         open = true
-        try { startActivityForResult(call, Intent(context, ScanActivity::class.java), "onScanned") }
+        try { startActivityForResult(call, Intent(context, ScanActivity::class.java).apply { if (flow != null) putExtra(ScanActivity.EXTRA_FLOW, flow) }, "onScanned") }
         catch (e: Exception) { open = false; call.reject("failed: ${e.message}", "failed") }
+    }
+
+    override fun handleOnNewIntent(intent: Intent) {
+        super.handleOnNewIntent(intent)
+        came = ScanCame.of(intent.action, intent.getBooleanExtra(SealworksFilesPlugin.HANDLED, false), intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0)
+    }
+
+    /** the scan's result and a new intent are both delivered before this, in whatever order */
+    override fun handleOnResume() {
+        super.handleOnResume()
+        val what = ScanReturn.of(cut, came); val wasCut = cut; val call = cutCall
+        cut = false; cutCall = null; came = ScanCame.Nothing
+        if (open) return
+        val flow = if (wasCut || what == ScanReturn.Reopen) ScanFiles.interrupted(context.cacheDir) else null
+        if (flow != null && what == ScanReturn.Reopen && ScanNative.loadError == null) {
+            Log.i(ScanActivity.TAG, "going on with $flow")
+            // with no call left the pages go out as "scanned"
+            start(call ?: PluginCall(null, "SealworksScan", PluginCall.CALLBACK_ID_DANGLING, "scanPages", JSObject()), flow)
+            return
+        }
+        call?.resolve(JSObject().put("pages", JSArray()))
+        if (wasCut && flow != null) Toast.makeText(context, ScanStrings.of(SealworksSystemPlugin.lang(context)).kept, Toast.LENGTH_LONG).show()
     }
 
     @ActivityCallback
@@ -62,7 +101,12 @@ class SealworksScanPlugin : Plugin() {
         // answered after the app was recreated: the page that asked is gone (the pages go out as "scanned" instead)
         val live = call?.takeIf { it.callbackId != PluginCall.CALLBACK_ID_DANGLING }
         val flow = result.data?.getStringExtra(ScanActivity.EXTRA_FLOW)
-        if (result.resultCode != Activity.RESULT_OK || !ScanFiles.validFlow(flow)) { live?.resolve(JSObject().put("pages", JSArray())); return }
+        if (result.resultCode != Activity.RESULT_OK || !ScanFiles.validFlow(flow)) {
+            // closed with its pages still there: handleOnResume, right after this, knows what for
+            if (ScanFiles.interrupted(context.cacheDir) != null) { cut = true; cutCall = live }
+            else live?.resolve(JSObject().put("pages", JSArray()))
+            return
+        }
         io.execute { offer(flow!!, live) }
     }
 

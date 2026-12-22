@@ -43,8 +43,11 @@ import kotlinx.coroutines.withContext
  *
  * Started by SealworksScanPlugin; answers RESULT_OK with the flow ([EXTRA_FLOW]: its folder holds the flattened pages and
  * their list, ScanFiles.writeDone) or RESULT_CANCELED (the folder is gone). Handles its own configuration changes
- * (turning, folding, dark mode), so only a process death recreates it: then its saved state (ScanModel.save) and the
- * files in the flow's folder bring the pages back.
+ * (turning, folding, dark mode), so only a process death recreates it: then its state (ScanModel.save) and the files in
+ * the flow's folder bring the pages back. The state is written there whenever the screen isn't in front, since the
+ * system also closes it for good while its pages still matter: MainActivity is singleTask, so the launcher's icon or a
+ * PDF from another app clears everything above it. The plugin then opens the same flow again (ScanReturn), with
+ * [EXTRA_FLOW] in the intent.
  */
 class ScanActivity : ComponentActivity() {
     private val model = ScanModel()
@@ -60,6 +63,11 @@ class ScanActivity : ComponentActivity() {
     /** a photo was asked for and hasn't come (or failed) yet, and the outline it was asked for by */
     private var shooting = false
     private var shotBy: List<P>? = null
+    /** that photo, to the model: it knows which page it takes the place of */
+    private var shot: ScanComing? = null
+    /** the person is done with the flow (used or thrown away): no state is kept */
+    private var ended = false
+    private var inFront = false
     /** 완료 was tapped meanwhile */
     private var doneAfter = false
     private var sound: MediaActionSound? = null
@@ -76,8 +84,11 @@ class ScanActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        flow = savedInstanceState?.getString(SAVED_FLOW)?.takeIf(ScanFiles::validFlow) ?: ScanFiles.newFlow()
+        flow = (savedInstanceState?.getString(SAVED_FLOW) ?: intent.getStringExtra(EXTRA_FLOW))?.takeIf(ScanFiles::validFlow) ?: ScanFiles.newFlow()
         runningFlow = flow
+        owner = this
+        val state = ScanFiles.readState(cacheDir, flow) ?: savedInstanceState?.getString(SAVED)
+        val back = savedInstanceState != null || state != null
         strings = ScanStrings.of(SealworksSystemPlugin.lang(this))
         prefs = ScanPrefs(noBackupFilesDir)
         model.look = ScanLook.of(prefs.look)
@@ -94,13 +105,13 @@ class ScanActivity : ComponentActivity() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && MediaActionSound.mustPlayShutterSound())
             sound = MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) } // where the law wants to hear it
-        savedInstanceState?.getString(SAVED)?.let { model.restore(it, cacheDir, flow); log("restored ${model.pages.size} pages"); thumbs() }
+        state?.let { model.restore(it, cacheDir, flow); log("restored ${model.pages.size} pages"); thumbs() }
         setContent { FrameTheme { ScanScreen(model, strings, actions) } }
         when {
             BuildConfig.DEBUG && ScanTest.noCamera -> model.camera = CameraState.None
             BuildConfig.DEBUG && ScanTest.active -> {
                 model.camera = CameraState.Up
-                if (savedInstanceState == null) lifecycleScope.launch { delay(600); if (model.auto) shoot(byItself = true) }
+                if (!back) lifecycleScope.launch { delay(600); if (model.auto) shoot(byItself = true) }
             }
             allowed() -> {}
             savedInstanceState == null -> ask(byButton = false)
@@ -111,6 +122,7 @@ class ScanActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        inFront = true
         if (testing) return
         if (allowed()) {
             // allowed in the settings meanwhile, or in trouble before: open it again
@@ -124,6 +136,18 @@ class ScanActivity : ComponentActivity() {
         camera.want(false)
         shut()
         model.ring = 0f; model.outline = null
+        inFront = false
+        keep()
+    }
+
+    /** this screen still has the flow; false once it was opened again in another one (this one is being cleared away) */
+    private val mine get() = owner === this
+
+    /** the flow's state beside its files, while the screen may be closed at any moment */
+    private fun keep() {
+        if (inFront || ended || !mine) return
+        try { ScanFiles.writeState(cacheDir, flow, if (model.pages.isEmpty()) null else model.save()) }
+        catch (e: Exception) { log("state not written: ${e.message}") } // the one before stays, and the saved instance state
     }
 
     /** the camera closes with its surface or the screen: no shutter until it is up again */
@@ -133,7 +157,7 @@ class ScanActivity : ComponentActivity() {
         super.onDestroy()
         camera.release()
         sound?.release()
-        if (isFinishing && runningFlow == flow) runningFlow = null
+        if (mine) { owner = null; if (isFinishing) runningFlow = null }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -161,16 +185,18 @@ class ScanActivity : ComponentActivity() {
         override fun done() { if (shooting) doneAfter = true else { model.done(); opened(); work() } }
         override fun use() = this@ScanActivity.use()
         override fun more() { model.more(); opened() }
-        override fun retake() { model.retake(); opened() }
+        override fun retake() { model.retake(); opened(); live.reset() }
         override fun fixCorners() = model.fixCorners()
         override fun setCorners(q: List<P>) { model.setCorners(q); log("corners ${q.joinToString(" ") { "${it.x.toInt()},${it.y.toInt()}" }}"); work() }
         override fun turn() { model.turn(); log("turns ${model.current?.turns}"); work() }
-        override fun look(look: ScanLook) { model.look = look; prefs.look = look.code; log("look $look"); work() }
+        override fun look(look: ScanLook) { model.chooseLook(look); prefs.look = look.code; log("look $look"); work() }
         override fun delete(p: ScanPage) { model.delete(p); log("deleted, ${model.pages.size} left"); opened(); work() }
         override fun show(i: Int) { model.show(i); work() }
         override fun discard() { model.askDiscard = false; cancel() }
         override fun keep() { model.askDiscard = false }
         override fun messageSeen() { model.message = null }
+        override fun again() { model.again(); work() }
+        override fun takeAgain() { if (model.step != ScanStep.Camera) model.more(); opened(); live.reset() }
     }
 
     private fun back() {
@@ -181,13 +207,11 @@ class ScanActivity : ComponentActivity() {
         }
     }
 
-    /** the volume keys are the shutter, while the preview is there (elsewhere they are the volume) */
-    private fun shutterKey(code: Int) = (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) &&
-        model.step == ScanStep.Camera && model.camera == CameraState.Up && !model.askDiscard && model.message == null
+    private fun shutterKey(code: Int) = (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && model.volumeKeys
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (!shutterKey(keyCode)) return super.onKeyDown(keyCode, event)
-        if (event.repeatCount == 0) shoot(byItself = false)
+        if (event.repeatCount == 0 && !model.askDiscard && model.message == null) shoot(byItself = false)
         return true
     }
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = shutterKey(keyCode) || super.onKeyUp(keyCode, event)
@@ -218,9 +242,9 @@ class ScanActivity : ComponentActivity() {
             catch (e: Exception) { log("settings: ${e.message}") }
     }
 
-    /** the camera screen (or another step) opened: what the last one saw doesn't count any more */
+    /** the camera screen (or another step) opened: what the last one saw doesn't count any more, but the page shot last isn't taken again by itself */
     private fun opened() {
-        live.reset()
+        live.back()
         model.ring = 0f; model.outline = null; model.line = LiveLine.Search
     }
 
@@ -242,7 +266,7 @@ class ScanActivity : ComponentActivity() {
             if (model.tall != tall) model.tall = tall
             val quad = if (look.size >= 9) List(4) { P(look[1 + it * 2], look[2 + it * 2]) } else null
             // while a question is up nothing is shot behind it
-            if (model.askDiscard || model.message != null) return
+            if (model.askDiscard || model.message != null || model.importing) return
             val v = live.see(SystemClock.elapsedRealtime(), look[0], quad, if (tall) 1f / z.shape else z.shape, settled, model.hasTorch && !model.torch && model.torchShown)
             model.line = v.line; model.ring = v.ring; model.outline = v.quad
             if (v.shoot) shoot(byItself = true)
@@ -253,8 +277,11 @@ class ScanActivity : ComponentActivity() {
         override fun photoFailed() {
             if (!shooting) return
             shooting = false
-            live.failed()
-            if (doneAfter) { doneAfter = false; model.done(); opened(); work() }
+            shot?.let { model.arrived(it, emptyList()) }
+            // said on the camera screen, where it can be taken again: 완료 doesn't go on without it
+            live.failed(SystemClock.elapsedRealtime())
+            model.line = LiveLine.Missed; model.ring = 0f
+            doneAfter = false
         }
     }
 
@@ -265,36 +292,38 @@ class ScanActivity : ComponentActivity() {
     }
 
     private fun shoot(byItself: Boolean) {
-        if (shooting || model.step != ScanStep.Camera || model.camera != CameraState.Up) return
+        if (shooting || model.retaken || model.step != ScanStep.Camera || model.camera != CameraState.Up) return
         shooting = true
         if (!byItself) live.shot(SystemClock.elapsedRealtime())
         shotBy = model.outline
         log(if (byItself) "shot by itself" else "shot by the shutter")
         if (testing) { // the test's next photo, in place of the camera's
             val src = ScanTest.next() ?: run { shooting = false; log("no test photo left"); return }
+            shot = model.expect()
             model.line = LiveLine.Shot
             blink()
             took { src.copyTo(it, overwrite = true) }
-        } else camera.shoot()
+        } else { shot = model.expect(); camera.shoot() }
     }
 
     /** the photo is here: written into the flow, flown to the pages, and the camera is ready for the next */
     private fun took(write: (File) -> Unit) {
         shooting = false
-        val by = shotBy
+        val by = shotBy; val coming = shot ?: return
         lifecycleScope.launch {
             val (page, small) = withContext(writing) {
-                val f = ScanFiles.fresh(cacheDir, flow, "shot")
-                try { write(f); ScanPage(f) to ScanImages.thumb(f, FLIGHT_SIDE)?.asImageBitmap() }
-                catch (e: Throwable) { log("photo not written: ${e.message}"); f.delete(); null to null }
+                try { ScanFiles.make(cacheDir, flow, "shot") { f -> write(f); ScanPage(f) to ScanImages.thumb(f, FLIGHT_SIDE)?.asImageBitmap() } }
+                catch (e: Throwable) { log("photo not written: ${e.message}"); null to null }
             }
-            if (page == null) { live.failed(); model.message = ScanMessage.Failed; doneAfter = false; return@launch }
+            if (!mine) return@launch
+            if (page == null) { live.failed(SystemClock.elapsedRealtime()); model.arrived(coming, emptyList(), ScanMessage.Failed); doneAfter = false; work(); return@launch }
             page.live = by
             page.thumb = small
-            model.add(page)
+            val was = model.step
+            model.arrived(coming, listOf(page))
             log("page ${model.pages.size} taken")
-            if (model.step != ScanStep.Camera) opened()
-            else if (small != null) model.flights.add(ScanFlight(small, by ?: WHOLE))
+            if (model.step != was) opened()
+            else if (model.step == ScanStep.Camera && small != null) model.flights.add(ScanFlight(small, by ?: WHOLE))
             if (doneAfter) { doneAfter = false; model.done(); opened() }
             work()
         }
@@ -303,28 +332,31 @@ class ScanActivity : ComponentActivity() {
     /** pictures from the system's photo picker: the same pages, with no live outline; then the check */
     private fun picked(from: List<Uri>) {
         if (from.isEmpty()) return
-        val some = if (model.replacing != null) from.take(1) else from
+        val coming = model.expect(picked = true)
+        model.ring = 0f; model.outline = null // nothing is looked at meanwhile
+        val some = if (coming.of != null) from.take(1) else from
         lifecycleScope.launch {
             var why: ScanMessage? = null
             val got = withContext(writing) {
                 some.mapNotNull { uri ->
-                    val f = ScanFiles.fresh(cacheDir, flow, "shot")
                     try {
-                        contentResolver.openInputStream(uri)!!.use { ScanFiles.copyCapped(it, f, ScanFiles.PHOTO_MAX) }
-                        if (!ScanImages.makePlain(f)) throw RuntimeException("failed: not a picture")
-                        ScanPage(f) to ScanImages.thumb(f)?.asImageBitmap()
+                        ScanFiles.make(cacheDir, flow, "shot") { f ->
+                            contentResolver.openInputStream(uri)!!.use { ScanFiles.copyCapped(it, f, ScanFiles.PHOTO_MAX) }
+                            if (!ScanImages.makePlain(f)) throw RuntimeException("failed: not a picture")
+                            ScanPage(f) to ScanImages.thumb(f)?.asImageBitmap()
+                        }
                     } catch (e: Throwable) { // OutOfMemoryError too
                         log("picture not taken: ${e.message}")
-                        f.delete()
                         why = if (e is ScanFiles.TooBig) ScanMessage.TooBig else ScanMessage.Failed
                         null
                     }
                 }
             }
+            if (!mine) return@launch
             log("picked ${got.size} of ${some.size}")
             val first = model.pages.size
-            for ((p, t) in got) { p.thumb = t; model.add(p) }
-            why?.let { model.message = it }
+            for ((p, t) in got) p.thumb = t
+            model.arrived(coming, got.map { it.first }, why)
             if (got.isNotEmpty() && model.step == ScanStep.Camera) { model.done(); if (first > 0) model.show(first) }
             opened()
             work()
@@ -335,21 +367,23 @@ class ScanActivity : ComponentActivity() {
 
     /** does the model's next job, and the next, until there is none; then what waited for them */
     private fun work() {
-        if (working || isFinishing) return
-        val job = model.nextJob() ?: run { if (model.finishing) use(); return }
+        keep()
+        if (working || isFinishing || !mine) return
+        val job = model.nextJob() ?: run { if (model.finishing && !model.waiting) use(); return }
         working = true
         lifecycleScope.launch {
             val done = withContext(Dispatchers.Default) {
                 try { Result.success(when (job) { is ScanJob.Find -> find(job.page.photo); is ScanJob.Flatten -> flatten(job.page, job.key) }) }
                 catch (e: Throwable) { log("page failed: ${e.message}"); Result.failure(e) } // OutOfMemoryError too
             }
+            if (!mine) return@launch
             val p = job.page
             done.fold({ r ->
                 when (r) {
                     is Found -> { model.found(p, r); log("found ${r.width}x${r.height} quad=${r.quad?.joinToString(" ") { "${it.x.toInt()},${it.y.toInt()}" } ?: "none"}${if (p.doubtful) " doubtful" else ""}") }
                     is Flat -> { model.flattened(p, r.flat); r.thumb?.let { p.thumb = it } }
                 }
-            }, { e -> model.failed(p, if (e is ScanFiles.TooBig) ScanMessage.TooBig else ScanMessage.Failed) })
+            }, { e -> model.failed(job, if (e is ScanFiles.TooBig) ScanMessage.TooBig else ScanMessage.Failed) })
             working = false
             work()
         }
@@ -371,11 +405,12 @@ class ScanActivity : ComponentActivity() {
     private fun flatten(p: ScanPage, key: FlatKey): Flat {
         val t0 = SystemClock.elapsedRealtime()
         val out = ScanNative.nativeFlattenLook(ScanFiles.readCapped(p.photo, ScanFiles.PHOTO_MAX), ScanGeometry.flatTurned(key.quad, key.turns), key.look.code, 0, 0, ScanNative.MAX_SIDE)
-        val f = ScanFiles.fresh(cacheDir, flow, "page")
-        f.writeBytes(out)
-        val (w, h) = ScanImages.size(out)
-        log("page ${w}x$h look=${key.look} turns=${key.turns} ${out.size} bytes in ${SystemClock.elapsedRealtime() - t0} ms")
-        return Flat(ScanFlat(f, w, h, key), ScanImages.thumb(f)?.asImageBitmap())
+        return ScanFiles.make(cacheDir, flow, "page") { f ->
+            f.writeBytes(out)
+            val (w, h) = ScanImages.size(out)
+            log("page ${w}x$h look=${key.look} turns=${key.turns} ${out.size} bytes in ${SystemClock.elapsedRealtime() - t0} ms")
+            Flat(ScanFlat(f, w, h, key), ScanImages.thumb(f)?.asImageBitmap())
+        }
     }
 
     private fun use() {
@@ -390,8 +425,9 @@ class ScanActivity : ComponentActivity() {
         val list = model.pages.mapNotNull { it.flat }
         // the page list beside the pages: the plugin hands them over from it, now or (the page gone) at the next launch
         try { ScanFiles.writeDone(cacheDir, flow, list.map { ScanFiles.Page(it.file, it.w, it.h) }) }
-        catch (e: Exception) { log("done failed: ${e.message}"); model.message = ScanMessage.Failed; return }
+        catch (e: Exception) { log("done failed: ${e.message}"); model.message = ScanMessage.NotMade; return }
         for (p in model.pages) ScanFiles.drop(cacheDir, flow, p.photo) // nothing changes any more
+        ended = true
         log("done, ${list.size} pages")
         setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_FLOW, flow))
         finish()
@@ -399,7 +435,8 @@ class ScanActivity : ComponentActivity() {
 
     private fun cancel() {
         log("cancelled")
-        ScanFiles.clear(cacheDir, flow)
+        ended = true
+        ScanFiles.discard(cacheDir, flow) // also what is still being written
         setResult(Activity.RESULT_CANCELED)
         finish()
     }
@@ -425,7 +462,7 @@ class ScanActivity : ComponentActivity() {
     private fun log(s: String) = Log.i(TAG, s)
 
     companion object {
-        /** the result: the flow whose folder holds the pages and their list */
+        /** the result: the flow whose folder holds the pages and their list; in the intent: the flow to go on with */
         const val EXTRA_FLOW = "sealworks.scan.flow"
         private const val SAVED_FLOW = "sealworks.scan.flow"
         private const val SAVED = "sealworks.scan.model"
@@ -438,6 +475,8 @@ class ScanActivity : ComponentActivity() {
 
         /** the scan flow open in this process (its files are in use: the plugin doesn't sweep them on load), or null */
         @Volatile internal var runningFlow: String? = null
+        /** the screen that has it; one being cleared away may still be alive when the flow is opened again */
+        private var owner: ScanActivity? = null
     }
 }
 

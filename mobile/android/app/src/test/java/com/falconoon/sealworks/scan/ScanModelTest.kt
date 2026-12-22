@@ -93,10 +93,112 @@ class ScanModelTest {
     @Test fun aPhotoThatCantBeReadGoesWithAMessage() {
         val a = shot(); val b = shot()
         m.done()
-        m.failed(a, ScanMessage.Failed)
-        assertEquals(listOf(b), m.pages.toList()); assertEquals(ScanMessage.Failed, m.message)
-        m.failed(b, ScanMessage.TooBig)
+        m.failed(m.nextJob()!!, ScanMessage.Failed)
+        assertEquals(listOf(b), m.pages.toList()); assertEquals(ScanMessage.Failed, m.message); assertFalse(a in m.pages)
+        m.failed(m.nextJob()!!, ScanMessage.TooBig)
         assertEquals("nothing left to check", ScanStep.Camera, m.step)
+    }
+
+    /* ---------------- a page that can't be flattened (disk full, out of memory) is never lost ---------------- */
+
+    /** the next job fails */
+    private fun fail() = m.nextJob()!!.also { m.failed(it, ScanMessage.Failed) }
+
+    @Test fun aGoodPageStaysWhenItsChangeFails() {
+        val a = shot(); val b = shot(); work(); m.done()
+        val gone = ArrayList<File>(); m.dropped = { gone.add(it) }
+        val was = a.flat
+        m.turn(); assertEquals(ScanNext.Wait, m.use())
+        fail()
+        assertEquals(listOf(a, b), m.pages.toList()); assertTrue(gone.isEmpty())
+        assertSame(was, a.flat); assertEquals("as it was", 0, a.turns); assertTrue(m.ready(a))
+        assertEquals(ScanMessage.NotMade, m.message); assertFalse(m.finishing)
+        assertNull("not tried again by itself", m.nextJob())
+        // 다시 해 보기 makes the same change again
+        m.again(); work()
+        assertEquals(1, a.flat!!.key.turns); assertNull(m.message)
+    }
+
+    @Test fun cornersThatFailGoBackAndCanBeSetAgain() {
+        val a = shot(); work(); m.done(); m.fixCorners()
+        val other = quad.map { P(it.x + 10, it.y) }
+        m.setCorners(other); fail()
+        assertEquals(quad, a.quad); assertNull(m.nextJob())
+        m.fixCorners(); m.setCorners(other)
+        assertNotNull("set again by hand: tried again", m.nextJob()); work()
+        assertEquals(other, a.flat!!.key.quad)
+    }
+
+    @Test fun aLookThatFailsOnOnePageGoesOnWithTheOthers() {
+        val a = shot(); val b = shot(); work(); m.done()
+        m.chooseLook(ScanLook.BW); fail()
+        assertSame(b, m.nextJob()!!.page); work()
+        assertEquals(ScanLook.COLOR, a.flat!!.key.look); assertEquals(ScanLook.BW, b.flat!!.key.look)
+        assertFalse("nothing is being made", m.working(a))
+        // the same after a process death: the page it has is kept
+        val back = ScanModel().apply { restore(m.save(), cache, flow) }
+        assertEquals(ScanLook.COLOR, back.pages[0].flat!!.key.look)
+        // 이대로 쓰기 takes what is shown; the same look chosen again tries again
+        assertEquals(ScanNext.Finish, m.use())
+        m.chooseLook(ScanLook.BW); work()
+        assertEquals(ScanLook.BW, a.flat!!.key.look)
+    }
+
+    @Test fun aNewPhotoThatCantBeFlattenedStaysAndHoldsTheFinish() {
+        val a = shot(); m.done(); step(); fail()
+        assertEquals(listOf(a), m.pages.toList()); assertNull(m.nextJob()); assertFalse(m.working(a))
+        assertEquals("tried again, never left out", ScanNext.Wait, m.use())
+        assertSame(a, m.nextJob()!!.page); work()
+        assertEquals(ScanNext.Finish, m.use())
+    }
+
+    @Test fun aFailureOfWhatWasChangedMeanwhileIsNothing() {
+        val a = shot(); work(); m.done(); m.turn()
+        val job = m.nextJob()!!
+        m.turn(); m.failed(job, ScanMessage.Failed)
+        assertNull(m.message); assertEquals(2, a.turns); work(); assertEquals(2, a.flat!!.key.turns)
+    }
+
+    /* ---------------- photos on their way: being written, or copied in from the picker ---------------- */
+
+    @Test fun usingWaitsForPicturesStillBeingCopied() {
+        shot(); work(); val c = m.expect(picked = true); assertTrue(m.importing)
+        m.done(); assertEquals(ScanNext.Wait, m.use()); assertNull(m.nextJob()); assertTrue(m.finishing); assertTrue(m.waiting)
+        val p = ScanPage(file("shot")); m.arrived(c, listOf(p))
+        assertFalse(m.waiting || m.importing); assertEquals(2, m.pages.size); assertTrue("it goes on", m.finishing)
+        work(); assertEquals(ScanNext.Finish, m.use())
+    }
+
+    @Test fun picturesThatDontComeStopTheWait() {
+        shot(); work(); val c = m.expect(picked = true); m.done(); m.use()
+        m.arrived(c, emptyList(), ScanMessage.TooBig)
+        assertFalse(m.waiting || m.finishing); assertEquals(ScanMessage.TooBig, m.message)
+    }
+
+    @Test fun aRetakeReplacesItsPageHoweverLateItComes() {
+        for (leave in listOf<() -> Unit>({ m.back() }, { m.done() })) {
+            while (m.pages.isNotEmpty()) m.delete(m.pages[0])
+            val a = shot(); val b = shot(); work(); m.done(); m.show(0); m.retake()
+            val c = m.expect()
+            assertTrue("one shot for one page", m.retaken)
+            leave() // before the file is written
+            val n = ScanPage(file("shot")); m.arrived(c, listOf(n))
+            assertEquals(listOf(n, b), m.pages.toList()); assertFalse(a in m.pages)
+        }
+    }
+
+    @Test fun aLatePhotoDoesntTakeThePlaceOfAPageChosenAfterIt() {
+        val a = shot(); work(); val c = m.expect() // a photo for the end
+        m.done(); m.retake()
+        val n = ScanPage(file("shot")); m.arrived(c, listOf(n))
+        assertEquals(listOf(a, n), m.pages.toList()); assertSame(a, m.replacing)
+    }
+
+    @Test fun theVolumeKeysAreTheShutterOnTheCameraScreen() {
+        m.camera = CameraState.Opening; assertTrue("not the volume while it opens", m.volumeKeys)
+        m.camera = CameraState.Up; assertTrue(m.volumeKeys)
+        m.camera = CameraState.Refused; assertFalse(m.volumeKeys)
+        m.camera = CameraState.Up; shot(); m.done(); assertFalse(m.volumeKeys)
     }
 
     /* ---------------- 이대로 쓸까요? ---------------- */
@@ -271,6 +373,16 @@ class ScanModelTest {
 
     @Test fun onlyHugePhotosTakesTheSmallest() {
         assertEquals(Sz(8000, 6000), CameraSizes.pick(s(640 to 480), s(640 to 480), s(8000 to 6000, 12000 to 9000))!!.jpeg)
+    }
+
+    @Test fun aSessionThatFailsIsTriedWithSmallerSizes() {
+        val all = s(1920 to 1080, 1440 to 1080, 1280 to 960, 640 to 480)
+        assertEquals(CameraSizes(Sz(1280, 960), Sz(640, 480), Sz(4000, 3000)), CameraSizes.pick(all, all, s(4000 to 3000, 1280 to 960), less = true))
+    }
+
+    @Test fun aLensToldToFocusIsWaitedFor() {
+        assertFalse(CameraFocus.done(null)); assertFalse(CameraFocus.done(0)); assertFalse("scanning", CameraFocus.done(3))
+        assertTrue("locked", CameraFocus.done(4)); assertTrue("it couldn't: as sharp as it gets", CameraFocus.done(5))
     }
 
     @Test fun theFrameIsTurnedUprightForTheDisplay() {

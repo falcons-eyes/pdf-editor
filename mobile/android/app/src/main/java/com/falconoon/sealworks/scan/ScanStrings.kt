@@ -21,6 +21,8 @@ internal class ScanStrings private constructor(val ko: Boolean) {
     val allow = if (ko) "카메라 허용하기" else "Allow camera"
     val trouble = if (ko) "카메라를 열지 못했어요" else "Couldn't open the camera"
     val troubleBody = if (ko) "다른 앱이 카메라를 쓰고 있으면 닫고 다시 열어 주세요." else "If another app is using the camera, close it and open the camera again."
+    /** pictures from the picker are being copied in */
+    val importing = if (ko) "사진을 가져오고 있어요" else "Getting your photos"
     val reopen = if (ko) "카메라 다시 열기" else "Open camera again"
     val noCamera = if (ko) "사진을 골라 스캔해 보세요" else "Scan from your photos"
     val noCameraBody = if (ko) "이 기기에서 쓸 수 있는 카메라를 찾지 못했어요." else "We couldn't find a camera on this device."
@@ -60,6 +62,10 @@ internal class ScanStrings private constructor(val ko: Boolean) {
     val deleteBody = if (ko) "지우면 되돌릴 수 없어요." else "You can't undo this."
     val failed = if (ko) "이 사진은 쓸 수 없어요. 다시 찍어 주세요." else "This photo can't be used. Take it again."
     val tooBig = if (ko) "사진이 너무 커요(64MB 넘음). 더 작은 사진을 골라 주세요." else "This photo is too large (over 64 MB). Choose a smaller one."
+    val notMade = if (ko) "이 쪽을 다듬지 못했어요. 찍은 쪽은 그대로 있으니, 저장 공간을 확인하고 다시 해 보세요." else "Couldn't tidy up this page. It's still here as it was. Check your storage space and try again."
+    val again = if (ko) "다시 해 보기" else "Try again"
+    /** a PDF was opened while scanning */
+    val kept = if (ko) "찍은 쪽은 그대로 있어요. 스캔을 다시 열면 이어서 할 수 있어요." else "Your scanned pages are safe. Open Scan again to continue."
 
     /** the camera's one line */
     fun line(l: LiveLine): String = when (l) {
@@ -70,6 +76,7 @@ internal class ScanStrings private constructor(val ko: Boolean) {
         LiveLine.Next -> if (ko) "다음 쪽을 비춰 주세요" else "Point at the next page"
         LiveLine.Dark -> if (ko) "어두워요. 손전등을 켜 보세요." else "It's dark. Try the flashlight."
         LiveLine.Manual -> if (ko) "셔터를 눌러 직접 찍어 주세요" else "Press the shutter to take it yourself"
+        LiveLine.Missed -> if (ko) "찍지 못했어요. 다시 찍어 주세요." else "That didn't work. Take it again."
     }
 
     fun look(l: ScanLook): String = when (l) {

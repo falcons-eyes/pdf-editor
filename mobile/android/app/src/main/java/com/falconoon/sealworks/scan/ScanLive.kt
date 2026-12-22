@@ -1,11 +1,12 @@
 package com.falconoon.sealworks.scan
 
+import android.hardware.camera2.CaptureResult
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 
 /** The one line the camera screen says. */
-internal enum class LiveLine { Search, Closer, Hold, Shot, Next, Dark, Manual }
+internal enum class LiveLine { Search, Closer, Hold, Shot, Next, Dark, Manual, Missed }
 
 /** What one look at a frame came to: the line, the shutter's ring (0..1), the paper's outline (shares of the frame), and whether to shoot now. */
 internal class LiveView(val line: LiveLine, val ring: Float, val quad: List<P>?, val shoot: Boolean)
@@ -42,6 +43,9 @@ internal class LiveTracker(auto: Boolean = true) {
     /** the page that was shot; null when the shutter was pressed with none in view */
     private var shotQuad: List<P>? = null
     private var shotUntil = NEVER
+    private var missedUntil = NEVER
+    /** back from the check with a page shot before: the camera needs a moment to find the paper, so it isn't gone yet */
+    private var returning = false
     /** the last corners before a jump, and how many looks in a row have been away from them */
     private var before: List<P>? = null
     private var changed = 0
@@ -61,19 +65,20 @@ internal class LiveTracker(auto: Boolean = true) {
     fun see(at: Long, light: Float, seen: List<P>?, aspect: Float, settled: Boolean, canLight: Boolean): LiveView {
         // the first look, or the first after a pause: nothing was watched meanwhile
         if (lastAt == NEVER || at - lastAt > HOLE) { run.clear(); fullAt = NEVER; idleFrom = at }
+        if (returning && lastAt == NEVER) pageAt = at
         lastAt = at
         val far = { a: List<P>, b: List<P> -> ScanGeometry.farthest(a, b, aspect) }
 
         if (seen == null) {
             misses++
-            if (misses >= 2 && at - pageAt >= LOST) {
+            if (misses >= 2 && at - pageAt >= if (returning) GONE else LOST) {
                 page = null; before = null; changed = 0
                 run.clear(); fullAt = NEVER
-                if (shotQuad != null) arm()
+                if (shotQuad != null || returning) arm()
             }
         } else {
             val q = page?.let { ScanGeometry.align(it, seen) } ?: seen
-            misses = 0
+            misses = 0; returning = false
             if (!armed) {
                 val shot = shotQuad
                 if (shot == null) shotQuad = q // the shutter was pressed before the paper was found: this is what it took
@@ -114,6 +119,7 @@ internal class LiveTracker(auto: Boolean = true) {
         dark = light < if (dark) DARK + 0.04f else DARK
         val say = when {
             at < shotUntil -> LiveLine.Shot
+            at < missedUntil -> LiveLine.Missed
             !armed && q != null -> LiveLine.Next
             good -> if (!auto || (fullAt != NEVER && at - fullAt >= BLUR)) LiveLine.Manual else LiveLine.Hold
             q == null && dark && canLight -> LiveLine.Dark
@@ -132,23 +138,30 @@ internal class LiveTracker(auto: Boolean = true) {
     fun shot(at: Long) {
         armed = false; taken = true
         shotQuad = page; before = page; changed = 0
-        shotUntil = at + SAID
+        shotUntil = at + SAID; missedUntil = NEVER
         line = LiveLine.Shot; next = LiveLine.Shot; nextFrom = at
         run.clear(); fullAt = NEVER
         idleFrom = at
     }
 
-    /** the camera screen opened (again): nothing seen or shot before counts */
-    fun reset() {
-        arm(); taken = false; page = null; pageAt = NEVER; misses = 0
-        lastAt = NEVER; shotUntil = NEVER; dark = false
+    /** the camera is to take the page in view, whatever was shot before (다시 찍기) */
+    fun reset() { arm(); taken = false; back() }
+
+    /** the camera screen opened again: nothing seen before counts, but the page shot last is still not taken twice */
+    fun back() {
+        page = null; pageAt = NEVER; misses = 0; before = null; changed = 0; run.clear(); fullAt = NEVER
+        lastAt = NEVER; shotUntil = NEVER; missedUntil = NEVER; dark = false
         line = LiveLine.Search; next = LiveLine.Search; nextFrom = NEVER
+        returning = !armed
     }
 
-    /** the photo didn't come: the page in view may be shot again */
-    fun failed() { arm(); shotUntil = NEVER }
+    /** the photo didn't come: that is said for a moment, and the page in view may be shot again */
+    fun failed(at: Long) {
+        arm(); shotUntil = NEVER; missedUntil = at + TOLD
+        line = LiveLine.Missed; next = LiveLine.Missed; nextFrom = at
+    }
 
-    private fun arm() { armed = true; shotQuad = null; before = null; changed = 0; run.clear(); fullAt = NEVER }
+    private fun arm() { armed = true; returning = false; shotQuad = null; before = null; changed = 0; run.clear(); fullAt = NEVER }
 
     companion object {
         private const val NEVER = Long.MIN_VALUE / 4
@@ -161,6 +174,8 @@ internal class LiveTracker(auto: Boolean = true) {
         const val EDGE = 0.012f
         /** how long the paper must be missing (two looks at least) to be gone */
         const val LOST = 250L
+        /** the same as the camera opens again: it finds nothing until it is sharp */
+        const val GONE = 1000L
         /** another page: its corners this far from the last look's, or this far from where the shot page was */
         const val JUMP = 0.08f
         const val MOVED = 0.2f
@@ -174,6 +189,8 @@ internal class LiveTracker(auto: Boolean = true) {
         const val HOLE = 2000L
         /** how long 찍었어요 stays, and how long another line must hold before it is shown */
         const val SAID = 1200L
+        /** how long a photo that didn't come is spoken of */
+        const val TOLD = 2500L
         const val HOLD_LINE = 250L
     }
 }
@@ -238,13 +255,13 @@ internal data class CameraSizes(val preview: Sz, val looks: Sz, val jpeg: Sz) {
     companion object {
         private const val PHOTO_MOST = 12_600_000L
 
-        /** 4:3 where the camera has it (its whole sensor), else the shape of its largest photo; null when it lacks one of the three */
-        fun pick(preview: List<Sz>, looks: List<Sz>, jpeg: List<Sz>): CameraSizes? {
+        /** 4:3 where the camera has it (its whole sensor), else the shape of its largest photo; null when it lacks one of the three. [less]: a smaller preview and looks, for a camera that refused the first choice */
+        fun pick(preview: List<Sz>, looks: List<Sz>, jpeg: List<Sz>, less: Boolean = false): CameraSizes? {
             val shapes = listOf(4f / 3f) + jpeg.sortedByDescending { it.area }.map { it.shape }.distinct()
             for (s in shapes) {
                 val like = { z: Sz -> kotlin.math.abs(z.shape - s) / s < 0.012f }
-                val p = most(preview.filter(like), 1440L * 1080) ?: continue
-                val l = most(looks.filter(like), 1280L * 960) ?: continue
+                val p = most(preview.filter(like), if (less) 1280L * 960 else 1440L * 1080) ?: continue
+                val l = most(looks.filter(like), if (less) 640L * 480 else 1280L * 960) ?: continue
                 val j = most(jpeg.filter(like), PHOTO_MOST) ?: continue
                 return CameraSizes(p, l, j)
             }
@@ -257,6 +274,12 @@ internal data class CameraSizes(val preview: Sz, val looks: Sz, val jpeg: Sz) {
         /** quarter turns clockwise that make a back camera's frame upright: its sensor is mounted at [sensor] degrees, the display is turned [display] degrees */
         fun turns(sensor: Int, display: Int): Int = ((sensor - display + 360) % 360) / 90
     }
+}
+
+/** A lens that focuses only when it is told to (CONTROL_AF_MODE_AUTO alone). */
+internal object CameraFocus {
+    /** it has done what it was told: sharp, or not able to be */
+    fun done(af: Int?): Boolean = af == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED || af == CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED
 }
 
 /** How the camera screen is laid out in a window (dp, the system bars taken off): the arrangement that shows more of the preview. */

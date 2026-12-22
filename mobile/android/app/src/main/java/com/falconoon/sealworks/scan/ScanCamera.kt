@@ -51,7 +51,10 @@ internal class ScanCamera(context: Context, private val display: () -> Int, priv
         fun trouble(why: String)
     }
 
-    private class Setup(val id: String, val sizes: CameraSizes, val sensor: Int, val torch: Boolean, val focus: Int?, val focuses: Boolean)
+    private class Setup(val id: String, val sizes: CameraSizes, val sensor: Int, val torch: Boolean, val focus: Int?, val focuses: Boolean) {
+        /** the lens focuses only when it is told to: before each photo */
+        val told get() = focus == CaptureRequest.CONTROL_AF_MODE_AUTO
+    }
 
     private val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private val main = Handler(Looper.getMainLooper())
@@ -73,6 +76,10 @@ internal class ScanCamera(context: Context, private val display: () -> Int, priv
     /** a photo was asked for: waiting for focus until this time, then taken */
     private var shootBy = 0L
     private var shooting = false
+    /** the lens was told to focus for that photo, and holds until it is let go */
+    private var focusing = false
+    /** the camera refused the usual sizes once: a smaller preview and looks from then on */
+    private var less = false
     private var lookedAt = 0L
     private var ready = false
 
@@ -90,9 +97,24 @@ internal class ScanCamera(context: Context, private val display: () -> Int, priv
         handler.post {
             if (session == null) { tell { photoFailed() }; return@post }
             if (shooting || shootBy != 0L) return@post
-            shootBy = SystemClock.elapsedRealtime() + if (settled) 0 else FOCUS
-            if (settled) take()
+            val told = setup?.told == true
+            if (settled && !told) { take(); return@post }
+            val wait = if (told) FOCUS_TOLD else FOCUS
+            shootBy = SystemClock.elapsedRealtime() + wait
+            if (told) focus(CaptureRequest.CONTROL_AF_TRIGGER_START)
+            // by the clock too: a preview that stopped says nothing more, and the photo then fails in its own time
+            handler.postDelayed(unsharp, wait)
         }
+    }
+
+    private val unsharp = Runnable { if (shootBy != 0L) take() }
+
+    /** tells a lens that doesn't focus by itself to do so, or to let go again */
+    private fun focus(trigger: Int) {
+        val d = device ?: return; val c = session ?: return; val to = surface ?: return
+        focusing = trigger == CaptureRequest.CONTROL_AF_TRIGGER_START
+        try { c.capture(d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply { common(); set(CaptureRequest.CONTROL_AF_TRIGGER, trigger); addTarget(to) }.build(), results, handler) }
+        catch (e: Exception) { Log.i(ScanActivity.TAG, "focus: ${e.message}") } // taken as it is, by the clock
     }
 
     /** for good */
@@ -121,7 +143,7 @@ internal class ScanCamera(context: Context, private val display: () -> Int, priv
             val map = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: continue
             val of = { a: Array<android.util.Size>? -> a.orEmpty().map { Sz(it.width, it.height) } }
             val sizes = CameraSizes.pick(of(map.getOutputSizes(SurfaceHolder::class.java)), of(map.getOutputSizes(ImageFormat.YUV_420_888)),
-                of(map.getOutputSizes(ImageFormat.JPEG))) ?: continue
+                of(map.getOutputSizes(ImageFormat.JPEG)), less) ?: continue
             val modes = c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: IntArray(0)
             val focus = listOf(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO,
                 CaptureRequest.CONTROL_AF_MODE_AUTO).firstOrNull { it in modes }
@@ -184,12 +206,27 @@ internal class ScanCamera(context: Context, private val display: () -> Int, priv
                     session = c
                     preview()
                 }
-                override fun onConfigureFailed(c: CameraCaptureSession) { if (device === d) fail("the session wasn't configured") }
+                override fun onConfigureFailed(c: CameraCaptureSession) { if (device === d) refused("the session wasn't configured") }
             }, handler)
-        } catch (e: Exception) { fail("session: ${e.message}") }
+        } catch (e: Exception) { refused("session: ${e.message}") }
+    }
+
+    /** the three outputs weren't taken together: once more with smaller ones, before it counts as trouble */
+    private fun refused(why: String) {
+        val had = setup?.sizes
+        if (less) return fail(why)
+        less = true
+        Log.i(ScanActivity.TAG, "$why; trying smaller sizes")
+        close(); know()
+        val now = setup?.sizes ?: return // know() has said so
+        if (now == had) return fail(why)
+        // another preview size gets another surface, and that one opens the camera
+        if (now.preview != had?.preview) surface = null else open()
     }
 
     private fun close() {
+        focusing = false
+        handler.removeCallbacks(unsharp)
         if (shooting || shootBy != 0L) { shooting = false; shootBy = 0; handler.removeCallbacks(late); tell { photoFailed() } }
         settled = false; ready = false
         session = null
@@ -229,7 +266,7 @@ internal class ScanCamera(context: Context, private val display: () -> Int, priv
             val exposed = ae == null || ae == CaptureResult.CONTROL_AE_STATE_CONVERGED || ae == CaptureResult.CONTROL_AE_STATE_LOCKED ||
                 ae == CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED
             settled = sharp && exposed
-            if (shootBy != 0L && (settled || SystemClock.elapsedRealtime() >= shootBy)) take()
+            if (shootBy != 0L && ((if (focusing) CameraFocus.done(af) else settled) || SystemClock.elapsedRealtime() >= shootBy)) take()
         }
     }
 
@@ -264,6 +301,7 @@ internal class ScanCamera(context: Context, private val display: () -> Int, priv
 
     private fun take() {
         shootBy = 0
+        handler.removeCallbacks(unsharp)
         val d = device ?: return missed("closed"); val c = session ?: return missed("closed"); val p = photos ?: return missed("closed"); val s = setup ?: return missed("closed")
         shooting = true
         try {
@@ -290,6 +328,7 @@ internal class ScanCamera(context: Context, private val display: () -> Int, priv
         if (bytes == null) return missed("the photo couldn't be read")
         handler.removeCallbacks(late)
         shooting = false
+        if (focusing) focus(CaptureRequest.CONTROL_AF_TRIGGER_CANCEL)
         tell { photo(bytes) }
     }
 
@@ -297,6 +336,7 @@ internal class ScanCamera(context: Context, private val display: () -> Int, priv
         Log.i(ScanActivity.TAG, "photo failed: $why")
         handler.removeCallbacks(late)
         shooting = false; shootBy = 0
+        if (focusing) focus(CaptureRequest.CONTROL_AF_TRIGGER_CANCEL)
         tell { photoFailed() }
     }
 
@@ -305,6 +345,8 @@ internal class ScanCamera(context: Context, private val display: () -> Int, priv
         const val EVERY = 60L
         /** how long the shutter waits for a sharp picture (ms) */
         const val FOCUS = 700L
+        /** and for a lens that runs through its whole range when told to */
+        const val FOCUS_TOLD = 1500L
         /** a photo that hasn't come by now won't (ms) */
         const val LATE = 6000L
     }
