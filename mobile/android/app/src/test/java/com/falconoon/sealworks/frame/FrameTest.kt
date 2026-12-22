@@ -128,6 +128,14 @@ class FrameTest {
         assertFalse(FrameState.parse(state("home"))!!.modeBarShown)
     }
 
+    // the phone's steps (easy flow) fill the screen: none of the frame's bars, whatever is open under them
+    @Test fun noChromeOverThePagesOwnSteps() {
+        val s = FrameState.parse(state("flow"))!!
+        assertFalse(s.chromeShown)
+        assertFalse(s.modeBarShown)
+        assertFalse(s.libBarShown)
+    }
+
     @Test fun chromeClassFollowsTheView() {
         val f = frame()
         f.receive("state", state("home"))
