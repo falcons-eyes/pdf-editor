@@ -3,7 +3,7 @@
 How well Sealworks reads real documents, measured on this computer only.
 Design and rules: `docs/superpowers/specs/2026-12-22-doc-bench-design.md`.
 
-One command, everything, against the kept baseline (a table at the end; 1.5 to 3 hours a side):
+One command, everything, against the kept baseline (a table at the end; about half an hour a side on the Mac it was made on):
 
 ```
 node tools/doc-bench/run.mjs --side dev          # while working; --fast for a sample, --area ocr,find,sign,paper for a part

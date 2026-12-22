@@ -16,7 +16,7 @@ export function readers(engine, n) {
     p.on("exit", () => { w.dead = true; w.done?.({ error: "reader ended" }); });
     return w;
   };
-  const wait = [];
+  const wait = [], failed = [];
   const get = () => new Promise((res) => { const w = all.find((x) => !x.busy && !x.dead) || (all.filter((x) => !x.dead).length < n ? (all.push(start()), all[all.length - 1]) : null); if (w) { w.busy = true; res(w); } else wait.push(res); });
   const free = (w) => { w.busy = false; if (!wait.length) return; if (w.dead) { get().then(wait.shift()); return; } w.busy = true; wait.shift()(w); };
   const file = (key) => path.join(dir, `${key}.json`);
@@ -29,10 +29,10 @@ export function readers(engine, n) {
       const v = await new Promise((res) => { w.done = res; w.p.stdin.write(png + "\n"); });
       w.done = null; free(w); fs.rmSync(png, { force: true });
       v.ms = Date.now() - t0;
-      if (!v.error) fs.writeFileSync(file(key), JSON.stringify(v));
+      if (!v.error) fs.writeFileSync(file(key), JSON.stringify(v)); else if (failed.push(v.error) === 1) console.error(`${engine}: a page was not read: ${v.error}`);
       return v;
     },
-    stop() { for (const w of all) w.p.kill(); fs.rmSync(tmp, { recursive: true, force: true }); },
+    stop() { if (failed.length) { console.error(`${engine}: ${failed.length} pages not read`); process.exitCode = 1; } for (const w of all) w.p.kill(); fs.rmSync(tmp, { recursive: true, force: true }); },
   };
 }
 /** In the page: open a document, and hand its pages to findInPages or findSignSpots as S.pages has them; with

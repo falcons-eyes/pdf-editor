@@ -60,4 +60,4 @@ if (!arg("--score")) {
   } finally { await bench.stop(); }
 }
 py("score.py");
-process.exit(0);
+process.exit();

@@ -2,7 +2,7 @@
 //   node tools/doc-bench/run.mjs --side dev|held [--area ocr,find,sign,paper] [--fast] [--table]
 //   --fast: development side only, a sample for ocr and paper, and no picture reading for find and sign
 //   --table: only print the table of the last run
-// Everything is read afresh by the code as it is now (about 1.5 to 3 hours a side in full, a few minutes with --fast).
+// Everything is read afresh by the code as it is now (about half an hour a side in full, a few minutes with --fast).
 // Results go to $DATA/out/run/<side>[-fast]/, never over the ones kept in results/; copy one there to keep it.
 // held is for a finished candidate: look at its totals, never at its errors, and never tune on it.
 import { spawnSync } from "node:child_process";
