@@ -28,6 +28,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { startDevServer } from "./support/dev-server.mjs";
+import { easyOff } from "./support/easy.mjs";
 
 const require = createRequire(import.meta.url);
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -89,6 +90,7 @@ async function startServer() {
   if (!port) throw new Error("no free port in 4531 to 4540");
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pdfe-wf-forms-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "throwaway home for test/workflows-forms.mjs\n");
+  easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Downloads", "Desktop"]) fs.mkdirSync(path.join(home, d), { recursive: true });
   const proc = await startDevServer({ root: ROOT, port, home, ready: "/vendor/pdfjs/LICENSE.txt", tries: 50, every: 100 });
   return { port, home, stop: () => { proc.kill(); fs.rmSync(home, { recursive: true, force: true }); } };
@@ -436,13 +438,13 @@ async function runMode(browser, mode) {
     await page.locator("#many-foot .btn.primary").click();
     await page.waitForFunction(() => !document.querySelector("#dlg-many").open);
 
-    // ---- a long run, stopped midway ----
+    // ---- a long run, stopped midway (200 files: a fast computer made 20 before the stop could be pressed) ----
     await page.locator("#forms-side li .btn-row .btn").nth(1).click();
     await page.waitForSelector("#dlg-many[open]");
     // a CSV file through the file input: a byte order mark, quotes, a comma inside a value
-    const csv = "﻿" + [`${F.name},note`, ...Array.from({ length: 20 }, (_, i) => `"Person ${i + 1}","Lee, ""J"" ${i + 1}"`)].join("\r\n") + "\r\n";
+    const csv = "﻿" + [`${F.name},note`, ...Array.from({ length: 200 }, (_, i) => `"Person ${i + 1}","Lee, ""J"" ${i + 1}"`)].join("\r\n") + "\r\n";
     await page.setInputFiles("#file-csv", { name: "people.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
-    await page.waitForFunction(() => window.__pdfeForms.MANY.rows.length === 20);
+    await page.waitForFunction(() => window.__pdfeForms.MANY.rows.length === 200);
     const csvT = await page.evaluate(() => ({ head: window.__pdfeForms.MANY.head.slice(), r0: window.__pdfeForms.MANY.rows[0].slice() }));
     check("make many: a CSV file fills the table (quotes and commas inside values)", csvT.head.join("|") === `${F.name}|note` && csvT.r0.join("|") === 'Person 1|Lee, "J" 1', JSON.stringify(csvT));
     await page.fill("#many-pattern", "stop_{n}");
@@ -459,7 +461,7 @@ async function runMode(browser, mode) {
     await page.waitForFunction(() => window.__pdfeForms.MANY.step === "done", null, { timeout: 60000 });
     const stopped = fs.readdirSync(stopDir);
     const stopText = await page.locator("#many-status").innerText();
-    check("make many: stopping midway keeps what was made, makes no more, and says so", stopped.length >= 2 && stopped.length < 20 && stopText.includes(String(stopped.length)), `${stopped.length} files: ${stopText}`);
+    check("make many: stopping midway keeps what was made, makes no more, and says so", stopped.length >= 2 && stopped.length < 200 && stopText.includes(String(stopped.length)), `${stopped.length} files: ${stopText}`);
     await page.locator("#many-foot .btn.primary").click();
 
     // ---- the same items on 3 PDFs ----

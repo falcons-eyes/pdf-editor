@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { startDevServer } from "./support/dev-server.mjs";
+import { easyOff } from "./support/easy.mjs";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(DESKTOP, "..");
@@ -29,6 +30,7 @@ function check(name, ok, detail = "") {
 async function makeHome() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "sealworks-frame-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "");
+  easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Pictures", "Downloads", "Desktop"]) fs.mkdirSync(path.join(home, d));
   const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica);
   for (let k = 1; k <= 6; k++) doc.addPage([595.28, 841.89]).drawText(`PAGE ${k}`, { x: 72, y: 760, size: 20, font, color: rgb(0.1, 0.1, 0.1) });
@@ -543,6 +545,18 @@ async function runAndroidAdapter(browser) {
       return { posted: !!last, pad: pad && { ref: pad.ref, num: pad.num, max: pad.max } };
     });
     check(`${L}: the pad is a node in the mirrored dialog`, padPost.posted && !!padPost.pad?.ref && padPost.pad.num > 0 && padPost.pad.max > 0, padPost);
+    // 파일 크기 in the save sheet is a seg of three, opened with 더 보기
+    const sizePost = await page.evaluate(async () => {
+      const k = window.__fp.length;
+      document.getElementById("save-more").open = true;
+      document.getElementById("dlg-save").showModal(); await new Promise((r) => setTimeout(r, 600));
+      const posts = window.__fp.slice(k).filter((p) => p[0] === "dialog" && p[1].includes('"id":"dlg-save"')).map((p) => JSON.parse(p[1]));
+      document.getElementById("dlg-save").close(); await new Promise((r) => setTimeout(r, 300));
+      const segs = [], walk = (ns) => { for (const n of ns || []) { if (n?.t === "seg") segs.push(n); walk(n?.items); walk(n?.body); walk(n?.nodes); } };
+      const last = posts.pop(); if (last) { walk(last.body); walk(last.nodes); }
+      return { posted: !!last, segs: segs.map((g) => g.items.map((i) => i.label)) };
+    });
+    check(`${L}: the save sheet mirrors 파일 크기`, sizePost.posted && sizePost.segs.some((g) => g.length === 3 && g.join() === "As is,Medium,Small"), sizePost);
     const ovPosts = await page.evaluate(async () => {
       const pause = () => new Promise((r) => setTimeout(r, 200));
       const k = window.__fp.length, since = (n) => window.__fp.slice(k).filter((p) => p[0] === n).map((p) => p[1]);

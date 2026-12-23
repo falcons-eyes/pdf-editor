@@ -102,6 +102,7 @@ async function main() {
   const c = await Cdp.connect(CDP_PORT);
   await c.waitFor(() => window.__pdfe?.S?.fs && window.__pdfe.S.samples?.length);
   await c.eval(() => window.__pdfe.setLang("ko"));
+  await c.eval(() => { window.__pdfe.setEasy?.(false); return true; }); // the editor and the Library, not the phone's steps
   // debug builds draw the native frame (the page's own bars, menus and dialogs are mirrored under it) unless built
   // with -PsealworksFrame=false
   const frameOn = await c.eval(() => document.documentElement.classList.contains("native-shell"));

@@ -1,5 +1,5 @@
 mod common;
-use common::paper::{card, desk, photo, place, sheet, Desk, BLOCK};
+use common::paper::{boxed_sheet, card, desk, photo, place, sheet, Desk, BLOCK};
 use common::Quad;
 use image::{Rgba, RgbaImage};
 use sw_ocr::rectify::{find_paper, flatten};
@@ -63,13 +63,52 @@ fn finds_an_id_card_too() {
 fn no_paper_no_outline() {
     assert!(find_paper(&desk(1500, 2000, Desk::Wood, 5)).is_none());
     assert!(find_paper(&desk(2000, 1500, Desk::Grey, 6)).is_none());
+    assert!(find_paper(&desk(1500, 2000, Desk::Pegboard, 7)).is_none());
 }
 
 #[test]
-fn a_small_sheet_is_not_the_paper() {
+fn finds_the_sheet_and_not_the_box_printed_on_it() {
+    let dst = place(750.0, 1000.0, 1150.0, 1150.0 * A4, 3.0, 0.05);
+    let img = photo(&boxed_sheet(840, 1188), dst, 1500, 2000, Desk::Pegboard, 8);
+    near(&find_paper(&img).expect("sheet outline"), &dst, 0.02 * 1150.0);
+}
+
+#[test]
+fn finds_a_sheet_far_away() {
     // about 15% of the photo
     let dst = place(760.0, 1010.0, 560.0, 560.0 * A4, 5.0, 0.03);
     let img = photo(&sheet(420, 594), dst, 1500, 2000, Desk::Grey, 7);
+    near(&find_paper(&img).expect("sheet outline"), &dst, 0.02 * 1000.0);
+}
+
+/// A bright sheet on a smooth desk is not a screen, however near or far.
+#[test]
+fn finds_a_sheet_on_a_smooth_desk() {
+    for w in [450.0, 650.0, 750.0, 900.0, 1150.0] {
+        let dst = place(750.0, 1000.0, w, w * A4, 4.0, 0.04);
+        let img = photo(&sheet(840, 1188), dst, 1500, 2000, Desk::Grey, 11);
+        near(&find_paper(&img).unwrap_or_else(|| panic!("sheet {w} px wide")), &dst, 0.02 * 1000.0);
+    }
+}
+
+/// Turned by about 45 degrees the outline used to lose a corner: the answer was a triangle.
+#[test]
+fn finds_a_sheet_turned_by_half_a_right_angle() {
+    for deg in [38.0, 43.0, 45.0, 47.0, 52.0, -45.0] {
+        let dst = place(1000.0, 1000.0, 900.0, 900.0 * A4, deg, 0.08);
+        let q = find_paper(&photo(&sheet(840, 1188), dst, 2000, 2000, Desk::Wood, 10)).expect("sheet outline");
+        // which corner comes first is not this test's business
+        for t in &dst {
+            assert!(q.iter().any(|c| dist(*c, *t) < 0.03 * 900.0), "at {deg}: {q:?} vs {dst:?}");
+        }
+    }
+}
+
+#[test]
+fn a_scrap_is_not_the_paper() {
+    // about 1.5% of the photo
+    let dst = place(760.0, 1010.0, 180.0, 180.0 * A4, 5.0, 0.03);
+    let img = photo(&sheet(420, 594), dst, 1500, 2000, Desk::Grey, 9);
     assert!(find_paper(&img).is_none());
 }
 

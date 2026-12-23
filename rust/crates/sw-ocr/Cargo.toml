@@ -8,7 +8,7 @@ description = "On-device OCR (Korean and English): Apple Vision on Apple platfor
 [features]
 default = ["paddle"]
 # PP-OCRv5 mobile det + Korean rec on tract (pure Rust). Off for Apple release builds, which use Vision.
-paddle = ["dep:sha2", "dep:tract-onnx"]
+paddle = ["dep:sha2"]
 # Apple Vision (VNRecognizeTextRequest); only compiles on Apple targets.
 vision = []
 
@@ -19,7 +19,8 @@ image.workspace = true
 thiserror.workspace = true
 unicode-normalization = "0.1"
 sha2 = { version = "0.10", optional = true }
-tract-onnx = { version = "0.23", optional = true }
+# PaddleOCR (feature "paddle") and the paper finder's network (always)
+tract-onnx = "0.23"
 imageproc = { version = "0.27", default-features = false }
 regex = "1"
 regex-automata = { version = "0.4", default-features = false, features = ["std", "dfa-build", "dfa-search", "syntax"] }

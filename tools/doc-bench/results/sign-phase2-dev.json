@@ -1,0 +1,187 @@
+{
+ "text": {
+  "pages": 201,
+  "places": 146,
+  "found": [
+   123,
+   140
+  ],
+  "recall": [
+   0.842,
+   0.959
+  ],
+  "recall_diff_ci": [
+   0.045,
+   0.194
+  ],
+  "empty": [
+   51,
+   59,
+   61
+  ],
+  "gained": [
+   17,
+   9
+  ],
+  "lost": [
+   0,
+   0
+  ],
+  "false": [
+   15,
+   4
+  ],
+  "false_per_page_diff_ci": [
+   -0.1,
+   -0.02
+  ]
+ },
+ "scan-vision": {
+  "pages": 37,
+  "places": 14,
+  "found": [
+   4,
+   4
+  ],
+  "recall": [
+   0.286,
+   0.286
+  ],
+  "recall_diff_ci": [
+   0.0,
+   0.0
+  ],
+  "empty": [
+   2,
+   2,
+   2
+  ],
+  "gained": [
+   0,
+   0
+  ],
+  "lost": [
+   0,
+   0
+  ],
+  "false": [
+   0,
+   0
+  ],
+  "false_per_page_diff_ci": [
+   0.0,
+   0.0
+  ]
+ },
+ "scan-paddle": {
+  "pages": 37,
+  "places": 14,
+  "found": [
+   5,
+   5
+  ],
+  "recall": [
+   0.357,
+   0.357
+  ],
+  "recall_diff_ci": [
+   0.0,
+   0.0
+  ],
+  "empty": [
+   2,
+   2,
+   2
+  ],
+  "gained": [
+   0,
+   0
+  ],
+  "lost": [
+   0,
+   0
+  ],
+  "false": [
+   0,
+   0
+  ],
+  "false_per_page_diff_ci": [
+   0.0,
+   0.0
+  ]
+ },
+ "ocr-vision": {
+  "pages": 201,
+  "places": 146,
+  "found": [
+   58,
+   62
+  ],
+  "recall": [
+   0.397,
+   0.425
+  ],
+  "recall_diff_ci": [
+   0.006,
+   0.054
+  ],
+  "empty": [
+   50,
+   53,
+   61
+  ],
+  "gained": [
+   6,
+   5
+  ],
+  "lost": [
+   2,
+   2
+  ],
+  "false": [
+   9,
+   9
+  ],
+  "false_per_page_diff_ci": [
+   -0.022,
+   0.028
+  ]
+ },
+ "ocr-paddle": {
+  "pages": 201,
+  "places": 146,
+  "found": [
+   67,
+   71
+  ],
+  "recall": [
+   0.459,
+   0.486
+  ],
+  "recall_diff_ci": [
+   0.006,
+   0.055
+  ],
+  "empty": [
+   51,
+   55,
+   61
+  ],
+  "gained": [
+   6,
+   5
+  ],
+  "lost": [
+   2,
+   2
+  ],
+  "false": [
+   9,
+   8
+  ],
+  "false_per_page_diff_ci": [
+   -0.023,
+   0.011
+  ]
+ }
+}

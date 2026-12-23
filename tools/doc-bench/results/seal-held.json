@@ -1,0 +1,29 @@
+{
+ "side": "held",
+ "pages": 204,
+ "seals": 51,
+ "found": 42,
+ "recall": 0.824,
+ "false": 2,
+ "false_on": {
+  "logo": 2
+ },
+ "pages_with_false": 2,
+ "boxes": {
+  "with_a_box": 42,
+  "hidden_whole": 39
+ },
+ "ordinary": {
+  "pages": 1688,
+  "documents": 507,
+  "seals_labelled": 80,
+  "seals_found": 78,
+  "finds": {
+   "seal": 78,
+   "other": 7
+  },
+  "documents_with_false": 3,
+  "ms_a_page_median": 34,
+  "ms_a_page_95": 172
+ }
+}

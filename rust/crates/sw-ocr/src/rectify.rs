@@ -15,8 +15,6 @@ pub const CARD_ASPECT: f32 = 85.6 / 54.0;
 pub const WORK: u32 = 800;
 /// A document must cover at least this share of the photo.
 const MIN_AREA: f32 = 0.10;
-/// Paper ([`find_paper`]) must cover at least this share of the photo.
-const MIN_PAPER: f32 = 0.20;
 
 pub struct Rectified {
     pub image: RgbaImage,
@@ -111,15 +109,8 @@ pub fn find_document(img: &RgbaImage, aspect: f32) -> Option<Quad> {
     Some(q.map(|p| [p[0] / k, p[1] / k]))
 }
 
-/// The area inside `q` (shoelace).
-fn quad_area(q: &Quad) -> f32 {
-    (0..4).map(|i| q[i][0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * q[i][1]).sum::<f32>().abs() / 2.0
-}
-
-/// The paper in a photo: the largest convex four-cornered outline covering at least 20% of it, any aspect ratio
-/// (a page, a receipt, a card), corners clockwise from top-left in source pixels; `None` if there is none.
-/// A second, blurrier look with higher thresholds runs when the first finds nothing (a busy desk breaks the
-/// sheet's outline into pieces).
+/// The paper in a photo ([`crate::paper`]): a page, a receipt, a card, of any aspect ratio, covering at least 3% of
+/// it, corners clockwise from top-left in source pixels; `None` if there is none.
 pub fn find_paper(img: &RgbaImage) -> Option<Quad> {
     if img.width() == 0 || img.height() == 0 {
         return None;
@@ -131,17 +122,7 @@ pub fn find_paper(img: &RgbaImage) -> Option<Quad> {
 /// [`find_paper`] on a copy already at the photo's [`work_size`]; the corners in that copy's pixels (divide by the
 /// scale for the photo's).
 pub fn find_paper_in_work(work: &RgbaImage) -> Option<Quad> {
-    if work.width() == 0 || work.height() == 0 {
-        return None;
-    }
-    for (sigma, lo, hi) in [(1.5, 20.0, 60.0), (3.0, 30.0, 90.0)] {
-        let (total, found) = outlines(work, MIN_PAPER, sigma, lo, hi);
-        let best = found.into_iter().map(|(_, q)| q).filter(|q| quad_area(q) as f64 >= MIN_PAPER as f64 * total).max_by(|a, b| quad_area(a).total_cmp(&quad_area(b)));
-        if best.is_some() {
-            return best;
-        }
-    }
-    None
+    crate::paper::find(work)
 }
 
 /// Distance from `p` to the segment `a`-`b`.

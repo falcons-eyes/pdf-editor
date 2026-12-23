@@ -1,0 +1,9 @@
+paper.onnx finds the sheet of paper in a photo. Sealworks trained it from scratch (tools/paper-net) on drawn scenes
+and on photos from two datasets, both under the Creative Commons Attribution 4.0 International license
+(https://creativecommons.org/licenses/by/4.0/). No photo from them is included. The photos were resized, warped,
+recoloured and combined with others for training, and some corner labels were turned to match their photo.
+
+- ICDAR'15 Smartphone Document Capture and OCR Competition (SmartDoc), Challenge 1. Joseph Chazalon and Marçal
+  Rusiñol. https://doi.org/10.5281/zenodo.1230218
+- A New Image Dataset for Document Corner Localization, version 3. Shima Dizaj.
+  https://doi.org/10.17632/x3nm4cxr83.3

@@ -1,11 +1,11 @@
 //! Text line detection: PP-OCRv5 mobile det (DBNet). Pre- and post-processing follow the model's
-//! `inference.yml`: BGR, long side 960 rounded to multiples of 32, ImageNet mean/std, DB with thresh 0.3,
+//! `inference.yml`: BGR, long side (the model's own is 960) rounded to multiples of 32, ImageNet mean/std, DB with thresh 0.3,
 //! box_thresh 0.6, unclip_ratio 1.5, max_candidates 1000.
 
 use super::runtime::{Runtime, Tract};
 use crate::types::order;
-use crate::{Quad, Result};
-use image::{imageops, GrayImage, Luma, RgbaImage};
+use crate::{Error, Quad, Result};
+use image::{imageops, GenericImageView, GrayImage, Luma, RgbaImage};
 use imageproc::geometry::min_area_rect;
 use imageproc::point::Point;
 use imageproc::region_labelling::{connected_components, Connectivity};
@@ -43,22 +43,58 @@ impl Detector {
         let round32 = |v: u32| (((v as f32 * ratio) / 32.0).round() as u32 * 32).max(32);
         let (rw, rh) = (round32(w), round32(h));
         let small = imageops::resize(img, rw, rh, imageops::FilterType::Triangle);
-        let plane = (rw * rh) as usize;
-        let mut data = vec![0f32; 3 * plane];
-        for (i, p) in small.pixels().enumerate() {
-            let bgr = [p[2], p[1], p[0]];
-            for c in 0..3 {
-                data[c * plane + i] = (bgr[c] as f32 / 255.0 - MEAN[c]) / STD[c];
+        let bands = bands(rw, rh);
+        let mut prob: Vec<f32> = Vec::with_capacity((rw * rh) as usize);
+        for b in &bands {
+            let part = imageops::crop_imm(&small, 0, b.top, rw, b.len);
+            let plane = (rw * b.len) as usize;
+            let mut data = vec![0f32; 3 * plane];
+            for (x, y, p) in part.pixels() {
+                let i = (y * rw + x) as usize;
+                let bgr = [p[2], p[1], p[0]];
+                for c in 0..3 {
+                    data[c * plane + i] = (bgr[c] as f32 / 255.0 - MEAN[c]) / STD[c];
+                }
             }
+            let (shape, map) = self.rt.run(&[1, 3, b.len as usize, rw as usize], &data)?;
+            if shape[shape.len() - 2..] != [b.len as usize, rw as usize] {
+                return Err(Error::EngineUnavailable(format!("detector: a map of {shape:?} for {rw}×{}", b.len)));
+            }
+            prob.extend_from_slice(&map[((b.keep.start - b.top) * rw) as usize..((b.keep.end - b.top) * rw) as usize]);
         }
-        let (shape, prob) = self.rt.run(&[1, 3, rh as usize, rw as usize], &data)?;
-        let (ph, pw) = (shape[shape.len() - 2] as u32, shape[shape.len() - 1] as u32);
+        let (pw, ph) = (rw, rh);
         let (sx, sy) = (w as f32 / pw as f32, h as f32 / ph as f32);
         Ok(boxes(&prob, pw, ph)
             .into_iter()
             .map(|(q, s)| (q.map(|p| [(p[0] * sx).clamp(0.0, w as f32), (p[1] * sy).clamp(0.0, h as f32)]), s))
             .collect())
     }
+}
+
+/// Inputs up to this many pixels go through the network whole: about what 960 px of the long side come to.
+const BAND_PIXELS: u32 = 1_000_000;
+/// Rows a band sees beyond what is kept of it.
+const BAND_MARGIN: u32 = 64;
+
+/// Rows `top..top + len` of the input, of whose map rows `keep` are used (counted in the whole input).
+#[derive(Clone, Debug)]
+pub struct Band {
+    pub top: u32,
+    pub len: u32,
+    pub keep: std::ops::Range<u32>,
+}
+
+/// The `w`×`h` input (multiples of 32) in bands of one height that overlap: the network's memory grows with the pixels of
+/// one run, and a phone has little to spare. The maps are joined before boxes are made, so a line on a seam stays whole.
+pub fn bands(w: u32, h: u32) -> Vec<Band> {
+    let n = (w * h).div_ceil(BAND_PIXELS);
+    let len = ((h.div_ceil(n) + 2 * BAND_MARGIN).div_ceil(32) * 32).min(h);
+    if n == 1 || len == h {
+        return vec![Band { top: 0, len: h, keep: 0..h }];
+    }
+    let top = |k: u32| (k * (h - len) / (n - 1)).div_ceil(32) * 32;
+    let seam = |k: u32| (top(k) + len + top(k + 1)) / 2;
+    (0..n).map(|k| Band { top: top(k), len, keep: if k == 0 { 0 } else { seam(k - 1) }..if k == n - 1 { h } else { seam(k) } }).collect()
 }
 
 /// DB post-processing on a `pw`×`ph` probability map: components above THRESH, their minimum-area

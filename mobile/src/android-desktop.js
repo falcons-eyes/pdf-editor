@@ -440,6 +440,9 @@ function build() {
       showItemInFolder: async () => {},
       trashItem: async (p) => { throw fsError("EPERM", `documents can't be moved to the trash from this app: ${p}`); },
     },
+    // the share sheet for one PDF (ACTION_SEND, read-only): a document's path or a file of the store; o.name is what the
+    // receiving app shows for a store file. Rejects ENOENT (gone), EPERM (not a PDF, access lost), ENOAPP (no app takes it)
+    shareFile: async (p, o) => { await call(Files.shareFile({ target: target(p), ...(str(o?.name) ? { name: str(o.name) } : {}) })); },
     permissions: {
       state: async (name) => (name ? (name === "full-access" ? "granted" : "unavailable") : { "full-access": "granted" }),
       request: async () => ({ "full-access": "granted" }),
@@ -463,6 +466,8 @@ function build() {
     defaultApp,
     openExternal: async (url) => { await call(Sys.openExternal({ url: String(url) })); },
     seal,
+    // lines read of the lines found on the page being read: { read, found }
+    ocrProgress: () => Ocr.progress(),
     // the text of a scanned page (SealworksOcrPlugin, PaddleOCR on the device): { engine, width, height, text,
     // boxes }; rejects with e.code "unavailable" | "models" | "failed", like the desktop preload
     ocrPage: async (png, words = []) => {
@@ -475,8 +480,8 @@ function build() {
         throw err;
       }
     },
-    // scan with the camera (SealworksScanPlugin: the system camera, the corners, 원본 / 문서, next page or done), present
-    // only where the plugin is: [{ jpeg: base64, w, h }] in the order taken, [] when cancelled; rejects with
+    // scan with the camera (SealworksScanPlugin: the live camera that finds the paper and takes each page, then the check,
+    // where a page's corners, look and turn can be changed), present only where the plugin is: [{ jpeg: base64, w, h }] in the order taken, [] when cancelled; rejects with
     // e.code "unavailable" (the scan library did not load) or "failed". Scans whose call is gone come as "pdfe:scanned".
     ...(Capacitor.isPluginAvailable("SealworksScan") ? { scanPages } : {}),
     setLanguage,

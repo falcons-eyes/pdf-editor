@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -101,9 +103,15 @@ internal fun DialogSheet(dialog: FrameDialog, overlays: FrameOverlays, frame: Fr
                     Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 12.dp))
                 FrameToasts(overlays.toasts, frame, Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 12.dp, vertical = 8.dp))
                 HorizontalDivider()
-                FlowRow(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                // the main button as in the steps: the whole width, over the quiet ones
+                val main = dialog.foot.singleOrNull { it.t == "button" && it.primary == true }
+                if (main != null) Button(onClick = { frame.act(main.ref ?: "", "click") }, enabled = main.disabled != true && main.ref != null, shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().then(if (dialog.foot.size == 1) Modifier.imePadding() else Modifier).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (dialog.foot.size == 1) 12.dp else 0.dp).heightIn(min = 52.dp)) {
+                    Text(main.label ?: "", style = MaterialTheme.typography.titleMedium)
+                }
+                if (main == null || dialog.foot.size > 1) FlowRow(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (n in dialog.foot) when {
+                    for (n in dialog.foot) if (n !== main) when {
                         n.t == "spacer" -> Spacer(Modifier.weight(1f))
                         n.t == "button" -> {
                             val click = { frame.act(n.ref ?: "", "click"); Unit }

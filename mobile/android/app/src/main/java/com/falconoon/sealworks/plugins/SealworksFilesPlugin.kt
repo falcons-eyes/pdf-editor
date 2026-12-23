@@ -2,6 +2,8 @@ package com.falconoon.sealworks.plugins
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.Intent
 import android.database.Cursor
@@ -32,6 +34,7 @@ import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
 
 /**
  * Files for the Android `desktop` shim (mobile/src/android-desktop.js):
@@ -39,7 +42,7 @@ import java.util.concurrent.Executors
  *  - user documents, only through the Storage Access Framework: picked (OPEN_DOCUMENT /
  *    OPEN_DOCUMENT_TREE), created (CREATE_DOCUMENT) or received (VIEW / SEND), kept in [DocTable]
  *    with persistable URI permissions, read and written through the ContentResolver
- *  - "open in another app" (ACTION_VIEW chooser) and PDFs sent to the app (event "openFile"); the default-app
+ *  - "open in another app" (ACTION_VIEW chooser), the share sheet (ACTION_SEND) and PDFs sent to the app (event "openFile"); the default-app
  *    guide's sample coming back (event "defaultAppProof")
  *
  * Targets are JSON objects: { store: "rel/path" } or { doc: "<id>", name?: "<display name>" }.
@@ -619,6 +622,49 @@ class SealworksFilesPlugin : Plugin() {
         null
     }
 
+    /**
+     * The share sheet (ACTION_SEND) for one PDF: a document, or a file of the app's store through the FileProvider.
+     * Read-only, for the app the person picks. `name` is what that app shows (a library copy is stored under an id).
+     * ENOENT when the file is gone, EPERM when it isn't a PDF or access was lost, ENOAPP when no other app takes PDFs.
+     */
+    @PluginMethod
+    fun shareFile(call: PluginCall) = run(call) {
+        val (uri, name) = when (val t = targetOf(call)) {
+            is Target.Store -> {
+                if (!t.file.isFile) throw FsError("ENOENT", "no such file: ${t.rel}")
+                if (!ShareFile.isPdf(t.file.name, null)) throw FsError("EPERM", "only PDFs can be shared: ${t.rel}")
+                val n = ShareFile.displayName(call.getString("name"), t.file.name)
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", t.file, n) to n
+            }
+            is Target.Doc -> {
+                val u = docUri(t) ?: throw FsError("ENOENT", "no such file: ${t.name}")
+                val m = meta(u)
+                val own = m.name ?: t.name ?: t.entry.name
+                if (m.dir || !ShareFile.isPdf(own, cr.getType(u))) throw FsError("EPERM", "only PDFs can be shared: $own")
+                u to ShareFile.displayName(null, own) // the provider names its document itself
+            }
+        }
+        if (TestMode.enabled) { TestMode.lastShared = uri.toString(); return@run JSObject().put("test", true).put("name", name) }
+        val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, name.removeSuffix(".pdf")).putExtra(Intent.EXTRA_TITLE, name)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newUri(cr, name, uri) // the grant follows the clip, and the sheet's preview reads it
+        // this app takes shared PDFs too: not offered to itself, and not counted
+        val others = context.packageManager.queryIntentActivities(send, 0).filter { it.activityInfo.packageName != context.packageName }
+        if (others.isEmpty()) throw FsError("ENOAPP", "no other app takes a PDF")
+        val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, MainActivity::class.java)))
+        val act = activity ?: throw FsError("EIO", "no activity")
+        val started = FutureTask {
+            try { act.startActivity(chooser); null }
+            catch (e: ActivityNotFoundException) { FsError("ENOAPP", "no share sheet here") }
+            catch (e: RuntimeException) { FsError("EIO", "the share sheet didn't open (${e.message})") }
+        }
+        act.runOnUiThread(started)
+        started.get()?.let { throw it }
+        null
+    }
+
     /* ---------------- PDFs sent to the app ---------------- */
 
     /** The default-app guide's sample (files/store/_default-app-check.pdf) on this app's own FileProvider. */
@@ -681,7 +727,7 @@ class SealworksFilesPlugin : Plugin() {
     /**
      * Debug builds only. { enable, pick?: [file names in filesDir/test-docs to return from the next
      * pick calls] }. While enabled: pick returns the queued files, create makes filesDir/test-docs/<name>,
-     * access returns the same document, openWith only records the URI, confirmations pass.
+     * access returns the same document, openWith and shareFile only record the URI, confirmations pass.
      * All of them go through the app's own FileProvider and the ContentResolver, like real documents.
      */
     @PluginMethod
@@ -689,7 +735,7 @@ class SealworksFilesPlugin : Plugin() {
         if (!BuildConfig.DEBUG) throw FsError("EPERM", "not available in release builds")
         TestMode.enabled = call.getBoolean("enable", false) == true
         call.getArray("pick")?.let { a -> TestMode.pickQueue.clear(); for (i in 0 until a.length()) TestMode.pickQueue.add(a.getString(i)) }
-        JSObject().put("dir", testDir.absolutePath).put("lastOpened", TestMode.lastOpened)
+        JSObject().put("dir", testDir.absolutePath).put("lastOpened", TestMode.lastOpened).put("lastShared", TestMode.lastShared)
             .put("docs", JSArray().apply { for (e in table.all()) put(docJson(e).put("uri", e.uri.toString())) })
     }
 
@@ -728,5 +774,6 @@ class SealworksFilesPlugin : Plugin() {
 object TestMode {
     @Volatile var enabled = false
     @Volatile var lastOpened: String? = null
+    @Volatile var lastShared: String? = null
     val pickQueue: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
 }

@@ -1,0 +1,34 @@
+%                                                    baseline     now  change  better
+letters, paddle, clean: letter errors                     6.0     3.9    -2.1  less
+letters, paddle, clean: word errors                      33.3    21.0   -12.3  less
+letters, paddle, clean: missed lines                      3.8     1.6    -2.2  less
+letters, paddle, clean: long numbers right               89.3    92.2    +2.8  more
+letters, paddle, simulated scan: letter errors            6.7     5.7    -1.0  less
+letters, paddle, simulated scan: word errors             46.5    19.6   -26.9  less
+letters, paddle, simulated scan: missed lines             4.2     2.7    -1.4  less
+letters, paddle, simulated scan: long numbers right      89.6    89.9    +0.3  more
+letters, vision, clean: letter errors                     6.8     6.7    -0.1  less
+letters, vision, clean: word errors                      19.0    19.0    -0.0  less
+letters, vision, clean: missed lines                      4.4     4.2    -0.2  less
+letters, vision, clean: long numbers right               95.9    95.9    +0.1  more
+letters, vision, simulated scan: letter errors            8.8     8.3    -0.6  less
+letters, vision, simulated scan: word errors             21.0    20.5    -0.5  less
+letters, vision, simulated scan: missed lines             6.2     5.7    -0.5  less
+letters, vision, simulated scan: long numbers right      93.3    95.2    +1.9  more
+numbers, text: found                                     89.6    99.0    +9.5  more
+numbers, text: false finds a page                         0.2     0.3    +0.1  less
+numbers, vision: found                                   92.5    93.2    +0.7  more
+numbers, vision: false finds a page                       5.2     2.7    -2.5  less
+numbers, paddle: found                                   94.3    97.3    +2.9  more
+numbers, paddle: false finds a page                       5.2     3.2    -2.0  less
+places to sign, text: found                              81.6    81.6    +0.0  more
+places to sign, text: false a page                       11.8     2.9    -8.9  less
+places to sign, scan-vision: found                       35.0    35.0    +0.0  more
+places to sign, scan-vision: false a page                 2.9     2.9    +0.0  less
+places to sign, scan-paddle: found                       30.0    45.0   +15.0  more
+places to sign, scan-paddle: false a page                 2.9     2.9    +0.0  less
+places to sign, ocr-vision: found                        68.0    64.1    -3.9  more
+places to sign, ocr-vision: false a page                  1.8     1.8    +0.0  less
+places to sign, ocr-paddle: found                        68.9    63.1    -5.8  more
+places to sign, ocr-paddle: false a page                  1.8     2.9    +1.1  less
+seals (prototype): found                                    –    82.4          more

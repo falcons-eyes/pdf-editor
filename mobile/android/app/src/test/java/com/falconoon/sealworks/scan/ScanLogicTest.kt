@@ -12,6 +12,11 @@ class ScanLogicTest {
     private val square = listOf(P(0f, 0f), P(10f, 0f), P(10f, 10f), P(0f, 10f))
     private fun near(a: P, b: P, eps: Float = 1e-3f) = assertTrue("$a != $b", kotlin.math.abs(a.x - b.x) < eps && kotlin.math.abs(a.y - b.y) < eps)
 
+    /* ---------------- page looks ---------------- */
+
+    @Test fun aSavedLookComesBack() { for (l in ScanLook.entries) assertEquals(l, ScanLook.of(l.code)) }
+    @Test fun nothingSavedIsAColourDocument() { assertEquals(ScanLook.COLOR, ScanLook.of(null)); assertEquals(ScanLook.COLOR, ScanLook.of(9)) }
+
     /* ---------------- corners: order and the convexity guard ---------------- */
 
     @Test fun ordersCornersClockwiseFromTopLeft() {
@@ -168,18 +173,27 @@ class ScanLogicTest {
 
     @Test fun wordsInBothLanguages() {
         val ko = ScanStrings.of("ko"); val en = ScanStrings.of("en")
-        assertEquals("완료 · 3쪽", ko.done(3))
-        assertEquals("Done · 1 page", en.done(1)); assertEquals("Done · 3 pages", en.done(3))
-        assertEquals("다시 찍기", ko.retake); assertEquals("다음 쪽 찍기", ko.next)
-        assertEquals("원본", ko.original); assertEquals("문서", ko.document)
-        assertEquals("2쪽 지우기", ko.deletePage(2)); assertEquals("Delete page 2", en.deletePage(2))
+        // the spec's own words (2026-12-22-easy-flow-design.md, A)
+        assertEquals(listOf("종이를 비춰 주세요", "조금 더 가까이 비춰 주세요", "그대로 잠깐만요", "찍었어요", "다음 쪽을 비춰 주세요", "어두워요. 손전등을 켜 보세요.", "셔터를 눌러 직접 찍어 주세요", "찍지 못했어요. 다시 찍어 주세요."),
+            LiveLine.entries.map { ko.line(it) })
+        assertEquals("카메라를 켜면 종이를 바로 찾아 드려요", ko.refused); assertEquals("카메라 허용하기", ko.allow); assertEquals("사진에서 고르기", ko.pick)
+        assertEquals("이대로 쓸까요?", ko.checkQ); assertEquals("이대로 쓰기", ko.use); assertEquals("고치기", ko.fix); assertEquals("한 장 더 찍기", ko.more)
+        assertEquals("모서리를 확인해 주세요", ko.doubtful); assertEquals("모서리 맞추기", ko.fixCorners); assertEquals("이대로 맞추기", ko.setCorners)
+        assertEquals(listOf("원본", "컬러 문서", "회색조", "흑백"), ScanLook.entries.map { ko.look(it) })
+        assertEquals(listOf("색 바꾸기", "돌리기", "다시 찍기", "이 쪽 지우기"), listOf(ko.changeLook, ko.rotate, ko.retake, ko.delete))
+        assertEquals(listOf("닫기", "손전등", "자동", "수동", "완료"), listOf(ko.close, ko.torch, ko.auto, ko.manual, ko.done))
+        assertEquals("완료, 3쪽", ko.donePages(3)); assertEquals("Done, 1 page", en.donePages(1)); assertEquals("Done, 3 pages", en.donePages(3))
         assertEquals(4, ko.corners.size); assertEquals(4, en.corners.size)
         // anything but ko is English
         assertEquals(en.title, ScanStrings.of("fr").title)
-        // every word is there in both (no empty labels for TalkBack)
-        for (s in listOf(ko, en)) for (v in listOf(s.title, s.hint, s.notFound, s.close, s.rotate, s.original, s.document, s.look, s.preview, s.previewOpen,
-            s.retake, s.next, s.opening, s.finding, s.flattening, s.nothingNow, s.pages, s.noCamera, s.noCameraBody, s.unavailable, s.failed, s.tooBig,
-            s.ok, s.discardQ, s.discard, s.keep, s.moveLeft, s.moveRight, s.moveUp, s.moveDown) + s.corners) assertTrue(v.isNotBlank())
+        // every word is there in both, and no English word was left in Korean (no empty labels for TalkBack)
+        val words = ScanStrings::class.java.methods.filter { it.parameterCount == 0 && it.returnType == String::class.java && it.name.startsWith("get") }
+        assertTrue(words.size > 40)
+        for (w in words) {
+            val k = w.invoke(ko) as String; val e = w.invoke(en) as String
+            assertTrue(w.name, k.isNotBlank() && e.isNotBlank() && k != e)
+            assertTrue("${w.name}: $e", e.none { it in '가'..'힣' })
+        }
     }
 
     /* ---------------- subsampling for the screen ---------------- */

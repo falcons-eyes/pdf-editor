@@ -6,10 +6,14 @@
 //! No network code: model files ship with the app.
 
 pub mod field;
+pub mod live;
+pub mod look;
 pub mod numbers;
+pub mod paper;
 mod page_text;
 pub mod pipeline;
 pub mod presets;
+pub mod progress;
 pub mod rectify;
 pub mod split;
 #[cfg(feature = "paddle")]

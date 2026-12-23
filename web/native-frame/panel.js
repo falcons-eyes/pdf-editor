@@ -57,6 +57,13 @@
       return { t: "pad", ref: R(cv), src, num: cv.clientWidth, max: cv.clientHeight, hint: hint && !hint.hidden ? T(hint) : null,
         color: ink ? getComputedStyle(ink).backgroundColor : null, step: w ? +w.dataset.w : 2.6 }; }
     // 쪽 정리: one card per page (thumbnail, number, a dot for pages with items) and its move/rotate/delete buttons
+    // work under way (the page's workView): a node of its own for a frame that draws one (__frameConfig.work), else its words
+    if (c.contains("working")) {
+      const text = T(el.querySelector(".work-say")), more = [...el.querySelectorAll(".work-more span")].map(T).join(" · ") || null, bar = el.querySelector(".work-bar"), cv = el.querySelector(".work-page canvas");
+      if (!window.__frameConfig?.work) return { t: "text", text: [text, more].filter(Boolean).join(" · ") };
+      if (cv && !cv._src) try { cv._src = cv.toDataURL("image/jpeg", 0.8); } catch {}
+      return { t: "work", text, hint: more, src: cv?._src || null, num: bar.hidden ? null : +bar.getAttribute("aria-valuenow") / 100 };
+    }
     if (c.contains("pg-list")) return { t: "pages", items: [...el.querySelectorAll(":scope > .pg-card")].map((li) => {
       const th = li.querySelector(".pg-thumb"), cv = th.querySelector("canvas"), box = th.querySelector(".pg-box");
       let src = null; try { src = cv && cv.width ? cv.toDataURL("image/jpeg", 0.8) : null; } catch {}
@@ -117,6 +124,11 @@
     }
     if (c.contains("name-row")) { const i = el.querySelector("input"); return { t: "input", ref: R(i), value: i.value, label: T(i.labels?.[0]), text: i.placeholder || null, unit: T(el.querySelector(".ext")) || null, kb: KB(i) }; }
     if (c.contains("dir-row")) { const b = el.querySelector("button"); return { t: "dir", text: T(el.querySelector(".dir-box")), ref: R(b), label: T(b) }; }
+    // a find in the review: its checkbox and 보기 on one line, for a frame that draws them so
+    if (window.__frameConfig?.toggleAct && tag === "LI" && el.closest(".find-list")) {
+      const cb = el.querySelector("input[type=checkbox]"), b = el.querySelector("button");
+      if (cb && b) return { t: "toggle", ref: R(cb), label: T(el.querySelector("b")), hint: [el.querySelector(".mono"), ...el.querySelectorAll(".badge")].map(T).filter(Boolean).join(" · ") || null, on: cb.checked, disabled: cb.disabled || null, alt: R(b), altLabel: T(b), meta: b.getAttribute("aria-label") };
+    }
     // drawn with its input, unless the input is inside it (find and cover's review rows name their own checkbox)
     if (tag === "LABEL" && el.htmlFor && document.getElementById(el.htmlFor) && !el.contains(document.getElementById(el.htmlFor))) return null;
     // a checkbox's label: its bold part, and under it the small print or (find and cover's review) what was found
