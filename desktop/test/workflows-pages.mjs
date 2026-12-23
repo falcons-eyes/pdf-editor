@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts, rgb, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { startDevServer } from "./support/dev-server.mjs";
+import { easyOff } from "./support/easy.mjs";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(DESKTOP, "..");
@@ -109,6 +110,7 @@ const hasWord = (raw, w) => raw.includes(w) || raw.toUpperCase().includes(Buffer
 async function makeHome() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "sealworks-pages-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "");
+  easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Pictures", "Downloads", "Desktop"]) fs.mkdirSync(path.join(home, d));
   fs.writeFileSync(path.join(home, "Documents", "three.pdf"), await textPdf([
     ["PAGE ONE ALPHA", "Service agreement between Jordan Lee and Northwind"],
@@ -480,7 +482,7 @@ async function run(mode, browser, home) {
   const browser = await chromium.launch({ executablePath: chromiumPath(), headless: !argv.includes("--headed") });
   try {
     for (const m of MODES) {
-      fs.rmSync(path.join(home, "Library"), { recursive: true, force: true }); // each mode starts with an empty Library
+      fs.rmSync(path.join(home, "Library"), { recursive: true, force: true }); easyOff(home); // each mode starts with an empty Library
       try { await run(m, browser, home); }
       catch (e) { check(`${m}: run finished`, false, String(e?.stack || e).split("\n").slice(0, 4).join(" | ")); }
     }

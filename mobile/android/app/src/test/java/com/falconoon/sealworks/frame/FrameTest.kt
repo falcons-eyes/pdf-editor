@@ -128,6 +128,14 @@ class FrameTest {
         assertFalse(FrameState.parse(state("home"))!!.modeBarShown)
     }
 
+    // the phone's steps (easy flow) fill the screen: none of the frame's bars, whatever is open under them
+    @Test fun noChromeOverThePagesOwnSteps() {
+        val s = FrameState.parse(state("flow"))!!
+        assertFalse(s.chromeShown)
+        assertFalse(s.modeBarShown)
+        assertFalse(s.libBarShown)
+    }
+
     @Test fun chromeClassFollowsTheView() {
         val f = frame()
         f.receive("state", state("home"))
@@ -669,6 +677,13 @@ class FrameTest {
         // a toast that stays takes the page's newest values
         val a2 = a.copy(text = "a again")
         assertEquals(ShownToast(a2, false), mergeLeaving(shown, listOf(a2, b, c))[0])
+    }
+
+    @Test fun `work under way says how far it is`() {
+        val t = FrameToast.list("""[{"id":"1","text":"읽는 중","err":false,"progress":0.4,"actions":[]},{"id":"2","text":"저장했습니다","err":false,"actions":[]}]""")!!
+        assertEquals(listOf(0.4, null), t.map { it.progress })
+        val d = FrameDialog.parse("""{"id":"dlg-find","title":"","body":[{"t":"work","text":"4쪽 가운데 2쪽","hint":"약 20초 남음","num":0.3}],"foot":[]}""")!!
+        assertEquals(PanelNode(t = "work", text = "4쪽 가운데 2쪽", hint = "약 20초 남음", num = 0.3), d.body.single())
     }
 
     @Test fun aBackSwipeShrinksTheSheet() {

@@ -4,6 +4,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.min
 
 /** A point in pixels (y down). */
@@ -131,6 +132,42 @@ internal object ScanGeometry {
         val o = order(q)
         val first = ((4 - turns % 4) % 4 + 4) % 4
         return List(4) { o[(first + it) % 4] }.flatMap { listOf(it.x, it.y) }.toFloatArray()
+    }
+
+    /** [q] named from the corner that keeps it nearest to [prev]: which corner comes first flips between looks at a page turned by half a right angle */
+    fun align(prev: List<P>, q: List<P>): List<P> {
+        var best = q; var least = Float.MAX_VALUE
+        for (k in 0 until 4) {
+            var d = 0f
+            for (i in 0 until 4) { val a = prev[i]; val b = q[(i + k) % 4]; d += (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) }
+            if (d < least) { least = d; best = if (k == 0) q else List(4) { q[(it + k) % 4] } }
+        }
+        return best
+    }
+
+    /** the most any corner is off between [a] and [b] (shares of a frame [aspect] wide for its height), as a share of the frame's long side */
+    fun farthest(a: List<P>, b: List<P>, aspect: Float): Float {
+        val kx = min(1f, aspect); val ky = min(1f, 1f / aspect)
+        return (0 until 4).maxOf { hypot((a[it].x - b[it].x) * kx, (a[it].y - b[it].y) * ky) }
+    }
+
+    /** a share (0..1) of a [w] × [h] frame, shown at [fit], in the view, and back */
+    fun shareToView(p: P, w: Float, h: Float, fit: Fit): P = fit.toView(P(p.x * w, p.y * h))
+    fun viewToShare(v: P, w: Float, h: Float, fit: Fit): P = fit.toPicture(v).let { P(it.x / w, it.y / h) }
+
+    /** the photo's own corners and the live outline agree within this share of the long side */
+    private const val AGREE = 0.12f
+
+    /**
+     * A photo's corners and whether the person should check them: what the full photo gave ([found]); the [live] outline
+     * it was shot by (shares of the frame) when that found nothing; the inset when there is neither. Found somewhere
+     * else than the live outline, one of the two is wrong.
+     */
+    fun corners(found: Found, live: List<P>?): Pair<List<P>, Boolean> {
+        val w = found.width; val h = found.height
+        val q = found.quad ?: return (live?.map { P((it.x * w).coerceIn(0f, w.toFloat()), (it.y * h).coerceIn(0f, h.toFloat())) }?.takeIf { convex(it) } ?: inset(w, h)) to true
+        val doubt = live != null && farthest(live, align(live, q.map { normalize(it, w, h) }), w / h.toFloat()) > AGREE
+        return q to doubt
     }
 
     /** nativeFindPaper's JSON: `{"width":W,"height":H,"quad":[[x,y]×4]|null}`; null for anything else */

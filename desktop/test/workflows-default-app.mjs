@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PDFDocument } from "pdf-lib";
 import { startDevServer } from "./support/dev-server.mjs";
+import { easyOff } from "./support/easy.mjs";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(DESKTOP, "..");
@@ -28,6 +29,7 @@ function check(name, ok, detail = "") {
 async function makeHome() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "sealworks-dflt-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "");
+  easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Pictures", "Downloads", "Desktop"]) fs.mkdirSync(path.join(home, d));
   const two = await PDFDocument.create(); two.addPage([595.28, 841.89]).drawText("TWO", { x: 72, y: 760, size: 20 });
   fs.writeFileSync(path.join(home, "Documents", "two.pdf"), await two.save());
@@ -100,7 +102,7 @@ const BUTTONS = ["Later", "Don't ask again", "Show me how →"];
 
 // each scenario: a fresh home folder state, a fresh page; `body(page)` does the saves and checks
 async function scenario(browser, mode, home, qs, body, { plain = false } = {}) {
-  fs.rmSync(path.join(home, "Library"), { recursive: true, force: true });
+  fs.rmSync(path.join(home, "Library"), { recursive: true, force: true }); easyOff(home);
   const { ctx, page, errors } = await openPage(browser, mode, qs, plain);
   try { if (!plain) await openTwo(page, mode === "android"); await body(page, errors); }
   catch (e) { check(`${mode}: scenario "${qs}" ran`, false, String(e?.stack || e).split("\n").slice(0, 6).join(" | ")); }

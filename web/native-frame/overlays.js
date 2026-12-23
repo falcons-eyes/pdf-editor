@@ -52,10 +52,11 @@
     function readToasts() {
       const j = JSON.stringify([...box.querySelectorAll(".toast")].map((t) => ({ id: kit().R(t),
         text: kit().T(t.querySelector("span")), err: t.classList.contains("err"),
+        progress: t.classList.contains("work-t") ? +(/[\d.]+/.exec(t.querySelector(".work-line i").style.transform)?.[0] || 0) : undefined,
         actions: [...t.querySelectorAll("button")].map((b) => ({ ref: kit().R(b), label: kit().T(b) })) })));
       if (j !== lastT) { lastT = j; post("toast", j); }
     }
-    if (box) new MutationObserver(() => kit() && readToasts()).observe(box, { childList: true, subtree: true, characterData: true });
+    if (box) new MutationObserver(() => kit() && readToasts()).observe(box, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["style"] });
     // the native banner is hovered: hold the page's timer, as its own toast does under the pointer
     window.__shellToast = (ref, hold) => document.querySelector(`[data-nref="${ref}"]`)
       ?.dispatchEvent(new PointerEvent(hold ? "pointerenter" : "pointerleave"));

@@ -141,6 +141,7 @@ export function ocrEntries(root) {
   const read = (p) => { const f = path.join(root, p); if (!fs.existsSync(f)) fail(`${p} missing`); return fs.readFileSync(f, "utf8"); };
   return [
     { id: "paddleocr-models", name: "PaddleOCR PP-OCRv5 mobile models (Windows and Android)", license: "Apache-2.0", text: read("rust/crates/sw-ocr/LICENSE-paddleocr.txt") },
+    { id: "paper-net", name: "Photo datasets the paper finder was trained on (SmartDoc 2015, Document Corner Localization)", license: "CC-BY-4.0", text: read("rust/crates/sw-ocr/assets/PAPER-NET.txt") },
     { id: "ocr-rust-crates", name: "Rust crates in the OCR engine (tract, image, napi-rs, jni and others)", license: "MIT, Apache-2.0 and other permissive licenses, each listed", text: read("rust/crates/sw-ocr-bridge/THIRD_PARTY_RUST.txt") },
   ];
 }

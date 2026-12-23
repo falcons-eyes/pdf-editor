@@ -6,9 +6,14 @@
          Capacitor's local https://localhost handler, which never touches the network). Documents
          come only through the Storage Access Framework, which needs no storage permission. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
-    <!-- Scanning hands the photo to the system camera app (ACTION_IMAGE_CAPTURE), which needs no permission of ours;
-         an app that declares CAMERA must hold it for that intent too. Removed here so no library can merge it in. -->
-    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+    <!-- Scanning shows the camera live and finds the paper in it (scan/ScanCamera.kt); asked for as the scan opens, and
+         everything else works without it. None of the camera's parts is required (the permission alone would imply they
+         are, and the store would hide the app from devices without one). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -55,9 +60,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Scan with the camera (SealworksScanPlugin): the system camera app takes the photo through
-             ACTION_IMAGE_CAPTURE, so the app has no camera permission (CAMERA is removed above: declaring it
-             would make that intent need it). Handles turning, folding and dark mode itself, like the main activity. -->
+        <!-- Scan with the camera (SealworksScanPlugin): our own live camera screen, the check and the corners.
+             Handles turning, folding and dark mode itself, like the main activity. -->
         <activity
             android:name=".scan.ScanActivity"
             android:exported="false"
@@ -65,8 +69,7 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density|fontScale" />
 
         <!-- Hands one file of the app's own store to another app ("open in another app"), per
-             request, read-only; and the camera app the one photo file it is writing for a scan, per
-             capture, write-only, taken back when the camera answers. Paths: res/xml/file_paths.xml -->
+             request, read-only. Paths: res/xml/file_paths.xml -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -80,6 +83,11 @@
 
     <!-- apps that can open a PDF (for the "open in another app" chooser on Android 11+) -->
     <queries>
+        <!-- is there an app to share a saved PDF with (SealworksFilesPlugin.shareFile) -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="application/pdf" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/pdf" />

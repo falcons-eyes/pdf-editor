@@ -43,6 +43,9 @@ const page = read("web", "pdf-editor.html");
 const settings = /const PDF_OPEN = \{([\s\S]*?)\n\};/.exec(page)?.[1] || "";
 check("PDFs are opened without eval and without WebAssembly", /\bisEvalSupported: false\b/.test(settings) && /\buseWasm: false\b/.test(settings));
 check("every PDF is opened with those settings", (page.match(/getDocument\(/g) || []).length === 1 && page.includes("pdfjsLib.getDocument({ ...PDF_OPEN, data:"));
+// calls this pdf.js no longer has, or that act otherwise: the page often catches errors, so a feature would just find nothing
+check("the page has no calls of the old pdf.js, and takes page sizes through viewOf", (page.match(/\.getViewport\(/g) || []).length === 1
+  && !/convertToViewportRectangle|Util\.applyTransform|paintJpegXObject|pdf\??\.destroy\(|Object\.\w+\(fo\)/.test(page));
 for (const [app, ...file] of [["desktop", "desktop", "src", "main.js"], ["Android", "mobile", "scripts", "build-www.mjs"], ["Apple", "apple", "scripts", "build-www.mjs"]]) {
   const script = /"(script-src [^"]*)"/.exec(read(...file))?.[1] || "";
   check(`${app} page policy: scripts from the app only, no eval`, /^script-src 'self'/.test(script) && !/unsafe-eval|https?:|\*|blob:|data:/.test(script), script);

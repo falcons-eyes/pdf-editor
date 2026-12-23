@@ -1,0 +1,2312 @@
+{
+ "side": "held",
+ "tolerance_pt": [
+  12,
+  6
+ ],
+ "conditions": {
+  "text": {
+   "failed": 0,
+   "all": {
+    "pages": 170,
+    "pages_with_places": 74,
+    "places": 103,
+    "found": 84,
+    "recall": 0.816,
+    "recall_ci": [
+     0.706,
+     0.924
+    ],
+    "empty": [
+     55,
+     63
+    ],
+    "signed": [
+     29,
+     40
+    ],
+    "again": 3,
+    "false": 5,
+    "false_per_page": 0.029,
+    "false_ci": [
+     0.005,
+     0.067
+    ],
+    "centre_pt_median": 4.2
+   },
+   "by_folder": {
+    "01": {
+     "pages": 24,
+     "pages_with_places": 14,
+     "places": 25,
+     "found": 15,
+     "recall": 0.6,
+     "recall_ci": [
+      0.4,
+      0.875
+     ],
+     "empty": [
+      8,
+      14
+     ],
+     "signed": [
+      7,
+      11
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 1.3
+    },
+    "02": {
+     "pages": 11,
+     "pages_with_places": 11,
+     "places": 15,
+     "found": 12,
+     "recall": 0.8,
+     "recall_ci": [
+      0.429,
+      1.0
+     ],
+     "empty": [
+      3,
+      3
+     ],
+     "signed": [
+      9,
+      12
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 19.7
+    },
+    "03": {
+     "pages": 4,
+     "pages_with_places": 3,
+     "places": 3,
+     "found": 3,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      2,
+      2
+     ],
+     "signed": [
+      1,
+      1
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 0.1
+    },
+    "04": {
+     "pages": 1,
+     "pages_with_places": 1,
+     "places": 3,
+     "found": 2,
+     "recall": 0.667,
+     "recall_ci": [
+      0.667,
+      0.667
+     ],
+     "empty": [
+      2,
+      3
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 2,
+     "false_per_page": 2.0,
+     "false_ci": [
+      2.0,
+      2.0
+     ],
+     "centre_pt_median": 68.4
+    },
+    "05": {
+     "pages": 2,
+     "pages_with_places": 2,
+     "places": 3,
+     "found": 2,
+     "recall": 0.667,
+     "recall_ci": [
+      0.667,
+      0.667
+     ],
+     "empty": [
+      2,
+      3
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 0.2
+    },
+    "06": {
+     "pages": 5,
+     "pages_with_places": 3,
+     "places": 3,
+     "found": 3,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      3,
+      3
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 98.7
+    },
+    "07": {
+     "pages": 72,
+     "pages_with_places": 28,
+     "places": 32,
+     "found": 28,
+     "recall": 0.875,
+     "recall_ci": [
+      0.714,
+      1.0
+     ],
+     "empty": [
+      18,
+      18
+     ],
+     "signed": [
+      10,
+      14
+     ],
+     "again": 1,
+     "false": 2,
+     "false_per_page": 0.028,
+     "false_ci": [
+      0.0,
+      0.077
+     ],
+     "centre_pt_median": 10.2
+    },
+    "08": {
+     "pages": 6,
+     "pages_with_places": 5,
+     "places": 6,
+     "found": 6,
+     "recall": 1.0,
+     "recall_ci": [
+      1.0,
+      1.0
+     ],
+     "empty": [
+      5,
+      5
+     ],
+     "signed": [
+      1,
+      1
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 0.2
+    },
+    "09": {
+     "pages": 4,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 1,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      1,
+      1
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 1,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 0.1
+    },
+    "10": {
+     "pages": 6,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "11": {
+     "pages": 2,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "12": {
+     "pages": 3,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "13": {
+     "pages": 2,
+     "pages_with_places": 1,
+     "places": 5,
+     "found": 5,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      5,
+      5
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.5,
+     "false_ci": [
+      0.0,
+      1.0
+     ],
+     "centre_pt_median": 48.4
+    },
+    "15": {
+     "pages": 11,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 1,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      1,
+      1
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 0.2
+    },
+    "16": {
+     "pages": 11,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "17": {
+     "pages": 6,
+     "pages_with_places": 4,
+     "places": 6,
+     "found": 6,
+     "recall": 1.0,
+     "recall_ci": [
+      1.0,
+      1.0
+     ],
+     "empty": [
+      5,
+      5
+     ],
+     "signed": [
+      1,
+      1
+     ],
+     "again": 1,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 28.6
+    }
+   },
+   "by_pick": {
+    "last": {
+     "pages": 49,
+     "pages_with_places": 30,
+     "places": 45,
+     "found": 31,
+     "recall": 0.689,
+     "recall_ci": [
+      0.438,
+      0.919
+     ],
+     "empty": [
+      17,
+      21
+     ],
+     "signed": [
+      14,
+      24
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.02,
+     "false_ci": [
+      0.0,
+      0.071
+     ],
+     "centre_pt_median": 6.9
+    },
+    "random": {
+     "pages": 38,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      1
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 1,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "words": {
+     "pages": 83,
+     "pages_with_places": 43,
+     "places": 57,
+     "found": 53,
+     "recall": 0.93,
+     "recall_ci": [
+      0.846,
+      1.0
+     ],
+     "empty": [
+      38,
+      41
+     ],
+     "signed": [
+      15,
+      16
+     ],
+     "again": 2,
+     "false": 4,
+     "false_per_page": 0.048,
+     "false_ci": [
+      0.0,
+      0.118
+     ],
+     "centre_pt_median": 4.0
+    }
+   }
+  },
+  "scan-vision": {
+   "failed": 0,
+   "all": {
+    "pages": 34,
+    "pages_with_places": 13,
+    "places": 20,
+    "found": 7,
+    "recall": 0.35,
+    "recall_ci": [
+     0.08,
+     0.667
+    ],
+    "empty": [
+     3,
+     3
+    ],
+    "signed": [
+     4,
+     17
+    ],
+    "again": 0,
+    "false": 1,
+    "false_per_page": 0.029,
+    "false_ci": [
+     0.0,
+     0.088
+    ],
+    "centre_pt_median": 15.1
+   },
+   "by_folder": {
+    "01": {
+     "pages": 11,
+     "pages_with_places": 5,
+     "places": 9,
+     "found": 3,
+     "recall": 0.333,
+     "recall_ci": [
+      0.0,
+      0.5
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      3,
+      9
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.091,
+     "false_ci": [
+      0.0,
+      0.25
+     ],
+     "centre_pt_median": 15.0
+    },
+    "02": {
+     "pages": 1,
+     "pages_with_places": 1,
+     "places": 3,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      3
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "03": {
+     "pages": 3,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      1
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "04": {
+     "pages": 3,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 1,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      1,
+      1
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 3.3
+    },
+    "05": {
+     "pages": 12,
+     "pages_with_places": 3,
+     "places": 3,
+     "found": 3,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      3,
+      3
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 60.1
+    },
+    "07": {
+     "pages": 2,
+     "pages_with_places": 2,
+     "places": 3,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      3
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "10": {
+     "pages": 1,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "11": {
+     "pages": 1,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    }
+   },
+   "by_pick": {
+    "last": {
+     "pages": 7,
+     "pages_with_places": 6,
+     "places": 12,
+     "found": 3,
+     "recall": 0.25,
+     "recall_ci": [
+      0.0,
+      0.467
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      3,
+      12
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.143,
+     "false_ci": [
+      0.0,
+      0.5
+     ],
+     "centre_pt_median": 15.0
+    },
+    "random": {
+     "pages": 2,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "scan": {
+     "pages": 25,
+     "pages_with_places": 7,
+     "places": 8,
+     "found": 4,
+     "recall": 0.5,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      3,
+      3
+     ],
+     "signed": [
+      1,
+      5
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 60.1
+    }
+   }
+  },
+  "scan-paddle": {
+   "failed": 0,
+   "all": {
+    "pages": 34,
+    "pages_with_places": 13,
+    "places": 20,
+    "found": 9,
+    "recall": 0.45,
+    "recall_ci": [
+     0.182,
+     0.737
+    ],
+    "empty": [
+     3,
+     3
+    ],
+    "signed": [
+     6,
+     17
+    ],
+    "again": 1,
+    "false": 1,
+    "false_per_page": 0.029,
+    "false_ci": [
+     0.0,
+     0.088
+    ],
+    "centre_pt_median": 49.5
+   },
+   "by_folder": {
+    "01": {
+     "pages": 11,
+     "pages_with_places": 5,
+     "places": 9,
+     "found": 2,
+     "recall": 0.222,
+     "recall_ci": [
+      0.0,
+      0.5
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      2,
+      9
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.091,
+     "false_ci": [
+      0.0,
+      0.25
+     ],
+     "centre_pt_median": 14.8
+    },
+    "02": {
+     "pages": 1,
+     "pages_with_places": 1,
+     "places": 3,
+     "found": 1,
+     "recall": 0.333,
+     "recall_ci": [
+      0.333,
+      0.333
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      1,
+      3
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 3.4
+    },
+    "03": {
+     "pages": 3,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      1
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "04": {
+     "pages": 3,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 1,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      1,
+      1
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 5.5
+    },
+    "05": {
+     "pages": 12,
+     "pages_with_places": 3,
+     "places": 3,
+     "found": 3,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      3,
+      3
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 58.9
+    },
+    "07": {
+     "pages": 2,
+     "pages_with_places": 2,
+     "places": 3,
+     "found": 2,
+     "recall": 0.667,
+     "recall_ci": [
+      0.667,
+      0.667
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      2,
+      3
+     ],
+     "again": 1,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 56.0
+    },
+    "10": {
+     "pages": 1,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "11": {
+     "pages": 1,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    }
+   },
+   "by_pick": {
+    "last": {
+     "pages": 7,
+     "pages_with_places": 6,
+     "places": 12,
+     "found": 4,
+     "recall": 0.333,
+     "recall_ci": [
+      0.091,
+      0.571
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      4,
+      12
+     ],
+     "again": 1,
+     "false": 1,
+     "false_per_page": 0.143,
+     "false_ci": [
+      0.0,
+      0.5
+     ],
+     "centre_pt_median": 14.8
+    },
+    "random": {
+     "pages": 2,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "scan": {
+     "pages": 25,
+     "pages_with_places": 7,
+     "places": 8,
+     "found": 5,
+     "recall": 0.625,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      3,
+      3
+     ],
+     "signed": [
+      2,
+      5
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 58.9
+    }
+   }
+  },
+  "ocr-vision": {
+   "failed": 0,
+   "all": {
+    "pages": 170,
+    "pages_with_places": 74,
+    "places": 103,
+    "found": 66,
+    "recall": 0.641,
+    "recall_ci": [
+     0.525,
+     0.759
+    ],
+    "empty": [
+     58,
+     63
+    ],
+    "signed": [
+     8,
+     40
+    ],
+    "again": 2,
+    "false": 3,
+    "false_per_page": 0.018,
+    "false_ci": [
+     0.0,
+     0.042
+    ],
+    "centre_pt_median": 2.6
+   },
+   "by_folder": {
+    "01": {
+     "pages": 24,
+     "pages_with_places": 14,
+     "places": 25,
+     "found": 12,
+     "recall": 0.48,
+     "recall_ci": [
+      0.316,
+      0.684
+     ],
+     "empty": [
+      11,
+      14
+     ],
+     "signed": [
+      1,
+      11
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 1.9
+    },
+    "02": {
+     "pages": 11,
+     "pages_with_places": 11,
+     "places": 15,
+     "found": 4,
+     "recall": 0.267,
+     "recall_ci": [
+      0.0,
+      0.545
+     ],
+     "empty": [
+      3,
+      3
+     ],
+     "signed": [
+      1,
+      12
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.091,
+     "false_ci": [
+      0.0,
+      0.333
+     ],
+     "centre_pt_median": 17.9
+    },
+    "03": {
+     "pages": 4,
+     "pages_with_places": 3,
+     "places": 3,
+     "found": 2,
+     "recall": 0.667,
+     "recall_ci": [
+      0.0,
+      0.667
+     ],
+     "empty": [
+      2,
+      2
+     ],
+     "signed": [
+      0,
+      1
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 1.7
+    },
+    "04": {
+     "pages": 1,
+     "pages_with_places": 1,
+     "places": 3,
+     "found": 2,
+     "recall": 0.667,
+     "recall_ci": [
+      0.667,
+      0.667
+     ],
+     "empty": [
+      2,
+      3
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 1.0,
+     "false_ci": [
+      1.0,
+      1.0
+     ],
+     "centre_pt_median": 3.6
+    },
+    "05": {
+     "pages": 2,
+     "pages_with_places": 2,
+     "places": 3,
+     "found": 2,
+     "recall": 0.667,
+     "recall_ci": [
+      0.667,
+      0.667
+     ],
+     "empty": [
+      2,
+      3
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 1.2
+    },
+    "06": {
+     "pages": 5,
+     "pages_with_places": 3,
+     "places": 3,
+     "found": 3,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      3,
+      3
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 100.2
+    },
+    "07": {
+     "pages": 72,
+     "pages_with_places": 28,
+     "places": 32,
+     "found": 23,
+     "recall": 0.719,
+     "recall_ci": [
+      0.471,
+      0.946
+     ],
+     "empty": [
+      18,
+      18
+     ],
+     "signed": [
+      5,
+      14
+     ],
+     "again": 1,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 10.3
+    },
+    "08": {
+     "pages": 6,
+     "pages_with_places": 5,
+     "places": 6,
+     "found": 5,
+     "recall": 0.833,
+     "recall_ci": [
+      0.667,
+      1.0
+     ],
+     "empty": [
+      5,
+      5
+     ],
+     "signed": [
+      0,
+      1
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 2.1
+    },
+    "09": {
+     "pages": 4,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 1,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      1,
+      1
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 1.3
+    },
+    "10": {
+     "pages": 6,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "11": {
+     "pages": 2,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "12": {
+     "pages": 3,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "13": {
+     "pages": 2,
+     "pages_with_places": 1,
+     "places": 5,
+     "found": 5,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      5,
+      5
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.5,
+     "false_ci": [
+      0.0,
+      1.0
+     ],
+     "centre_pt_median": 49.2
+    },
+    "15": {
+     "pages": 11,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 1,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      1,
+      1
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 1.2
+    },
+    "16": {
+     "pages": 11,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "17": {
+     "pages": 6,
+     "pages_with_places": 4,
+     "places": 6,
+     "found": 6,
+     "recall": 1.0,
+     "recall_ci": [
+      1.0,
+      1.0
+     ],
+     "empty": [
+      5,
+      5
+     ],
+     "signed": [
+      1,
+      1
+     ],
+     "again": 1,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 44.7
+    }
+   },
+   "by_pick": {
+    "last": {
+     "pages": 49,
+     "pages_with_places": 30,
+     "places": 45,
+     "found": 23,
+     "recall": 0.511,
+     "recall_ci": [
+      0.368,
+      0.659
+     ],
+     "empty": [
+      20,
+      21
+     ],
+     "signed": [
+      3,
+      24
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.02,
+     "false_ci": [
+      0.0,
+      0.067
+     ],
+     "centre_pt_median": 1.9
+    },
+    "random": {
+     "pages": 38,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      1
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "words": {
+     "pages": 83,
+     "pages_with_places": 43,
+     "places": 57,
+     "found": 43,
+     "recall": 0.754,
+     "recall_ci": [
+      0.582,
+      0.891
+     ],
+     "empty": [
+      38,
+      41
+     ],
+     "signed": [
+      5,
+      16
+     ],
+     "again": 2,
+     "false": 2,
+     "false_per_page": 0.024,
+     "false_ci": [
+      0.0,
+      0.065
+     ],
+     "centre_pt_median": 10.3
+    }
+   }
+  },
+  "ocr-paddle": {
+   "failed": 0,
+   "all": {
+    "pages": 170,
+    "pages_with_places": 74,
+    "places": 103,
+    "found": 65,
+    "recall": 0.631,
+    "recall_ci": [
+     0.522,
+     0.736
+    ],
+    "empty": [
+     60,
+     63
+    ],
+    "signed": [
+     5,
+     40
+    ],
+    "again": 2,
+    "false": 5,
+    "false_per_page": 0.029,
+    "false_ci": [
+     0.006,
+     0.059
+    ],
+    "centre_pt_median": 2.8
+   },
+   "by_folder": {
+    "01": {
+     "pages": 24,
+     "pages_with_places": 14,
+     "places": 25,
+     "found": 14,
+     "recall": 0.56,
+     "recall_ci": [
+      0.444,
+      0.684
+     ],
+     "empty": [
+      13,
+      14
+     ],
+     "signed": [
+      1,
+      11
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 1.8
+    },
+    "02": {
+     "pages": 11,
+     "pages_with_places": 11,
+     "places": 15,
+     "found": 4,
+     "recall": 0.267,
+     "recall_ci": [
+      0.0,
+      0.545
+     ],
+     "empty": [
+      3,
+      3
+     ],
+     "signed": [
+      1,
+      12
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.091,
+     "false_ci": [
+      0.0,
+      0.333
+     ],
+     "centre_pt_median": 16.7
+    },
+    "03": {
+     "pages": 4,
+     "pages_with_places": 3,
+     "places": 3,
+     "found": 2,
+     "recall": 0.667,
+     "recall_ci": [
+      0.0,
+      0.667
+     ],
+     "empty": [
+      2,
+      2
+     ],
+     "signed": [
+      0,
+      1
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.25,
+     "false_ci": [
+      0.0,
+      0.333
+     ],
+     "centre_pt_median": 1.5
+    },
+    "04": {
+     "pages": 1,
+     "pages_with_places": 1,
+     "places": 3,
+     "found": 2,
+     "recall": 0.667,
+     "recall_ci": [
+      0.667,
+      0.667
+     ],
+     "empty": [
+      2,
+      3
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 1.0,
+     "false_ci": [
+      1.0,
+      1.0
+     ],
+     "centre_pt_median": 68.3
+    },
+    "05": {
+     "pages": 2,
+     "pages_with_places": 2,
+     "places": 3,
+     "found": 2,
+     "recall": 0.667,
+     "recall_ci": [
+      0.667,
+      0.667
+     ],
+     "empty": [
+      2,
+      3
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 2.2
+    },
+    "06": {
+     "pages": 5,
+     "pages_with_places": 3,
+     "places": 3,
+     "found": 3,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      3,
+      3
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 98.5
+    },
+    "07": {
+     "pages": 72,
+     "pages_with_places": 28,
+     "places": 32,
+     "found": 21,
+     "recall": 0.656,
+     "recall_ci": [
+      0.414,
+      0.871
+     ],
+     "empty": [
+      18,
+      18
+     ],
+     "signed": [
+      3,
+      14
+     ],
+     "again": 1,
+     "false": 1,
+     "false_per_page": 0.014,
+     "false_ci": [
+      0.0,
+      0.045
+     ],
+     "centre_pt_median": 3.1
+    },
+    "08": {
+     "pages": 6,
+     "pages_with_places": 5,
+     "places": 6,
+     "found": 5,
+     "recall": 0.833,
+     "recall_ci": [
+      0.667,
+      1.0
+     ],
+     "empty": [
+      5,
+      5
+     ],
+     "signed": [
+      0,
+      1
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 2.1
+    },
+    "09": {
+     "pages": 4,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 1,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      1,
+      1
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 2.6
+    },
+    "10": {
+     "pages": 6,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "11": {
+     "pages": 2,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "12": {
+     "pages": 3,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "13": {
+     "pages": 2,
+     "pages_with_places": 1,
+     "places": 5,
+     "found": 5,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      5,
+      5
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.5,
+     "false_ci": [
+      0.0,
+      1.0
+     ],
+     "centre_pt_median": 48.6
+    },
+    "15": {
+     "pages": 11,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 1,
+     "recall": 1.0,
+     "recall_ci": [
+      0.0,
+      1.0
+     ],
+     "empty": [
+      1,
+      1
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 0.9
+    },
+    "16": {
+     "pages": 11,
+     "pages_with_places": 0,
+     "places": 0,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      0
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "17": {
+     "pages": 6,
+     "pages_with_places": 4,
+     "places": 6,
+     "found": 5,
+     "recall": 0.833,
+     "recall_ci": [
+      0.25,
+      1.0
+     ],
+     "empty": [
+      5,
+      5
+     ],
+     "signed": [
+      0,
+      1
+     ],
+     "again": 1,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": 44.7
+    }
+   },
+   "by_pick": {
+    "last": {
+     "pages": 49,
+     "pages_with_places": 30,
+     "places": 45,
+     "found": 23,
+     "recall": 0.511,
+     "recall_ci": [
+      0.368,
+      0.659
+     ],
+     "empty": [
+      20,
+      21
+     ],
+     "signed": [
+      3,
+      24
+     ],
+     "again": 0,
+     "false": 1,
+     "false_per_page": 0.02,
+     "false_ci": [
+      0.0,
+      0.067
+     ],
+     "centre_pt_median": 2.6
+    },
+    "random": {
+     "pages": 38,
+     "pages_with_places": 1,
+     "places": 1,
+     "found": 0,
+     "recall": 0.0,
+     "recall_ci": [
+      0.0,
+      0.0
+     ],
+     "empty": [
+      0,
+      1
+     ],
+     "signed": [
+      0,
+      0
+     ],
+     "again": 0,
+     "false": 0,
+     "false_per_page": 0.0,
+     "false_ci": [
+      0.0,
+      0.0
+     ],
+     "centre_pt_median": null
+    },
+    "words": {
+     "pages": 83,
+     "pages_with_places": 43,
+     "places": 57,
+     "found": 42,
+     "recall": 0.737,
+     "recall_ci": [
+      0.607,
+      0.852
+     ],
+     "empty": [
+      40,
+      41
+     ],
+     "signed": [
+      2,
+      16
+     ],
+     "again": 2,
+     "false": 4,
+     "false_per_page": 0.048,
+     "false_ci": [
+      0.011,
+      0.1
+     ],
+     "centre_pt_median": 5.4
+    }
+   }
+  }
+ }
+}

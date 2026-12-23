@@ -25,6 +25,7 @@ import zlib from "node:zlib";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { startDevServer } from "./support/dev-server.mjs";
+import { easyOff } from "./support/easy.mjs";
 
 const require = createRequire(import.meta.url);
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -120,6 +121,7 @@ async function startServer() {
   if (!port) throw new Error("no free port in 4571 to 4580");
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pdfe-wf-ocr-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "throwaway home for test/workflows-ocr.mjs\n");
+  easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Downloads", "Desktop", "Pictures"]) fs.mkdirSync(path.join(home, d), { recursive: true });
   fs.writeFileSync(path.join(home, "Documents", "scan.pdf"), await scanPdf());
   fs.writeFileSync(path.join(home, "Documents", "scan2.pdf"), await scanPdf("scan2"));

@@ -1,0 +1,27 @@
+{
+ "side": "dev",
+ "pages": 238,
+ "seals": 69,
+ "found": 69,
+ "recall": 1.0,
+ "false": 0,
+ "false_on": {},
+ "pages_with_false": 0,
+ "boxes": {
+  "with_a_box": 69,
+  "hidden_whole": 66
+ },
+ "ordinary": {
+  "pages": 3096,
+  "documents": 892,
+  "seals_labelled": 103,
+  "seals_found": 103,
+  "finds": {
+   "seal": 103,
+   "other": 17
+  },
+  "documents_with_false": 13,
+  "ms_a_page_median": 34,
+  "ms_a_page_95": 123
+ }
+}

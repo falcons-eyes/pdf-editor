@@ -93,6 +93,7 @@ const rotation0 = { auto: sh("settings get system accelerometer_rotation").trim(
 const setRotation = (auto, user) => { for (const [k, v] of [["accelerometer_rotation", auto], ["user_rotation", user]]) if (/^\d+$/.test(v)) sh(`settings put system ${k} ${v}`); else sh(`settings delete system ${k}`); };
 
 try {
+  await waitFor("!!window.__pdfe?.S?.fs", 15_000); await ev("(__pdfe.setEasy?.(false), 1)"); // the bars show on the Library and the editor, not over the phone's steps
   check("the page is up with the native frame", await waitFor("!!window.__pdfe && document.documentElement.classList.contains('native-chrome')", 15_000));
   await ev("(__pdfe.showHome(), 1)");
   await waitFor("__pdfe.S.view === 'home'", 5000);

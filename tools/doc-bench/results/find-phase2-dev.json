@@ -1,0 +1,824 @@
+{
+ "text default": {
+  "recall": [
+   0.9347,
+   0.964
+  ],
+  "found_of": [
+   2077,
+   2142,
+   2222
+  ],
+  "recall_diff_ci": [
+   0.0144,
+   0.0594
+  ],
+  "gained": [
+   65,
+   27
+  ],
+  "lost": [
+   2,
+   2
+  ],
+  "kind_put_right": [
+   2,
+   2
+  ],
+  "kind_put_wrong": 0,
+  "false": [
+   111,
+   13
+  ],
+  "false_per_100_pages": [
+   0.69,
+   0.08
+  ],
+  "false_per_100_diff_ci": [
+   -1.29,
+   -0.21
+  ],
+  "kinds": {
+   "account": {
+    "found": [
+     18,
+     18
+    ],
+    "right_kind": [
+     18,
+     18
+    ],
+    "of": 18
+   },
+   "bizno": {
+    "found": [
+     29,
+     29
+    ],
+    "right_kind": [
+     0,
+     0
+    ],
+    "of": 102
+   },
+   "corp": {
+    "found": [
+     3,
+     1
+    ],
+    "right_kind": [
+     0,
+     0
+    ],
+    "of": 42
+   },
+   "email": {
+    "found": [
+     425,
+     427
+    ],
+    "right_kind": [
+     425,
+     427
+    ],
+    "of": 432
+   },
+   "mobile": {
+    "found": [
+     76,
+     83
+    ],
+    "right_kind": [
+     76,
+     83
+    ],
+    "of": 84
+   },
+   "phone": {
+    "found": [
+     1528,
+     1584
+    ],
+    "right_kind": [
+     1524,
+     1582
+    ],
+    "of": 1585
+   },
+   "rrn": {
+    "found": [
+     1,
+     1
+    ],
+    "right_kind": [
+     1,
+     1
+    ],
+    "of": 1
+   }
+  },
+  "false_kinds": {
+   "account": [
+    24,
+    4
+   ],
+   "card": [
+    27,
+    1
+   ],
+   "phone": [
+    60,
+    8
+   ]
+  }
+ },
+ "text bizno": {
+  "recall": [
+   0.9644,
+   0.9946
+  ],
+  "found_of": [
+   2143,
+   2210,
+   2222
+  ],
+  "recall_diff_ci": [
+   0.0151,
+   0.0616
+  ],
+  "gained": [
+   67,
+   29
+  ],
+  "lost": [
+   2,
+   2
+  ],
+  "kind_put_right": [
+   2,
+   2
+  ],
+  "kind_put_wrong": 0,
+  "false": [
+   111,
+   13
+  ],
+  "false_per_100_pages": [
+   0.69,
+   0.08
+  ],
+  "false_per_100_diff_ci": [
+   -1.29,
+   -0.21
+  ],
+  "kinds": {
+   "account": {
+    "found": [
+     18,
+     18
+    ],
+    "right_kind": [
+     18,
+     18
+    ],
+    "of": 18
+   },
+   "bizno": {
+    "found": [
+     95,
+     97
+    ],
+    "right_kind": [
+     95,
+     97
+    ],
+    "of": 102
+   },
+   "corp": {
+    "found": [
+     3,
+     1
+    ],
+    "right_kind": [
+     0,
+     0
+    ],
+    "of": 42
+   },
+   "email": {
+    "found": [
+     425,
+     427
+    ],
+    "right_kind": [
+     425,
+     427
+    ],
+    "of": 432
+   },
+   "mobile": {
+    "found": [
+     76,
+     83
+    ],
+    "right_kind": [
+     76,
+     83
+    ],
+    "of": 84
+   },
+   "phone": {
+    "found": [
+     1528,
+     1584
+    ],
+    "right_kind": [
+     1524,
+     1582
+    ],
+    "of": 1585
+   },
+   "rrn": {
+    "found": [
+     1,
+     1
+    ],
+    "right_kind": [
+     1,
+     1
+    ],
+    "of": 1
+   }
+  },
+  "false_kinds": {
+   "account": [
+    24,
+    4
+   ],
+   "card": [
+    27,
+    1
+   ],
+   "phone": [
+    60,
+    8
+   ]
+  }
+ },
+ "vision default": {
+  "recall": [
+   0.8106,
+   0.8592
+  ],
+  "found_of": [
+   950,
+   1007,
+   1172
+  ],
+  "recall_diff_ci": [
+   0.0269,
+   0.0777
+  ],
+  "gained": [
+   57,
+   26
+  ],
+  "lost": [
+   2,
+   2
+  ],
+  "kind_put_right": [
+   2,
+   2
+  ],
+  "kind_put_wrong": 0,
+  "false": [
+   57,
+   40
+  ],
+  "false_per_100_pages": [
+   14.0,
+   9.83
+  ],
+  "false_per_100_diff_ci": [
+   -11.79,
+   0.27
+  ],
+  "kinds": {
+   "account": {
+    "found": [
+     15,
+     15
+    ],
+    "right_kind": [
+     15,
+     15
+    ],
+    "of": 18
+   },
+   "bizno": {
+    "found": [
+     15,
+     15
+    ],
+    "right_kind": [
+     0,
+     0
+    ],
+    "of": 102
+   },
+   "corp": {
+    "found": [
+     3,
+     1
+    ],
+    "right_kind": [
+     0,
+     0
+    ],
+    "of": 42
+   },
+   "email": {
+    "found": [
+     263,
+     269
+    ],
+    "right_kind": [
+     263,
+     269
+    ],
+    "of": 321
+   },
+   "mobile": {
+    "found": [
+     78,
+     82
+    ],
+    "right_kind": [
+     78,
+     82
+    ],
+    "of": 84
+   },
+   "phone": {
+    "found": [
+     578,
+     625
+    ],
+    "right_kind": [
+     562,
+     611
+    ],
+    "of": 646
+   },
+   "rrn": {
+    "found": [
+     1,
+     1
+    ],
+    "right_kind": [
+     1,
+     1
+    ],
+    "of": 1
+   }
+  },
+  "false_kinds": {
+   "account": [
+    28,
+    10
+   ],
+   "email": [
+    12,
+    12
+   ],
+   "phone": [
+    17,
+    18
+   ]
+  }
+ },
+ "vision bizno": {
+  "recall": [
+   0.8823,
+   0.9326
+  ],
+  "found_of": [
+   1034,
+   1093,
+   1172
+  ],
+  "recall_diff_ci": [
+   0.0288,
+   0.0791
+  ],
+  "gained": [
+   59,
+   28
+  ],
+  "lost": [
+   2,
+   2
+  ],
+  "kind_put_right": [
+   2,
+   2
+  ],
+  "kind_put_wrong": 0,
+  "false": [
+   60,
+   43
+  ],
+  "false_per_100_pages": [
+   14.74,
+   10.57
+  ],
+  "false_per_100_diff_ci": [
+   -11.79,
+   0.27
+  ],
+  "kinds": {
+   "account": {
+    "found": [
+     15,
+     15
+    ],
+    "right_kind": [
+     15,
+     15
+    ],
+    "of": 18
+   },
+   "bizno": {
+    "found": [
+     99,
+     101
+    ],
+    "right_kind": [
+     99,
+     101
+    ],
+    "of": 102
+   },
+   "corp": {
+    "found": [
+     3,
+     1
+    ],
+    "right_kind": [
+     0,
+     0
+    ],
+    "of": 42
+   },
+   "email": {
+    "found": [
+     263,
+     269
+    ],
+    "right_kind": [
+     263,
+     269
+    ],
+    "of": 321
+   },
+   "mobile": {
+    "found": [
+     78,
+     82
+    ],
+    "right_kind": [
+     78,
+     82
+    ],
+    "of": 84
+   },
+   "phone": {
+    "found": [
+     578,
+     625
+    ],
+    "right_kind": [
+     562,
+     611
+    ],
+    "of": 646
+   },
+   "rrn": {
+    "found": [
+     1,
+     1
+    ],
+    "right_kind": [
+     1,
+     1
+    ],
+    "of": 1
+   }
+  },
+  "false_kinds": {
+   "account": [
+    28,
+    10
+   ],
+   "bizno": [
+    3,
+    3
+   ],
+   "email": [
+    12,
+    12
+   ],
+   "phone": [
+    17,
+    18
+   ]
+  }
+ },
+ "paddle default": {
+  "recall": [
+   0.8237,
+   0.9003
+  ],
+  "found_of": [
+   1000,
+   1093,
+   1214
+  ],
+  "recall_diff_ci": [
+   0.0514,
+   0.1045
+  ],
+  "gained": [
+   93,
+   36
+  ],
+  "lost": [
+   2,
+   2
+  ],
+  "kind_put_right": [
+   2,
+   2
+  ],
+  "kind_put_wrong": 0,
+  "false": [
+   82,
+   65
+  ],
+  "false_per_100_pages": [
+   15.89,
+   12.6
+  ],
+  "false_per_100_diff_ci": [
+   -9.15,
+   0.7
+  ],
+  "kinds": {
+   "account": {
+    "found": [
+     15,
+     15
+    ],
+    "right_kind": [
+     15,
+     15
+    ],
+    "of": 18
+   },
+   "bizno": {
+    "found": [
+     14,
+     14
+    ],
+    "right_kind": [
+     0,
+     0
+    ],
+    "of": 102
+   },
+   "corp": {
+    "found": [
+     3,
+     1
+    ],
+    "right_kind": [
+     0,
+     0
+    ],
+    "of": 42
+   },
+   "email": {
+    "found": [
+     321,
+     336
+    ],
+    "right_kind": [
+     321,
+     336
+    ],
+    "of": 341
+   },
+   "mobile": {
+    "found": [
+     79,
+     82
+    ],
+    "right_kind": [
+     79,
+     82
+    ],
+    "of": 84
+   },
+   "phone": {
+    "found": [
+     570,
+     645
+    ],
+    "right_kind": [
+     509,
+     586
+    ],
+    "of": 668
+   },
+   "rrn": {
+    "found": [
+     1,
+     1
+    ],
+    "right_kind": [
+     1,
+     1
+    ],
+    "of": 1
+   }
+  },
+  "false_kinds": {
+   "account": [
+    39,
+    21
+   ],
+   "card": [
+    1,
+    0
+   ],
+   "email": [
+    22,
+    22
+   ],
+   "mobile": [
+    3,
+    2
+   ],
+   "phone": [
+    17,
+    20
+   ]
+  }
+ },
+ "paddle bizno": {
+  "recall": [
+   0.8946,
+   0.9728
+  ],
+  "found_of": [
+   1086,
+   1181,
+   1214
+  ],
+  "recall_diff_ci": [
+   0.0533,
+   0.107
+  ],
+  "gained": [
+   95,
+   38
+  ],
+  "lost": [
+   2,
+   2
+  ],
+  "kind_put_right": [
+   2,
+   2
+  ],
+  "kind_put_wrong": 0,
+  "false": [
+   85,
+   68
+  ],
+  "false_per_100_pages": [
+   16.47,
+   13.18
+  ],
+  "false_per_100_diff_ci": [
+   -9.15,
+   0.7
+  ],
+  "kinds": {
+   "account": {
+    "found": [
+     15,
+     15
+    ],
+    "right_kind": [
+     15,
+     15
+    ],
+    "of": 18
+   },
+   "bizno": {
+    "found": [
+     100,
+     102
+    ],
+    "right_kind": [
+     100,
+     102
+    ],
+    "of": 102
+   },
+   "corp": {
+    "found": [
+     3,
+     1
+    ],
+    "right_kind": [
+     0,
+     0
+    ],
+    "of": 42
+   },
+   "email": {
+    "found": [
+     321,
+     336
+    ],
+    "right_kind": [
+     321,
+     336
+    ],
+    "of": 341
+   },
+   "mobile": {
+    "found": [
+     79,
+     82
+    ],
+    "right_kind": [
+     79,
+     82
+    ],
+    "of": 84
+   },
+   "phone": {
+    "found": [
+     570,
+     645
+    ],
+    "right_kind": [
+     509,
+     586
+    ],
+    "of": 668
+   },
+   "rrn": {
+    "found": [
+     1,
+     1
+    ],
+    "right_kind": [
+     1,
+     1
+    ],
+    "of": 1
+   }
+  },
+  "false_kinds": {
+   "account": [
+    39,
+    21
+   ],
+   "bizno": [
+    3,
+    3
+   ],
+   "card": [
+    1,
+    0
+   ],
+   "email": [
+    22,
+    22
+   ],
+   "mobile": [
+    3,
+    2
+   ],
+   "phone": [
+    17,
+    20
+   ]
+  }
+ }
+}

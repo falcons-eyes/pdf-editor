@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { startDevServer } from "./support/dev-server.mjs";
+import { easyOff } from "./support/easy.mjs";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(DESKTOP, "..");
@@ -28,6 +29,7 @@ function check(name, ok, detail = "") {
 async function makeHome() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "sealworks-modes-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "");
+  easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Pictures", "Downloads", "Desktop"]) fs.mkdirSync(path.join(home, d));
   const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica);
   for (let k = 1; k <= 6; k++) doc.addPage([595.28, 841.89]).drawText(`PAGE ${k}`, { x: 72, y: 760, size: 20, font, color: rgb(0.1, 0.1, 0.1) });
@@ -450,10 +452,10 @@ async function run(mode, browser) {
   await page.click("#save-ok");
   await page.waitForFunction(() => !document.querySelector("#btn-done .spinner") && window.__pdfe.S.rec?.export, null, { timeout: 20000 });
   await sleep(300);
-  // the save toast: open, and show in Finder on the desktop; Android has no folder to show (the offer to become the
+  // the save toast: open, and show in Finder on the desktop; Android has no folder to show, it shares (the offer to become the
   // default PDF app, once after a save, is a toast of its own)
   const toastBtns = await saveToast(page);
-  check(tag("save toast: open" + (android ? ", no show-in-folder" : " and show in Finder")), JSON.stringify(toastBtns) === JSON.stringify(android ? [await tr("open")] : [await tr("open"), "Show in Finder"]), toastBtns);
+  check(tag("save toast: open" + (android ? " and share, no show-in-folder" : " and show in Finder")), JSON.stringify(toastBtns) === JSON.stringify(android ? [await tr("open"), await tr("share.btn")] : [await tr("open"), "Show in Finder"]), toastBtns);
   ds = await doneSt();
   check(tag("after saving 완료 is off and says it's saved"), ds.disabled && ds.state === "saved" && ds.tip === (await tr("done.saved")), ds);
   const sub = await page.evaluate(() => { const s = document.getElementById("doc-sub"), st = s.querySelector(".fstate"), r = st?.getBoundingClientRect(); return { shown: getComputedStyle(s).display !== "none" && !!r && r.width > 0, state: st?.textContent || "", h: s.getBoundingClientRect().height, tb: document.querySelector(".titlebar").getBoundingClientRect().height }; });
@@ -628,7 +630,7 @@ async function runIos(browser) {
     return route.abort();
   });
   await ctx2.addInitScript(() => { window.__frameConfig = { platform: "ios" }; });
-  fs.rmSync(path.join(home, "Library"), { recursive: true, force: true }); // a first save in a fresh store
+  fs.rmSync(path.join(home, "Library"), { recursive: true, force: true }); easyOff(home); // a first save in a fresh store
   const p2 = await ctx2.newPage(), errors2 = [];
   p2.on("pageerror", (e) => errors2.push(String(e)));
   await p2.goto(`http://localhost:${PORT}/?desktop=1&standalone=1&mobile=1`);
@@ -660,7 +662,8 @@ const srv = await startServer(home);
 const browser = await chromium.launch({ executablePath: chromiumPath(), headless: !argv.includes("--headed") });
 try {
   for (const m of MODES) {
-    fs.rmSync(path.join(home, "Library"), { recursive: true, force: true });
+    for (const c of browser.contexts()) await c.close(); // the run before must not go on writing into the new store
+    fs.rmSync(path.join(home, "Library"), { recursive: true, force: true }); easyOff(home);
     try { await run(m, browser); } catch (e) { check(`${m}: run finished`, false, String(e?.stack || e).split("\n").slice(0, 14).join(" | ")); }
   }
   if (MODES.includes("desktop")) try { await runIos(browser); } catch (e) { check("ios: run finished", false, String(e?.stack || e).split("\n").slice(0, 14).join(" | ")); }

@@ -33,6 +33,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { startDevServer } from "./support/dev-server.mjs";
+import { easyOff } from "./support/easy.mjs";
 
 const require = createRequire(import.meta.url);
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -66,6 +67,7 @@ async function startServer() {
   if (!port) throw new Error("no free port in 4552 to 4560");
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pdfe-wf-examples-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "throwaway home for test/workflows-examples.mjs\n");
+  easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Downloads", "Desktop"]) fs.mkdirSync(path.join(home, d), { recursive: true });
   const proc = await startDevServer({ root: ROOT, port, home, ready: "/vendor/pdfjs/LICENSE.txt", tries: 50, every: 100 });
   return { port, home, stop: () => { proc.kill(); fs.rmSync(home, { recursive: true, force: true }); } };

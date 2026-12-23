@@ -1,0 +1,3866 @@
+{
+ "text": {
+  "default": {
+   "documents": 859,
+   "pages": 16466,
+   "failed_documents": 1,
+   "kinds": {
+    "rrn": {
+     "numbers": 1,
+     "documents": 1,
+     "groups": 1,
+     "found": 1,
+     "right_kind": 1,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 1.0,
+     "recall_ci": null,
+     "recall_document_mean": 1.0
+    },
+    "card": {
+     "numbers": 0,
+     "documents": 0,
+     "groups": 0,
+     "found": 0,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 27,
+     "false_documents": 5,
+     "false_per_100_pages": 0.164,
+     "false_per_100_pages_ci": [
+      0.01,
+      0.53
+     ]
+    },
+    "account": {
+     "numbers": 18,
+     "documents": 16,
+     "groups": 9,
+     "found": 18,
+     "right_kind": 18,
+     "partly_covered": 0,
+     "false": 24,
+     "false_documents": 24,
+     "false_per_100_pages": 0.146,
+     "false_per_100_pages_ci": [
+      0.05,
+      0.3
+     ],
+     "recall": 1.0,
+     "recall_ci": [
+      1.0,
+      1.0
+     ],
+     "recall_document_mean": 1.0
+    },
+    "mobile": {
+     "numbers": 84,
+     "documents": 56,
+     "groups": 45,
+     "found": 76,
+     "right_kind": 76,
+     "partly_covered": 2,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.9048,
+     "recall_ci": [
+      0.8247,
+      0.9765
+     ],
+     "recall_document_mean": 0.9196
+    },
+    "phone": {
+     "numbers": 1585,
+     "documents": 135,
+     "groups": 112,
+     "found": 1528,
+     "right_kind": 1524,
+     "partly_covered": 0,
+     "false": 60,
+     "false_documents": 11,
+     "false_per_100_pages": 0.364,
+     "false_per_100_pages_ci": [
+      0.07,
+      0.87
+     ],
+     "recall": 0.964,
+     "recall_ci": [
+      0.9009,
+      0.9849
+     ],
+     "recall_document_mean": 0.8323
+    },
+    "email": {
+     "numbers": 432,
+     "documents": 136,
+     "groups": 120,
+     "found": 425,
+     "right_kind": 425,
+     "partly_covered": 2,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.9838,
+     "recall_ci": [
+      0.9646,
+      0.9963
+     ],
+     "recall_document_mean": 0.9771
+    },
+    "bizno": {
+     "numbers": 102,
+     "documents": 76,
+     "groups": 49,
+     "found": 29,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.2843,
+     "recall_ci": [
+      0.1583,
+      0.4341
+     ],
+     "recall_document_mean": 0.2829
+    },
+    "corp": {
+     "numbers": 42,
+     "documents": 29,
+     "groups": 22,
+     "found": 3,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.0714,
+     "recall_ci": [
+      0.0,
+      0.1539
+     ],
+     "recall_document_mean": 0.0716
+    },
+    "all": {
+     "numbers": 2222,
+     "documents": 251,
+     "groups": 203,
+     "found": 2077,
+     "right_kind": 2044,
+     "partly_covered": 4,
+     "false": 111,
+     "false_documents": 39,
+     "false_per_100_pages": 0.674,
+     "false_per_100_pages_ci": [
+      0.29,
+      1.34
+     ],
+     "recall": 0.9347,
+     "recall_ci": [
+      0.873,
+      0.9648
+     ],
+     "recall_document_mean": 0.7877
+    }
+   }
+  },
+  "bizno": {
+   "documents": 859,
+   "pages": 16466,
+   "failed_documents": 1,
+   "kinds": {
+    "rrn": {
+     "numbers": 1,
+     "documents": 1,
+     "groups": 1,
+     "found": 1,
+     "right_kind": 1,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 1.0,
+     "recall_ci": null,
+     "recall_document_mean": 1.0
+    },
+    "card": {
+     "numbers": 0,
+     "documents": 0,
+     "groups": 0,
+     "found": 0,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 27,
+     "false_documents": 5,
+     "false_per_100_pages": 0.164,
+     "false_per_100_pages_ci": [
+      0.01,
+      0.53
+     ]
+    },
+    "account": {
+     "numbers": 18,
+     "documents": 16,
+     "groups": 9,
+     "found": 18,
+     "right_kind": 18,
+     "partly_covered": 0,
+     "false": 24,
+     "false_documents": 24,
+     "false_per_100_pages": 0.146,
+     "false_per_100_pages_ci": [
+      0.05,
+      0.3
+     ],
+     "recall": 1.0,
+     "recall_ci": [
+      1.0,
+      1.0
+     ],
+     "recall_document_mean": 1.0
+    },
+    "mobile": {
+     "numbers": 84,
+     "documents": 56,
+     "groups": 45,
+     "found": 76,
+     "right_kind": 76,
+     "partly_covered": 2,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.9048,
+     "recall_ci": [
+      0.8247,
+      0.9765
+     ],
+     "recall_document_mean": 0.9196
+    },
+    "phone": {
+     "numbers": 1585,
+     "documents": 135,
+     "groups": 112,
+     "found": 1528,
+     "right_kind": 1524,
+     "partly_covered": 0,
+     "false": 60,
+     "false_documents": 11,
+     "false_per_100_pages": 0.364,
+     "false_per_100_pages_ci": [
+      0.07,
+      0.87
+     ],
+     "recall": 0.964,
+     "recall_ci": [
+      0.9009,
+      0.9849
+     ],
+     "recall_document_mean": 0.8323
+    },
+    "email": {
+     "numbers": 432,
+     "documents": 136,
+     "groups": 120,
+     "found": 425,
+     "right_kind": 425,
+     "partly_covered": 2,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.9838,
+     "recall_ci": [
+      0.9646,
+      0.9963
+     ],
+     "recall_document_mean": 0.9771
+    },
+    "bizno": {
+     "numbers": 102,
+     "documents": 76,
+     "groups": 49,
+     "found": 95,
+     "right_kind": 95,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.9314,
+     "recall_ci": [
+      0.8543,
+      0.9847
+     ],
+     "recall_document_mean": 0.9276
+    },
+    "corp": {
+     "numbers": 42,
+     "documents": 29,
+     "groups": 22,
+     "found": 3,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.0714,
+     "recall_ci": [
+      0.0,
+      0.1539
+     ],
+     "recall_document_mean": 0.0716
+    },
+    "all": {
+     "numbers": 2222,
+     "documents": 251,
+     "groups": 203,
+     "found": 2143,
+     "right_kind": 2139,
+     "partly_covered": 4,
+     "false": 111,
+     "false_documents": 39,
+     "false_per_100_pages": 0.674,
+     "false_per_100_pages_ci": [
+      0.29,
+      1.34
+     ],
+     "recall": 0.9644,
+     "recall_ci": [
+      0.928,
+      0.9814
+     ],
+     "recall_document_mean": 0.9138
+    }
+   }
+  }
+ },
+ "vision": {
+  "default": {
+   "documents": 366,
+   "pages": 520,
+   "failed_documents": 0,
+   "kinds": {
+    "rrn": {
+     "numbers": 1,
+     "documents": 1,
+     "groups": 1,
+     "found": 1,
+     "right_kind": 1,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 1.0,
+     "recall_ci": null,
+     "recall_document_mean": 1.0
+    },
+    "account": {
+     "numbers": 18,
+     "documents": 16,
+     "groups": 9,
+     "found": 15,
+     "right_kind": 15,
+     "partly_covered": 0,
+     "false": 29,
+     "false_documents": 16,
+     "false_per_100_pages": 5.577,
+     "false_per_100_pages_ci": [
+      1.4,
+      12.58
+     ],
+     "recall": 0.8333,
+     "recall_ci": [
+      0.4995,
+      1.0
+     ],
+     "recall_document_mean": 0.8125
+    },
+    "mobile": {
+     "numbers": 84,
+     "documents": 56,
+     "groups": 45,
+     "found": 78,
+     "right_kind": 78,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.9286,
+     "recall_ci": [
+      0.85,
+      0.988
+     ],
+     "recall_document_mean": 0.9464
+    },
+    "phone": {
+     "numbers": 671,
+     "documents": 135,
+     "groups": 112,
+     "found": 603,
+     "right_kind": 587,
+     "partly_covered": 2,
+     "false": 17,
+     "false_documents": 5,
+     "false_per_100_pages": 3.269,
+     "false_per_100_pages_ci": [
+      0.39,
+      8.45
+     ],
+     "recall": 0.8987,
+     "recall_ci": [
+      0.8121,
+      0.9432
+     ],
+     "recall_document_mean": 0.8255
+    },
+    "email": {
+     "numbers": 335,
+     "documents": 135,
+     "groups": 119,
+     "found": 275,
+     "right_kind": 275,
+     "partly_covered": 2,
+     "false": 13,
+     "false_documents": 4,
+     "false_per_100_pages": 2.5,
+     "false_per_100_pages_ci": [
+      0.0,
+      7.46
+     ],
+     "recall": 0.8209,
+     "recall_ci": [
+      0.752,
+      0.8785
+     ],
+     "recall_document_mean": 0.7864
+    },
+    "bizno": {
+     "numbers": 102,
+     "documents": 76,
+     "groups": 49,
+     "found": 15,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.1471,
+     "recall_ci": [
+      0.0546,
+      0.2578
+     ],
+     "recall_document_mean": 0.125
+    },
+    "corp": {
+     "numbers": 42,
+     "documents": 29,
+     "groups": 22,
+     "found": 3,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.0714,
+     "recall_ci": [
+      0.0,
+      0.1539
+     ],
+     "recall_document_mean": 0.0716
+    },
+    "all": {
+     "numbers": 1211,
+     "documents": 251,
+     "groups": 203,
+     "found": 987,
+     "right_kind": 956,
+     "partly_covered": 4,
+     "false": 59,
+     "false_documents": 23,
+     "false_per_100_pages": 11.346,
+     "false_per_100_pages_ci": [
+      4.72,
+      21.19
+     ],
+     "recall": 0.815,
+     "recall_ci": [
+      0.744,
+      0.8641
+     ],
+     "recall_document_mean": 0.6957
+    }
+   }
+  },
+  "bizno": {
+   "documents": 366,
+   "pages": 520,
+   "failed_documents": 0,
+   "kinds": {
+    "rrn": {
+     "numbers": 1,
+     "documents": 1,
+     "groups": 1,
+     "found": 1,
+     "right_kind": 1,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 1.0,
+     "recall_ci": null,
+     "recall_document_mean": 1.0
+    },
+    "account": {
+     "numbers": 18,
+     "documents": 16,
+     "groups": 9,
+     "found": 15,
+     "right_kind": 15,
+     "partly_covered": 0,
+     "false": 29,
+     "false_documents": 16,
+     "false_per_100_pages": 5.577,
+     "false_per_100_pages_ci": [
+      1.4,
+      12.58
+     ],
+     "recall": 0.8333,
+     "recall_ci": [
+      0.4995,
+      1.0
+     ],
+     "recall_document_mean": 0.8125
+    },
+    "mobile": {
+     "numbers": 84,
+     "documents": 56,
+     "groups": 45,
+     "found": 78,
+     "right_kind": 78,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.9286,
+     "recall_ci": [
+      0.85,
+      0.988
+     ],
+     "recall_document_mean": 0.9464
+    },
+    "phone": {
+     "numbers": 671,
+     "documents": 135,
+     "groups": 112,
+     "found": 603,
+     "right_kind": 587,
+     "partly_covered": 2,
+     "false": 17,
+     "false_documents": 5,
+     "false_per_100_pages": 3.269,
+     "false_per_100_pages_ci": [
+      0.39,
+      8.45
+     ],
+     "recall": 0.8987,
+     "recall_ci": [
+      0.8121,
+      0.9432
+     ],
+     "recall_document_mean": 0.8255
+    },
+    "email": {
+     "numbers": 335,
+     "documents": 135,
+     "groups": 119,
+     "found": 275,
+     "right_kind": 275,
+     "partly_covered": 2,
+     "false": 13,
+     "false_documents": 4,
+     "false_per_100_pages": 2.5,
+     "false_per_100_pages_ci": [
+      0.0,
+      7.46
+     ],
+     "recall": 0.8209,
+     "recall_ci": [
+      0.752,
+      0.8785
+     ],
+     "recall_document_mean": 0.7864
+    },
+    "bizno": {
+     "numbers": 102,
+     "documents": 76,
+     "groups": 49,
+     "found": 99,
+     "right_kind": 99,
+     "partly_covered": 0,
+     "false": 3,
+     "false_documents": 3,
+     "false_per_100_pages": 0.577,
+     "false_per_100_pages_ci": [
+      0.0,
+      1.68
+     ],
+     "recall": 0.9706,
+     "recall_ci": [
+      0.9326,
+      1.0
+     ],
+     "recall_document_mean": 0.9671
+    },
+    "corp": {
+     "numbers": 42,
+     "documents": 29,
+     "groups": 22,
+     "found": 3,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.0714,
+     "recall_ci": [
+      0.0,
+      0.1539
+     ],
+     "recall_document_mean": 0.0716
+    },
+    "all": {
+     "numbers": 1211,
+     "documents": 251,
+     "groups": 203,
+     "found": 1071,
+     "right_kind": 1055,
+     "partly_covered": 4,
+     "false": 62,
+     "false_documents": 24,
+     "false_per_100_pages": 11.923,
+     "false_per_100_pages_ci": [
+      5.25,
+      22.02
+     ],
+     "recall": 0.8844,
+     "recall_ci": [
+      0.8376,
+      0.9177
+     ],
+     "recall_document_mean": 0.8482
+    }
+   }
+  }
+ },
+ "synthetic text": {
+  "default": {
+   "documents": 84,
+   "pages": 84,
+   "failed_documents": 0,
+   "kinds": {
+    "rrn": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 51,
+     "right_kind": 51,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.5667,
+     "recall_ci": [
+      0.4778,
+      0.6628
+     ],
+     "recall_document_mean": 0.6207
+    },
+    "frn": {
+     "numbers": 90,
+     "documents": 62,
+     "groups": 62,
+     "found": 52,
+     "right_kind": 52,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.5778,
+     "recall_ci": [
+      0.4828,
+      0.6745
+     ],
+     "recall_document_mean": 0.5874
+    },
+    "card": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 32,
+     "right_kind": 32,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.3556,
+     "recall_ci": [
+      0.2474,
+      0.4644
+     ],
+     "recall_document_mean": 0.3632
+    },
+    "passport": {
+     "numbers": 50,
+     "documents": 38,
+     "groups": 38,
+     "found": 14,
+     "right_kind": 14,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.28,
+     "recall_ci": [
+      0.1667,
+      0.3922
+     ],
+     "recall_document_mean": 0.2544
+    },
+    "account": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 24,
+     "right_kind": 24,
+     "partly_covered": 0,
+     "false": 161,
+     "false_documents": 69,
+     "false_per_100_pages": 191.667,
+     "false_per_100_pages_ci": [
+      165.48,
+      221.43
+     ],
+     "recall": 0.2667,
+     "recall_ci": [
+      0.186,
+      0.3505
+     ],
+     "recall_document_mean": 0.2617
+    },
+    "mobile": {
+     "numbers": 110,
+     "documents": 64,
+     "groups": 64,
+     "found": 62,
+     "right_kind": 62,
+     "partly_covered": 0,
+     "false": 1,
+     "false_documents": 1,
+     "false_per_100_pages": 1.19,
+     "false_per_100_pages_ci": [
+      0.0,
+      3.57
+     ],
+     "recall": 0.5636,
+     "recall_ci": [
+      0.4622,
+      0.6696
+     ],
+     "recall_document_mean": 0.5768
+    },
+    "phone": {
+     "numbers": 140,
+     "documents": 68,
+     "groups": 68,
+     "found": 70,
+     "right_kind": 56,
+     "partly_covered": 0,
+     "false": 106,
+     "false_documents": 55,
+     "false_per_100_pages": 126.19,
+     "false_per_100_pages_ci": [
+      100.0,
+      151.19
+     ],
+     "recall": 0.5,
+     "recall_ci": [
+      0.4274,
+      0.5714
+     ],
+     "recall_document_mean": 0.5093
+    },
+    "email": {
+     "numbers": 70,
+     "documents": 48,
+     "groups": 48,
+     "found": 8,
+     "right_kind": 8,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.1143,
+     "recall_ci": [
+      0.0525,
+      0.1867
+     ],
+     "recall_document_mean": 0.1181
+    },
+    "bizno": {
+     "numbers": 90,
+     "documents": 59,
+     "groups": 59,
+     "found": 4,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.0444,
+     "recall_ci": [
+      0.0108,
+      0.0857
+     ],
+     "recall_document_mean": 0.0254
+    },
+    "corp": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 33,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.3667,
+     "recall_ci": [
+      0.2609,
+      0.4815
+     ],
+     "recall_document_mean": 0.3626
+    },
+    "driver": {
+     "numbers": 90,
+     "documents": 55,
+     "groups": 55,
+     "found": 8,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.0889,
+     "recall_ci": [
+      0.0353,
+      0.15
+     ],
+     "recall_document_mean": 0.0758
+    },
+    "all": {
+     "numbers": 820,
+     "documents": 84,
+     "groups": 84,
+     "found": 317,
+     "right_kind": 299,
+     "partly_covered": 0,
+     "false": 268,
+     "false_documents": 77,
+     "false_per_100_pages": 319.048,
+     "false_per_100_pages_ci": [
+      282.14,
+      357.14
+     ],
+     "recall": 0.3866,
+     "recall_ci": [
+      0.3482,
+      0.4183
+     ],
+     "recall_document_mean": 0.3879
+    }
+   }
+  },
+  "bizno": {
+   "documents": 84,
+   "pages": 84,
+   "failed_documents": 0,
+   "kinds": {
+    "rrn": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 51,
+     "right_kind": 51,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.5667,
+     "recall_ci": [
+      0.4778,
+      0.6628
+     ],
+     "recall_document_mean": 0.6207
+    },
+    "frn": {
+     "numbers": 90,
+     "documents": 62,
+     "groups": 62,
+     "found": 52,
+     "right_kind": 52,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.5778,
+     "recall_ci": [
+      0.4828,
+      0.6745
+     ],
+     "recall_document_mean": 0.5874
+    },
+    "card": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 32,
+     "right_kind": 32,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.3556,
+     "recall_ci": [
+      0.2474,
+      0.4644
+     ],
+     "recall_document_mean": 0.3632
+    },
+    "passport": {
+     "numbers": 50,
+     "documents": 38,
+     "groups": 38,
+     "found": 14,
+     "right_kind": 14,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.28,
+     "recall_ci": [
+      0.1667,
+      0.3922
+     ],
+     "recall_document_mean": 0.2544
+    },
+    "account": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 24,
+     "right_kind": 24,
+     "partly_covered": 0,
+     "false": 161,
+     "false_documents": 69,
+     "false_per_100_pages": 191.667,
+     "false_per_100_pages_ci": [
+      165.48,
+      221.43
+     ],
+     "recall": 0.2667,
+     "recall_ci": [
+      0.186,
+      0.3505
+     ],
+     "recall_document_mean": 0.2617
+    },
+    "mobile": {
+     "numbers": 110,
+     "documents": 64,
+     "groups": 64,
+     "found": 62,
+     "right_kind": 62,
+     "partly_covered": 0,
+     "false": 1,
+     "false_documents": 1,
+     "false_per_100_pages": 1.19,
+     "false_per_100_pages_ci": [
+      0.0,
+      3.57
+     ],
+     "recall": 0.5636,
+     "recall_ci": [
+      0.4622,
+      0.6696
+     ],
+     "recall_document_mean": 0.5768
+    },
+    "phone": {
+     "numbers": 140,
+     "documents": 68,
+     "groups": 68,
+     "found": 70,
+     "right_kind": 56,
+     "partly_covered": 0,
+     "false": 106,
+     "false_documents": 55,
+     "false_per_100_pages": 126.19,
+     "false_per_100_pages_ci": [
+      100.0,
+      151.19
+     ],
+     "recall": 0.5,
+     "recall_ci": [
+      0.4274,
+      0.5714
+     ],
+     "recall_document_mean": 0.5093
+    },
+    "email": {
+     "numbers": 70,
+     "documents": 48,
+     "groups": 48,
+     "found": 8,
+     "right_kind": 8,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.1143,
+     "recall_ci": [
+      0.0525,
+      0.1867
+     ],
+     "recall_document_mean": 0.1181
+    },
+    "bizno": {
+     "numbers": 90,
+     "documents": 59,
+     "groups": 59,
+     "found": 20,
+     "right_kind": 20,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.2222,
+     "recall_ci": [
+      0.1458,
+      0.3012
+     ],
+     "recall_document_mean": 0.1921
+    },
+    "corp": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 33,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.3667,
+     "recall_ci": [
+      0.2609,
+      0.4815
+     ],
+     "recall_document_mean": 0.3626
+    },
+    "driver": {
+     "numbers": 90,
+     "documents": 55,
+     "groups": 55,
+     "found": 8,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.0889,
+     "recall_ci": [
+      0.0353,
+      0.15
+     ],
+     "recall_document_mean": 0.0758
+    },
+    "all": {
+     "numbers": 820,
+     "documents": 84,
+     "groups": 84,
+     "found": 333,
+     "right_kind": 319,
+     "partly_covered": 0,
+     "false": 268,
+     "false_documents": 77,
+     "false_per_100_pages": 319.048,
+     "false_per_100_pages_ci": [
+      282.14,
+      357.14
+     ],
+     "recall": 0.4061,
+     "recall_ci": [
+      0.3661,
+      0.4399
+     ],
+     "recall_document_mean": 0.407
+    }
+   }
+  },
+  "forms_found_of": {
+   "account: dash": [
+    10,
+    10
+   ],
+   "account: dots": [
+    0,
+    10
+   ],
+   "account: en dash": [
+    0,
+    10
+   ],
+   "account: full width": [
+    0,
+    10
+   ],
+   "account: letterspaced": [
+    0,
+    10
+   ],
+   "account: no separator": [
+    6,
+    10
+   ],
+   "account: space": [
+    0,
+    10
+   ],
+   "account: spaced dash": [
+    0,
+    10
+   ],
+   "account: wrapped after dash": [
+    8,
+    10
+   ],
+   "bizno: dash": [
+    10,
+    10
+   ],
+   "bizno: dots": [
+    0,
+    10
+   ],
+   "bizno: en dash": [
+    0,
+    10
+   ],
+   "bizno: full width": [
+    0,
+    10
+   ],
+   "bizno: letterspaced": [
+    0,
+    10
+   ],
+   "bizno: no separator": [
+    0,
+    10
+   ],
+   "bizno: space": [
+    0,
+    10
+   ],
+   "bizno: spaced dash": [
+    0,
+    10
+   ],
+   "bizno: wrapped after dash": [
+    10,
+    10
+   ],
+   "card: dash": [
+    8,
+    10
+   ],
+   "card: dots": [
+    0,
+    10
+   ],
+   "card: en dash": [
+    0,
+    10
+   ],
+   "card: full width": [
+    0,
+    10
+   ],
+   "card: letterspaced": [
+    0,
+    10
+   ],
+   "card: no separator": [
+    8,
+    10
+   ],
+   "card: space": [
+    8,
+    10
+   ],
+   "card: spaced dash": [
+    0,
+    10
+   ],
+   "card: wrapped after dash": [
+    8,
+    10
+   ],
+   "corp: dash": [
+    6,
+    10
+   ],
+   "corp: dots": [
+    0,
+    10
+   ],
+   "corp: en dash": [
+    6,
+    10
+   ],
+   "corp: full width": [
+    0,
+    10
+   ],
+   "corp: letterspaced": [
+    0,
+    10
+   ],
+   "corp: no separator": [
+    5,
+    10
+   ],
+   "corp: space": [
+    5,
+    10
+   ],
+   "corp: spaced dash": [
+    5,
+    10
+   ],
+   "corp: wrapped after dash": [
+    6,
+    10
+   ],
+   "driver: dash": [
+    8,
+    10
+   ],
+   "driver: dots": [
+    0,
+    10
+   ],
+   "driver: en dash": [
+    0,
+    10
+   ],
+   "driver: full width": [
+    0,
+    10
+   ],
+   "driver: letterspaced": [
+    0,
+    10
+   ],
+   "driver: no separator": [
+    0,
+    10
+   ],
+   "driver: space": [
+    0,
+    10
+   ],
+   "driver: spaced dash": [
+    0,
+    10
+   ],
+   "driver: wrapped after dash": [
+    0,
+    10
+   ],
+   "email: full width @": [
+    0,
+    10
+   ],
+   "email: letterspaced": [
+    0,
+    10
+   ],
+   "email: plain": [
+    8,
+    10
+   ],
+   "email: space after @": [
+    0,
+    10
+   ],
+   "email: space before @": [
+    0,
+    10
+   ],
+   "email: wrapped after @": [
+    0,
+    10
+   ],
+   "email: wrapped at dot": [
+    0,
+    10
+   ],
+   "frn: dash": [
+    10,
+    10
+   ],
+   "frn: dots": [
+    0,
+    10
+   ],
+   "frn: en dash": [
+    10,
+    10
+   ],
+   "frn: full width": [
+    0,
+    10
+   ],
+   "frn: letterspaced": [
+    0,
+    10
+   ],
+   "frn: no separator": [
+    6,
+    10
+   ],
+   "frn: space": [
+    8,
+    10
+   ],
+   "frn: spaced dash": [
+    8,
+    10
+   ],
+   "frn: wrapped after dash": [
+    10,
+    10
+   ],
+   "mobile: +82": [
+    8,
+    10
+   ],
+   "mobile: +82 spaces": [
+    8,
+    10
+   ],
+   "mobile: dash": [
+    10,
+    10
+   ],
+   "mobile: dots": [
+    10,
+    10
+   ],
+   "mobile: en dash": [
+    0,
+    10
+   ],
+   "mobile: full width": [
+    0,
+    10
+   ],
+   "mobile: letterspaced": [
+    0,
+    10
+   ],
+   "mobile: no separator": [
+    8,
+    10
+   ],
+   "mobile: space": [
+    8,
+    10
+   ],
+   "mobile: spaced dash": [
+    0,
+    10
+   ],
+   "mobile: wrapped after dash": [
+    10,
+    10
+   ],
+   "passport: full width": [
+    0,
+    10
+   ],
+   "passport: new form": [
+    8,
+    10
+   ],
+   "passport: old form": [
+    6,
+    10
+   ],
+   "passport: small letter": [
+    0,
+    10
+   ],
+   "passport: spaced": [
+    0,
+    10
+   ],
+   "phone: (area)": [
+    9,
+    10
+   ],
+   "phone: +82": [
+    6,
+    10
+   ],
+   "phone: 080": [
+    9,
+    10
+   ],
+   "phone: area)": [
+    0,
+    10
+   ],
+   "phone: dash": [
+    10,
+    10
+   ],
+   "phone: dots": [
+    9,
+    10
+   ],
+   "phone: en dash": [
+    0,
+    10
+   ],
+   "phone: full width": [
+    0,
+    10
+   ],
+   "phone: letterspaced": [
+    0,
+    10
+   ],
+   "phone: no separator": [
+    0,
+    10
+   ],
+   "phone: service number": [
+    10,
+    10
+   ],
+   "phone: space": [
+    8,
+    10
+   ],
+   "phone: spaced dash": [
+    0,
+    10
+   ],
+   "phone: wrapped after dash": [
+    9,
+    10
+   ],
+   "rrn: dash": [
+    9,
+    10
+   ],
+   "rrn: dots": [
+    0,
+    10
+   ],
+   "rrn: en dash": [
+    10,
+    10
+   ],
+   "rrn: full width": [
+    0,
+    10
+   ],
+   "rrn: letterspaced": [
+    0,
+    10
+   ],
+   "rrn: no separator": [
+    6,
+    10
+   ],
+   "rrn: space": [
+    8,
+    10
+   ],
+   "rrn: spaced dash": [
+    8,
+    10
+   ],
+   "rrn: wrapped after dash": [
+    10,
+    10
+   ]
+  }
+ },
+ "paddle": {
+  "default": {
+   "documents": 364,
+   "pages": 516,
+   "failed_documents": 0,
+   "kinds": {
+    "rrn": {
+     "numbers": 1,
+     "documents": 1,
+     "groups": 1,
+     "found": 1,
+     "right_kind": 1,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 1.0,
+     "recall_ci": null,
+     "recall_document_mean": 1.0
+    },
+    "card": {
+     "numbers": 0,
+     "documents": 0,
+     "groups": 0,
+     "found": 0,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 1,
+     "false_documents": 1,
+     "false_per_100_pages": 0.194,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.66
+     ]
+    },
+    "account": {
+     "numbers": 18,
+     "documents": 16,
+     "groups": 9,
+     "found": 15,
+     "right_kind": 15,
+     "partly_covered": 0,
+     "false": 39,
+     "false_documents": 19,
+     "false_per_100_pages": 7.558,
+     "false_per_100_pages_ci": [
+      2.55,
+      15.07
+     ],
+     "recall": 0.8333,
+     "recall_ci": [
+      0.4375,
+      1.0
+     ],
+     "recall_document_mean": 0.8125
+    },
+    "mobile": {
+     "numbers": 84,
+     "documents": 56,
+     "groups": 45,
+     "found": 79,
+     "right_kind": 79,
+     "partly_covered": 0,
+     "false": 3,
+     "false_documents": 2,
+     "false_per_100_pages": 0.581,
+     "false_per_100_pages_ci": [
+      0.0,
+      1.54
+     ],
+     "recall": 0.9405,
+     "recall_ci": [
+      0.8648,
+      1.0
+     ],
+     "recall_document_mean": 0.9643
+    },
+    "phone": {
+     "numbers": 668,
+     "documents": 135,
+     "groups": 112,
+     "found": 570,
+     "right_kind": 509,
+     "partly_covered": 9,
+     "false": 17,
+     "false_documents": 4,
+     "false_per_100_pages": 3.295,
+     "false_per_100_pages_ci": [
+      0.21,
+      8.66
+     ],
+     "recall": 0.8533,
+     "recall_ci": [
+      0.7694,
+      0.9041
+     ],
+     "recall_document_mean": 0.7691
+    },
+    "email": {
+     "numbers": 341,
+     "documents": 135,
+     "groups": 119,
+     "found": 321,
+     "right_kind": 321,
+     "partly_covered": 0,
+     "false": 22,
+     "false_documents": 4,
+     "false_per_100_pages": 4.264,
+     "false_per_100_pages_ci": [
+      0.0,
+      13.5
+     ],
+     "recall": 0.9413,
+     "recall_ci": [
+      0.8976,
+      0.9744
+     ],
+     "recall_document_mean": 0.9111
+    },
+    "bizno": {
+     "numbers": 102,
+     "documents": 76,
+     "groups": 49,
+     "found": 14,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.1373,
+     "recall_ci": [
+      0.0551,
+      0.25
+     ],
+     "recall_document_mean": 0.1382
+    },
+    "corp": {
+     "numbers": 42,
+     "documents": 29,
+     "groups": 22,
+     "found": 3,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.0714,
+     "recall_ci": [
+      0.0,
+      0.1538
+     ],
+     "recall_document_mean": 0.0716
+    },
+    "all": {
+     "numbers": 1214,
+     "documents": 251,
+     "groups": 203,
+     "found": 1000,
+     "right_kind": 925,
+     "partly_covered": 9,
+     "false": 82,
+     "false_documents": 25,
+     "false_per_100_pages": 15.891,
+     "false_per_100_pages_ci": [
+      6.69,
+      28.78
+     ],
+     "recall": 0.8237,
+     "recall_ci": [
+      0.7608,
+      0.8683
+     ],
+     "recall_document_mean": 0.7187
+    }
+   }
+  },
+  "bizno": {
+   "documents": 364,
+   "pages": 516,
+   "failed_documents": 0,
+   "kinds": {
+    "rrn": {
+     "numbers": 1,
+     "documents": 1,
+     "groups": 1,
+     "found": 1,
+     "right_kind": 1,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 1.0,
+     "recall_ci": null,
+     "recall_document_mean": 1.0
+    },
+    "card": {
+     "numbers": 0,
+     "documents": 0,
+     "groups": 0,
+     "found": 0,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 1,
+     "false_documents": 1,
+     "false_per_100_pages": 0.194,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.66
+     ]
+    },
+    "account": {
+     "numbers": 18,
+     "documents": 16,
+     "groups": 9,
+     "found": 15,
+     "right_kind": 15,
+     "partly_covered": 0,
+     "false": 39,
+     "false_documents": 19,
+     "false_per_100_pages": 7.558,
+     "false_per_100_pages_ci": [
+      2.55,
+      15.07
+     ],
+     "recall": 0.8333,
+     "recall_ci": [
+      0.4375,
+      1.0
+     ],
+     "recall_document_mean": 0.8125
+    },
+    "mobile": {
+     "numbers": 84,
+     "documents": 56,
+     "groups": 45,
+     "found": 79,
+     "right_kind": 79,
+     "partly_covered": 0,
+     "false": 3,
+     "false_documents": 2,
+     "false_per_100_pages": 0.581,
+     "false_per_100_pages_ci": [
+      0.0,
+      1.54
+     ],
+     "recall": 0.9405,
+     "recall_ci": [
+      0.8648,
+      1.0
+     ],
+     "recall_document_mean": 0.9643
+    },
+    "phone": {
+     "numbers": 668,
+     "documents": 135,
+     "groups": 112,
+     "found": 570,
+     "right_kind": 509,
+     "partly_covered": 9,
+     "false": 17,
+     "false_documents": 4,
+     "false_per_100_pages": 3.295,
+     "false_per_100_pages_ci": [
+      0.21,
+      8.66
+     ],
+     "recall": 0.8533,
+     "recall_ci": [
+      0.7694,
+      0.9041
+     ],
+     "recall_document_mean": 0.7691
+    },
+    "email": {
+     "numbers": 341,
+     "documents": 135,
+     "groups": 119,
+     "found": 321,
+     "right_kind": 321,
+     "partly_covered": 0,
+     "false": 22,
+     "false_documents": 4,
+     "false_per_100_pages": 4.264,
+     "false_per_100_pages_ci": [
+      0.0,
+      13.5
+     ],
+     "recall": 0.9413,
+     "recall_ci": [
+      0.8976,
+      0.9744
+     ],
+     "recall_document_mean": 0.9111
+    },
+    "bizno": {
+     "numbers": 102,
+     "documents": 76,
+     "groups": 49,
+     "found": 100,
+     "right_kind": 100,
+     "partly_covered": 0,
+     "false": 3,
+     "false_documents": 3,
+     "false_per_100_pages": 0.581,
+     "false_per_100_pages_ci": [
+      0.0,
+      1.66
+     ],
+     "recall": 0.9804,
+     "recall_ci": [
+      0.9459,
+      1.0
+     ],
+     "recall_document_mean": 0.9737
+    },
+    "corp": {
+     "numbers": 42,
+     "documents": 29,
+     "groups": 22,
+     "found": 3,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.0714,
+     "recall_ci": [
+      0.0,
+      0.1538
+     ],
+     "recall_document_mean": 0.0716
+    },
+    "all": {
+     "numbers": 1214,
+     "documents": 251,
+     "groups": 203,
+     "found": 1086,
+     "right_kind": 1025,
+     "partly_covered": 9,
+     "false": 85,
+     "false_documents": 26,
+     "false_per_100_pages": 16.473,
+     "false_per_100_pages_ci": [
+      7.2,
+      29.46
+     ],
+     "recall": 0.8946,
+     "recall_ci": [
+      0.8529,
+      0.9263
+     ],
+     "recall_document_mean": 0.8734
+    }
+   }
+  }
+ },
+ "synthetic vision": {
+  "default": {
+   "documents": 84,
+   "pages": 84,
+   "failed_documents": 0,
+   "kinds": {
+    "rrn": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 67,
+     "right_kind": 67,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.7444,
+     "recall_ci": [
+      0.6591,
+      0.8229
+     ],
+     "recall_document_mean": 0.7284
+    },
+    "frn": {
+     "numbers": 90,
+     "documents": 62,
+     "groups": 62,
+     "found": 73,
+     "right_kind": 73,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.8111,
+     "recall_ci": [
+      0.7174,
+      0.8948
+     ],
+     "recall_document_mean": 0.8065
+    },
+    "card": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 62,
+     "right_kind": 61,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.6889,
+     "recall_ci": [
+      0.5579,
+      0.8001
+     ],
+     "recall_document_mean": 0.6983
+    },
+    "passport": {
+     "numbers": 50,
+     "documents": 38,
+     "groups": 38,
+     "found": 19,
+     "right_kind": 19,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.38,
+     "recall_ci": [
+      0.2407,
+      0.5209
+     ],
+     "recall_document_mean": 0.3728
+    },
+    "account": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 53,
+     "right_kind": 53,
+     "partly_covered": 2,
+     "false": 165,
+     "false_documents": 68,
+     "false_per_100_pages": 196.429,
+     "false_per_100_pages_ci": [
+      169.05,
+      226.19
+     ],
+     "recall": 0.5889,
+     "recall_ci": [
+      0.4767,
+      0.7
+     ],
+     "recall_document_mean": 0.6082
+    },
+    "mobile": {
+     "numbers": 110,
+     "documents": 64,
+     "groups": 64,
+     "found": 94,
+     "right_kind": 94,
+     "partly_covered": 0,
+     "false": 1,
+     "false_documents": 1,
+     "false_per_100_pages": 1.19,
+     "false_per_100_pages_ci": [
+      0.0,
+      3.57
+     ],
+     "recall": 0.8545,
+     "recall_ci": [
+      0.7619,
+      0.9364
+     ],
+     "recall_document_mean": 0.8698
+    },
+    "phone": {
+     "numbers": 140,
+     "documents": 68,
+     "groups": 68,
+     "found": 96,
+     "right_kind": 82,
+     "partly_covered": 0,
+     "false": 104,
+     "false_documents": 53,
+     "false_per_100_pages": 123.81,
+     "false_per_100_pages_ci": [
+      98.81,
+      151.19
+     ],
+     "recall": 0.6857,
+     "recall_ci": [
+      0.6056,
+      0.7619
+     ],
+     "recall_document_mean": 0.6706
+    },
+    "email": {
+     "numbers": 70,
+     "documents": 48,
+     "groups": 48,
+     "found": 18,
+     "right_kind": 18,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.2571,
+     "recall_ci": [
+      0.1644,
+      0.3662
+     ],
+     "recall_document_mean": 0.2951
+    },
+    "bizno": {
+     "numbers": 90,
+     "documents": 59,
+     "groups": 59,
+     "found": 9,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.1,
+     "recall_ci": [
+      0.0341,
+      0.1705
+     ],
+     "recall_document_mean": 0.0819
+    },
+    "corp": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 44,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.4889,
+     "recall_ci": [
+      0.35,
+      0.618
+     ],
+     "recall_document_mean": 0.4766
+    },
+    "driver": {
+     "numbers": 90,
+     "documents": 55,
+     "groups": 55,
+     "found": 41,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.4556,
+     "recall_ci": [
+      0.3333,
+      0.5633
+     ],
+     "recall_document_mean": 0.4333
+    },
+    "all": {
+     "numbers": 820,
+     "documents": 84,
+     "groups": 84,
+     "found": 491,
+     "right_kind": 467,
+     "partly_covered": 2,
+     "false": 270,
+     "false_documents": 76,
+     "false_per_100_pages": 321.429,
+     "false_per_100_pages_ci": [
+      282.14,
+      363.1
+     ],
+     "recall": 0.5988,
+     "recall_ci": [
+      0.5443,
+      0.6547
+     ],
+     "recall_document_mean": 0.6103
+    }
+   }
+  },
+  "bizno": {
+   "documents": 84,
+   "pages": 84,
+   "failed_documents": 0,
+   "kinds": {
+    "rrn": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 67,
+     "right_kind": 67,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.7444,
+     "recall_ci": [
+      0.6591,
+      0.8229
+     ],
+     "recall_document_mean": 0.7284
+    },
+    "frn": {
+     "numbers": 90,
+     "documents": 62,
+     "groups": 62,
+     "found": 73,
+     "right_kind": 73,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.8111,
+     "recall_ci": [
+      0.7174,
+      0.8948
+     ],
+     "recall_document_mean": 0.8065
+    },
+    "card": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 62,
+     "right_kind": 61,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.6889,
+     "recall_ci": [
+      0.5579,
+      0.8001
+     ],
+     "recall_document_mean": 0.6983
+    },
+    "passport": {
+     "numbers": 50,
+     "documents": 38,
+     "groups": 38,
+     "found": 19,
+     "right_kind": 19,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.38,
+     "recall_ci": [
+      0.2407,
+      0.5209
+     ],
+     "recall_document_mean": 0.3728
+    },
+    "account": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 53,
+     "right_kind": 53,
+     "partly_covered": 2,
+     "false": 165,
+     "false_documents": 68,
+     "false_per_100_pages": 196.429,
+     "false_per_100_pages_ci": [
+      169.05,
+      226.19
+     ],
+     "recall": 0.5889,
+     "recall_ci": [
+      0.4767,
+      0.7
+     ],
+     "recall_document_mean": 0.6082
+    },
+    "mobile": {
+     "numbers": 110,
+     "documents": 64,
+     "groups": 64,
+     "found": 94,
+     "right_kind": 94,
+     "partly_covered": 0,
+     "false": 1,
+     "false_documents": 1,
+     "false_per_100_pages": 1.19,
+     "false_per_100_pages_ci": [
+      0.0,
+      3.57
+     ],
+     "recall": 0.8545,
+     "recall_ci": [
+      0.7619,
+      0.9364
+     ],
+     "recall_document_mean": 0.8698
+    },
+    "phone": {
+     "numbers": 140,
+     "documents": 68,
+     "groups": 68,
+     "found": 96,
+     "right_kind": 82,
+     "partly_covered": 0,
+     "false": 104,
+     "false_documents": 53,
+     "false_per_100_pages": 123.81,
+     "false_per_100_pages_ci": [
+      98.81,
+      151.19
+     ],
+     "recall": 0.6857,
+     "recall_ci": [
+      0.6056,
+      0.7619
+     ],
+     "recall_document_mean": 0.6706
+    },
+    "email": {
+     "numbers": 70,
+     "documents": 48,
+     "groups": 48,
+     "found": 18,
+     "right_kind": 18,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.2571,
+     "recall_ci": [
+      0.1644,
+      0.3662
+     ],
+     "recall_document_mean": 0.2951
+    },
+    "bizno": {
+     "numbers": 90,
+     "documents": 59,
+     "groups": 59,
+     "found": 52,
+     "right_kind": 52,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.5778,
+     "recall_ci": [
+      0.4787,
+      0.6751
+     ],
+     "recall_document_mean": 0.5367
+    },
+    "corp": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 44,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.4889,
+     "recall_ci": [
+      0.35,
+      0.618
+     ],
+     "recall_document_mean": 0.4766
+    },
+    "driver": {
+     "numbers": 90,
+     "documents": 55,
+     "groups": 55,
+     "found": 41,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.4556,
+     "recall_ci": [
+      0.3333,
+      0.5633
+     ],
+     "recall_document_mean": 0.4333
+    },
+    "all": {
+     "numbers": 820,
+     "documents": 84,
+     "groups": 84,
+     "found": 534,
+     "right_kind": 519,
+     "partly_covered": 2,
+     "false": 270,
+     "false_documents": 76,
+     "false_per_100_pages": 321.429,
+     "false_per_100_pages_ci": [
+      282.14,
+      363.1
+     ],
+     "recall": 0.6512,
+     "recall_ci": [
+      0.5942,
+      0.705
+     ],
+     "recall_document_mean": 0.6604
+    }
+   }
+  },
+  "forms_found_of": {
+   "account: dash": [
+    9,
+    10
+   ],
+   "account: dots": [
+    0,
+    10
+   ],
+   "account: en dash": [
+    8,
+    10
+   ],
+   "account: full width": [
+    5,
+    10
+   ],
+   "account: letterspaced": [
+    5,
+    10
+   ],
+   "account: no separator": [
+    8,
+    10
+   ],
+   "account: space": [
+    8,
+    10
+   ],
+   "account: spaced dash": [
+    4,
+    10
+   ],
+   "account: wrapped after dash": [
+    6,
+    10
+   ],
+   "bizno: dash": [
+    10,
+    10
+   ],
+   "bizno: dots": [
+    0,
+    10
+   ],
+   "bizno: en dash": [
+    9,
+    10
+   ],
+   "bizno: full width": [
+    7,
+    10
+   ],
+   "bizno: letterspaced": [
+    8,
+    10
+   ],
+   "bizno: no separator": [
+    0,
+    10
+   ],
+   "bizno: space": [
+    0,
+    10
+   ],
+   "bizno: spaced dash": [
+    8,
+    10
+   ],
+   "bizno: wrapped after dash": [
+    10,
+    10
+   ],
+   "card: dash": [
+    8,
+    10
+   ],
+   "card: dots": [
+    0,
+    10
+   ],
+   "card: en dash": [
+    8,
+    10
+   ],
+   "card: full width": [
+    6,
+    10
+   ],
+   "card: letterspaced": [
+    8,
+    10
+   ],
+   "card: no separator": [
+    8,
+    10
+   ],
+   "card: space": [
+    8,
+    10
+   ],
+   "card: spaced dash": [
+    8,
+    10
+   ],
+   "card: wrapped after dash": [
+    8,
+    10
+   ],
+   "corp: dash": [
+    6,
+    10
+   ],
+   "corp: dots": [
+    0,
+    10
+   ],
+   "corp: en dash": [
+    6,
+    10
+   ],
+   "corp: full width": [
+    5,
+    10
+   ],
+   "corp: letterspaced": [
+    5,
+    10
+   ],
+   "corp: no separator": [
+    5,
+    10
+   ],
+   "corp: space": [
+    5,
+    10
+   ],
+   "corp: spaced dash": [
+    6,
+    10
+   ],
+   "corp: wrapped after dash": [
+    6,
+    10
+   ],
+   "driver: dash": [
+    8,
+    10
+   ],
+   "driver: dots": [
+    0,
+    10
+   ],
+   "driver: en dash": [
+    8,
+    10
+   ],
+   "driver: full width": [
+    7,
+    10
+   ],
+   "driver: letterspaced": [
+    7,
+    10
+   ],
+   "driver: no separator": [
+    1,
+    10
+   ],
+   "driver: space": [
+    1,
+    10
+   ],
+   "driver: spaced dash": [
+    8,
+    10
+   ],
+   "driver: wrapped after dash": [
+    1,
+    10
+   ],
+   "email: full width @": [
+    7,
+    10
+   ],
+   "email: letterspaced": [
+    4,
+    10
+   ],
+   "email: plain": [
+    7,
+    10
+   ],
+   "email: space after @": [
+    0,
+    10
+   ],
+   "email: space before @": [
+    0,
+    10
+   ],
+   "email: wrapped after @": [
+    0,
+    10
+   ],
+   "email: wrapped at dot": [
+    0,
+    10
+   ],
+   "frn: dash": [
+    10,
+    10
+   ],
+   "frn: dots": [
+    1,
+    10
+   ],
+   "frn: en dash": [
+    10,
+    10
+   ],
+   "frn: full width": [
+    8,
+    10
+   ],
+   "frn: letterspaced": [
+    8,
+    10
+   ],
+   "frn: no separator": [
+    8,
+    10
+   ],
+   "frn: space": [
+    8,
+    10
+   ],
+   "frn: spaced dash": [
+    10,
+    10
+   ],
+   "frn: wrapped after dash": [
+    10,
+    10
+   ],
+   "mobile: +82": [
+    8,
+    10
+   ],
+   "mobile: +82 spaces": [
+    8,
+    10
+   ],
+   "mobile: dash": [
+    10,
+    10
+   ],
+   "mobile: dots": [
+    10,
+    10
+   ],
+   "mobile: en dash": [
+    8,
+    10
+   ],
+   "mobile: full width": [
+    8,
+    10
+   ],
+   "mobile: letterspaced": [
+    8,
+    10
+   ],
+   "mobile: no separator": [
+    8,
+    10
+   ],
+   "mobile: space": [
+    8,
+    10
+   ],
+   "mobile: spaced dash": [
+    8,
+    10
+   ],
+   "mobile: wrapped after dash": [
+    10,
+    10
+   ],
+   "passport: full width": [
+    3,
+    10
+   ],
+   "passport: new form": [
+    7,
+    10
+   ],
+   "passport: old form": [
+    8,
+    10
+   ],
+   "passport: small letter": [
+    1,
+    10
+   ],
+   "passport: spaced": [
+    0,
+    10
+   ],
+   "phone: (area)": [
+    9,
+    10
+   ],
+   "phone: +82": [
+    6,
+    10
+   ],
+   "phone: 080": [
+    9,
+    10
+   ],
+   "phone: area)": [
+    1,
+    10
+   ],
+   "phone: dash": [
+    10,
+    10
+   ],
+   "phone: dots": [
+    9,
+    10
+   ],
+   "phone: en dash": [
+    9,
+    10
+   ],
+   "phone: full width": [
+    8,
+    10
+   ],
+   "phone: letterspaced": [
+    8,
+    10
+   ],
+   "phone: no separator": [
+    0,
+    10
+   ],
+   "phone: service number": [
+    10,
+    10
+   ],
+   "phone: space": [
+    0,
+    10
+   ],
+   "phone: spaced dash": [
+    8,
+    10
+   ],
+   "phone: wrapped after dash": [
+    9,
+    10
+   ],
+   "rrn: dash": [
+    8,
+    10
+   ],
+   "rrn: dots": [
+    0,
+    10
+   ],
+   "rrn: en dash": [
+    10,
+    10
+   ],
+   "rrn: full width": [
+    7,
+    10
+   ],
+   "rrn: letterspaced": [
+    6,
+    10
+   ],
+   "rrn: no separator": [
+    8,
+    10
+   ],
+   "rrn: space": [
+    8,
+    10
+   ],
+   "rrn: spaced dash": [
+    10,
+    10
+   ],
+   "rrn: wrapped after dash": [
+    10,
+    10
+   ]
+  }
+ },
+ "synthetic paddle": {
+  "default": {
+   "documents": 84,
+   "pages": 84,
+   "failed_documents": 0,
+   "kinds": {
+    "rrn": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 76,
+     "right_kind": 76,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.8444,
+     "recall_ci": [
+      0.7595,
+      0.9205
+     ],
+     "recall_document_mean": 0.8333
+    },
+    "frn": {
+     "numbers": 90,
+     "documents": 62,
+     "groups": 62,
+     "found": 80,
+     "right_kind": 80,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.8889,
+     "recall_ci": [
+      0.8041,
+      0.957
+     ],
+     "recall_document_mean": 0.8871
+    },
+    "card": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 71,
+     "right_kind": 70,
+     "partly_covered": 0,
+     "false": 13,
+     "false_documents": 13,
+     "false_per_100_pages": 15.476,
+     "false_per_100_pages_ci": [
+      8.33,
+      23.81
+     ],
+     "recall": 0.7889,
+     "recall_ci": [
+      0.6667,
+      0.8969
+     ],
+     "recall_document_mean": 0.8017
+    },
+    "passport": {
+     "numbers": 50,
+     "documents": 38,
+     "groups": 38,
+     "found": 23,
+     "right_kind": 23,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.46,
+     "recall_ci": [
+      0.3191,
+      0.6035
+     ],
+     "recall_document_mean": 0.4474
+    },
+    "account": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 76,
+     "right_kind": 76,
+     "partly_covered": 0,
+     "false": 108,
+     "false_documents": 62,
+     "false_per_100_pages": 128.571,
+     "false_per_100_pages_ci": [
+      107.14,
+      150.0
+     ],
+     "recall": 0.8444,
+     "recall_ci": [
+      0.75,
+      0.9277
+     ],
+     "recall_document_mean": 0.8538
+    },
+    "mobile": {
+     "numbers": 110,
+     "documents": 64,
+     "groups": 64,
+     "found": 93,
+     "right_kind": 93,
+     "partly_covered": 0,
+     "false": 1,
+     "false_documents": 1,
+     "false_per_100_pages": 1.19,
+     "false_per_100_pages_ci": [
+      0.0,
+      3.57
+     ],
+     "recall": 0.8455,
+     "recall_ci": [
+      0.7523,
+      0.93
+     ],
+     "recall_document_mean": 0.8646
+    },
+    "phone": {
+     "numbers": 140,
+     "documents": 68,
+     "groups": 68,
+     "found": 87,
+     "right_kind": 73,
+     "partly_covered": 0,
+     "false": 103,
+     "false_documents": 53,
+     "false_per_100_pages": 122.619,
+     "false_per_100_pages_ci": [
+      95.24,
+      151.19
+     ],
+     "recall": 0.6214,
+     "recall_ci": [
+      0.5486,
+      0.6897
+     ],
+     "recall_document_mean": 0.6248
+    },
+    "email": {
+     "numbers": 70,
+     "documents": 48,
+     "groups": 48,
+     "found": 23,
+     "right_kind": 23,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.3286,
+     "recall_ci": [
+      0.2254,
+      0.4334
+     ],
+     "recall_document_mean": 0.3715
+    },
+    "bizno": {
+     "numbers": 90,
+     "documents": 59,
+     "groups": 59,
+     "found": 9,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.1,
+     "recall_ci": [
+      0.0345,
+      0.1724
+     ],
+     "recall_document_mean": 0.0819
+    },
+    "corp": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 49,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.5444,
+     "recall_ci": [
+      0.4047,
+      0.683
+     ],
+     "recall_document_mean": 0.5205
+    },
+    "driver": {
+     "numbers": 90,
+     "documents": 55,
+     "groups": 55,
+     "found": 43,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.4778,
+     "recall_ci": [
+      0.3666,
+      0.5843
+     ],
+     "recall_document_mean": 0.4485
+    },
+    "all": {
+     "numbers": 820,
+     "documents": 84,
+     "groups": 84,
+     "found": 538,
+     "right_kind": 514,
+     "partly_covered": 0,
+     "false": 225,
+     "false_documents": 73,
+     "false_per_100_pages": 267.857,
+     "false_per_100_pages_ci": [
+      229.73,
+      303.57
+     ],
+     "recall": 0.6561,
+     "recall_ci": [
+      0.5988,
+      0.7094
+     ],
+     "recall_document_mean": 0.6758
+    }
+   }
+  },
+  "bizno": {
+   "documents": 84,
+   "pages": 84,
+   "failed_documents": 0,
+   "kinds": {
+    "rrn": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 76,
+     "right_kind": 76,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.8444,
+     "recall_ci": [
+      0.7595,
+      0.9205
+     ],
+     "recall_document_mean": 0.8333
+    },
+    "frn": {
+     "numbers": 90,
+     "documents": 62,
+     "groups": 62,
+     "found": 80,
+     "right_kind": 80,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.8889,
+     "recall_ci": [
+      0.8041,
+      0.957
+     ],
+     "recall_document_mean": 0.8871
+    },
+    "card": {
+     "numbers": 90,
+     "documents": 58,
+     "groups": 58,
+     "found": 71,
+     "right_kind": 70,
+     "partly_covered": 0,
+     "false": 13,
+     "false_documents": 13,
+     "false_per_100_pages": 15.476,
+     "false_per_100_pages_ci": [
+      8.33,
+      23.81
+     ],
+     "recall": 0.7889,
+     "recall_ci": [
+      0.6667,
+      0.8969
+     ],
+     "recall_document_mean": 0.8017
+    },
+    "passport": {
+     "numbers": 50,
+     "documents": 38,
+     "groups": 38,
+     "found": 23,
+     "right_kind": 23,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.46,
+     "recall_ci": [
+      0.3191,
+      0.6035
+     ],
+     "recall_document_mean": 0.4474
+    },
+    "account": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 76,
+     "right_kind": 76,
+     "partly_covered": 0,
+     "false": 108,
+     "false_documents": 62,
+     "false_per_100_pages": 128.571,
+     "false_per_100_pages_ci": [
+      107.14,
+      150.0
+     ],
+     "recall": 0.8444,
+     "recall_ci": [
+      0.75,
+      0.9277
+     ],
+     "recall_document_mean": 0.8538
+    },
+    "mobile": {
+     "numbers": 110,
+     "documents": 64,
+     "groups": 64,
+     "found": 93,
+     "right_kind": 93,
+     "partly_covered": 0,
+     "false": 1,
+     "false_documents": 1,
+     "false_per_100_pages": 1.19,
+     "false_per_100_pages_ci": [
+      0.0,
+      3.57
+     ],
+     "recall": 0.8455,
+     "recall_ci": [
+      0.7523,
+      0.93
+     ],
+     "recall_document_mean": 0.8646
+    },
+    "phone": {
+     "numbers": 140,
+     "documents": 68,
+     "groups": 68,
+     "found": 87,
+     "right_kind": 73,
+     "partly_covered": 0,
+     "false": 103,
+     "false_documents": 53,
+     "false_per_100_pages": 122.619,
+     "false_per_100_pages_ci": [
+      95.24,
+      151.19
+     ],
+     "recall": 0.6214,
+     "recall_ci": [
+      0.5486,
+      0.6897
+     ],
+     "recall_document_mean": 0.6248
+    },
+    "email": {
+     "numbers": 70,
+     "documents": 48,
+     "groups": 48,
+     "found": 23,
+     "right_kind": 23,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.3286,
+     "recall_ci": [
+      0.2254,
+      0.4334
+     ],
+     "recall_document_mean": 0.3715
+    },
+    "bizno": {
+     "numbers": 90,
+     "documents": 59,
+     "groups": 59,
+     "found": 51,
+     "right_kind": 51,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.5667,
+     "recall_ci": [
+      0.4691,
+      0.6598
+     ],
+     "recall_document_mean": 0.5226
+    },
+    "corp": {
+     "numbers": 90,
+     "documents": 57,
+     "groups": 57,
+     "found": 49,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.5444,
+     "recall_ci": [
+      0.4047,
+      0.683
+     ],
+     "recall_document_mean": 0.5205
+    },
+    "driver": {
+     "numbers": 90,
+     "documents": 55,
+     "groups": 55,
+     "found": 43,
+     "right_kind": 0,
+     "partly_covered": 0,
+     "false": 0,
+     "false_documents": 0,
+     "false_per_100_pages": 0.0,
+     "false_per_100_pages_ci": [
+      0.0,
+      0.0
+     ],
+     "recall": 0.4778,
+     "recall_ci": [
+      0.3666,
+      0.5843
+     ],
+     "recall_document_mean": 0.4485
+    },
+    "all": {
+     "numbers": 820,
+     "documents": 84,
+     "groups": 84,
+     "found": 580,
+     "right_kind": 565,
+     "partly_covered": 0,
+     "false": 225,
+     "false_documents": 73,
+     "false_per_100_pages": 267.857,
+     "false_per_100_pages_ci": [
+      229.73,
+      303.57
+     ],
+     "recall": 0.7073,
+     "recall_ci": [
+      0.646,
+      0.7623
+     ],
+     "recall_document_mean": 0.7255
+    }
+   }
+  },
+  "forms_found_of": {
+   "account: dash": [
+    10,
+    10
+   ],
+   "account: dots": [
+    8,
+    10
+   ],
+   "account: en dash": [
+    9,
+    10
+   ],
+   "account: full width": [
+    8,
+    10
+   ],
+   "account: letterspaced": [
+    8,
+    10
+   ],
+   "account: no separator": [
+    8,
+    10
+   ],
+   "account: space": [
+    8,
+    10
+   ],
+   "account: spaced dash": [
+    7,
+    10
+   ],
+   "account: wrapped after dash": [
+    10,
+    10
+   ],
+   "bizno: dash": [
+    10,
+    10
+   ],
+   "bizno: dots": [
+    0,
+    10
+   ],
+   "bizno: en dash": [
+    8,
+    10
+   ],
+   "bizno: full width": [
+    8,
+    10
+   ],
+   "bizno: letterspaced": [
+    8,
+    10
+   ],
+   "bizno: no separator": [
+    0,
+    10
+   ],
+   "bizno: space": [
+    0,
+    10
+   ],
+   "bizno: spaced dash": [
+    8,
+    10
+   ],
+   "bizno: wrapped after dash": [
+    9,
+    10
+   ],
+   "card: dash": [
+    8,
+    10
+   ],
+   "card: dots": [
+    8,
+    10
+   ],
+   "card: en dash": [
+    8,
+    10
+   ],
+   "card: full width": [
+    7,
+    10
+   ],
+   "card: letterspaced": [
+    8,
+    10
+   ],
+   "card: no separator": [
+    8,
+    10
+   ],
+   "card: space": [
+    8,
+    10
+   ],
+   "card: spaced dash": [
+    8,
+    10
+   ],
+   "card: wrapped after dash": [
+    8,
+    10
+   ],
+   "corp: dash": [
+    6,
+    10
+   ],
+   "corp: dots": [
+    5,
+    10
+   ],
+   "corp: en dash": [
+    6,
+    10
+   ],
+   "corp: full width": [
+    5,
+    10
+   ],
+   "corp: letterspaced": [
+    5,
+    10
+   ],
+   "corp: no separator": [
+    5,
+    10
+   ],
+   "corp: space": [
+    5,
+    10
+   ],
+   "corp: spaced dash": [
+    6,
+    10
+   ],
+   "corp: wrapped after dash": [
+    6,
+    10
+   ],
+   "driver: dash": [
+    8,
+    10
+   ],
+   "driver: dots": [
+    0,
+    10
+   ],
+   "driver: en dash": [
+    8,
+    10
+   ],
+   "driver: full width": [
+    8,
+    10
+   ],
+   "driver: letterspaced": [
+    8,
+    10
+   ],
+   "driver: no separator": [
+    1,
+    10
+   ],
+   "driver: space": [
+    1,
+    10
+   ],
+   "driver: spaced dash": [
+    8,
+    10
+   ],
+   "driver: wrapped after dash": [
+    1,
+    10
+   ],
+   "email: full width @": [
+    8,
+    10
+   ],
+   "email: letterspaced": [
+    3,
+    10
+   ],
+   "email: plain": [
+    8,
+    10
+   ],
+   "email: space after @": [
+    3,
+    10
+   ],
+   "email: space before @": [
+    1,
+    10
+   ],
+   "email: wrapped after @": [
+    0,
+    10
+   ],
+   "email: wrapped at dot": [
+    0,
+    10
+   ],
+   "frn: dash": [
+    10,
+    10
+   ],
+   "frn: dots": [
+    8,
+    10
+   ],
+   "frn: en dash": [
+    10,
+    10
+   ],
+   "frn: full width": [
+    8,
+    10
+   ],
+   "frn: letterspaced": [
+    8,
+    10
+   ],
+   "frn: no separator": [
+    8,
+    10
+   ],
+   "frn: space": [
+    8,
+    10
+   ],
+   "frn: spaced dash": [
+    10,
+    10
+   ],
+   "frn: wrapped after dash": [
+    10,
+    10
+   ],
+   "mobile: +82": [
+    8,
+    10
+   ],
+   "mobile: +82 spaces": [
+    8,
+    10
+   ],
+   "mobile: dash": [
+    10,
+    10
+   ],
+   "mobile: dots": [
+    10,
+    10
+   ],
+   "mobile: en dash": [
+    8,
+    10
+   ],
+   "mobile: full width": [
+    8,
+    10
+   ],
+   "mobile: letterspaced": [
+    8,
+    10
+   ],
+   "mobile: no separator": [
+    8,
+    10
+   ],
+   "mobile: space": [
+    8,
+    10
+   ],
+   "mobile: spaced dash": [
+    8,
+    10
+   ],
+   "mobile: wrapped after dash": [
+    9,
+    10
+   ],
+   "passport: full width": [
+    5,
+    10
+   ],
+   "passport: new form": [
+    8,
+    10
+   ],
+   "passport: old form": [
+    8,
+    10
+   ],
+   "passport: small letter": [
+    0,
+    10
+   ],
+   "passport: spaced": [
+    2,
+    10
+   ],
+   "phone: (area)": [
+    9,
+    10
+   ],
+   "phone: +82": [
+    6,
+    10
+   ],
+   "phone: 080": [
+    9,
+    10
+   ],
+   "phone: area)": [
+    0,
+    10
+   ],
+   "phone: dash": [
+    9,
+    10
+   ],
+   "phone: dots": [
+    1,
+    10
+   ],
+   "phone: en dash": [
+    9,
+    10
+   ],
+   "phone: full width": [
+    8,
+    10
+   ],
+   "phone: letterspaced": [
+    8,
+    10
+   ],
+   "phone: no separator": [
+    0,
+    10
+   ],
+   "phone: service number": [
+    10,
+    10
+   ],
+   "phone: space": [
+    0,
+    10
+   ],
+   "phone: spaced dash": [
+    9,
+    10
+   ],
+   "phone: wrapped after dash": [
+    9,
+    10
+   ],
+   "rrn: dash": [
+    9,
+    10
+   ],
+   "rrn: dots": [
+    8,
+    10
+   ],
+   "rrn: en dash": [
+    9,
+    10
+   ],
+   "rrn: full width": [
+    8,
+    10
+   ],
+   "rrn: letterspaced": [
+    7,
+    10
+   ],
+   "rrn: no separator": [
+    8,
+    10
+   ],
+   "rrn: space": [
+    8,
+    10
+   ],
+   "rrn: spaced dash": [
+    9,
+    10
+   ],
+   "rrn: wrapped after dash": [
+    10,
+    10
+   ]
+  }
+ }
+}

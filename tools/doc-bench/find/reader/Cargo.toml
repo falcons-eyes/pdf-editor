@@ -1,0 +1,16 @@
+[package]
+name = "doc-bench-reader"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+sw-ocr = { path = "../../../../rust/crates/sw-ocr", features = ["paddle", "vision"] }
+sw-ocr-bridge = { path = "../../../../rust/crates/sw-ocr-bridge" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+serde_json = "1"
+
+[profile.release]
+debug = false

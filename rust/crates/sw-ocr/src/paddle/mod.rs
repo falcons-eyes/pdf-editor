@@ -8,6 +8,9 @@ pub mod rec;
 mod runtime;
 pub mod score;
 
+/// The detector's own input long side.
+const DET_SIDE: u32 = 960;
+
 /// Prepared tract plans kept per model (one per input shape, least recently used dropped first).
 pub const MAX_PLANS: usize = 12;
 
@@ -16,13 +19,14 @@ use models::{load_dictionary, verify, ModelFiles};
 
 #[derive(Clone, Debug)]
 pub struct PaddleOptions {
-    /// The detector's input long side (the model's own setting is 960).
+    /// The detector's input long side for a whole page or photo, never more than its own (the model's own setting is 960,
+    /// where an A4 page's print under about 6 pt is lost). Smaller images, and parts of one, are read at 960.
     pub det_long_side: u32,
 }
 
 impl Default for PaddleOptions {
     fn default() -> Self {
-        PaddleOptions { det_long_side: 960 }
+        PaddleOptions { det_long_side: 1600 }
     }
 }
 
@@ -53,8 +57,38 @@ impl PaddleEngine {
             .into_iter()
             .map(|(x0, x1)| CharBox { quad: rec::columns_to_quad(&back, x0, x1, rec::HEIGHT), estimated: false })
             .collect();
-        Ok(Some(OcrLine { text: d.text, quad: *q, conf: d.conf, chars, alternatives: vec![] }))
+        let (text, chars) = with_spaces(&d.text, chars, &rec::missing_spaces(&l, &d));
+        Ok(Some(OcrLine { text, quad: *q, conf: d.conf, chars, alternatives: vec![] }))
     }
+}
+
+/// The share of each neighbour's box that a space put back between them takes.
+const SPACE_SHARE: f32 = 0.2;
+
+/// `text` with a space before each char index in `at`. The space's box is cut from its neighbours' (they met half-way
+/// between the two letters, so what it takes is the gap), and the letters keep the rest.
+fn with_spaces(text: &str, mut chars: Vec<CharBox>, at: &[usize]) -> (String, Vec<CharBox>) {
+    let mut gaps = Vec::with_capacity(at.len());
+    for &i in at {
+        let lerp = |a: [f32; 2], b: [f32; 2], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        let (l, r) = (chars[i - 1].quad, chars[i].quad);
+        let (lt, lb) = (lerp(l[1], l[0], SPACE_SHARE), lerp(l[2], l[3], SPACE_SHARE));
+        let (rt, rb) = (lerp(r[0], r[1], SPACE_SHARE), lerp(r[3], r[2], SPACE_SHARE));
+        chars[i - 1].quad = [l[0], lt, lb, l[3]];
+        chars[i].quad = [rt, r[1], r[2], rb];
+        gaps.push(CharBox { quad: [lt, rt, rb, lb], estimated: true });
+    }
+    let (mut out, mut boxes) = (String::with_capacity(text.len() + at.len()), Vec::with_capacity(chars.len() + at.len()));
+    let mut next = at.iter().zip(gaps).peekable();
+    for (i, (c, b)) in text.chars().zip(chars).enumerate() {
+        if let Some((_, g)) = next.next_if(|(k, _)| **k == i) {
+            out.push(' ');
+            boxes.push(g);
+        }
+        out.push(c);
+        boxes.push(b);
+    }
+    (out, boxes)
 }
 
 /// Column ranges per char from CTC spans: a char runs between the midpoints to its neighbours' centres; the
@@ -94,6 +128,7 @@ impl OcrEngine for PaddleEngine {
         let [rx, ry, rw, rh] = req.roi.unwrap_or([0, 0, w, h]);
         let (rx, ry) = (rx.min(w), ry.min(h));
         let (rw, rh) = (rw.min(w - rx), rh.min(h - ry));
+        let side = if req.roi.is_some() { DET_SIDE } else { w.max(h).min(self.opts.det_long_side).max(DET_SIDE) };
         let crop;
         let img = if [rx, ry, rw, rh] == [0, 0, w, h] {
             req.image
@@ -102,7 +137,11 @@ impl OcrEngine for PaddleEngine {
             &crop
         };
         let mut lines = Vec::new();
-        for (q, _) in self.det.detect(img, self.opts.det_long_side)? {
+        crate::progress::set(0, 0);
+        let found = self.det.detect(img, side)?;
+        for (k, (q, _)) in found.iter().enumerate() {
+            let q = *q;
+            crate::progress::set(k, found.len());
             if let Some(mut l) = self.read_quad(img, &q)? {
                 let shift = |q: &mut Quad| q.iter_mut().for_each(|p| { p[0] += rx as f32; p[1] += ry as f32; });
                 shift(&mut l.quad);
@@ -110,6 +149,7 @@ impl OcrEngine for PaddleEngine {
                 lines.push(l);
             }
         }
+        crate::progress::set(found.len(), found.len());
         Ok(OcrPage { width: w, height: h, lines, engine: "paddle" })
     }
 

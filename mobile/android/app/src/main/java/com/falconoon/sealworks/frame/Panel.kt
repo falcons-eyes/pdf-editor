@@ -77,6 +77,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -157,7 +159,10 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
             }
         }
         // the row is the one control TalkBack reads, as a switch with its state (3b); the switch itself takes no tap
-        "toggle" -> Row(Modifier.fillMaxWidth().toggleable(value = node.on == true, enabled = node.disabled != true, role = Role.Switch) { frame.on(node.ref, "check", it) }.padding(vertical = 4.dp),
+        "toggle" -> if (node.alt != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { NodeView(frame, node.copy(alt = null)) }
+            TextButton(onClick = { frame.on(node.alt, "click") }, modifier = Modifier.padding(start = 4.dp).semantics { node.meta?.let { contentDescription = it } }) { Text(node.altLabel ?: "") }
+        } else Row(Modifier.fillMaxWidth().toggleable(value = node.on == true, enabled = node.disabled != true, role = Role.Switch) { frame.on(node.ref, "check", it) }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(node.label?.takeIf { it.isNotEmpty() } ?: node.text ?: "", style = MaterialTheme.typography.bodyLarge)
@@ -260,6 +265,7 @@ internal fun NodeView(frame: Frame, node: PanelNode) {
             }
         }
         "select" -> SelectField(frame, node)
+        "work" -> WorkView(node)
         "text" -> {
             val color = when (node.hint) { "err" -> cs.error; null -> cs.onSurface; else -> cs.onSurfaceVariant }
             Column {

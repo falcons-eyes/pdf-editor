@@ -25,6 +25,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { startDevServer } from "./support/dev-server.mjs";
+import { easyOff } from "./support/easy.mjs";
 
 const require = createRequire(import.meta.url);
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -59,6 +60,7 @@ async function startServer() {
   if (!port) throw new Error("no free port in 4521 to 4530");
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pdfe-wf-seal-"));
   fs.writeFileSync(path.join(home, ".pdfe-fake-home"), "throwaway home for test/workflows-seal.mjs\n");
+  easyOff(home); // these test the editor and the Library, not the phone's steps
   for (const d of ["Documents", "Downloads", "Desktop"]) fs.mkdirSync(path.join(home, d), { recursive: true });
   const proc = await startDevServer({ root: ROOT, port, home, ready: "/vendor/pdfjs/LICENSE.txt", tries: 50, every: 100 });
   return { port, home, stop: () => { proc.kill(); fs.rmSync(home, { recursive: true, force: true }); } };
@@ -408,6 +410,34 @@ async function runMode(browser, mode) {
     check("seal log: keeps the last 1,000 entries", ll.n === 1000 && ll.last === "Service_Agreement_sealed_again.pdf", JSON.stringify(ll));
     const logFile = path.join(srv.home, "Library", "Application Support", "PDF Editor", "seal-log.json");
     check("seal log: kept in the app's store (seal-log.json)", fs.existsSync(logFile) && JSON.parse(fs.readFileSync(logFile, "utf8")).length === 1000);
+
+    // ---- 파일 크기: a sealed save with 작게 shrinks the pictures first, and the seal covers the bytes that are written ----
+    {
+      const jpg = Buffer.from(await page.evaluate(async () => {
+        const c = document.createElement("canvas"); c.width = 3000; c.height = 2000;
+        const g = c.getContext("2d"), grad = g.createLinearGradient(0, 0, 3000, 2000); grad.addColorStop(0, "#c33"); grad.addColorStop(1, "#37c");
+        g.fillStyle = grad; g.fillRect(0, 0, 3000, 2000);
+        for (let i = 0; i < 4000; i++) { g.fillStyle = `rgb(${(i * 7) % 256},${(i * 13) % 256},${(i * 29) % 256})`; g.fillRect((i * 97) % 3000, (i * 61) % 2000, 40, 40); }
+        const u8 = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/jpeg", 0.95))).arrayBuffer());
+        let b = ""; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(b);
+      }), "base64");
+      const doc = await PDFDocument.create(), img = await doc.embedJpg(jpg);
+      doc.addPage([595.28, 841.89]).drawImage(img, { x: 40, y: 300, width: 480, height: 320 });
+      const big = Buffer.from(await doc.save());
+      await inPage(page, (u8) => window.__pdfe.openPdfBytes(u8, "Photo_Report.pdf"), big);
+      await sleep(1500);
+      await page.evaluate(() => window.__pdfe.placeAsset(window.__pdfe.S.samples[0], 0));
+      await saveThroughDialog(page, { seal: true, name: "Photo_Report_small" });
+      await page.evaluate(() => { document.querySelector('#save-size button[data-size="small"]').click(); });
+      const sealedSmall = await submitSave(page);
+      const body = sealedSmall.subarray(0, sealedSmall.lastIndexOf("\n%PDFE-MOCK-SEAL"));
+      const widthOf = async (b) => { const d = await PDFDocument.load(b, { updateMetadata: false }); for (const [, o] of d.context.enumerateIndirectObjects()) if (o instanceof PDFRawStream && o.dict.get(PDFName.of("Subtype"))?.toString() === "/Image") return +o.dict.get(PDFName.of("Width")).toString(); return 0; };
+      check("seal: saving with 작게 writes the shrunk pictures under the seal", body.length < big.length && (await widthOf(body)) === 1000, `${big.length} -> ${body.length}, width ${await widthOf(body)}`);
+      const shrunk = await fromPage(page, "async () => (await window.__pdfeSend.shrinkPdfImages(await window.__pdfe.buildPdf({}), \"small\")).bytes");
+      const realSmall = await sig.signPdf(shrunk, { certDer: id.certDer, key, name: "김하늘", reason: "Sealed with Sealworks" });
+      const rvSmall = await sig.verifyPdf(realSmall);
+      check("seal: saving with 작게 still verifies", rvSmall.status === "intact" && rvSmall.signatures[0]?.coversWholeFile && (await widthOf(shrunk)) === 1000, rvSmall.status);
+    }
 
     // ---- the editor's notice for a PDF with hidden text, and its list ----
     await inPage(page, (u8) => window.__pdfe.openPdfBytes(u8, "Proposal_with_hidden_text.pdf"), fs.readFileSync(path.join(FIX, "near-white-page2.pdf")));
