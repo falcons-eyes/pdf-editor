@@ -42,6 +42,13 @@ pub fn read_page(png: Buffer, words: Vec<String>) -> AsyncTask<ReadPage> {
     AsyncTask::new(ReadPage { png: png.to_vec(), words })
 }
 
+/// How far the read under way is: `[lines read, lines found]`, `[0, 0]` while they are looked for (and always with Vision).
+#[napi]
+pub fn read_progress() -> Vec<u32> {
+    let (read, found) = sw_ocr_bridge::read_progress();
+    vec![read, found]
+}
+
 pub struct FindPaper {
     img: Vec<u8>,
 }

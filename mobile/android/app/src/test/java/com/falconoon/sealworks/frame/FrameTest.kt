@@ -679,6 +679,13 @@ class FrameTest {
         assertEquals(ShownToast(a2, false), mergeLeaving(shown, listOf(a2, b, c))[0])
     }
 
+    @Test fun `work under way says how far it is`() {
+        val t = FrameToast.list("""[{"id":"1","text":"읽는 중","err":false,"progress":0.4,"actions":[]},{"id":"2","text":"저장했습니다","err":false,"actions":[]}]""")!!
+        assertEquals(listOf(0.4, null), t.map { it.progress })
+        val d = FrameDialog.parse("""{"id":"dlg-find","title":"","body":[{"t":"work","text":"4쪽 가운데 2쪽","hint":"약 20초 남음","num":0.3}],"foot":[]}""")!!
+        assertEquals(PanelNode(t = "work", text = "4쪽 가운데 2쪽", hint = "약 20초 남음", num = 0.3), d.body.single())
+    }
+
     @Test fun aBackSwipeShrinksTheSheet() {
         assertEquals(1f to 1f, predictiveBackScale(0f, 960f, 1200f, 96f, 48f))
         val (x1, y1) = predictiveBackScale(1f, 960f, 1200f, 96f, 48f)

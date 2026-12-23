@@ -35,6 +35,7 @@ class SealworksOcrPlugin : Plugin() {
 
         @JvmStatic external fun nativeInit(modelsDir: String)
         @JvmStatic external fun nativeReadPage(png: ByteArray, words: Array<String>): String
+        @JvmStatic external fun nativeProgress(): Long
     }
 
     private fun prepare(force: Boolean = false) {
@@ -68,6 +69,13 @@ class SealworksOcrPlugin : Plugin() {
         if (e.message?.startsWith("models:") != true) throw e
         prepare(force = true)
         nativeReadPage(png, words)
+    }
+
+    /** How far the page being read is ({ read, found }, in lines), asked while [readPage] works on its own thread. */
+    @PluginMethod
+    fun progress(call: PluginCall) {
+        val v = if (ready) nativeProgress() else 0L
+        call.resolve(JSObject().put("read", (v and 0xffffffffL).toInt()).put("found", (v ushr 32).toInt()))
     }
 
     @PluginMethod

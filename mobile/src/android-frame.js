@@ -35,6 +35,8 @@ window.__androidFrame = async (desktop) => {
   // fields (panel.js doesn't say a field is a password, and a keyboard learns what is typed in a text field). No
   // __nativePick: the page's pickers keep going through SealworksFiles (the shim)
   window.__frameConfig ||= { mirror: ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-draw", "dlg-pages", "dlg-find", "dlg-kit"] };
+  window.__frameConfig.work = true; // progress is drawn natively (Work.kt)
+  window.__frameConfig.toggleAct = true; // a find and its button on one line (Panel.kt, toggle)
   const mirrored = new Set(window.__frameConfig.mirror || []);
   const css = document.createElement("style");
   css.id = "native-frame-android";

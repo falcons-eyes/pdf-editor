@@ -31,7 +31,9 @@ data class FrameDialog(val id: String, val title: String, val body: List<PanelNo
 }
 
 /** one of the page's toasts; its actions are the page's own buttons */
-data class FrameToast(val id: String, val text: String, val err: Boolean, val actions: List<Action>) {
+data class FrameToast(val id: String, val text: String, val err: Boolean, val actions: List<Action>,
+    /** how far the work it tells of is (0 to 1); null for a toast that only says something */
+    val progress: Double? = null) {
     data class Action(val ref: String, val label: String)
     companion object {
         /** null for anything that isn't an array (the caller keeps what it had) */
@@ -39,7 +41,8 @@ data class FrameToast(val id: String, val text: String, val err: Boolean, val ac
             val a = try { JSONArray(json) } catch (e: JSONException) { return null }
             return a.objs().map { o ->
                 FrameToast(o.optString("id"), o.optString("text"), o.optBoolean("err"),
-                    o.optJSONArray("actions").objs().map { Action(it.optString("ref"), it.optString("label")) })
+                    o.optJSONArray("actions").objs().map { Action(it.optString("ref"), it.optString("label")) },
+                    o.optDouble("progress").takeIf { it.isFinite() })
             }
         }
     }

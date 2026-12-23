@@ -18,6 +18,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Snackbar
@@ -117,7 +118,10 @@ internal fun FrameToasts(toasts: List<FrameToast>, frame: Frame, modifier: Modif
                                     colors = ButtonDefaults.textButtonColors(contentColor = if (t.err) cs.error else cs.inversePrimary)) { Text(a.label) }
                             }
                         }),
-                    ) { Text(t.text) }
+                    ) {
+                        if (t.progress == null) Text(t.text)
+                        else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Text(t.text); WorkBar(t.progress, LocalContentColor.current) }
+                    }
                 }
             }
         }

@@ -14,6 +14,10 @@ the scripts read its DOM and press its own hidden controls. Design: `docs/superp
      `dialog.open`. It answers what `dialog.open` answers. Without it, the pickers stay the page's own.
    - `window.__frameConfig = { mirror: [...] }` (optional): the dialog ids drawn natively. Defaults to the 14 in
      `overlays.js`.
+   - `window.__frameConfig.work = true` (optional): the frame draws `work` nodes, the progress of work under way
+     (`text`, `hint`, `src` the page being read, `num` 0 to 1). Without it they come as `text` nodes.
+   - `window.__frameConfig.toggleAct = true` (optional): the frame draws a `toggle` with a button of its own (`alt`,
+     `altLabel`): find and cover's review rows. Without it the button comes as a node after the toggle.
 2. `core.js`: page state, scrolling, page errors.
 3. `panel.js`: the open side panel / bottom sheet.
 4. `overlays.js`: menus, dialogs, toasts, the signature pad, the page sorter's drop, the pickers.
@@ -30,7 +34,7 @@ Each file runs once per document; a second injection returns at once. They can b
 | `panel` | `{side, open, mode, title, nodes}`. `mode` is the sheet's own mode (`lib` = resting), not the editor mode. An `asset` node's `alt` is its remove button, labelled `altLabel` (the page's own word) |
 | `menu` | `{ref, label, items, x, y}` when the page opens a menu |
 | `dialog` | `{id, title, body, foot}` for the top mirrored dialog, or `"null"` |
-| `toast` | `[{id, text, err, actions: [{ref, label}]}]` |
+| `toast` | `[{id, text, err, progress, actions: [{ref, label}]}]`. `progress` (0 to 1) only on a toast for work under way |
 | `fileinput` | the `accept` of a file input about to open |
 
 ## Native → page

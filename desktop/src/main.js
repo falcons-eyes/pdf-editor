@@ -858,6 +858,9 @@ function registerIpc() {
     catch (err) { throw fsError("EOCR", String(err?.message || err)); }
   });
 
+  // lines read of the lines found on the page being read (PaddleOCR; always 0 of 0 with Vision), for the progress shown
+  handle("pdfe:ocr-progress", async () => { const [read = 0, found = 0] = ocrAddon?.readProgress?.() || []; return { read, found }; });
+
   // desktop.scanFind / scanFlatten (scan with the camera, S4: docs/superpowers/specs/2026-12-16-scan-camera-design.md):
   // the paper's four corners in a photo, and the photo flattened to them, for the page's corner sheet. The addon's
   // findPaper / flatten (sw-ocr rectify) run off the main thread; the page sees them only when the addon has them.

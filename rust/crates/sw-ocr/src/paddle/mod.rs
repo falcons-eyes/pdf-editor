@@ -137,7 +137,11 @@ impl OcrEngine for PaddleEngine {
             &crop
         };
         let mut lines = Vec::new();
-        for (q, _) in self.det.detect(img, side)? {
+        crate::progress::set(0, 0);
+        let found = self.det.detect(img, side)?;
+        for (k, (q, _)) in found.iter().enumerate() {
+            let q = *q;
+            crate::progress::set(k, found.len());
             if let Some(mut l) = self.read_quad(img, &q)? {
                 let shift = |q: &mut Quad| q.iter_mut().for_each(|p| { p[0] += rx as f32; p[1] += ry as f32; });
                 shift(&mut l.quad);
@@ -145,6 +149,7 @@ impl OcrEngine for PaddleEngine {
                 lines.push(l);
             }
         }
+        crate::progress::set(found.len(), found.len());
         Ok(OcrPage { width: w, height: h, lines, engine: "paddle" })
     }
 

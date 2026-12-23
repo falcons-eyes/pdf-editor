@@ -466,6 +466,8 @@ function build() {
     defaultApp,
     openExternal: async (url) => { await call(Sys.openExternal({ url: String(url) })); },
     seal,
+    // lines read of the lines found on the page being read: { read, found }
+    ocrProgress: () => Ocr.progress(),
     // the text of a scanned page (SealworksOcrPlugin, PaddleOCR on the device): { engine, width, height, text,
     // boxes }; rejects with e.code "unavailable" | "models" | "failed", like the desktop preload
     ocrPage: async (png, words = []) => {

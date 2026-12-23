@@ -11,7 +11,7 @@
 //! `RuntimeException("failed: <message>")`.
 
 use jni::objects::{JByteArray, JByteBuffer, JClass, JFloatArray, JObjectArray, JString};
-use jni::sys::{jboolean, jbyteArray, jfloatArray, jint, jstring};
+use jni::sys::{jboolean, jbyteArray, jfloatArray, jint, jlong, jstring};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -55,6 +55,13 @@ pub extern "system" fn Java_com_falconoon_sealworks_plugins_SealworksOcrPlugin_n
             std::ptr::null_mut()
         }
     }
+}
+
+/// The read under way: lines found in the high half, read in the low half ([`sw_ocr_bridge::read_progress`]).
+#[no_mangle]
+pub extern "system" fn Java_com_falconoon_sealworks_plugins_SealworksOcrPlugin_nativeProgress(_env: JNIEnv, _class: JClass) -> jlong {
+    let (read, found) = sw_ocr_bridge::read_progress();
+    ((found as u64) << 32 | read as u64) as jlong
 }
 
 #[no_mangle]

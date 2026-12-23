@@ -11,6 +11,7 @@
 use image::RgbaImage;
 pub use sw_ocr::live;
 pub use sw_ocr::look::Look;
+pub use sw_ocr::progress::now as read_progress;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use sw_model::PageText;
@@ -133,7 +134,9 @@ pub(crate) fn guard<T>(f: impl FnOnce() -> Result<T, BridgeError>) -> Result<T, 
 /// A PNG (or any image the `image` crate reads) to the JSON the page's find code takes:
 /// `{"engine","width","height","text","boxes":[[x0,y0,..,x3,y3] | null, ..]}`.
 pub fn read_png(png: &[u8], words: &[String]) -> Result<String, BridgeError> {
-    guard(|| read_png_inner(png, words))
+    let r = guard(|| read_png_inner(png, words));
+    sw_ocr::progress::done();
+    r
 }
 
 fn read_png_inner(png: &[u8], words: &[String]) -> Result<String, BridgeError> {

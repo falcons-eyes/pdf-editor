@@ -528,6 +528,9 @@ dialog {
   width: min(600px, calc(100vw - 32px)); box-shadow: 0 24px 60px rgba(10, 14, 30, .28);
 }
 dialog::backdrop { background: rgba(14, 18, 30, .38); }
+dialog[open] { animation: dlg-in .18s cubic-bezier(.2, .8, .2, 1); }
+dialog[open]::backdrop { animation: work-in .18s ease-out; }
+@keyframes dlg-in { from { transform: translateY(10px) scale(.985); opacity: 0; } }
 .dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); }
 .dlg-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .dlg-body { padding: 16px 18px; display: grid; gap: 14px; }
@@ -608,9 +611,10 @@ dialog.fb-dlg { width: min(940px, calc(100vw - 32px)); }
 .fb-preview span { font-size: 11.5px; color: var(--muted); word-break: break-all; }
 
 /* toast */
-.toasts { position: fixed; left: 50%; bottom: calc(var(--status-h) + 16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: grid; gap: 8px; z-index: 50; pointer-events: none; justify-items: center; }
+.toasts { position: fixed; left: 0; right: 0; bottom: calc(max(var(--status-h), var(--toast-foot, 0px)) + 16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 8px; z-index: 50; pointer-events: none; justify-items: center; }
 .toast { display: flex; align-items: center; gap: 12px; background: var(--fg); color: var(--bg); padding: 8px 8px 8px 14px; border-radius: 10px; font-size: 12.5px; box-shadow: 0 8px 24px rgba(0,0,0,.2); animation: rise .18s ease-out; max-width: min(560px, calc(100vw - 32px)); pointer-events: auto; }
 .toast > span { padding-block: 1px; }
+@media (max-width: 699px) { .toast { font-size: 14px; } .toast:not(.plain) { flex-wrap: wrap; } .toast:not(.plain) > span { flex: 1 1 60%; } .toast button { min-height: 40px; padding: 0 14px; margin-left: auto; } }
 .toast.plain { padding-right: 14px; }
 .toast.err { background: var(--seal); color: #fff; }
 .toast button { border: none; background: color-mix(in oklab, var(--bg) 16%, transparent); color: inherit; height: 26px; padding: 0 10px; border-radius: 6px; cursor: pointer; font-weight: 600; white-space: nowrap; }
@@ -618,7 +622,32 @@ dialog.fb-dlg { width: min(940px, calc(100vw - 32px)); }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.toast .spinner { flex: none; }
+.toast.work-t { position: relative; overflow: hidden; padding-bottom: 11px; font-variant-numeric: tabular-nums; }
+.toast .work-line { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in oklab, var(--bg) 18%, transparent); }
+.toast .work-line i { display: block; height: 100%; background: currentColor; transform-origin: 0 50%; transition: transform .4s linear; }
+/* work that takes a while (workView): the page being read, how far, what was found, how long still */
+.working { display: grid; justify-items: center; gap: 14px; text-align: center; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.working .spinner { width: 28px; height: 28px; border-width: 3px; color: var(--accent); }
+.work-page { position: relative; overflow: hidden; border-radius: 6px; background: #fff; box-shadow: var(--paper-shadow); }
+.work-page canvas { display: block; max-width: 160px; max-height: min(190px, 26dvh); animation: work-in .25s ease-out; }
+.work-page::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--accent) 26%, transparent) 96%, var(--accent)) 0 0 / 100% 36% no-repeat; transform: translateY(-40%); animation: work-scan 1.9s cubic-bezier(.45, .05, .55, .95) infinite; }
+@keyframes work-scan { to { transform: translateY(104%); } }
+@keyframes work-in { from { opacity: 0; } }
+.work-now { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--fg); font-size: 15px; font-weight: 600; }
+.work-page:not([hidden]) ~ .work-now .spinner { width: 14px; height: 14px; border-width: 2px; }
+.working:not(.counted) .work-now { display: grid; justify-items: center; gap: 14px; padding: 8px; } /* room for the spinner's corners as it turns */
+.work-bar { width: min(300px, 100%); height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.work-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transform-origin: 0 50%; transition: transform .4s linear; }
+.work-more { margin: -4px 0 0; min-height: 1.5em; }
+.work-more span + span::before { content: " · "; }
+.find-dlg .working { padding: 8px 0; }
 .hid-wait { display: flex; align-items: center; gap: 8px; }
+/* a press is felt at once; one still working says so where it was pressed */
+.btn, .fl-btn, .fl-quiet, .fl-row, .fl-tile, .fl-card { transition: transform .12s ease-out, background-color .12s ease-out; }
+.btn:active:not(:disabled), .fl-quiet:active:not(:disabled) { transform: scale(.97); }
+.fl-btn:active:not(:disabled), .fl-row:active, .fl-tile:active, .fl-card:active { transform: scale(.985); }
+.fl-btn[aria-busy=true]::before, .fl-quiet[aria-busy=true]::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 10px; vertical-align: -2px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; box-sizing: border-box; animation: spin .7s linear infinite; }
 
 /* panels that can be shown or hidden */
 .home.no-side { grid-template-columns: minmax(0, 1fr) 0; }
@@ -999,7 +1028,7 @@ dialog.ks-pad .pad-hint { font-size: 16px; }
   :root { --bar-h: 56px; --bb-h: 65px; }
   #app { grid-template-rows: calc(var(--bar-h) + var(--sat)) minmax(0, 1fr) auto; }
   .status { display: none; }
-  .toasts { bottom: calc(var(--bb-h) + 12px + var(--sab)); }
+  .toasts { bottom: calc(max(var(--bb-h) + var(--sab), var(--toast-foot, 0px)) + 12px); }
 
   /* title bar: back · title · 완료 (at home: ⋮) */
   .titlebar { gap: 4px; padding-left: calc(8px + var(--sal)); padding-right: calc(4px + var(--sar)); }
@@ -1241,6 +1270,17 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
   .dlg-head h2 { font-size: 17px; }
   .dlg-body, #sealer-body { flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding-left: calc(18px + var(--sal)); padding-right: calc(18px + var(--sar)); }
   .dlg-foot { flex: none; padding: 10px calc(12px + var(--sar)) calc(10px + var(--sab)) calc(12px + var(--sal)); }
+  /* the main button as in the steps: the whole width, on top of the quiet ones */
+  .dlg-foot:has(> .btn.primary) { flex-wrap: wrap; }
+  .dlg-foot:has(> .btn.primary) > .grow { display: none; }
+  .dlg-foot:has(> .btn.primary) > .btn:not(.primary, .icon) { flex: 1 1 auto; min-height: 44px; }
+  .dlg-foot > .btn.primary { order: -1; flex: 1 0 100%; height: 52px; border-radius: 14px; font-size: 16px; }
+  .find-dlg .dlg-foot > .btn { height: 48px; font-size: 15px; }
+  .find-dlg .dlg-foot > .btn.primary { height: 52px; font-size: 16px; }
+  .find-dlg .dlg-foot > #find-stop { flex: 1; }
+  .find-dlg .dlg-foot:has(> #find-stop) > .grow { display: none; }
+  .find-dlg .dlg-body:has(> .working) { justify-content: center; }
+  .working { font-size: 15px; } .work-now { font-size: 17px; }
   .pad-wrap canvas { height: clamp(200px, 42dvh, 380px); }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .opt-row .lbl { width: auto; min-width: 44px; }
@@ -1336,6 +1376,10 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
 .fl-row[role=switch][aria-checked=true]::after { background: radial-gradient(circle at 34px 14px, #fff 10.5px, transparent 11px) var(--accent); }
 .fl-done { display: grid; place-items: center; width: 88px; height: 88px; margin: 24px auto 4px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 .fl-done svg { width: 48px; height: 48px; }
+.fl-done { animation: done-pop .34s cubic-bezier(.2, 1.4, .4, 1); }
+.fl-done svg path { stroke-dasharray: 16; animation: done-draw .32s .14s ease-out backwards; }
+@keyframes done-pop { from { transform: scale(.6); opacity: 0; } }
+@keyframes done-draw { from { stroke-dashoffset: 16; } }
 .fl-file { display: grid; gap: 4px; justify-items: center; text-align: center; }
 .fl-file strong { font-size: 18px; word-break: keep-all; overflow-wrap: anywhere; }
 .fl-file small { font-size: 15px; color: var(--muted); }
@@ -1376,9 +1420,10 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
 .fl-shot.near { flex: none; padding: 8px; }
 .fl-shot canvas { max-width: 100%; height: auto; background: #fff; box-shadow: var(--paper-shadow); }
 .fl-wait { flex: 1; display: grid; place-content: center; justify-items: center; gap: 16px; color: var(--muted); min-height: 160px; }
-.fl-wait .spinner { width: 36px; height: 36px; border-width: 4px; }
-.fl-wait .bar { width: min(240px, 60vw); height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-.fl-wait .bar i { display: block; height: 100%; background: var(--accent); }
+.fl-wait .working { width: min(300px, 76vw); gap: 18px; font-size: 16px; }
+.fl-wait .working .spinner { width: 36px; height: 36px; border-width: 4px; }
+.fl-wait .work-now { font-size: 18px; }
+.fl-wait .work-page canvas { max-width: 46vw; max-height: 34dvh; }
 /* the bottom sheet behind the quiet second button */
 .fl-veil { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: center; background: rgba(10, 14, 30, .5); padding: calc(var(--sat) + 24px) var(--sar) 0 var(--sal); }
 .fl-sheet { width: 100%; max-width: 600px; max-height: 100%; overflow-y: auto; box-sizing: border-box; background: var(--surface); border-radius: 22px 22px 0 0; padding: 22px 20px calc(12px + var(--sab)); display: grid; gap: 14px; animation: fl-up .2s ease-out; }
@@ -1418,7 +1463,11 @@ html.fl-stage .stage::before { display: none !important; }
   html.fl-stage .fl-q h1 { font-size: 20px; }
   html.fl-stage .fl-foot .fl-btn { min-height: 48px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .work-page::after { display: none; }
+  .spinner.spinner, .fl-btn[aria-busy=true]::before, .fl-quiet[aria-busy=true]::before { animation: spin 1.4s linear infinite !important; } /* small, slow, and the one sign that it isn't stuck */
+}
 </style>
 
 <!-- Visible text comes from the string table in the script: data-i18n (text), data-i18n-rich (text with **bold**),
@@ -2892,6 +2941,14 @@ const STR = {
   "fbar.count": ["{n}개 중 {i}번째", "{i} of {n}"],
   "fbar.none": ["찾은 곳이 없어요", "No matches"],
   "fbar.skipped": ["{list}쪽은 글자가 없어 찾지 못했어요", pl("Page {list} has no text, so it wasn't searched", "Pages {list} have no text, so they weren't searched")],
+  "work.bar": ["진행 정도", "Progress"],
+  "work.one": ["읽는 중", "Reading"],
+  "work.of": ["{n}쪽 가운데 {i}쪽", "Page {i} of {n}"],
+  "work.lines": ["글자 {n}줄 읽음", "{n} lines read"],
+  "work.found": ["지금까지 {n}곳 찾음", "{n} found so far"],
+  "work.min": ["약 {n}분 남음", "About {n} min left"],
+  "work.sec": ["약 {n}초 남음", "About {n} s left"],
+  "work.soon": ["곧 끝남", "Almost done"],
   "find.stop": ["그만 읽기", "Stop reading"],
   "find.stopped": ["읽기를 멈췄습니다. 이미 읽은 쪽은 기억해 둡니다.", "Stopped. Pages already read are remembered."],
   "find.ocr": ["읽어서 찾음", "Read from the scan"],
@@ -3074,7 +3131,6 @@ const STR = {
   "fl.examples": ["예시로 해 보기", "Try an example"],
   "fl.opening": ["문서를 열고 있어요", "Opening the document"],
   "fl.reading": ["사진 속 글자를 읽고 있어요", "Reading the text in your photos"],
-  "fl.of": ["{n}쪽 가운데 {i}쪽", "Page {i} of {n}"],
   "fl.look": ["문서를 살펴보고 있어요", "Looking at the document"],
   "fl.next.card": ["신분증을 찍었네요. 제출용 사본을 만들까요?", "This looks like an ID card. Make a copy to hand in?"],
   "fl.next.card.go": ["사본 만들기", "Make a copy"],
@@ -3393,7 +3449,9 @@ async function mapLimit(items, n, fn) {
 }
 
 // toasts live in the top-most open modal dialog (the top layer), or the page when none is open
-const toastHost = () => { const box = $("#toasts"), host = $$("dialog[open]").pop() || document.body; if (box.parentNode !== host) host.append(box); return box; };
+const toastHost = () => { const box = $("#toasts"), host = $$("dialog[open]").pop() || document.body; if (box.parentNode !== host) host.append(box);
+  box.style.setProperty("--toast-foot", `${isCompact() ? $(":scope > .dlg-foot, :scope > form > .dlg-foot", host)?.offsetHeight || 0 : 0}px`); // a full-screen dialog's buttons stay in reach
+  return box; };
 for (const d of $$("dialog")) d.addEventListener("close", toastHost);
 // doc: true for a toast whose action works on the open document (Undo, Bring them over…): it goes when the document
 // does (back to the Library, another document opened), where its button would make no sense
@@ -3402,7 +3460,8 @@ const closeDocToasts = () => { for (const close of [...docToasts]) close(); };
 function toast(msg, opts = {}) {
   const { err = false, ms = err ? 6000 : 3400, actions = [], doc = false, progress = null } = typeof opts === "boolean" ? { err: opts } : opts;
   if (flowOn()) return flowToast(msg, { err, actions, progress }); // the steps have no toasts: an error shows above the button, reading as a step
-  const t = el("div", { class: "toast" + (err ? " err" : "") + (actions.length ? "" : " plain"), role: err ? "alert" : null }, el("span", { text: msg }));
+  const t = el("div", { class: "toast" + (err ? " err" : "") + (actions.length ? "" : " plain") + (progress ? " work-t" : ""), role: err ? "alert" : null },
+    progress ? el("i", { class: "spinner", "aria-hidden": "true" }) : null, el("span", { text: msg }), progress ? el("div", { class: "work-line", "aria-hidden": "true" }, el("i", { style: "transform:scaleX(0)" })) : null);
   let timer = 0;
   const close = () => { clearTimeout(timer); t.remove(); docToasts.delete(close); };
   if (doc) docToasts.add(close);
@@ -3414,6 +3473,79 @@ function toast(msg, opts = {}) {
   arm();
   close.el = t; // whether it's still up: close.el.isConnected
   return close;
+}
+
+/* ---------- work that takes a while: one place that knows how far it is, and what shows it ----------
+   workStep(i, n) as page i of n begins; workView() shows it wherever the work is waited for, workToast() over the page.
+   Within a page the bar follows the lines the reader has done (desktop.ocrProgress, asked every WORK_MS); a reader that
+   can't say (Vision) gets the usual time for a page. The bar never goes back, and the time left comes from the last
+   pages, so a phone that slows down as it warms up is counted in. */
+const WORK = { i: 0, n: 0, what: "", found: 0, at: 0, ms: [], frac: 0, lines: 0, total: 0, shot: null, eta: null, etaAt: 0, timer: 0, asking: false };
+const WORK_MS = 400, WORK_PAGE_MS = 5000;
+const workMean = () => { const l = WORK.ms.slice(-4); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0; };
+function workReset() { clearInterval(WORK.timer); Object.assign(WORK, { i: 0, n: 0, what: "", found: 0, at: 0, ms: [], frac: 0, lines: 0, total: 0, shot: null, eta: null, etaAt: 0, timer: 0 }); }
+function workStep(i, n, what = "", found = 0) {
+  const now = performance.now();
+  if (n !== WORK.n || what !== WORK.what || i < WORK.i) workReset();
+  else if (i > WORK.i) WORK.ms.push(now - WORK.at);
+  if (i !== WORK.i) Object.assign(WORK, { at: now, lines: 0, total: 0 });
+  Object.assign(WORK, { i, n, what, found });
+  WORK.timer ||= setInterval(workTick, WORK_MS);
+  try { workSync(); } catch (e) { console.warn("progress", e); } // what shows the work never stops it
+}
+async function workTick() {
+  if (!$(".working, .work-t")) { workReset(); return; } // whatever showed it is gone
+  if (!WORK.asking && WORK.what !== "find.drawing" && S.desktop?.ocrProgress) {
+    const at = WORK.at; WORK.asking = true;
+    try { const v = await S.desktop.ocrProgress(); if (WORK.at === at && v?.found > 0 && (WORK.total || v.read < v.found)) { // all read before anything was: the page before's
+      WORK.lines = Math.max(WORK.lines, v.read); WORK.total = Math.max(WORK.total, v.found); } } catch { /* the time tells instead */ }
+    WORK.asking = false;
+  }
+  workSync();
+}
+function workSync() {
+  const { i, n, lines, total } = WORK, now = performance.now(), spent = now - WORK.at, mean = workMean(); if (!n) return;
+  const byTime = 1 - Math.exp(-spent / (mean || WORK_PAGE_MS)), page = total ? 0.15 + (0.8 * lines) / total : S.desktop?.ocrProgress ? Math.min(0.15, byTime) : Math.min(0.95, byTime);
+  WORK.frac = Math.max(WORK.frac, Math.min(1, (i - 1 + page) / n));
+  if (WORK.ms.length && WORK.what !== "find.drawing" && now - WORK.etaAt > 3000) { WORK.eta = Math.max(0, mean * (n - i + 1) - spent); WORK.etaAt = now; }
+  for (const v of $$(".working")) workFill(v);
+  for (const l of $$(".work-t .work-line i")) l.style.transform = `scaleX(${WORK.frac})`;
+}
+const workEta = (ms) => (ms > 75000 ? t("work.min", { n: Math.round(ms / 60000) || 1 }) : ms > 8000 ? t("work.sec", { n: Math.ceil(ms / 10000) * 10 }) : t("work.soon"));
+function workFill(v) {
+  const { i, n, what, frac, shot, found, lines, eta } = WORK, put = (q, s) => { const e = $(q, v); if (e.textContent !== s) e.textContent = s; };
+  v.classList.toggle("counted", n > 0); if (!n) return;
+  put(".work-say", what && (v._full || what !== "find.reading") ? t(what, { i, n }) : n > 1 ? t("work.of", { i, n }) : t("work.one"));
+  const bar = $(".work-bar", v); bar.hidden = false; bar.setAttribute("aria-valuenow", String(Math.round(frac * 100))); bar.firstChild.style.transform = `scaleX(${frac})`;
+  const pic = $(".work-page", v); if (shot && what !== "find.drawing" && v._shot !== shot) { v._shot = shot; const c = canvasOf(shot.width, shot.height); c.getContext("2d").drawImage(shot, 0, 0); pic.replaceChildren(c); }
+  pic.hidden = !v._shot;
+  const more = [found ? t("work.found", { n: found }) : lines ? t("work.lines", { n: lines }) : "", eta != null ? workEta(eta) : ""].filter(Boolean), box = $(".work-more", v);
+  if (box.textContent !== more.join("")) box.replaceChildren(...more.map((x) => el("span", { text: x })));
+}
+// words: what is said until the first page is counted
+function workView(words = "") {
+  const v = el("div", { class: "working" }, el("div", { class: "work-page", "aria-hidden": "true", hidden: true }),
+    el("p", { class: "work-now", role: "status" }, el("span", { class: "spinner", "aria-hidden": "true" }), el("span", { class: "work-say", text: words })),
+    el("div", { class: "work-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-label": t("work.bar"), hidden: true }, el("i", { style: "transform:scaleX(0)" })), el("p", { class: "work-more" }));
+  v._full = !!words; // where no title tells what is being done, the count does
+  workFill(v); return v;
+}
+// the page as it goes to the reader, kept small for whoever shows it
+function workShot(c) {
+  if (!$(".working")) return;
+  const k = Math.min(1, 440 / Math.max(c.width, c.height)), o = canvasOf(Math.max(1, Math.round(c.width * k)), Math.max(1, Math.round(c.height * k)));
+  o.getContext("2d").drawImage(c, 0, 0, o.width, o.height); WORK.shot = o; workSync();
+}
+// one toast for the whole job, its words changing page by page; in the steps it is the screen (flowToast)
+function workToast(key, stop = null) {
+  let close = null;
+  const say = (i, n) => {
+    const msg = t(key, { i, n }); workStep(i, n);
+    if (!flowOn() && close?.el.isConnected) { $("span", close.el).textContent = msg; return; }
+    close?.(); close = toast(msg, { ms: 3600000, progress: [i, n], actions: stop ? [{ label: t("find.stop"), fn: stop }] : [] });
+  };
+  say.close = () => { close?.(); close = null; };
+  return say;
 }
 
 /* ---------- the viewport inside the safe areas, for what code places (pop-up menus, tooltips) ---------- */
@@ -4506,7 +4638,7 @@ function updateNear() {
 // would land on the wrong pages
 function stopReads() {
   if (typeof FIND === "undefined") return;
-  FIND.abort?.abort(); FIND.abort = null; FIND.progress = null; KIT.abort?.abort(); KIT.abort = null;
+  FIND.abort?.abort(); FIND.abort = null; KIT.abort?.abort(); KIT.abort = null;
   if (FIND.step === "busy") { FIND.step = "setup"; if (findDlg.open) findDlg.close(); }
 }
 async function openPdfBytes(bytes, name, { sample = false, sampleLang = null, exampleId = null, path = null, recId = null, stat = null, quiet = false, keep = null, srcHash = null } = {}) {
@@ -7250,15 +7382,15 @@ async function addPicturePage(out, imgs, per) {
 async function readPhotos(imgs, { lock = true } = {}) {
   if (!ocrBridge() || (lock && PAGES.busy)) return;
   const ctl = new AbortController(), stopped = new Promise((r) => ctl.signal.addEventListener("abort", () => r(null), { once: true }));
-  let close = null;
+  const say = workToast("photo.reading", () => ctl.abort());
   if (lock) syncPagesBusy(true);
   try {
     for (let i = 0; i < imgs.length && !ctl.signal.aborted && ocrBridge(); i++) {
-      close?.(); close = toast(t("photo.reading", { i: i + 1, n: imgs.length }), { ms: 120000, progress: [i + 1, imgs.length], actions: [{ label: t("find.stop"), fn: () => ctl.abort() }] });
+      say(i + 1, imgs.length);
       const r = await Promise.race([readPhoto(imgs[i]), stopped]);
       if (r) imgs[i].ocr = r;
     }
-  } finally { close?.(); if (lock) syncPagesBusy(false); }
+  } finally { say.close(); if (lock) syncPagesBusy(false); }
 }
 // one photo ({ bytes: JPEG, w, h }) → { text, boxes } in its own pixels, or null (nothing read, the read failed)
 async function readPhoto(im) {
@@ -7266,7 +7398,7 @@ async function readPhoto(im) {
   try {
     const bmp = await createImageBitmap(new Blob([im.bytes], { type: "image/jpeg" }));
     const c = canvasOf(im.w, im.h), g = c.getContext("2d", { alpha: false });
-    g.drawImage(bmp, 0, 0, im.w, im.h); bmp.close?.();
+    g.drawImage(bmp, 0, 0, im.w, im.h); bmp.close?.(); workShot(c);
     const png = pngBytes(c); c.width = c.height = 0;
     const v = await read(png, []); im.failed = false;
     const kx = v?.width > 0 ? im.w / v.width : 1, ky = v?.height > 0 ? im.h / v.height : kx, text = String(v?.text || "");
@@ -12615,6 +12747,7 @@ async function readScan(p) {
   const s = Math.min(OCR_SCALE, OCR_MAX_SIDE / Math.max(p.w, p.h)), vp = p.pg.getViewport({ scale: s, rotation: p.vp.rotation });
   const c = canvasOf(Math.max(1, Math.floor(vp.width)), Math.max(1, Math.floor(vp.height)));
   await p.pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp }).promise;
+  workShot(c); await new Promise((r) => setTimeout(r)); // shown before the page is packed for the reader
   const png = pngBytes(c);
   c.width = c.height = 0;
   let v;
@@ -12753,7 +12886,7 @@ async function findInPages(pages, opts) {
   if (opts.kinds?.includes("seal")) for (const [k, p] of pages.entries()) {
     if (opts.signal?.aborted) throw abortError();
     if (opts.known && !PAGE_SEALS.has(p.pg)) { res.ocrPending.push(p.i); continue; }
-    opts.onProgress?.(k + 1, pages.length, "find.drawing");
+    opts.onProgress?.(k + 1, pages.length, "find.drawing", res.matches.length);
     let seals = []; try { seals = await pageSeals(p); } catch (e) { console.warn("find: seals on page", p.i + 1, e); }
     for (const b of seals) res.matches.push({ id: uid(), page: p.i, kind: "seal", mask: `${Math.round((b.w - 6) / PT_PER_MM)} × ${Math.round((b.h - 6) / PT_PER_MM)} mm`, norm: `seal:${Math.round(b.x)},${Math.round(b.y)}`, boxes: [b], box: b });
   }
@@ -12769,7 +12902,7 @@ async function findInPages(pages, opts) {
   for (const p of scans) {
     if (OCR_TEXT.has(p.pg)) { take(OCR_TEXT.get(p.pg), p, true); res.ocrRead.push(p.i); continue; }
     if (!toRead.includes(p) || !ocrBridge()) { (ocrBridge() && opts.ocr !== "run" && !OCR_FAILED.has(p.pg) ? res.ocrPending : res.noText).push(p.i); continue; }
-    opts.onProgress?.(++n, toRead.length);
+    opts.onProgress?.(++n, toRead.length, "find.reading", res.matches.length);
     let F;
     try { F = await ocrPageText(p, opts.signal); }
     catch (e) { if (e?.name === "AbortError") throw e; console.warn("find: reading page", p.i + 1, e?.message || e); res.noText.push(p.i); continue; }
@@ -13271,7 +13404,9 @@ const findDlg = el("dialog", { id: "dlg-find", class: "find-dlg", "aria-labelled
 document.body.append(findDlg);
 findDlg.addEventListener("click", (e) => { if (e.target.closest("[data-close]") || e.target === findDlg) findDlg.close(); });
 // the close event comes later than close(): a look at the page (peek) keeps the list for coming back
-findDlg.addEventListener("close", () => { if (FIND.peek) { FIND.peek = false; return; } FIND.abort?.abort(); endReview(); });
+findDlg.addEventListener("close", () => { if (FIND.peek) { FIND.peek = false; return; }
+  if (findDlg.open) return; // opened again before this came: what runs now is the new find
+  FIND.abort?.abort(); endReview(); });
 function openFind() {
   if (!S.doc || S.view !== "editor") return;
   if (S.mode !== "cover") setMode("cover"); // finding lives in 가리기 (the menu, the kit and "draw by hand" come here from any mode)
@@ -13340,9 +13475,8 @@ function renderFind() {
   const body = $("#find-body"), foot = $("#find-foot"); body.textContent = ""; foot.textContent = "";
   $("#find-title").textContent = t("find.title");
   if (FIND.step === "busy") {
-    const [i, n, what = "find.reading"] = FIND.progress || [];
-    add(body, el("p", { class: "find-status", role: "status" }, el("span", { class: "spinner" }), " ", n ? t(what, { i, n }) : t("find.busy")));
-    if (n) add(foot, el("span", { class: "grow" }), el("button", { class: "btn", type: "button", id: "find-stop", onclick: stopFind }, t("find.stop")));
+    add(body, workView(t("find.busy")));
+    add(foot, el("span", { class: "grow" }), el("button", { class: "btn outline", type: "button", id: "find-stop", onclick: stopFind }, t("find.stop")));
     return;
   }
   if (FIND.step === "review" && FIND.res) renderFindReview(body, foot); else renderFindSetup(body, foot);
@@ -13372,8 +13506,8 @@ async function runFind() {
   const opts = { kinds, back: !!FIND.back, words };
   FIND.abort?.abort();
   const ctl = new AbortController(), doc = docKey();
-  Object.assign(FIND, { step: "busy", msg: "", progress: null, abort: ctl }); renderFind();
-  const onProgress = (i, n, what) => { if (FIND.abort !== ctl) return; FIND.progress = [i, n, what]; if (FIND.step === "busy" && findDlg.open) renderFind(); };
+  workReset(); Object.assign(FIND, { step: "busy", msg: "", abort: ctl }); renderFind();
+  const onProgress = (i, n, what, found) => { if (FIND.abort === ctl) workStep(i, n, what, found); };
   let res;
   try { res = await findInPages(S.pages, { ...opts, ocr: "run", signal: ctl.signal, onProgress }); }
   catch (e) {
@@ -13381,14 +13515,14 @@ async function runFind() {
     console.warn("find", e); res = { matches: [], noText: [], ocrRead: [], ocrPending: [], failed: true };
   }
   if (FIND.abort === ctl) FIND.abort = null;
-  FIND.progress = null;
+ 
   for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
   if (!findDlg.open || docKey() !== doc) { FIND.step = "setup"; if (findDlg.open) renderFind(); return; }
   openFindReview(res, opts);
 }
 // "Stop reading": what was read stays remembered; back to the choices
 function stopFind() {
-  FIND.abort?.abort(); FIND.abort = null; FIND.progress = null;
+  FIND.abort?.abort(); FIND.abort = null;
   FIND.step = "setup"; FIND.msg = t("find.stopped"); renderFind();
   $("#find-go")?.focus();
 }
@@ -13788,9 +13922,8 @@ function kitOn(list) {
 async function kitDress(picRects) {
   const show = await kitPlace(picRects);
   if (show) requestAnimationFrame(() => { const p = S.pages[show.page]; if (p) stage.scrollTop = p.el.offsetTop + (show.y + show.h / 2) * S.zoom - stage.clientHeight / 2; });
-  let closeToast = null;
-  const res = await kitRead((i, n) => { closeToast?.(); closeToast = toast(t("find.reading", { i, n }), { ms: 120000 }); });
-  closeToast?.();
+  const say = workToast("find.reading"), res = await kitRead(say);
+  say.close();
   if (!res) return; // stopped, or another document is open now
   for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
   if (res.matches.some((m) => !m.covered)) openFindReview(res, FIND.opts);
@@ -14194,13 +14327,14 @@ function flowRender({ dir = 0, focus = true } = {}) {
 }
 function flowButton(b, o) {
   b.hidden = !o; if (!o) { b.onclick = null; b.textContent = ""; return; }
-  b.textContent = o.label; b.disabled = !!o.disabled; b.onclick = o.now ? o.fn : () => flowAct(o.fn); // now: stops what the last press started
+  b.textContent = o.label; b.disabled = !!o.disabled; b.onclick = o.now ? o.fn : () => flowAct(o.fn, b); // now: stops what the last press started
 }
 // one press at a time: a second tap while the first is still working does nothing
-async function flowAct(fn) {
+async function flowAct(fn, b = null) {
   if (FLOW.acting) return;
   FLOW.acting = true; FLOW.touched = true;
-  try { await fn(); } catch (e) { console.error(e); flowNote(t("fl.oops")); } finally { FLOW.acting = false; }
+  const slow = b && setTimeout(() => b.setAttribute("aria-busy", "true"), 250); // still at it: the button says so
+  try { await fn(); } catch (e) { console.error(e); flowNote(t("fl.oops")); } finally { FLOW.acting = false; clearTimeout(slow); b?.removeAttribute("aria-busy"); }
 }
 function flowMeasure() {
   const r = $("#fl-hole").getBoundingClientRect(), st = document.documentElement.style;
@@ -14244,11 +14378,12 @@ function flowToast(msg, { err, actions, progress }) {
 function flowBusy(b) {
   const was = FLOW.busy; if (!was && !b) return;
   FLOW.busy = b;
+  if (was && b && was.title === b.title && $("#fl-main .working")) return; // the next page of the same work: the screen follows by itself
+  if (!was && !b.n) workReset();
   flowRender({ dir: 0, focus: !was || !b });
 }
-const flowWait = (i, n) => el("div", { class: "fl-wait", role: "status" }, el("span", { class: "spinner", "aria-hidden": "true" }),
-  n > 1 ? el("div", { class: "bar", "aria-hidden": "true" }, el("i", { style: `width:${((i - 0.5) / n) * 100}%` })) : null, n > 1 ? el("span", { text: t("fl.of", { i, n }) }) : null);
-const flowBusySpec = (b) => ({ title: b.title, sub: b.sub, edit: false, body: flowWait(b.i, b.n),
+const flowWait = () => el("div", { class: "fl-wait" }, workView());
+const flowBusySpec = (b) => ({ title: b.title, sub: b.sub, edit: false, body: flowWait(),
   second: b.stop ? { now: true, label: b.stopLabel || t("find.stop"), fn: () => { flSecond.disabled = true; b.stop(); } } : null });
 // something that is usually quick: says so only when it isn't
 async function flowOpening(run) {
@@ -14651,10 +14786,10 @@ FLOW_STARTS.cover = ({ found = null } = {}) => { findForDoc(); FLOW.d.steps = 3;
 FLOW_KEEPS["cover.find"] = () => false;
 FLOW_STEPS["cover.find"] = () => {
   const d = FLOW.d, opts = { kinds: [...new Set([...FIND.kinds, ...OPEN_KINDS])], back: !!FIND.back, words: [] };
-  return { title: t("fl.cover.find"), progress: [1, 3], body: flowWait(d.prog?.[0], d.prog?.[1]), second: { now: true, label: t("fl.cover.stop"), fn: () => { flSecond.disabled = true; d.ctl?.abort(); } },
+  return { title: t("fl.cover.find"), progress: [1, 3], body: flowWait(), second: { now: true, label: t("fl.cover.stop"), fn: () => { flSecond.disabled = true; d.ctl?.abort(); } },
     enter: async () => {
-      const live = flowLive(), ctl = (d.ctl = new AbortController()); d.prog = null;
-      const onProgress = (i, n) => { d.prog = [i, n]; if (live() && !ctl.signal.aborted) flowRender({ focus: false }); };
+      const live = flowLive(), ctl = (d.ctl = new AbortController()); workReset();
+      const onProgress = (...a) => { if (live() && !ctl.signal.aborted) workStep(...a); };
       let res;
       const stopped = new Promise((_, no) => ctl.signal.addEventListener("abort", () => no(abortError()), { once: true })); stopped.catch(() => {});
       try { res = await Promise.race([findInPages(S.pages, { ...opts, ocr: "run", signal: ctl.signal, onProgress }), stopped]); } // a stop doesn't wait for the page being read
@@ -14772,12 +14907,12 @@ FLOW_STEPS["id.to"] = () => {
 };
 FLOW_KEEPS["id.to"] = () => S.view === "editor";
 FLOW_KEEPS["id.make"] = () => false;
-FLOW_STEPS["id.make"] = () => ({ title: t("fl.id.make"), progress: [3, 4], body: flowWait(FLOW.d.prog?.[0], FLOW.d.prog?.[1]), enter: async () => {
-  const d = FLOW.d, live = flowLive(); d.prog = null;
+FLOW_STEPS["id.make"] = () => ({ title: t("fl.id.make"), progress: [3, 4], body: flowWait(), enter: async () => {
+  const d = FLOW.d, live = flowLive(); workReset();
   S.prefs.kitTo = [d.to, ...(Array.isArray(S.prefs.kitTo) ? S.prefs.kitTo : []).filter((x) => x !== d.to)].slice(0, 6); persistPrefs();
   KIT.kind = d.kind; KIT.to = d.to; kitOn([d.to]);
   await kitPlace(S.rec?.scan?.rects || null); select(null);
-  const res = await kitRead((i, n) => { d.prog = [i, n]; if (live()) flowRender({ focus: false }); });
+  const res = await kitRead((...a) => { if (live()) workStep(...a); });
   if (!live() || !res) return;
   // a number read where it is replaces the rough box on its page
   const exact = new Set(res.matches.map((m) => m.page)), rough = S.overlays.filter((o) => o.found === "kit");

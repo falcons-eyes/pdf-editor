@@ -165,6 +165,7 @@ const desktop = {
       throw new Error(/^(unavailable|models|failed): /.test(m) ? m : `failed: ${m}`);
     }
   },
+  ocrProgress: () => call("pdfe:ocr-progress"), // { read, found }: lines of the page being read
   setLanguage: async (lang) => { await call("pdfe:lang", String(lang)); },
   // scan with the camera (S4): the paper's corners in a photo ({ width, height, quad: [[x, y] × 4] | null }) and the photo
   // flattened to them (a JPEG); only where the OCR addon has findPaper / flatten
