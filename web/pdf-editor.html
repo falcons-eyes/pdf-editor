@@ -13515,7 +13515,7 @@ async function runFind() {
     console.warn("find", e); res = { matches: [], noText: [], ocrRead: [], ocrPending: [], failed: true };
   }
   if (FIND.abort === ctl) FIND.abort = null;
- 
+
   for (const m of res.matches) m.covered = isCoveredIn(m, S.overlays);
   if (!findDlg.open || docKey() !== doc) { FIND.step = "setup"; if (findDlg.open) renderFind(); return; }
   openFindReview(res, opts);
