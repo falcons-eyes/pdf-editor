@@ -43,7 +43,7 @@ const read = async (url) => {
       pages.push(P); pg.cleanup();
     } catch (e) { pages.push({ error: String(e?.message || e).slice(0, 80) }); }
   }
-  const n = pdf.numPages; await pdf.destroy();
+  const n = pdf.numPages; await pdf.loadingTask.destroy();
   return JSON.stringify({ n, pages });
 };
 const bench = await openBench();

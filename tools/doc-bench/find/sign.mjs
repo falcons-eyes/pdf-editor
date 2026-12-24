@@ -20,7 +20,7 @@ const spots = async ({ url, key, pages, whole, scan }) => {
   try {
     if (scan) { window.__bench.ocr(); await window.__pdfeSend.findInPages(P, { kinds: ["card"], ocr: "run" }); }
     S.doc = { pdf, name: "bench" }; S.pages = P; r = await window.__pdfe.findSignSpots(P);
-  } finally { [S.doc, S.pages] = was; await pdf.destroy(); }
+  } finally { [S.doc, S.pages] = was; await pdf.loadingTask.destroy(); }
   return r.filter((s) => pages.includes(s.page)).map(({ page, x, y, w, h, kind }) => ({ page, x, y, w, h, kind }));
 };
 if (!process.argv.includes("--score")) {

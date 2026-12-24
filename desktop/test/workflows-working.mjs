@@ -15,7 +15,7 @@ import { startDevServer } from "./support/dev-server.mjs";
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), ROOT = path.resolve(DESKTOP, "..");
 const flag = (name, d) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : d; };
 const PORT = +flag("--port", 4790), ONLY = flag("--only", "").split(",").filter(Boolean), SHOTS = path.join(DESKTOP, "test", "out", "working");
-const LOCAL = { "pdf.min.js": path.join(DESKTOP, "node_modules/pdfjs-dist/build/pdf.min.js"), "pdf-lib.min.js": path.join(DESKTOP, "node_modules/pdf-lib/dist/pdf-lib.min.js") };
+const LOCAL = { "pdf-lib.min.js": path.join(DESKTOP, "node_modules/pdf-lib/dist/pdf-lib.min.js") };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const check = (name, ok, detail = "") => { ok ? pass++ : fail++; console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` (${JSON.stringify(detail)})`}`); };

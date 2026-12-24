@@ -12,10 +12,12 @@ Versions are the ones pinned in `desktop/package.json`, `mobile/package.json` an
 
 | Component | Version | License | Copyright | License text in the app |
 | --- | --- | --- | --- | --- |
-| [PDF.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`) | 3.11.174 | Apache-2.0 | Mozilla Foundation | `lib/LICENSE-pdfjs-dist.txt`, `vendor/pdfjs/LICENSE.txt` |
-| Adobe CMaps (Korean subset, from `pdfjs-dist`) | 3.11.174 | BSD-3-Clause | Copyright 1990-2009 Adobe Systems Incorporated | `vendor/pdfjs/LICENSE_CMAPS.txt` |
-| Foxit standard fonts (from `pdfjs-dist`) | 3.11.174 | BSD-3-Clause | Copyright 2014 PDFium Authors | `vendor/pdfjs/LICENSE_FOXIT.txt` |
-| Liberation Sans fonts (from `pdfjs-dist`) | 3.11.174 | SIL OFL 1.1 | Copyright (c) 2010 Google Corporation; Copyright (c) 2012 Red Hat, Inc. | `vendor/pdfjs/LICENSE_LIBERATION.txt` |
+| [PDF.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`) | 6.5.438 | Apache-2.0 | Mozilla Foundation | `vendor/pdfjs/LICENSE.txt` |
+| Adobe CMaps (Korean subset, from `pdfjs-dist`) | 6.5.438 | BSD-3-Clause | Copyright 1990-2009 Adobe Systems Incorporated | `vendor/pdfjs/LICENSE_CMAPS.txt` |
+| Foxit standard fonts (from `pdfjs-dist`) | 6.5.438 | BSD-3-Clause | Copyright 2014 PDFium Authors | `vendor/pdfjs/LICENSE_FOXIT.txt` |
+| Liberation Sans fonts (from `pdfjs-dist`) | 6.5.438 | SIL OFL 1.1 | Copyright (c) 2010 Google Corporation; Copyright (c) 2012 Red Hat, Inc. | `vendor/pdfjs/LICENSE_LIBERATION.txt` |
+| OpenJPEG, the JPEG 2000 decoder (from `pdfjs-dist`) | 6.5.438 | BSD-2-Clause | Copyright (c) 2002-2014 Universite catholique de Louvain (UCL) and others | `vendor/pdfjs/LICENSE_OPENJPEG.txt` |
+| PDFium JBIG2 and fax decoders (from `pdfjs-dist`) | 6.5.438 | BSD-3-Clause AND Apache-2.0 | Copyright 2014 The PDFium Authors | `vendor/pdfjs/LICENSE_JBIG2.txt` |
 | [pdf-lib](https://github.com/Hopding/pdf-lib) | 1.17.1 | MIT | Copyright (c) 2019 Andrew Dillon | `lib/LICENSE-pdf-lib.txt` |
 | `@pdf-lib/standard-fonts` | 1.0.0 | MIT | Copyright (c) 2018 Andrew Dillon | in the package |
 | `@pdf-lib/upng` | 1.0.1 | MIT | Copyright (c) 2017 Photopea | in the package |

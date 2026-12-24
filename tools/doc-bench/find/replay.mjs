@@ -25,7 +25,7 @@ const DUMP = async ({ src, pick, scan }) => {
     try { const F = await window.__pdfeSend.pageText(p.pg, p.vp); if (!F.text.trim()) { out.push({ i: p.i, w: p.w, h: p.h, none: 1 }); continue; }
       out.push({ i: p.i, w: p.w, h: p.h, text: F.text, runs: F.runs.map((r) => [r.ox, r.oy, r.dx, r.dy, r.ux, r.uy, r.h].map((v) => Math.round(v * 1e4) / 1e4).concat([r.cum.map(r2)])), map: F.map.map((m) => m && m[0]) }); } catch { out.push({ i: p.i, bad: 1 }); }
   }
-  await pdf.destroy(); return out;
+  await pdf.loadingTask.destroy(); return out;
 };
 if (process.argv.includes("--dump")) {
   const split = JSON.parse(fs.readFileSync(path.join(DATA, "split.json"), "utf8")), bench = await openBench(), ready = new WeakSet();

@@ -27,7 +27,7 @@ const FIND = async ({ src, pick, scan }) => {
     out[name] = r.matches.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm, boxes: m.boxes.map((b) => [b.x, b.y, b.x + b.w, b.y + b.h].map((v) => Math.round(v * 100) / 100)) }));
     out.read = r.ocrRead; out.unread = r.noText;
   }
-  await pdf.destroy();
+  await pdf.loadingTask.destroy();
   return out;
 };
 const bench = await openBench(), lib = readers("paddle", Number(process.env.READERS || 5)), rows = [], ready = new WeakSet();

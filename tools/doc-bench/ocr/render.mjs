@@ -13,7 +13,7 @@ for (const c of JSON.parse(fs.readFileSync(path.join(DATA, "out/ocr/candidates.j
 }
 const draw = async ([url, n]) => {
   const { openScanDoc } = window.__pdfeSeal, O = pdfjsLib.OPS, U = pdfjsLib.Util, r1 = (x) => Math.round(x * 10) / 10;
-  if (window.__doc?.url !== url) { await window.__doc?.pdf.destroy(); window.__doc = { url, pdf: await openScanDoc(new Uint8Array(await (await fetch(url)).arrayBuffer())) }; }
+  if (window.__doc?.url !== url) { await window.__doc?.pdf.loadingTask.destroy(); window.__doc = { url, pdf: await openScanDoc(new Uint8Array(await (await fetch(url)).arrayBuffer())) }; }
   const pg = await window.__doc.pdf.getPage(n + 1), v1 = pg.getViewport({ scale: 1 });
   const s = Math.min(300 / 72, 4096 / Math.max(v1.width, v1.height)), vp = pg.getViewport({ scale: s });
   const c = document.createElement("canvas"); c.width = Math.max(1, Math.floor(vp.width)); c.height = Math.max(1, Math.floor(vp.height));
@@ -35,7 +35,7 @@ const draw = async ([url, n]) => {
     else if (f === O.paintFormXObjectBegin) { st.push(m); if (a?.[0]) m = U.transform(m, a[0]); }
     else if (f === O.paintFormXObjectEnd) m = st.pop() || m;
     else if (f === O.paintImageXObject || f === O.paintInlineImageXObject || f === O.paintImageMaskXObject) {
-      const p = [[0, 0], [1, 0], [0, 1], [1, 1]].map((q) => U.applyTransform(q, m)), x = p.map((q) => q[0]), y = p.map((q) => q[1]);
+      const p = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]), x = p.map((q) => q[0]), y = p.map((q) => q[1]);
       pics.push([Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)].map(r1));
     }
   });

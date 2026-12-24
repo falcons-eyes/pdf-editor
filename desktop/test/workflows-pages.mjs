@@ -128,7 +128,6 @@ async function startServer(home) {
   return startDevServer({ root: ROOT, port: PORT, home });
 }
 const LOCAL = {
-  "pdf.min.js": path.join(DESKTOP, "node_modules", "pdfjs-dist", "build", "pdf.min.js"),
   "pdf-lib.min.js": path.join(DESKTOP, "node_modules", "pdf-lib", "dist", "pdf-lib.min.js"),
 };
 function chromiumPath() {
@@ -187,7 +186,7 @@ const exportTexts = (page) => page.evaluate(async () => {
   const doc = await window.pdfjsLib.getDocument({ data: window.__pdfeLastExport.slice(), isEvalSupported: false }).promise;
   const out = [];
   for (let i = 1; i <= doc.numPages; i++) out.push((await (await doc.getPage(i)).getTextContent()).items.map((x) => x.str).join(" ").trim());
-  await doc.destroy();
+  await doc.loadingTask.destroy();
   return out;
 });
 const waitPages = (page, n) => page.waitForFunction((n) => window.__pdfe.S.pages.length === n && !document.querySelector("#pg-list[aria-busy]"), n, { timeout: 20000 });
@@ -261,7 +260,7 @@ async function run(mode, browser, home) {
   await waitPages(page, 6);
   const imgs = await page.evaluate(async () => {
     const S = window.__pdfe.S, out = [];
-    for (const i of [4, 5]) { const ops = await S.pages[i].pg.getOperatorList(); out.push(ops.fnArray.filter((f) => f === window.pdfjsLib.OPS.paintImageXObject || f === window.pdfjsLib.OPS.paintJpegXObject).length); }
+    for (const i of [4, 5]) { const ops = await S.pages[i].pg.getOperatorList(); out.push(ops.fnArray.filter((f) => f === window.pdfjsLib.OPS.paintImageXObject).length); }
     return out;
   });
   check(tag("receipts sheet: 4 images on one page, 1 on the next"), imgs[0] === 4 && imgs[1] === 1, imgs);
@@ -434,8 +433,8 @@ async function run(mode, browser, home) {
   const pic = await page.evaluate(async () => {
     const doc = await window.pdfjsLib.getDocument({ data: window.__pdfeLastExport.slice(), isEvalSupported: false }).promise;
     const pg = await doc.getPage(3), ops = await pg.getOperatorList(), vp = pg.getViewport({ scale: 1 });
-    const n = ops.fnArray.filter((f) => f === window.pdfjsLib.OPS.paintImageXObject || f === window.pdfjsLib.OPS.paintJpegXObject).length;
-    await doc.destroy();
+    const n = ops.fnArray.filter((f) => f === window.pdfjsLib.OPS.paintImageXObject).length;
+    await doc.loadingTask.destroy();
     return { n, w: Math.round(vp.width), h: Math.round(vp.height), rot: pg.rotate };
   });
   check(tag("cover: the page is a picture of the same size, with the stamp drawn on top"), pic.n >= 2 && pic.w === 842 && pic.h === 595 && pic.rot === 0, pic);

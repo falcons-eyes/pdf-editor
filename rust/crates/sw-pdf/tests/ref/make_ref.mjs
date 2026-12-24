@@ -87,7 +87,6 @@ async function startServer(home) {
   srv.kill(); throw new Error(`dev server did not start: ${out}`);
 }
 const LOCAL = {
-  "pdf.min.js": path.join(DESKTOP, "node_modules", "pdfjs-dist", "build", "pdf.min.js"),
   "pdf-lib.min.js": path.join(DESKTOP, "node_modules", "pdf-lib", "dist", "pdf-lib.min.js"),
 };
 function chromiumPath() {

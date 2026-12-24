@@ -27,9 +27,10 @@
     "dist:mas": "npm run build:page && npm run build:ocr -- --universal && electron-builder --config electron-builder.mas.cjs --mac mas --universal --publish never",
     "dist:mas-dev": "npm run build:page && npm run build:ocr -- --universal && electron-builder --config electron-builder.mas.cjs --mac mas-dev --universal --publish never",
     "dist:msstore": "npm run build:page && npm run build:ocr -- --target x86_64-pc-windows-msvc && npm run build:ocr -- --target aarch64-pc-windows-msvc && electron-builder --config electron-builder.msstore.cjs --win appx --x64 --arm64 --publish never",
-    "test": "node test/seal.mjs && node test/seal-tsa.mjs && node test/unit.mjs && node test/smoke.mjs && node test/seal-tsa-app.mjs",
+    "test": "node test/seal.mjs && node test/seal-tsa.mjs && node test/unit.mjs && node test/smoke.mjs && node test/seal-tsa-app.mjs && node test/pdfjs.mjs",
     "test:seal": "node test/seal.mjs",
     "test:unit": "node test/unit.mjs",
+    "test:pdfjs": "node test/pdfjs.mjs",
     "test:native-frame": "node test/workflows-native-frame.mjs",
     "test:ocr": "node test/ocr.mjs",
     "test:sandbox": "node scripts/sandbox-local.mjs"
@@ -45,10 +46,9 @@
     "@fontsource/ibm-plex-sans-kr": "5.3.0",
     "@fontsource/nanum-myeongjo": "5.3.0",
     "@fontsource/nanum-pen-script": "5.3.0",
-    "canvas": "file:../tools/no-canvas",
     "electron": "45.5.0",
     "electron-builder": "26.18.0",
-    "pdfjs-dist": "3.11.174",
+    "pdfjs-dist": "6.5.438",
     "playwright": "1.65.1"
   },
   "overrides": {

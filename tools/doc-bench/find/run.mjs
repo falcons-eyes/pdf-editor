@@ -26,7 +26,7 @@ const FIND = async ({ src, pick, scan }) => {
     out[name] = r.matches.map((m) => ({ page: m.page, kind: m.kind, norm: m.norm, boxes: m.boxes.map((b) => [b.x, b.y, b.x + b.w, b.y + b.h].map((v) => Math.round(v * 100) / 100)) }));
     out.read = (scan ? r.ocrRead : pages.map((p) => p.i).filter((i) => !r.noText.includes(i) && !r.ocrPending.includes(i))); out.unread = r.noText;
   }
-  await pdf.destroy();
+  await pdf.loadingTask.destroy();
   return out;
 };
 async function over(bench, name, items, engine) {

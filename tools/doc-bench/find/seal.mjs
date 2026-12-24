@@ -14,7 +14,7 @@ const patches = async ({ url, key, pages, wide }) => {
   try {
     const n = all.length, pick = wide ? all.filter((_, i) => [0, Math.floor(n / 3), Math.floor((2 * n) / 3), n - 1].includes(i)) : all;
     for (const p of pick) { const t = performance.now(), found = await window.__pdfeSend.pagePatches(p); out.push({ page: p.i, w: p.w, h: p.h, ms: Math.round(performance.now() - t), boxes: window.__pdfeSend.wholeSeals(found), patches: found.map((f) => ({ ...f, seal: window.__pdfeSend.sealLike(f) })) }); }
-  } finally { await pdf.destroy(); }
+  } finally { await pdf.loadingTask.destroy(); }
   return out;
 };
 async function go(bench, name, items, wide) {

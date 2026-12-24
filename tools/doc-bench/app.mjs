@@ -42,7 +42,7 @@ export async function openBench() {
   let browser = launch();
   // a document can take the whole browser down: the next tab starts another one
   const alive = async () => { const b = await browser; if (b.isConnected()) return b; if ((await browser) === b) browser = launch(); return browser; };
-  const LIBS = { "pdf.min.js": "pdfjs-dist/build/pdf.min.js", "pdf-lib.min.js": "pdf-lib/dist/pdf-lib.min.js" };
+  const LIBS = { "pdf-lib.min.js": "pdf-lib/dist/pdf-lib.min.js" };
   async function tab() {
     const ctx = await (await alive()).newContext({ locale: "ko-KR", viewport: { width: 1280, height: 860 } });
     await ctx.route("**/*", (route) => {

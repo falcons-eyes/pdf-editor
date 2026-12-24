@@ -206,7 +206,6 @@ function chromiumPath() {
   return undefined;
 }
 const LIBS = {
-  "pdf.min.js": path.join(DESKTOP, "node_modules", "pdfjs-dist", "build", "pdf.min.js"),
   "pdf-lib.min.js": path.join(DESKTOP, "node_modules", "pdf-lib", "dist", "pdf-lib.min.js"),
 };
 async function openApp(browser, port, mode) {
@@ -240,7 +239,7 @@ const lastExport = async (page) => Buffer.from(await page.evaluate(() => { const
 const pdfText = (page, bytes) => inPage(page, async (u8) => {
   const pdf = await window.__pdfeSeal.openScanDoc(u8), out = [];
   for (let i = 1; i <= pdf.numPages; i++) out.push((await (await pdf.getPage(i)).getTextContent()).items.map((x) => x.str).join(" "));
-  pdf.destroy(); return out;
+  pdf.loadingTask.destroy(); return out;
 }, bytes);
 async function shot(page, name) {
   fs.mkdirSync(OUT, { recursive: true });
@@ -307,6 +306,8 @@ async function patterns(page) {
   bad = [];
   for (const text of no) { const got = await kindsOf(text, all); if (got.length) bad.push(`${text} → ${got.join(",")}`); }
   check("patterns: dates, order, invoice, employee and model numbers, a failed card check, money: nothing", !bad.length, bad.join(" | "));
+  const named = [await kindsOf("(개인/법인) 하나은행 : 123456-12-123456", all), await kindsOf("하나은행 접수번호 123456-12-123456", all)];
+  check("patterns: a bank right before a number makes it an account, whatever word came earlier; a word after the bank still counts", named[0].join().startsWith("account:") && !named[1].length, named);
   const back = await run("주민등록번호 900101-1234567", { kinds: ["rrn"], back: true });
   check("patterns: back half only covers the last seven digits", back.length === 1 && back[0].part === "1234567" && back[0].text === "900101-1234567", back);
   const words = await kindsOf("Client Northwind Trading, northwind again, North wind", { kinds: [], words: ["Northwind", "x"] });

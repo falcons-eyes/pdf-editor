@@ -52,6 +52,8 @@ export const COMMON = [
   { vendor: "LICENSE_CMAPS.txt", id: "adobe-cmaps", name: "Adobe CMaps (from pdfjs-dist)", license: "BSD-3-Clause" },
   { vendor: "LICENSE_FOXIT.txt", id: "foxit-fonts", name: "Foxit standard fonts (from pdfjs-dist)", license: "BSD-3-Clause" },
   { vendor: "LICENSE_LIBERATION.txt", id: "liberation-fonts", name: "Liberation Sans (from pdfjs-dist)", license: "OFL-1.1" },
+  { vendor: "LICENSE_OPENJPEG.txt", id: "openjpeg", name: "OpenJPEG (from pdfjs-dist)", license: "BSD-2-Clause" },
+  { vendor: "LICENSE_JBIG2.txt", id: "pdfium-jbig2", name: "PDFium JBIG2 and fax decoders (from pdfjs-dist)", license: "BSD-3-Clause AND Apache-2.0" },
   { pkg: "pdf-lib", name: "pdf-lib", license: "MIT" },
   { pkg: "@pdf-lib/standard-fonts", from: "pdf-lib", name: "@pdf-lib/standard-fonts", license: "MIT" },
   { pkg: "@pdf-lib/upng", from: "pdf-lib", name: "@pdf-lib/upng", license: "MIT" },

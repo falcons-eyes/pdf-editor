@@ -1,7 +1,0 @@
-{
-  "name": "canvas",
-  "version": "2.11.2",
-  "description": "Empty stand-in for the canvas package, which pdfjs-dist lists as optional and Sealworks never loads (see README.md)",
-  "private": true,
-  "main": "index.js"
-}

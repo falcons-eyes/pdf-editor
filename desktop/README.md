@@ -36,9 +36,10 @@ Mac App Store package (job `mas`, below); it is kept as a workflow artifact, nev
 
 ## Layout
 
-- `scripts/build-page.mjs` → `app/` (gitignored): `index.html`, `lib/` (pdf.js 3.11.174 `build/pdf.min.js`
-  and pdf-lib 1.17.1, checked against the page's SRI hashes), `fonts/` (@fontsource woff2 for the
-  families in the page's Google Fonts link), `vendor/pdfjs/` (copied from `web/`).
+- `scripts/build-page.mjs` → `app/` (gitignored): `index.html`, `lib/` (pdf-lib 1.17.1,
+  checked against the page's SRI hash), `fonts/` (@fontsource woff2 for the
+  families in the page's Google Fonts link), `vendor/pdfjs/` (pdf.js, copied from
+  `web/` and checked against the installed `pdfjs-dist`; `web/pack_pdfjs_data.py` updates it).
 - `src/main.js` — window, `app://pdf-editor/` protocol (CSP, traversal-safe), IPC for the desktop API,
   menus, file-open events, single-instance lock, window bounds.
 - `src/preload.js` — `window.claude.use("desktop")` via `contextBridge`.

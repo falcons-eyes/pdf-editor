@@ -15,7 +15,7 @@ const r = await overDocs(bench, rows.map((x, k) => ({ ...x, k })), async (page, 
     const pg = await pdf.getPage(i + 1), s = 1500 / Math.max(p.w, p.h), vp = pg.getViewport({ scale: s }), c = document.createElement("canvas");
     c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
     await pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp }).promise;
-    const b = c.toDataURL("image/png").split(",")[1]; await pdf.destroy();
+    const b = c.toDataURL("image/png").split(",")[1]; await pdf.loadingTask.destroy();
     return { b, w: p.w, h: p.h };
   }, { url: docUrl(it.doc), key: it.doc, i: it.page, scan: it.why === "scan" || it.blank, done: lib.has(`${it.doc}-${it.page}`) });
   fs.writeFileSync(path.join(dir, `${it.k}.png`), Buffer.from(v.b, "base64")); fs.writeFileSync(path.join(dir, `${it.k}.json`), JSON.stringify({ w: v.w, h: v.h }));

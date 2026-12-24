@@ -1,6 +1,7 @@
 // DEV TOOL ONLY (not part of the Rust app; it drives the current Electron app's pdf.js to make test references).
-// Reference renders with the current app's pdf.js (3.11.174, same packed cmaps / standard fonts as web/vendor/pdfjs),
-// in headless Chromium (Playwright from desktop/node_modules). Also runs the app's own scanHiddenText code taken
+// Reference renders with the current app's pdf.js (web/vendor/pdfjs, opened by the page's own code, so with its packed
+// cmaps and standard fonts), in headless Chromium (Playwright from desktop/node_modules). The images and results kept in
+// this folder were made with the app's earlier pdf.js, 3.11.174. Also runs the app's own scanHiddenText code taken
 // from web/pdf-editor.html, and docPrint's text normalisation. Writes <stem>-p<N>.png and results.json.
 //
 //   node rust/fixtures/render/pdfjs-ref.mjs <out dir> <scale> <pdf>...
@@ -19,24 +20,22 @@ const scale = +scaleArg || 1;
 fs.mkdirSync(outDir, { recursive: true });
 const html = fs.readFileSync(ROOT + "/web/pdf-editor.html", "utf8");
 const scanCode = html.slice(html.indexOf("const HID_MAX_PAGES"), html.indexOf("// Verify: the No AI notice")); // ... scanHiddenText
-const pdfjs = fs.readFileSync(ROOT + "/desktop/node_modules/pdfjs-dist/build/pdf.min.js", "utf8");
-const worker = fs.readFileSync(ROOT + "/web/vendor/pdfjs/pdf.worker.min.js", "utf8");
-const cmaps = JSON.parse(fs.readFileSync(ROOT + "/web/vendor/pdfjs/cmaps-ko.json", "utf8"));
-const fonts = JSON.parse(fs.readFileSync(ROOT + "/web/vendor/pdfjs/standard-fonts.json", "utf8"));
+const setupCode = html.slice(html.indexOf("const BASE = document.baseURI"), html.indexOf("/* ====", html.indexOf("const closePdf ="))); // how the app opens a PDF
 
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_HEADLESS || undefined });
 const page = await browser.newPage();
 page.on("console", (m) => { if (m.type() === "error") console.error("page:", m.text()); });
-await page.setContent("<!doctype html><body></body>");
-await page.addScriptTag({ content: pdfjs });
-await page.evaluate(({ worker, cmaps, fonts, scanCode }) => {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([worker], { type: "text/javascript" }));
-  const b64bytes = (s) => { const b = atob(s); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
-  window.PackedCMapFactory = class { async fetch({ name }) { const s = cmaps[name]; if (!s) throw new Error(`CMap ${name} is not bundled`); return { cMapData: b64bytes(s), compressionType: pdfjsLib.CMapCompressionType.BINARY }; } };
-  window.PackedFontFactory = class { async fetch({ filename }) { const s = fonts[filename]; if (!s) throw new Error(`Font ${filename} is not bundled`); return b64bytes(s); } };
-  // the app's code, as is
-  (0, eval)(scanCode + "\nwindow.scanHiddenText = scanHiddenText; window.openScanDoc = openScanDoc;");
-}, { worker, cmaps, fonts, scanCode });
+// nothing is fetched from the network: http://localhost:1 is answered from web/vendor/pdfjs
+await page.route("**/*", (route) => {
+  const u = new URL(route.request().url()), name = path.basename(u.pathname);
+  if (u.pathname === "/") return route.fulfill({ contentType: "text/html", body: '<!doctype html><body></body><script type="module">import * as lib from "./vendor/pdfjs/pdf.min.js"; window.pdfjsLib = lib;</script>' });
+  const f = path.join(ROOT, "web", "vendor", "pdfjs", name);
+  return fs.existsSync(f) ? route.fulfill({ contentType: name.endsWith(".js") ? "text/javascript" : "application/json", body: fs.readFileSync(f) }) : route.abort();
+});
+await page.goto("http://localhost:1/");
+await page.waitForFunction(() => window.pdfjsLib);
+// the app's code, as is
+await page.evaluate((code) => { (0, eval)(`(() => { ${code}\nwindow.scanHiddenText = scanHiddenText; window.openScanDoc = openScanDoc; })()`); }, setupCode + scanCode);
 
 const results = {};
 for (const f of files) {
@@ -59,7 +58,7 @@ for (const f of files) {
       out.pages.push(c.toDataURL("image/png"));
       if (i === 1) out.text = (await pg.getTextContent()).items.map((x) => x.str || "").join("");
     }
-    pdf.destroy();
+    pdf.loadingTask.destroy();
     const hidden = await window.scanHiddenText(bytes.slice());
     return { ...out, hidden };
   }, { b64, scale });

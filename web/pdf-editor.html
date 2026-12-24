@@ -1873,9 +1873,14 @@ html.fl-stage .stage::before { display: none !important; }
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
+<script type="module">
+// pdf.js is an ES module: its unchanged npm file sits beside the page (web/pack_pdfjs_data.py). A module runs after the
+// page is parsed, so the page's own script below is one too: they run in order, and this one comes first.
+import * as pdfjsLib from "./vendor/pdfjs/pdf.min.js";
+window.pdfjsLib = pdfjsLib;
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
-<script>
+<script type="module">
 "use strict";
 (() => {
 /* ================================================================
@@ -3796,22 +3801,32 @@ if (pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("vendor/pdfjs/pdf
 const packed = {};
 const loadPacked = (file) => packed[file] ??= fetch(new URL(`vendor/pdfjs/${file}`, BASE)).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 const b64bytes = (s) => { const b = atob(s); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
-class PackedCMapFactory {
+class PackedData {
   constructor() {}
-  async fetch({ name }) {
-    const s = (await loadPacked("cmaps-ko.json"))[name];
-    if (!s) throw new Error(`CMap ${name} is not bundled`);
-    return { cMapData: b64bytes(s), compressionType: pdfjsLib.CMapCompressionType.BINARY };
-  }
-}
-class PackedFontFactory {
-  constructor() {}
-  async fetch({ filename }) {
-    const s = (await loadPacked("standard-fonts.json"))[filename];
-    if (!s) throw new Error(`Font ${filename} is not bundled`);
+  async fetch({ kind, filename }) {
+    const s = kind === "cMapUrl" ? (await loadPacked("cmaps-ko.json"))[filename.replace(/\.bcmap$/, "")]
+      : kind === "standardFontDataUrl" ? (await loadPacked("standard-fonts.json"))[filename] : null;
+    if (!s) throw new Error(`${filename} is not bundled`);
     return b64bytes(s);
   }
 }
+// How every PDF is opened. PDFs come from anywhere, so nothing in one may become code:
+//   isEvalSupported: false  pdf.js before 4.2.67 built glyph drawing code from the file (CVE-2024-4367). The fixed
+//                           versions have no such code and ignore this; it stays in case an older one ever comes back.
+//   useWasm: false          no WebAssembly, which the page policy (script-src without 'wasm-unsafe-eval') refuses anyway.
+//                           JPEG 2000, JBIG2 and fax images use pdf.js's JavaScript decoders in vendor/pdfjs/.
+// desktop/test/pdfjs.mjs fails when one of these, the page policies or a fixed pdf.js version goes missing.
+const PDF_OPEN = {
+  isEvalSupported: false, useWasm: false, useWorkerFetch: false, BinaryDataFactory: PackedData,
+  // the two names below only pick what PackedData returns. pdf.js also offers the font one to the browser as a last
+  // choice after the system's fonts, so it is an empty data: address, which the page policy allows, and not a made-up scheme
+  cMapUrl: "packed:/", cMapPacked: true, standardFontDataUrl: "data:,/", wasmUrl: new URL("vendor/pdfjs/", BASE).href,
+};
+const loadPdf = (bytes) => pdfjsLib.getDocument({ ...PDF_OPEN, data: bytes.slice() }).promise;
+const closePdf = (pdf) => pdf?.loadingTask.destroy();
+// A page's size and places are in the PDF's own units everywhere here, and items are written to the file in them.
+// pdf.js 5 and later multiplies by the page's UserUnit (rare: very large drawings), so it is taken out again.
+const viewOf = (pg, o) => pg.getViewport({ ...o, scale: o.scale / (pg.userUnit || 1) });
 
 /* ================================================================
    Assets (library items) & image processing
@@ -4010,7 +4025,7 @@ const autosave = debounce(() => {
 const thumbCache = new Map();
 async function makeThumb(rec, p) {
   try {
-    const s = 160 / p.w, vp = p.pg.getViewport({ scale: s });
+    const s = 160 / p.w, vp = viewOf(p.pg, { scale: s });
     const c = canvasOf(Math.ceil(vp.width), Math.ceil(vp.height));
     await p.pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp }).promise;
     const url = c.toDataURL("image/jpeg", 0.8);
@@ -4653,17 +4668,13 @@ async function openPdfBytes(bytes, name, { sample = false, sampleLang = null, ex
   }
   let pdf;
   try {
-    pdf = await pdfjsLib.getDocument({
-      data: bytes.slice(), isEvalSupported: false,
-      CMapReaderFactory: PackedCMapFactory, cMapUrl: "packed:", cMapPacked: true,
-      StandardFontDataFactory: PackedFontFactory, standardFontDataUrl: "packed:", useWorkerFetch: false,
-    }).promise;
+    pdf = await loadPdf(bytes);
   } catch (e) {
     toast(t(e?.name === "PasswordException" ? "open.password" : "open.bad"), true);
     return false;
   }
   autosave.flush?.();
-  if (S.doc?.pdf) S.doc.pdf.destroy();
+  if (S.doc?.pdf) closePdf(S.doc.pdf);
   thumbObserver?.disconnect(); thumbQueue = [];
   pagesEl.textContent = ""; thumbsEl.textContent = ""; overlayEls.clear();
   S.doc = { name, bytes, size: bytes.byteLength, pdf, isSample: sample, sampleLang, exampleId: sample ? exampleId || "freelance" : null, path };
@@ -4672,7 +4683,7 @@ async function openPdfBytes(bytes, name, { sample = false, sampleLang = null, ex
 
   const pageObjs = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
   S.pages = pageObjs.map((pg, i) => {
-    const vp = pg.getViewport({ scale: 1 });
+    const vp = viewOf(pg, { scale: 1 });
     const p = { i, pg, vp, w: vp.width, h: vp.height, el: null, layer: null, canvas: null, scale: 0, task: null, near: false, thumb: null, thumbDone: false };
     p.el = el("div", { class: "page loading", "data-i": i });
     p.layer = el("div", { class: "layer" });
@@ -4816,11 +4827,13 @@ function pumpRender() {
 }
 async function renderPage(p) {
   const s = targetScale(p);
-  const vp = p.pg.getViewport({ scale: s });
+  const vp = viewOf(p.pg, { scale: s });
   const c = el("canvas", { class: "render" });
   c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
   rendering++;
-  p.task = p.pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS });
+  // ENABLE draws form fields as they are filled in, like the thumbnails and the saved file. (ENABLE_FORMS leaves them for
+  // live inputs, which this page doesn't have: values were missing, and ticked boxes looked empty.)
+  p.task = p.pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE });
   try {
     await p.task.promise;
     if (p.canvas) { p.canvas.replaceWith(c); p.canvas.width = 0; p.canvas.height = 0; } else p.el.prepend(c);
@@ -4842,7 +4855,7 @@ async function pumpThumbs() {
     if (rendering > 0) { await new Promise((r) => setTimeout(r, 120)); continue; }
     const p = thumbQueue.shift(); if (p.thumbDone || !S.pages.includes(p)) continue;
     const s = (104 * Math.min(window.devicePixelRatio || 1, 2)) / p.w;
-    const vp = p.pg.getViewport({ scale: s });
+    const vp = viewOf(p.pg, { scale: s });
     p.thumbCanvas.width = Math.ceil(vp.width); p.thumbCanvas.height = Math.ceil(vp.height);
     try { await p.pg.render({ canvasContext: p.thumbCanvas.getContext("2d", { alpha: false }), viewport: vp }).promise; p.thumbDone = true; } catch {}
   }
@@ -6464,21 +6477,17 @@ const HID_MAX_PAGES = 200, HID_EXCERPT = 120, HID_CONTRAST = 24;
 const mmul = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]];
 const mapply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 const boxOf = (pts) => { const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
-function openScanDoc(bytes) {
-  return pdfjsLib.getDocument({
-    data: bytes.slice(), isEvalSupported: false, stopAtErrors: false,
-    CMapReaderFactory: PackedCMapFactory, cMapUrl: "packed:", cMapPacked: true,
-    StandardFontDataFactory: PackedFontFactory, standardFontDataUrl: "packed:", useWorkerFetch: false,
-  }).promise;
-}
+const openScanDoc = (bytes) => loadPdf(bytes);
 async function scanPage(pg, pageNo) {
   const O = pdfjsLib.OPS, ol = await pg.getOperatorList({ annotationMode: pdfjsLib.AnnotationMode.DISABLE });
   const [vx0, vy0, vx1, vy1] = pg.view, pageArea = Math.max(1, (vx1 - vx0) * (vy1 - vy0));
   const I = [1, 0, 0, 1, 0, 0];
   let st = { ctm: I, fill: [0, 0, 0], stroke: [0, 0, 0], fa: 1, sa: 1, size: 0, fm: 0.001, mode: 0, cs: 0, ws: 0, hs: 1, lead: 0, rise: 0 };
-  let tm = I, tlm = I, pathBox = null, bigImage = false;
+  let tm = I, tlm = I, bigImage = false;
+  const FILLS = new Set([O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]);
   const stack = [], covers = [], runs = [];
   const fontMatrix = (name) => { try { const f = pg.commonObjs.has(name) ? pg.commonObjs.get(name) : pg.objs.has(name) ? pg.objs.get(name) : null; return Math.abs(f?.fontMatrix?.[0]) || 0.001; } catch { return 0.001; } };
+  const rgb = ([c]) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)); // "#rrggbb"
   const cover = (b, color, alpha, img = false) => {
     if (!b || !b.every(Number.isFinite)) return;
     covers.push({ b, color, alpha, img });
@@ -6493,10 +6502,10 @@ async function scanPage(pg, pageNo) {
       case O.save: stack.push({ ...st }); break;
       case O.restore: if (stack.length) st = stack.pop(); break;
       case O.transform: st.ctm = mmul(a, st.ctm); break;
-      case O.paintFormXObjectBegin: stack.push({ ...st }); if (Array.isArray(a?.[0]) && a[0].length === 6) st.ctm = mmul(a[0], st.ctm); break;
+      case O.paintFormXObjectBegin: stack.push({ ...st }); if (a?.[0]?.length === 6) st.ctm = mmul(a[0], st.ctm); break;
       case O.paintFormXObjectEnd: if (stack.length) st = stack.pop(); break;
-      case O.setFillRGBColor: st.fill = [a[0], a[1], a[2]]; break;
-      case O.setStrokeRGBColor: st.stroke = [a[0], a[1], a[2]]; break;
+      case O.setFillRGBColor: st.fill = rgb(a); break;
+      case O.setStrokeRGBColor: st.stroke = rgb(a); break;
       case O.setFillColorN: st.fill = null; break; // a pattern: colour unknown
       case O.setStrokeColorN: st.stroke = null; break;
       case O.setGState:
@@ -6535,18 +6544,15 @@ async function scanPage(pg, pageNo) {
           mode: st.mode & 7, fill: st.fill, stroke: st.stroke, fa: st.fa, sa: st.sa, under: covers.length });
         break;
       }
-      case O.constructPath: {
-        const mm = a?.[2];
-        pathBox = mm && mm.every(Number.isFinite) ? boxOf([[mm[0], mm[2]], [mm[1], mm[2]], [mm[0], mm[3]], [mm[1], mm[3]]].map(([x, y]) => mapply(st.ctm, x, y))) : null;
+      case O.constructPath: { // [how it's painted, the path, its bounds: x0 y0 x1 y1]
+        const mm = a[2];
+        if (mm && FILLS.has(a[0]) && mm.every(Number.isFinite)) cover(boxOf([[mm[0], mm[1]], [mm[2], mm[1]], [mm[0], mm[3]], [mm[2], mm[3]]].map(([x, y]) => mapply(st.ctm, x, y))), st.fill, st.fa);
         break;
       }
-      case O.fill: case O.eoFill: case O.fillStroke: case O.eoFillStroke: case O.closeFillStroke: case O.closeEOFillStroke:
-        cover(pathBox, st.fill, st.fa); pathBox = null; break;
-      case O.endPath: case O.stroke: case O.closeStroke: pathBox = null; break;
       case O.shadingFill: cover([vx0, vy0, vx1, vy1], null, 1); break;
       case O.paintImageMaskXObject: case O.paintImageMaskXObjectGroup: case O.paintSolidColorImageMask: case O.paintImageMaskXObjectRepeat:
         cover(imageBox(), st.fill, st.fa); break;
-      case O.paintImageXObject: case O.paintInlineImageXObject: case O.paintInlineImageXObjectGroup: case O.paintImageXObjectRepeat: case O.paintJpegXObject:
+      case O.paintImageXObject: case O.paintInlineImageXObject: case O.paintInlineImageXObjectGroup: case O.paintImageXObjectRepeat:
         cover(imageBox(), null, st.fa, true); break;
     }
   }
@@ -6607,7 +6613,7 @@ async function scanHiddenText(src, { maxPages = HID_MAX_PAGES } = {}) {
     }
     findings.sort((a, b) => a.page - b.page || (a.sev === b.sev ? 0 : a.sev === "maybe" ? 1 : -1));
     return { findings, pages: pdf.numPages, scanned, capped: pdf.numPages > scanned, failed };
-  } finally { if (own) pdf.destroy(); }
+  } finally { if (own) closePdf(pdf); }
 }
 // Verify: the No AI notice and the hidden text check, from one read of the file
 async function inspectPdf(bytes) {
@@ -6617,7 +6623,7 @@ async function inspectPdf(bytes) {
     let notice = false;
     try { const md = await pdf.getMetadata(); notice = aiNoticeIn(md?.metadata?.getRaw?.() || ""); } catch {}
     return { notice, hidden: await scanHiddenText(pdf) };
-  } finally { pdf.destroy(); }
+  } finally { closePdf(pdf); }
 }
 // what was found, as nodes (Verify's section and the editor's list)
 function hiddenNodes(h) {
@@ -8045,7 +8051,7 @@ let pgThumbJob = Promise.resolve();
 function drawPageThumb(p, canvas, cssW) {
   pgThumbJob = pgThumbJob.then(async () => {
     if (!canvas.isConnected || !S.pages.includes(p)) return;
-    const vp = p.pg.getViewport({ scale: (cssW * Math.min(window.devicePixelRatio || 1, 2)) / p.w });
+    const vp = viewOf(p.pg, { scale: (cssW * Math.min(window.devicePixelRatio || 1, 2)) / p.w });
     canvas.width = Math.ceil(vp.width); canvas.height = Math.ceil(vp.height);
     const g = canvas.getContext("2d", { alpha: false });
     if (p.thumbDone && p.thumbCanvas.width) { g.drawImage(p.thumbCanvas, 0, 0, canvas.width, canvas.height); return; }
@@ -8279,7 +8285,7 @@ const picturePages = (textFree, D = S) => new Set(textFree ? D.pages.map((p) => 
 // the page as it looks (annotations included) at about 200 dpi, with its cover boxes burned in
 async function pagePicture(p, overlays = S.overlays) { // overlays: 1.3 make many
   let s = PICTURE_DPI / 72; const px = p.w * p.h * s * s; if (px > MAX_CANVAS_PX) s *= Math.sqrt(MAX_CANVAS_PX / px);
-  const vp = p.pg.getViewport({ scale: s });
+  const vp = viewOf(p.pg, { scale: s });
   const c = canvasOf(Math.ceil(vp.width), Math.ceil(vp.height)), g = c.getContext("2d", { alpha: false });
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
   await p.pg.render({ canvasContext: g, viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
@@ -11547,7 +11553,7 @@ async function freeName(dir, base) {
 // a PDF from the list or the picked files, opened only for as long as its file is being made
 async function openPages(bytes) {
   const pdf = await openScanDoc(bytes);
-  const pages = await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) => { const pg = await pdf.getPage(i + 1), vp = pg.getViewport({ scale: 1 }); return { i, pg, vp, w: vp.width, h: vp.height }; }));
+  const pages = await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) => { const pg = await pdf.getPage(i + 1), vp = viewOf(pg, { scale: 1 }); return { i, pg, vp, w: vp.width, h: vp.height }; }));
   return { pdf, pages };
 }
 async function runMany() {
@@ -11611,7 +11617,7 @@ async function runMany() {
         await logSave({ fileName, path, bytes, sealed, overlays: D.overlays, doc: srcName });
         bytes = null;
       } finally {
-        if (opened) { try { opened.pdf.destroy(); } catch {} }
+        if (opened) { try { closePdf(opened.pdf); } catch {} }
       }
       MANY.done++;
       const st = $("#many-status"), pr = $("#many-progress");
@@ -11622,7 +11628,7 @@ async function runMany() {
     console.warn("make many", e);
     R.failed = errMsg(e) || t("save.fail");
   } finally {
-    if (base?.own) { try { base.pdf.destroy(); } catch {} }
+    if (base?.own) { try { closePdf(base.pdf); } catch {} }
     MANY.running = false;
   }
   const where = S.fs && dir ? prettyDir(dir) : t("folder.Downloads");
@@ -11903,7 +11909,7 @@ async function beginKiosk(opts = {}) {
       opts: { dir: null, seal: false, ai: null, pin: null, ...opts, name, pattern: opts.pattern || ksDefaultPattern(name), ask: opts.ask || [], fixed: opts.fixed || {} },
       sessionView: null, step: null, n: 1, saved: 0, err: "", retry: null, busy: false, confirm: null });
   } catch (e) {
-    try { pdf?.destroy(); } catch {}
+    try { closePdf(pdf); } catch {}
     const msg = errMsg(e) || t("save.fail");
     if (ksDlg.open && KIOSK.setup) { KIOSK.setup.msg = msg; renderKioskSetup(); } else toast(msg, true);
     return false;
@@ -12030,9 +12036,9 @@ async function ksRenderDoc(bytes, withSlots, fit = false) { // fit: each page wh
   try {
     const W = Math.min(1100, Math.max(300, (window.innerWidth || 800) - 32)), dpr = Math.min(2, window.devicePixelRatio || 1);
     for (let i = 0; i < pdf.numPages; i++) {
-      const pg = await pdf.getPage(i + 1), v1 = pg.getViewport({ scale: 1 });
+      const pg = await pdf.getPage(i + 1), v1 = viewOf(pg, { scale: 1 });
       let s = (W * dpr) / v1.width; const px = v1.width * v1.height * s * s; if (px > 9e6) s *= Math.sqrt(9e6 / px);
-      const vp = pg.getViewport({ scale: s }), c = canvasOf(Math.ceil(vp.width), Math.ceil(vp.height)), g = c.getContext("2d", { alpha: false });
+      const vp = viewOf(pg, { scale: s }), c = canvasOf(Math.ceil(vp.width), Math.ceil(vp.height)), g = c.getContext("2d", { alpha: false });
       g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
       await pg.render({ canvasContext: g, viewport: vp }).promise;
       c.setAttribute("role", "img"); c.setAttribute("aria-label", t("ks.page", { page: i + 1 }));
@@ -12047,7 +12053,7 @@ async function ksRenderDoc(bytes, withSlots, fit = false) { // fit: each page wh
       }
       root.append(page);
     }
-  } finally { try { pdf.destroy(); } catch {} }
+  } finally { try { closePdf(pdf); } catch {} }
   return { root, slotEls, destroy: () => { for (const c of canvases) { c.width = 0; c.height = 0; } root.remove(); slotEls.clear(); } };
 }
 function ksSyncSlots() {
@@ -12365,7 +12371,7 @@ function ksExit() {
   ksCloseConfirm(false);
   ksClearPerson();
   KIOSK.sessionView?.destroy();
-  try { KIOSK.base?.pdf.destroy(); } catch {}
+  try { closePdf(KIOSK.base?.pdf); } catch {}
   const saved = KIOSK.saved;
   Object.assign(KIOSK, { on: false, base: null, slots: [], steps: [], opts: null, sessionView: null, step: null, err: "", retry: null, checkPng: null });
   $("#kiosk")?.remove();
@@ -12524,7 +12530,8 @@ function findInText(raw, { kinds = FIND_ON, back = false, words = [], draft = fa
     each(/(?<![\d-])\d{2,6}(?:-\d{2,7}){1,4}(?![\d-])|(?<![\d-])\d{10,14}(?![\d-])/g, (m, s, e) => {
       const n = digitsOf(m[0]).length; if (n < 10 || n > 14) return;
       const a = around(s);
-      if (FIND_CTX.notAccount.test(a.line.slice(-18))) return;
+      // a word for a bank or an account after 법인, 접수 … says what the number is: "(개인/법인) 하나은행: 123-…"
+      if (FIND_CTX.notAccount.test(a.line.slice(-18).replace(/^.*(?:은행|뱅크|계좌)/, ""))) return;
       if (/^:\d\d/.test(T.slice(e, e + 3)) && /^20\d\d-[01]\d-/.test(m[0])) return; // a date and a time run together
       // by its dashes alone: not a paper's or a patent's number (40-2025-0123456)
       const paper = () => FIND_CTX.paper.test(T.slice(Math.max(0, s - 90), s)) || /^\d\d-(?:19|20)\d\d-\d{7}$/.test(m[0]);
@@ -12650,10 +12657,12 @@ async function pageText(pg, vp) {
   const sep = (c) => { if (chars.length && chars[chars.length - 1] !== "\n") { chars.push(c); map.push(null); } };
   for (const it of tc.items) {
     if (typeof it.str !== "string") continue;
+    // text set downwards comes with its brackets, dashes and colons in their turned forms: found like the usual ones
+    const str = it.str.replace(/[\ufe10-\ufe19\ufe30-\ufe48]/g, (c) => { const n = c.normalize("NFKC"); return n.length === 1 ? n : c; });
     if (!it.str) { if (it.hasEOL) { sep("\n"); prev = null; } continue; }
     const m = pdfjsLib.Util.transform(vp.transform, it.transform);
     const h = Math.hypot(m[2], m[3]) || Math.abs(it.height) || 10, dl = Math.hypot(m[0], m[1]) || 1;
-    const r = { ox: m[4], oy: m[5], dx: m[0] / dl, dy: m[1] / dl, ux: m[2] / h, uy: m[3] / h, h, len: Math.abs(it.width) || 0, str: plainStr(it.str) };
+    const r = { ox: m[4], oy: m[5], dx: m[0] / dl, dy: m[1] / dl, ux: m[2] / h, uy: m[3] / h, h, len: Math.abs(it.width) || 0, str: plainStr(str) };
     // the share of the run's width each character takes (measured, then scaled to the run's width in the PDF)
     const ws = r.str.split("").map(charW), tw = ws.reduce((a, b) => a + b, 0) || 1;
     r.cum = [0]; for (const w of ws) r.cum.push(r.cum[r.cum.length - 1] + (w / tw) * r.len);
@@ -12744,7 +12753,7 @@ async function ocrPageText(p, signal) {
 }
 async function readScan(p) {
   const read = ocrBridge(); if (!read) throw new Error("unavailable: no OCR here");
-  const s = Math.min(OCR_SCALE, OCR_MAX_SIDE / Math.max(p.w, p.h)), vp = p.pg.getViewport({ scale: s, rotation: p.vp.rotation });
+  const s = Math.min(OCR_SCALE, OCR_MAX_SIDE / Math.max(p.w, p.h)), vp = viewOf(p.pg, { scale: s, rotation: p.vp.rotation });
   const c = canvasOf(Math.max(1, Math.floor(vp.width)), Math.max(1, Math.floor(vp.height)));
   await p.pg.render({ canvasContext: c.getContext("2d", { alpha: false }), viewport: vp }).promise;
   workShot(c); await new Promise((r) => setTimeout(r)); // shown before the page is packed for the reader
@@ -12837,7 +12846,7 @@ const sealLike = (p) => Math.min(p.w, p.h) >= 18 && Math.max(p.w, p.h) <= 110 &&
   && p.paper >= 0.5 && p.hue >= -35 && p.hue <= 14 && p.hues <= 32;
 // the red patches of a page as the PDF draws it: nothing placed in the app is in there
 async function pagePatches(p) {
-  const s = SEAL_SIDE / Math.max(p.w, p.h), vp = p.pg.getViewport({ scale: s, rotation: p.vp.rotation }), c = canvasOf(Math.max(1, Math.floor(vp.width)), Math.max(1, Math.floor(vp.height)));
+  const s = SEAL_SIDE / Math.max(p.w, p.h), vp = viewOf(p.pg, { scale: s, rotation: p.vp.rotation }), c = canvasOf(Math.max(1, Math.floor(vp.width)), Math.max(1, Math.floor(vp.height)));
   const g = c.getContext("2d", { alpha: false, willReadFrequently: true });
   await p.pg.render({ canvasContext: g, viewport: vp }).promise;
   const out = redPatches(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, s);
@@ -12916,12 +12925,12 @@ async function findInBytes(bytes, opts) {
   const pdf = await openScanDoc(bytes);
   try {
     const pages = [];
-    for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 1 }); pages.push({ i: i - 1, pg, vp, w: vp.width, h: vp.height }); }
+    for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i), vp = viewOf(pg, { scale: 1 }); pages.push({ i: i - 1, pg, vp, w: vp.width, h: vp.height }); }
     const res = await findInPages(pages, opts);
     res.text = [];
     for (const p of pages) res.text.push((await pageText(p.pg, p.vp)).text);
     return res;
-  } finally { pdf.destroy(); }
+  } finally { closePdf(pdf); }
 }
 
 /* ================================================================
@@ -13306,7 +13315,7 @@ async function pageRules(pg, vp) {
   if (!list) return none;
   const h = [], v = [], stack = []; let m = vp.transform;
   const seg = (x0, y0, x1, y1) => {
-    const a = pdfjsLib.Util.applyTransform([x0, y0], m), b = pdfjsLib.Util.applyTransform([x1, y1], m);
+    const a = mapply(m, x0, y0), b = mapply(m, x1, y1);
     const dx = Math.abs(a[0] - b[0]), dy = Math.abs(a[1] - b[1]);
     if (dy < 1 && dx > 6) h.push([Math.min(a[0], b[0]), Math.max(a[0], b[0]), (a[1] + b[1]) / 2]);
     else if (dx < 1 && dy > 6) v.push([Math.min(a[1], b[1]), Math.max(a[1], b[1]), (a[0] + b[0]) / 2]);
@@ -13317,22 +13326,25 @@ async function pageRules(pg, vp) {
     else if (f === O.transform) m = mul(m, a);
     else if (f === O.paintFormXObjectBegin) { stack.push(m); if (a?.[0]) m = mul(m, a[0]); }
     else if (f === O.paintFormXObjectEnd) m = stack.pop() || m;
-    else if (f === O.constructPath) {
-      const next = list.fnArray[i + 1]; if (next === O.endPath || next === O.clip || next === O.eoClip) continue; // a clip, nothing drawn
-      const [ops, c] = a; let k = 0, x = 0, y = 0, sx = 0, sy = 0;
-      for (const op of ops) {
-        if (op === O.moveTo) { x = sx = c[k++]; y = sy = c[k++]; }
-        else if (op === O.lineTo) { const nx = c[k++], ny = c[k++]; seg(x, y, nx, ny); x = nx; y = ny; }
-        else if (op === O.curveTo) { k += 6; x = c[k - 2]; y = c[k - 1]; }
-        else if (op === O.curveTo2 || op === O.curveTo3) { k += 4; x = c[k - 2]; y = c[k - 1]; }
-        else if (op === O.closePath) { seg(x, y, sx, sy); x = sx; y = sy; }
-        else if (op === O.rectangle) {
-          const rx = c[k++], ry = c[k++], w = c[k++], t = c[k++], thin = 2.5 / (Math.hypot(m[0], m[1]) || 1);
-          if (Math.abs(t) < thin) seg(rx, ry + t / 2, rx + w, ry + t / 2);
-          else if (Math.abs(w) < thin) seg(rx + w / 2, ry, rx + w / 2, ry + t);
-          else { seg(rx, ry, rx + w, ry); seg(rx, ry + t, rx + w, ry + t); seg(rx, ry, rx, ry + t); seg(rx + w, ry, rx + w, ry + t); }
-          x = sx = rx; y = sy = ry;
-        }
+    else if (f === O.constructPath && a[0] !== O.endPath) { // [how it's painted, the path, its bounds]; endPath: a clip, nothing drawn
+      // the path is numbers in a row: 0 move x y, 1 line x y, 2 curve (3 points), 3 curve (2 points), 4 close
+      const c = a[1]?.[0] || []; let x = 0, y = 0, sx = 0, sy = 0, lines = 0; // lines: since the last move, so closing a single line doesn't draw it twice
+      for (let k = 0; k < c.length;) {
+        const op = c[k++];
+        if (op === 0) {
+          x = sx = c[k++]; y = sy = c[k++]; lines = 0;
+          // a rectangle: along, up, back, close. A thin one is a line
+          if (c[k] === 1 && c[k + 2] === y && c[k + 3] === 1 && c[k + 4] === c[k + 1] && c[k + 6] === 1 && c[k + 7] === x && c[k + 8] === c[k + 5] && c[k + 9] === 4) {
+            const w = c[k + 1] - x, t = c[k + 5] - y, thin = 2.5 / (Math.hypot(m[0], m[1]) || 1);
+            if (Math.abs(t) < thin) seg(x, y + t / 2, x + w, y + t / 2);
+            else if (Math.abs(w) < thin) seg(x + w / 2, y, x + w / 2, y + t);
+            else { seg(x, y, x + w, y); seg(x, y + t, x + w, y + t); seg(x, y, x, y + t); seg(x + w, y, x + w, y + t); }
+            k += 10;
+          }
+        } else if (op === 1) { const nx = c[k++], ny = c[k++]; seg(x, y, nx, ny); x = nx; y = ny; lines++; }
+        else if (op === 2 || op === 3) { lines = 2; k += op === 2 ? 6 : 4; x = c[k - 2]; y = c[k - 1]; }
+        else if (op === 4) { if (lines > 1) seg(x, y, sx, sy); x = sx; y = sy; }
+        else break;
       }
     }
   }
@@ -13342,12 +13354,12 @@ async function pageRules(pg, vp) {
 async function signFields(pages) {
   const out = new Map(); let fo = null;
   try { fo = await S.doc.pdf.getFieldObjects(); } catch {}
-  if (!fo || !Object.values(fo).some((a) => a?.some((f) => f.type === "signature"))) return out;
+  if (!fo || ![...fo.values()].some((a) => a?.some((f) => f.type === "signature"))) return out;
   for (const p of pages) {
     try {
       for (const a of await p.pg.getAnnotations({ intent: "display" })) {
         if (a.fieldType !== "Sig" || a.hasAppearance || a.hidden || !a.rect) continue;
-        const [x0, y0, x1, y1] = p.vp.convertToViewportRectangle(a.rect), b = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+        const [rx0, ry0, rx1, ry1] = a.rect, [x0, y0] = p.vp.convertToViewportPoint(rx0, ry0), [x1, y1] = p.vp.convertToViewportPoint(rx1, ry1), b = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
         if (b.w >= 12 && b.h >= 8 && b.x > -1 && b.y > -1 && b.x + b.w < p.w + 1 && b.y + b.h < p.h + 1) (out.get(p.i) || out.set(p.i, []).get(p.i)).push({ ...b, name: a.alternativeText || "" });
       }
     } catch {}
@@ -13678,8 +13690,8 @@ async function preRaw() {
     try { const md = await S.doc.pdf.getMetadata(); meta = { info: md?.info || {}, xmp: !!md?.metadata }; } catch {}
     const acro = { text: 0, sig: 0 };
     try {
-      const fo = (await S.doc.pdf.getFieldObjects()) || {};
-      for (const arr of Object.values(fo)) for (const f of arr || []) {
+      const fo = (await S.doc.pdf.getFieldObjects()) || new Map();
+      for (const arr of fo.values()) for (const f of arr || []) {
         if (f.type === "signature" && !f.value) acro.sig++;
         else if (f.type === "text" && !String(f.value ?? "").trim() && f.editable !== false) acro.text++;
       }
@@ -14421,7 +14433,7 @@ async function flowDrawPage(p, { w, h, crop = null, extra = null }) {
   const c = canvasOf(Math.max(1, Math.round(b.w * k)), Math.max(1, Math.round(b.h * k))), g = c.getContext("2d", { alpha: false });
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
   c.style.width = `${Math.round(b.w * s)}px`;
-  await p.pg.render({ canvasContext: g, viewport: p.pg.getViewport({ scale: k, offsetX: -b.x * k, offsetY: -b.y * k }) }).promise;
+  await p.pg.render({ canvasContext: g, viewport: viewOf(p.pg, { scale: k, offsetX: -b.x * k, offsetY: -b.y * k }) }).promise;
   g.setTransform(k, 0, 0, k, -b.x * k, -b.y * k);
   for (const o of S.overlays.filter((x) => x.page === p.i && !x.slot).sort((a, z) => ovIsWm(z) - ovIsWm(a))) {
     g.save(); g.globalAlpha = o.opacity ?? 1; g.translate(o.x + o.w / 2, o.y + o.h / 2); g.rotate(((o.rot || 0) * Math.PI) / 180);

@@ -150,7 +150,6 @@ function chromiumPath() {
   return undefined;
 }
 const LIBS = {
-  "pdf.min.js": path.join(DESKTOP, "node_modules", "pdfjs-dist", "build", "pdf.min.js"),
   "pdf-lib.min.js": path.join(DESKTOP, "node_modules", "pdf-lib", "dist", "pdf-lib.min.js"),
 };
 async function openApp(browser, port, q = "", mobile = false) {

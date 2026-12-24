@@ -39,7 +39,6 @@ async function startServer(home) {
   return startDevServer({ root: ROOT, port: PORT, home });
 }
 const LOCAL = {
-  "pdf.min.js": path.join(DESKTOP, "node_modules", "pdfjs-dist", "build", "pdf.min.js"),
   "pdf-lib.min.js": path.join(DESKTOP, "node_modules", "pdf-lib", "dist", "pdf-lib.min.js"),
 };
 function chromiumPath() {
