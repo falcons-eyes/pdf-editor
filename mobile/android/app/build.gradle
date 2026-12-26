@@ -67,9 +67,13 @@ android {
             buildConfigField "boolean", "NATIVE_FRAME", frameOn ? 'true' : 'false'
         }
         release {
-            minifyEnabled false
+            // R8: smaller, faster code. Google Play asks for it from 2027-02-15 (at least 25 % each of shrinking, optimization
+            // and obfuscation once the DEX is over 10 MB). Capacitor and Compose bring their own keep rules; ours are in
+            // proguard-rules.pro. The bundle carries mapping.txt, so Play shows readable crash reports.
+            minifyEnabled true
+            shrinkResources true
             buildConfigField "boolean", "NATIVE_FRAME", frameOn ? 'true' : 'false'
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (uploadStore) signingConfig signingConfigs.release
         }
     }
@@ -84,6 +88,10 @@ android {
         }
     }
 }
+
+// Names for Compose's own trace groups in a shrunk build: they need one more download (compose-group-mapping), and
+// ordinary crash reports are readable without them.
+composeCompiler { includeComposeMappingFile = false }
 
 kotlin {
     compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21 }
