@@ -6,11 +6,18 @@
 
 Mac·Windows·Android용 무료 소스 공개 앱입니다. Android 앱은 [Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks)에서 받을 수 있고, Mac App Store와 Microsoft Store 버전은 곧 나옵니다. 출력도, 스캔도, 업로드도, 계정도 필요 없습니다. 파일은 내 기기 밖으로 나가지 않습니다.
 
-[**2.0 다운로드 (macOS · Windows)**](https://github.com/falcons-eyes/pdf-editor/releases/latest) · [웹사이트](https://sealworks.falconoon.com/ko/) · [새 기능](#20에서-달라진-점) · [사용법](#3단계면-끝) · [네 가지 모드](#네-가지-모드) · [예시](#이럴-때-쓰세요) · [봉인](#봉인-고치면-티가-나는-pdf) · [처음 열 때 안내](#처음-열-때-안내) · [English](README.md)
+[**2.1 다운로드 (macOS · Windows)**](https://github.com/falcons-eyes/pdf-editor/releases/latest) · [웹사이트](https://sealworks.falconoon.com/ko/) · [새 기능](#21에서-달라진-점) · [사용법](#3단계면-끝) · [네 가지 모드](#네-가지-모드) · [예시](#이럴-때-쓰세요) · [봉인](#봉인-고치면-티가-나는-pdf) · [처음 열 때 안내](#처음-열-때-안내) · [English](README.md)
 
 <img src="docs/images/demo-ko.gif" alt="집주인이 보낸 월세 계약서를 보관함에서 열고, 서명과 도장을 끌어다 놓은 뒤 간인을 찍고 완료를 눌러 새 파일로 저장하는 모습" width="900">
 
 </div>
+
+## 2.1에서 달라진 점
+
+- **종이를 찍어서 PDF로.** iPhone·iPad에서는 문서 카메라가 종이를 찾아 줍니다. Mac용 Sealworks Native에서는 iPhone으로 찍고(연속성 카메라), Windows와 Mac에서는 찍어 둔 사진을 열고 종이의 네 모서리를 맞춥니다. 종이 한 장이 반듯한 한 쪽이 되고 바로 서명하고 봉인할 수 있습니다.
+- **문서에서 찾기.** ⌘F / Ctrl+F를 누르면 쪽 위에 찾기 막대가 열립니다. 찍은 쪽에는 읽어 낸 글자가 남아 있어서 함께 찾아집니다.
+- **열 때 알려 주기.** 아직 가리지 않은 주민·외국인등록번호, 카드번호, 여권번호가 있으면 몇 곳인지 알려 주고 가릴지 묻습니다. 가리는 곳은 하나씩 확인하고 정하며 찾아서 가리기 창에서 끌 수 있습니다.
+- **iPad.** 서명 받기 모드가 화면 전체를 씁니다. iPad를 돌려도 쪽이 작아져 한쪽으로 밀리지 않습니다.
 
 ## 2.0에서 달라진 점
 
@@ -162,7 +169,9 @@ Sealworks 2.0은 편집 화면을 네 가지 모드와 **완료** 버튼 하나�
 | **예시 갤러리** | 보관함 첫 화면에서 월세 계약서부터 손님 동의서까지 스물두 가지 예시 문서를 바로 열어 봅니다. [위의 예시](#이럴-때-쓰세요)를 보세요. |
 | **쪽 정리** | 다른 PDF나 사진을 쪽으로 넣고, 끌어서 순서를 바꾸고, 돌리고, 지웁니다. 일부 쪽만 따로 저장하고 사진을 한 쪽에 2·4·6장씩 모읍니다. |
 | **가리기** | 가리기 상자가 있는 쪽은 저장할 때 이미지로 다시 만들어서 상자 아래 내용이 새 파일에 남지 않습니다. |
-| **찾아서 가리기** | 주민등록번호, 전화번호, 카드·계좌번호 같은 개인정보를 찾아 가리기 상자로 제안합니다. 스캔한 쪽도 기기 안에서 읽어서 찾습니다(macOS, Windows). |
+| **찾아서 가리기** | 주민등록번호, 전화번호, 카드·계좌번호 같은 개인정보를 찾아 가리기 상자로 제안합니다. 스캔한 쪽도 기기 안에서 읽어서 찾습니다(macOS, Windows). 파일을 열 때 아직 가리지 않은 주민등록번호, 카드번호, 여권번호가 있으면 알려 줍니다. |
+| **종이 스캔** | 종이를 찍은 사진을 반듯한 쪽으로 만듭니다. iPhone·iPad는 문서 카메라, Mac용 Sealworks Native는 연속성 카메라, Windows와 Mac은 찍어 둔 사진을 열어서 씁니다. |
+| **문서에서 찾기** | ⌘F / Ctrl+F로 모든 쪽에서 낱말을 찾습니다. Sealworks로 찍은 쪽도 찾아집니다. |
 | **보내기 전 점검** | 저장하기 전에 가리지 않은 개인정보, 비어 있는 칸, 남은 메모, 읽지 않은 스캔 쪽, 문서 정보를 한 번에 확인합니다. |
 | **제출용 사본** | 신분증이나 통장 사본에 받는 곳과 날짜를 넣은 "제출용" 무늬를 넣고 받는 곳마다 파일을 따로 만듭니다. |
 | **반복 무늬·원본대조필** | "제출용, 다른 용도 사용 금지" 같은 문구를 쪽 전체에 비스듬히 깔고 원본대조필 도장을 찍습니다. |
@@ -234,12 +243,12 @@ macOS의 밝은 화면과 어두운 화면입니다. Windows 앱도 배치가 �
 
 | 컴퓨터 | 받을 파일 |
 | --- | --- |
-| Mac (Apple Silicon: M1, M2, M3, M4…), macOS 13 이상 | `Sealworks-2.0.3-arm64.dmg` |
-| Mac (Intel), macOS 13 이상 | `Sealworks-2.0.3-x64.dmg` |
-| Windows 10 · 11 (64비트) | `Sealworks-2.0.3-setup-x64.exe` (설치형) |
-| Windows, 설치 없이 | `Sealworks-2.0.3-portable-x64.exe` (바로 실행) |
-| Mac 새 네이티브 앱, macOS 26 이상 (Apple Silicon과 Intel) | `Sealworks-2.0.3-macOS-native.dmg` |
-| iPhone·iPad, iOS·iPadOS 26 이상, 사이드로드 도구로 설치 | `Sealworks-2.0.3-iOS-unsigned.ipa` |
+| Mac (Apple Silicon: M1, M2, M3, M4…), macOS 13 이상 | `Sealworks-2.1.0-arm64.dmg` |
+| Mac (Intel), macOS 13 이상 | `Sealworks-2.1.0-x64.dmg` |
+| Windows 10 · 11 (64비트) | `Sealworks-2.1.0-setup-x64.exe` (설치형) |
+| Windows, 설치 없이 | `Sealworks-2.1.0-portable-x64.exe` (바로 실행) |
+| Mac 새 네이티브 앱, macOS 26 이상 (Apple Silicon과 Intel) | `Sealworks-2.1.0-macOS-native.dmg` |
+| iPhone·iPad, iOS·iPadOS 26 이상, 사이드로드 도구로 설치 | `Sealworks-2.1.0-iOS-unsigned.ipa` |
 
 [Google Play](https://play.google.com/store/apps/details?id=com.falconoon.sealworks)(Android 8 이상): 지금 받을 수 있습니다. 2.0 버전이고, 믿을 수 있는 시각만 빼면 데스크톱 앱과 기능이 같습니다(Android 앱에는 인터넷 권한이 없습니다). Mac App Store, Microsoft Store: 곧 나옵니다. 스토어 버전은 다른 앱처럼 설치하고 업데이트합니다.
 
