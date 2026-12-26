@@ -1,19 +1,19 @@
-// Google Play listing graphics for 2.0: screenshots of the real Android app (the native frame), framed with a caption
-// on the Sealworks navy background.
-//   1. mobile/scripts/play-shots.mjs --serial emulator-<port>   captures docs/tools/out/play-<l>/<kind>-<scene>.png
-//      (the debug build on an emulator, the app's own example documents; status bar cropped off)
-//   2. node play-shots.cjs en|ko                                frames them (run from docs/tools)
+// Google Play listing graphics for 2.1: screenshots of the real Android app, framed with a caption on the Sealworks
+// navy background.
+//   1. mobile/scripts/play-shots.mjs   captures docs/tools/out/play-<l>/<kind>-<scene>.png (an emulator, or a phone
+//      with a debug build of its own; the app's examples and made-up documents; the system's bars cropped off)
+//   2. node play-shots.cjs en|ko       frames them (run from docs/tools)
 // Writes mobile/store/play/ (24-bit PNG, no alpha):
-//   phone-<l>-1-ganin     1080x1920  the lease: signatures, stamps and the 간인 on the page edge (en: initials)
-//   phone-<l>-2-jikin                the quote with the company stamp
-//   phone-<l>-3-cover                the ID copy in 가리기: the copy-for-one-use bar, the cover box, the pattern
-//   phone-<l>-4-receipts             four receipt photos on one page, in 쪽
-//   phone-<l>-5-verify               Verify seal on the sealed agreement: "Seal intact"
-//   tablet-<l>-1-ganin    1440x2560  the lease on a tablet
-//   tablet-<l>-3-cover               the ID copy on a tablet
-//   tablet-<l>-4-receipts            the receipts on a tablet
-//   feature-<l>           1024x500   the app icon (docs/brand/sealworks-icon.svg), name, line, and the phone 간인 shot
-// Sign here mode isn't shown: on Android 2.0 the frame's bars stay over it.
+//   phone-<l>-1-scan      1080x1920  the scan's check screen: a photographed agreement, flattened
+//   phone-<l>-2-steps                the first screen, one job a row
+//   phone-<l>-3-sign                 a signature on the place the app found
+//   phone-<l>-4-cover                the numbers found in a form, covered
+//   phone-<l>-5-ganin                the lease in the editor: signatures, stamps and the 간인 on the page edge (en: initials)
+//   phone-<l>-6-idcopy               the ID copy: the cover box and the pattern
+//   phone-<l>-7-receipts             four receipt photos on one page
+//   phone-<l>-8-verify               Verify seal on the sealed agreement: "Seal intact"
+//   tablet-<l>-*          1440x2560  5, 6 and 7 on a tablet (an emulator only; the numbers follow the phone's)
+//   feature-<l>           1024x500   the app icon (docs/brand/sealworks-icon.svg), name, line, and the phone sign shot
 const fs = require("fs");
 const path = require("path");
 const sharp = require("sharp");
@@ -32,23 +32,29 @@ const FRAME = {
 const TXT = {
   ko: {
     phone: {
-      "1-ganin": ["계약서 간인, 출력 없이", "서명과 도장을 넣고 모든 쪽에 간인까지 찍어요"],
-      "2-jikin": ["견적서에 회사 직인을", "도장 사진의 흰 배경은 지우고 찍어요"],
-      "3-cover": ["신분증 번호는 가리고 보내요", "찾아서 가리기가 번호를 찾아 줘요"],
-      "4-receipts": ["영수증 네 장을 한 쪽에", "사진을 A4 한 쪽에 2장, 4장, 6장씩 모아요"],
-      "5-verify": ["봉인하면 고친 티가 나요", "봉인 확인으로 바뀌었는지 바로 알 수 있어요"],
+      "1-scan": ["종이를 찍으면 바로 PDF", "종이를 찾아서 반듯하게 펴 줘요"],
+      "2-steps": ["할 일만 고르세요", "나머지는 한 단계씩 물어봐요"],
+      "3-sign": ["서명할 자리를 찾아 줘요", "맞으면 누르고, 아니면 끌어서 옮겨요"],
+      "4-cover": ["보내기 전에 번호 가리기", "주민등록번호와 카드번호를 찾아 줘요"],
+      "5-ganin": ["계약서 간인, 출력 없이", "서명과 도장을 넣고 모든 쪽에 간인까지 찍어요"],
+      "6-idcopy": ["신분증 사본도 안전하게", "번호를 가리고 받는 곳을 적어 넣어요"],
+      "7-receipts": ["영수증 네 장을 한 쪽에", "사진을 A4 한 쪽에 2장, 4장, 6장씩 모아요"],
+      "8-verify": ["봉인하면 고친 티가 나요", "봉인 확인으로 바뀌었는지 바로 알 수 있어요"],
     },
-    feature: ["PDF에 서명·직인·간인, 가리기까지", "가입 없이, 파일은 기기 밖으로 나가지 않아요"],
+    feature: ["스캔부터 서명·가리기까지", "가입 없이, 파일은 기기 밖으로 나가지 않아요"],
   },
   en: {
     phone: {
-      "1-ganin": ["Sign a lease, no printer", "Sign, stamp and initial every page."],
-      "2-jikin": ["Your company stamp on a quote", "Stamp from a photo, white paper removed."],
-      "3-cover": ["Cover the ID number first", "Find and cover looks for the numbers for you."],
-      "4-receipts": ["Four receipts on one page", "Put 2, 4 or 6 photos on an A4 page."],
-      "5-verify": ["A seal shows any later change", "Verify seal tells you in seconds."],
+      "1-scan": ["From paper to PDF", "Finds the page and straightens it."],
+      "2-steps": ["Pick what you need to do", "Sealworks takes it one step at a time."],
+      "3-sign": ["Finds where to sign", "Tap to confirm, or drag it somewhere else."],
+      "4-cover": ["Cover numbers before you send", "Finds ID and card numbers for you."],
+      "5-ganin": ["Sign a lease, no printer", "Sign, stamp and initial every page."],
+      "6-idcopy": ["A safer copy of your ID", "Number covered, recipient written across it."],
+      "7-receipts": ["Four receipts on one page", "Put 2, 4 or 6 photos on an A4 page."],
+      "8-verify": ["A seal shows any later change", "Verify seal tells you in seconds."],
     },
-    feature: ["Sign, stamp and redact PDFs", "No account. Your files stay on your device."],
+    feature: ["Scan, sign and redact PDFs", "No account. Your files stay on your device."],
   },
 }[LANG];
 TXT.tablet = TXT.phone;
@@ -128,7 +134,7 @@ async function screenImage(file, width) {
 (async () => {
   fs.mkdirSync(DEST, { recursive: true });
   const shots = Object.fromEntries(fs.readdirSync(RAW).filter((f) => /^(phone|tablet)-\d-[a-z]+\.png$/.test(f)).map((f) => [f.slice(0, -4), path.join(RAW, f)]));
-  if (!shots["phone-1-ganin"]) throw new Error(`no captures in ${RAW}: run mobile/scripts/play-shots.mjs first`);
+  if (!shots["phone-3-sign"]) throw new Error(`no captures in ${RAW}: run mobile/scripts/play-shots.mjs first`);
   const browser = await launch();
   for (const [key, file] of Object.entries(shots)) {
     const [kind, ...rest] = key.split("-"), scene = rest.join("-");
@@ -137,6 +143,6 @@ async function screenImage(file, width) {
     const img = await screenImage(file, spec.sw);
     await render(browser, framed(kind, img, m.height / m.width, TXT[kind][scene]), path.join(DEST, `${kind}-${LANG}-${scene}.png`));
   }
-  await render(browser, feature(await screenImage(shots["phone-1-ganin"], 316 * 2), TXT.feature), path.join(DEST, `feature-${LANG}.png`), 2);
+  await render(browser, feature(await screenImage(shots["phone-3-sign"], 316 * 2), TXT.feature), path.join(DEST, `feature-${LANG}.png`), 2);
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
