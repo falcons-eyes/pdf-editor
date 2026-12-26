@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; media-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Sealworks: sign, stamp and seal PDFs offline, free</title>
-<meta name="description" content="Sign and stamp PDFs, cover private details for real, and seal files so later edits show. Free for businesses too. No account, nothing uploaded.">
+<meta name="description" content="Sign and stamp PDFs, scan paper with your phone, cover private details for real, and seal files so later edits show. Free for businesses too. No account, nothing uploaded.">
 <link rel="canonical" href="https://sealworks.falconoon.com/">
 <link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/">
 <link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/">
@@ -17,7 +17,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sealworks">
 <meta property="og:title" content="Sealworks: sign, stamp and seal PDFs offline, free">
-<meta property="og:description" content="Sign and stamp PDFs, cover private details for real, and seal files so later edits show. Free for businesses too. No account, nothing uploaded.">
+<meta property="og:description" content="Sign and stamp PDFs, scan paper with your phone, cover private details for real, and seal files so later edits show. Free for businesses too. No account, nothing uploaded.">
 <meta property="og:url" content="https://sealworks.falconoon.com/">
 <meta property="og:image" content="https://sealworks.falconoon.com/assets/social-en.png">
 <meta property="og:image:type" content="image/png">
@@ -56,6 +56,9 @@
     "Find and cover: finds ID, phone, card and account numbers and proposes cover boxes, also on scanned pages read by on-device OCR",
     "Before you send: one list of uncovered personal data, hidden text, empty fields and file details",
     "Pages: combine PDFs, reorder, rotate, put 2, 4 or 6 photos on a page",
+    "Scan paper: finds the sheet, flattens it and reads its text into a PDF; on Android phones it takes the picture by itself",
+    "Find in document, including the text of scanned pages",
+    "Says when a file opens how many ID, card or passport numbers are not covered",
     "Forms and Make many: one PDF per row of a pasted list",
     "Sign here mode: in-person signatures on one device, one file per person",
     "Seal and Verify seal: shows whether a file changed after sealing, using a certificate Sealworks creates",
@@ -102,6 +105,14 @@
         "@type": "Answer",
         "text": "In person, yes: use Sign here mode on a tablet or laptop. Sealworks doesn’t send signature requests, verify anyone’s identity or keep files in a cloud. For someone far away, send the file and they sign and return it, or use an e-signature service."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Where do the photos I scan go?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "They stay on your device. Sealworks has no server to upload them to, and the Android app doesn’t have internet permission. You choose who gets the PDF you save."
+      }
     }
   ]
 }
@@ -114,6 +125,7 @@
     <a class="brand" href="/" aria-label="Sealworks home"><img src="/assets/logo-64.png" width="30" height="30" alt=""><span>Sealworks</span></a>
     <nav class="site-nav" aria-label="Main">
       <ul>
+        <li class="nav-anchor"><a href="#scan">Scan</a></li>
         <li class="nav-anchor"><a href="#how">How it works</a></li>
         <li class="nav-anchor"><a href="#new">Modes</a></li>
         <li class="nav-anchor"><a href="#jobs">What it’s for</a></li>
@@ -131,12 +143,12 @@
 <section class="hero" id="top" aria-labelledby="hero-title">
   <div class="wrap">
     <div class="hero-copy">
-      <p class="hero-new"><a href="#new"><b>2.0</b> Four modes, one Done button<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.75 8h10.5"/><path d="M9 3.75 13.25 8 9 12.25"/></svg></a></p>
+      <p class="hero-new"><a href="#scan"><b>2.1</b> Point your phone at paper, get a PDF<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.75 8h10.5"/><path d="M9 3.75 13.25 8 9 12.25"/></svg></a></p>
       <h1 id="hero-title">
         <span class="line">Sign and stamp PDFs.</span>
         <span class="line">Seal them, <span class="nowrap">too.<img class="seal-ring" src="/assets/seal-mark.svg" width="100" height="100" alt=""></span></span>
       </h1>
-      <p class="lead">Put your signature and stamp on a PDF you received and save it as a new file.</p>
+      <p class="lead">Put your signature and stamp on a PDF you received and save it as a new file. If it came on paper, scan it with your phone first.</p>
       <ul class="facts" aria-label="At a glance">
         <li>No account</li>
         <li>No upload</li>
@@ -154,16 +166,85 @@
     <div class="hero-shot">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="/assets/app-en-dark-960.webp 960w, /assets/app-en-dark-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 100vw">
-        <img src="/assets/app-en-1600.webp" srcset="/assets/app-en-960.webp 960w, /assets/app-en-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 100vw" width="1600" height="1000" alt="Sealworks 2.0: the modes Sign &amp; stamp, Cover, Pages and Check and the Done button at the top, and a residential lease signed on the tenant’s line, dated and initialed" fetchpriority="high">
+        <img src="/assets/app-en-1600.webp" srcset="/assets/app-en-960.webp 960w, /assets/app-en-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 100vw" width="1600" height="1000" alt="The Sealworks editor: the modes Sign &amp; stamp, Cover, Pages and Check and the Done button at the top, and a residential lease signed on the tenant’s line, dated and initialed" fetchpriority="high">
       </picture>
+      <img class="hero-phone" src="/assets/phone/cover-en.webp" width="660" height="1384" alt="An Android phone: the app has found a card number on a payment form, marked it, and asks whether to cover it. Two buttons, Cover them and Do something else">
     </div>
+  </div>
+</section>
+
+<section class="section" id="scan" aria-labelledby="scan-title">
+  <div class="wrap">
+    <div class="scan-grid">
+      <div>
+        <h2 id="scan-title">Point your phone at paper, get a PDF</h2>
+        <p class="scan-lead">On an Android phone, tap <strong>Scan paper</strong> and point the camera at the page. The app outlines the paper and takes the picture once you hold still. Then point at the next page.</p>
+        <ul class="scan-points">
+          <li>
+            <h3>Straight, even from an angle</h3>
+            <p>It finds the corners of the paper and flattens the page. If it isn’t sure about a page, it asks you to check the corners.</p>
+          </li>
+          <li>
+            <h3>Searchable afterwards</h3>
+            <p>The text in the photo is read and kept, so you can search for words in the saved PDF.</p>
+          </li>
+          <li>
+            <h3>Photos stay on the phone</h3>
+            <p>Finding the paper and reading the text both happen on the phone. Nothing is uploaded.</p>
+          </li>
+        </ul>
+      </div>
+      <figure class="scan-phone">
+        <!-- a drawing, not a recording: docs/tools/phone-shots.mjs -->
+        <div class="phone">
+          <video id="scan-loop" data-autoplay muted loop playsinline controls preload="none" width="618" height="1296" poster="/assets/phone/scan-en.webp" aria-label="A drawing of the phone’s camera screen: a blue outline settles on a contract on a desk, the picture is taken by itself, and the second page follows, making two pages"><source src="/assets/phone/scan-en.mp4" type="video/mp4"></video>
+          <button type="button" class="vtoggle" aria-controls="scan-loop" data-play="Play video" data-pause="Pause video" hidden><svg class="mi i-pause" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.75 3.75v8.5M10.25 3.75v8.5"/></svg><svg class="mi i-play" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.25 3.5v9L12.5 8z"/></svg></button>
+        </div>
+        <figcaption>This clip is a drawing of the app’s camera screen.</figcaption>
+      </figure>
+    </div>
+    <h3 class="one-title">Then one question at a time</h3>
+    <p class="section-lead">On Android phones, the app looks at the document and asks about the next step. Tap the big button for yes, or the one under it for something else. Tap <strong>Edit freely</strong> when you want all the tools at once.</p>
+    <ol class="one-steps">
+      <li>
+        <img src="/assets/phone/home-en.webp" width="660" height="1384" alt="The first screen: What would you like to do? Open a PDF, add a signature or stamp, cover numbers, make an ID copy, scan paper" loading="lazy" decoding="async">
+        <p>Choose what to do</p>
+      </li>
+      <li>
+        <img src="/assets/phone/cover-en.webp" width="660" height="1384" alt="A card number found on a payment form is marked, and the app asks whether to cover it" loading="lazy" decoding="async">
+        <p>It finds numbers to cover</p>
+      </li>
+      <li>
+        <img src="/assets/phone/sign-en.webp" width="660" height="1384" alt="A signature placed on the signing line of page 2, with the question Put it here?" loading="lazy" decoding="async">
+        <p>It finds where to sign</p>
+      </li>
+      <li>
+        <img src="/assets/phone/saved-en.webp" width="660" height="1384" alt="The Saved screen with the buttons Send and Back to start" loading="lazy" decoding="async">
+        <p>Save, then send</p>
+      </li>
+    </ol>
+    <h3 class="else-title">You can scan on other devices too</h3>
+    <ul class="else-list">
+      <li>
+        <h4>iPhone and iPad</h4>
+        <p>The document camera finds the sheet and takes the picture.</p>
+      </li>
+      <li>
+        <h4>The native Mac app</h4>
+        <p>Take the photo with an iPhone nearby and it arrives as a page (Continuity Camera).</p>
+      </li>
+      <li>
+        <h4>Windows and Mac</h4>
+        <p>Choose a photo in <strong>New document from photos</strong>, line up the four corners, and the page comes out straight.</p>
+      </li>
+    </ul>
   </div>
 </section>
 
 <section class="section how" id="how" aria-labelledby="how-title">
   <div class="wrap how-grid">
     <div>
-      <h2 id="how-title">Three steps, and you’re done</h2>
+      <h2 id="how-title">On a computer, it’s three steps</h2>
       <ol class="steps">
         <li>
           <h3>Open a PDF</h3>
@@ -192,7 +273,7 @@
 <section class="section" id="new" aria-labelledby="new-title">
   <div class="wrap">
     <h2 id="new-title" class="section-title">Everything is in four modes</h2>
-    <p class="section-lead">Pick a mode at the top of the window, or in the bar at the bottom of a narrow one. Its panel holds everything that belongs to it.</p>
+    <p class="section-lead">Pick a mode at the top of the window, or in the bar at the bottom of a narrow one. Its panel holds everything that belongs to it. To find a word in the document, press <kbd>⌘F</kbd> or <kbd>Ctrl+F</kbd> in any mode.</p>
     <div class="modeset" data-tabs>
       <div class="modebar" role="tablist" aria-label="Modes">
         <button type="button" role="tab" id="tab-sign" aria-controls="mode-sign" aria-selected="true"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 11.5c1.6-2.4 2.4-5 3.6-5S6.2 10 8 10s1.9-3.2 3.2-3.2 1.2 2.4 2.8 2.4"/><path d="M2 14h12"/></svg>Sign &amp; stamp</button>
@@ -225,6 +306,7 @@
               <li>Find and cover <span>ID, phone, card and account numbers</span></li>
               <li>Copies marked for one use <span>a “for this purpose only” pattern</span></li>
               <li>Scans and phone photos <span>read on your device</span></li>
+              <li>Tell me when a file opens <span>how many numbers aren’t covered</span></li>
             </ul>
           </div>
           <figure class="mode-shot crop-cover"><img src="/assets/native/mac-idcopy-en.webp" width="1600" height="1035" alt="A sample ID card with the second half of its number under a cover box, on a copy marked for one use" loading="lazy" decoding="async"></figure>
@@ -236,6 +318,7 @@
             <p>Add pages from a PDF or from photos, reorder, rotate and delete them, or put 2, 4 or 6 photos on one page.</p>
             <ul class="tool-list">
               <li>Add pages <span>from a PDF or from photos</span></li>
+              <li>Straighten photos into pages <span>paper shot at an angle comes out flat</span></li>
               <li>Reorder, rotate, delete <span>your original is never changed</span></li>
               <li>Photos on one page <span>2, 4 or 6</span></li>
             </ul>
@@ -359,7 +442,7 @@
       </li>
       <li>
         <h3>The Android app has no internet permission.</h3>
-        <p>Check it under App info › Permissions on <a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">Google Play</a>, or in the <a href="https://github.com/falcons-eyes/pdf-editor">source</a>.</p>
+        <p>Check it under App info › Permissions on <a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">Google Play</a>, or in the <a href="https://github.com/falcons-eyes/pdf-editor">source</a>. The camera permission, new in 2.1, is used only while you scan paper.</p>
       </li>
       <li>
         <h3>The source is public.</h3>
@@ -376,19 +459,19 @@
 <section class="section native" id="apple" aria-labelledby="apple-title">
   <div class="wrap">
     <h2 id="apple-title" class="section-title">On Mac, iPhone, iPad and Android</h2>
-    <p class="section-lead">The native apps run the same editor inside each system’s own windows, toolbars and sheets. The screenshots use the example documents that come with the app.</p>
+    <p class="section-lead">The native apps run the same editor inside each system’s own windows, toolbars and sheets. The documents and names below are made up.</p>
     <figure class="device-stage">
       <div class="stage">
         <img class="d-mac" src="/assets/native/mac-lease-en.webp" width="1600" height="1035" alt="Sealworks Native on a Mac: a lease with both signatures placed, the tenant’s signature selected and its size, rotation and ink color in the inspector on the right" loading="lazy" decoding="async">
         <img class="d-ipad" src="/assets/native/ipad-freelance-en.webp" width="1600" height="1200" alt="A contract on an iPad in landscape: page thumbnails on the left, the signed and stamped signature line in the middle, signatures and stamps on the right" loading="lazy" decoding="async">
         <img class="d-iphone" src="/assets/native/iphone-school-en.webp" width="660" height="1434" alt="A field trip permission slip on an iPhone with the boxes ticked and the parent’s signature" loading="lazy" decoding="async">
-        <img class="d-android" src="/assets/native/android-lease-en.webp" width="540" height="1132" alt="A residential lease on an Android phone: the landlord’s and tenant’s signatures and the tenant’s initials at the foot of each page, with Sign &amp; stamp picked in the bar at the bottom" loading="lazy" decoding="async">
+        <img class="d-android" src="/assets/phone/sign-en.webp" width="660" height="1384" alt="A signature on the signing line of page 2 on an Android phone, with the question Put it here?" loading="lazy" decoding="async">
       </div>
       <figcaption class="stage-captions">
         <p class="c-mac"><strong>Mac.</strong> Fine-tune the selected signature in the inspector.</p>
         <p class="c-ipad"><strong>iPad.</strong> Pages and tools side by side.</p>
         <p class="c-iphone"><strong>iPhone.</strong> Tick and sign a form without printing it.</p>
-        <p class="c-android"><strong>Android.</strong> Pick a mode in the bar at the bottom.</p>
+        <p class="c-android"><strong>Android.</strong> One question on each screen.</p>
       </figcaption>
     </figure>
   </div>
@@ -410,6 +493,10 @@
         <h3 id="faq-others">Can I get someone else’s signature?</h3>
         <p>In person, yes: use <strong>Sign here mode</strong> on a tablet or laptop. Sealworks doesn’t send signature requests, verify anyone’s identity or keep files in a cloud. For someone far away, send the file and they sign and return it, or use an e-signature service.</p>
       </div>
+      <div class="qa">
+        <h3 id="faq-photos">Where do the photos I scan go?</h3>
+        <p>They stay on your device. Sealworks has no server to upload them to, and the Android app doesn’t have internet permission. You choose who gets the PDF you save.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -421,7 +508,7 @@
       <div class="dl-row">
         <div class="dl-head">
           <h3>Download now</h3>
-          <p>Every version of Sealworks 2.0 is on GitHub. The Mac and Windows app runs on macOS 13 or later and on 64-bit Windows 10 and 11. Updating from 1.x keeps your Library.</p>
+          <p>Every version of Sealworks 2.1 is on GitHub. The Mac and Windows app runs on macOS 13 or later and on 64-bit Windows 10 and 11. Updating from 1.x keeps your Library.</p>
           <a class="btn btn-primary" href="https://github.com/falcons-eyes/pdf-editor/releases/latest"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 2.5v8"/><path d="m4.5 7.5 3.5 3.5 3.5-3.5"/><path d="M3 13.5h10"/></svg>Download from GitHub</a>
         </div>
         <div class="dl-body">

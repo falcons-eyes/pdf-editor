@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; media-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>PDF 서명·도장·간인 무료 앱 | Sealworks(씰웍스)</title>
-<meta name="description" content="받은 PDF에 서명과 도장, 간인을 넣고 새 파일로 저장해요. 신분증 사본 가리기, 손님 서명 받기, 봉인도 돼요. 가입·업로드 없이 회사도 무료예요.">
+<meta name="description" content="받은 PDF에 서명과 도장, 간인을 넣고, 종이 서류는 찍어서 PDF로 만들어요. 신분증 사본 가리기, 손님 서명 받기, 봉인도 돼요. 가입·업로드 없이 회사도 무료예요.">
 <link rel="canonical" href="https://sealworks.falconoon.com/ko/">
 <link rel="alternate" hreflang="en" href="https://sealworks.falconoon.com/">
 <link rel="alternate" hreflang="ko" href="https://sealworks.falconoon.com/ko/">
@@ -17,7 +17,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sealworks">
 <meta property="og:title" content="PDF 서명·도장·간인 무료 앱 | Sealworks(씰웍스)">
-<meta property="og:description" content="받은 PDF에 서명과 도장, 간인을 넣고 새 파일로 저장해요. 신분증 사본 가리기, 손님 서명 받기, 봉인도 돼요. 가입·업로드 없이 회사도 무료예요.">
+<meta property="og:description" content="받은 PDF에 서명과 도장, 간인을 넣고, 종이 서류는 찍어서 PDF로 만들어요. 신분증 사본 가리기, 손님 서명 받기, 봉인도 돼요. 가입·업로드 없이 회사도 무료예요.">
 <meta property="og:url" content="https://sealworks.falconoon.com/ko/">
 <meta property="og:image" content="https://sealworks.falconoon.com/assets/social-ko.png">
 <meta property="og:image:type" content="image/png">
@@ -57,6 +57,9 @@
     "찾아서 가리기: 주민등록번호, 전화번호, 카드·계좌번호를 찾아 가리기 상자로 제안, 스캔한 쪽은 기기 안의 OCR로 읽음",
     "보내기 전 점검: 가리지 않은 개인정보, 숨은 글자, 빈 칸, 문서 정보를 한 번에 확인",
     "쪽 정리: 합치기, 순서 바꾸기, 회전, 사진을 쪽으로",
+    "종이 찍기: 종이를 찾아 반듯하게 펴고 글자까지 읽어 PDF로, Android 휴대폰에서는 자동 촬영",
+    "문서에서 찾기: 찍은 쪽의 글자까지 검색",
+    "파일을 열 때 가리지 않은 주민등록번호·카드번호·여권번호 알려 주기",
     "서식과 여러 개 만들기: 명단 한 줄에 PDF 한 개",
     "서명 받기 모드: 한 기기에서 사람마다 서명을 받아 따로 저장",
     "봉인과 봉인 확인: 봉인 뒤 수정 여부 표시, 자체 인증서 사용",
@@ -104,6 +107,14 @@
         "@type": "Answer",
         "text": "같은 자리에 있으면 서명 받기 모드로 태블릿이나 노트북에서 바로 받아요. 서명 요청 보내기, 본인 인증, 클라우드 보관은 하지 않아요. 멀리 있는 사람에게는 파일을 보내 서명해서 돌려받거나 전자계약 서비스를 쓰세요."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "찍은 사진은 어디에 저장되나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "내 기기 안에만 저장돼요. Sealworks에는 사진을 올릴 서버가 없고, Android 앱에는 인터넷 권한도 없어요. 저장한 PDF를 누구에게 보낼지는 직접 골라요."
+      }
     }
   ]
 }
@@ -116,6 +127,7 @@
     <a class="brand" href="/ko/" aria-label="Sealworks 홈"><img src="/assets/logo-64.png" width="30" height="30" alt=""><span>Sealworks</span></a>
     <nav class="site-nav" aria-label="주 메뉴">
       <ul>
+        <li class="nav-anchor"><a href="#scan">종이 찍기</a></li>
         <li class="nav-anchor"><a href="#how">사용법</a></li>
         <li class="nav-anchor"><a href="#new">모드</a></li>
         <li class="nav-anchor"><a href="#jobs">이런 일을 해요</a></li>
@@ -133,12 +145,12 @@
 <section class="hero" id="top" aria-labelledby="hero-title">
   <div class="wrap">
     <div class="hero-copy">
-      <p class="hero-new"><a href="#new"><b>2.0</b> 네 가지 모드와 완료 버튼 하나<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.75 8h10.5"/><path d="M9 3.75 13.25 8 9 12.25"/></svg></a></p>
+      <p class="hero-new"><a href="#scan"><b>2.1</b> 종이를 비추면 PDF가 돼요<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.75 8h10.5"/><path d="M9 3.75 13.25 8 9 12.25"/></svg></a></p>
       <h1 id="hero-title">
         <span class="line">PDF에 서명과 도장,</span>
         <span class="line"><span class="nowrap">봉인까지.<img class="seal-ring" src="/assets/seal-mark.svg" width="100" height="100" alt=""></span></span>
       </h1>
-      <p class="lead">받은 PDF에 서명과 도장을 넣고 모든 쪽에 간인까지 찍어 새 파일로 저장해요.</p>
+      <p class="lead">받은 PDF에 서명과 도장, 간인을 넣어 새 파일로 저장해요. 종이로 받은 서류는 휴대폰으로 찍어서 PDF로 만들어요.</p>
       <ul class="facts" aria-label="한눈에 보기">
         <li>가입 없음</li>
         <li>업로드 없음</li>
@@ -156,16 +168,85 @@
     <div class="hero-shot">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="/assets/app-ko-dark-960.webp 960w, /assets/app-ko-dark-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 100vw">
-        <img src="/assets/app-ko-1600.webp" srcset="/assets/app-ko-960.webp 960w, /assets/app-ko-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 100vw" width="1600" height="1000" alt="Sealworks 2.0 편집 화면: 위쪽에 서명·도장, 가리기, 쪽, 점검 모드와 완료 버튼이 있고, 월세 계약서의 임차인 칸에 서명과 도장, 쪽 사이에 간인을 찍은 모습" fetchpriority="high">
+        <img src="/assets/app-ko-1600.webp" srcset="/assets/app-ko-960.webp 960w, /assets/app-ko-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 100vw" width="1600" height="1000" alt="Sealworks 편집 화면: 위쪽에 서명·도장, 가리기, 쪽, 점검 모드와 완료 버튼이 있고, 월세 계약서의 임차인 칸에 서명과 도장, 쪽 사이에 간인을 찍은 모습" fetchpriority="high">
       </picture>
+      <img class="hero-phone" src="/assets/phone/cover-ko.webp" width="660" height="1384" alt="Android 휴대폰 화면: 입주 신청서에서 주민등록번호 한 곳을 찾아 표시하고 가릴지 묻는 단계. 버튼은 가리기와 다른 일 하기 두 개">
     </div>
+  </div>
+</section>
+
+<section class="section" id="scan" aria-labelledby="scan-title">
+  <div class="wrap">
+    <div class="scan-grid">
+      <div>
+        <h2 id="scan-title">종이를 비추면 PDF가 돼요</h2>
+        <p class="scan-lead">Android 휴대폰에서 <strong>종이 찍기</strong>를 누르고 서류를 비춰요. 종이를 찾아 테두리를 그리고, 잠깐 멈추면 알아서 찍어요. 다음 쪽도 이어서 비추면 돼요.</p>
+        <ul class="scan-points">
+          <li>
+            <h3>비스듬히 찍어도 반듯하게</h3>
+            <p>종이 모서리를 찾아 똑바로 펴요. 애매한 쪽만 모서리를 다시 물어봐요.</p>
+          </li>
+          <li>
+            <h3>찍은 글자도 찾아져요</h3>
+            <p>사진 속 글자를 읽어 두기 때문에 저장한 PDF에서 낱말을 검색할 수 있어요.</p>
+          </li>
+          <li>
+            <h3>사진은 기기 안에만</h3>
+            <p>종이를 찾는 일도, 글자를 읽는 일도 휴대폰이 직접 해요. 인터넷에 올리지 않아요.</p>
+          </li>
+        </ul>
+      </div>
+      <figure class="scan-phone">
+        <!-- a drawing, not a recording: docs/tools/phone-shots.mjs -->
+        <div class="phone">
+          <video id="scan-loop" data-autoplay muted loop playsinline controls preload="none" width="618" height="1296" poster="/assets/phone/scan-ko.webp" aria-label="휴대폰 카메라 화면을 따라 그린 영상: 책상 위 계약서에 파란 테두리가 잡히고 저절로 찍힌 뒤, 두 번째 쪽도 이어서 찍혀 2쪽이 모임"><source src="/assets/phone/scan-ko.mp4" type="video/mp4"></video>
+          <button type="button" class="vtoggle" aria-controls="scan-loop" data-play="영상 재생" data-pause="영상 멈추기" hidden><svg class="mi i-pause" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.75 3.75v8.5M10.25 3.75v8.5"/></svg><svg class="mi i-play" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.25 3.5v9L12.5 8z"/></svg></button>
+        </div>
+        <figcaption>앱의 촬영 화면을 따라 그린 영상이에요.</figcaption>
+      </figure>
+    </div>
+    <h3 class="one-title">그다음은 한 화면에 하나씩</h3>
+    <p class="section-lead">Android 휴대폰에서는 앱이 문서를 살펴보고 할 일을 물어봐요. 맞으면 큰 버튼을, 아니면 그 아래 버튼을 눌러요. 도구를 모두 펼쳐 놓고 쓰고 싶을 때는 <strong>직접 편집</strong>을 누르세요.</p>
+    <ol class="one-steps">
+      <li>
+        <img src="/assets/phone/home-ko.webp" width="660" height="1384" alt="첫 화면: 무엇을 할까요? PDF 열기, 서명·도장 넣기, 번호 가리기, 신분증 사본 만들기, 종이 찍기" loading="lazy" decoding="async">
+        <p>할 일을 골라요</p>
+      </li>
+      <li>
+        <img src="/assets/phone/cover-ko.webp" width="660" height="1384" alt="입주 신청서에서 찾은 주민등록번호를 표시하고 가릴지 묻는 화면" loading="lazy" decoding="async">
+        <p>가릴 번호를 찾아 줘요</p>
+      </li>
+      <li>
+        <img src="/assets/phone/sign-ko.webp" width="660" height="1384" alt="계약서 2쪽 서명란에 서명을 놓고 여기에 넣을까요? 라고 묻는 화면" loading="lazy" decoding="async">
+        <p>서명할 자리에 놓아 줘요</p>
+      </li>
+      <li>
+        <img src="/assets/phone/saved-ko.webp" width="660" height="1384" alt="저장했어요 화면. 보내기와 처음으로 버튼" loading="lazy" decoding="async">
+        <p>저장하고 바로 보내요</p>
+      </li>
+    </ol>
+    <h3 class="else-title">다른 기기에서도 찍을 수 있어요</h3>
+    <ul class="else-list">
+      <li>
+        <h4>iPhone·iPad</h4>
+        <p>문서 카메라가 종이를 찾아 찍어 줘요.</p>
+      </li>
+      <li>
+        <h4>Mac 네이티브 앱</h4>
+        <p>옆에 있는 iPhone으로 찍으면 쪽으로 들어와요(연속성 카메라).</p>
+      </li>
+      <li>
+        <h4>Windows와 Mac</h4>
+        <p><strong>사진으로 새 문서</strong>에서 사진을 고르고 네 모서리를 맞추면 반듯하게 펴요.</p>
+      </li>
+    </ul>
   </div>
 </section>
 
 <section class="section how" id="how" aria-labelledby="how-title">
   <div class="wrap how-grid">
     <div>
-      <h2 id="how-title">세 단계면 끝나요</h2>
+      <h2 id="how-title">컴퓨터에서는 세 단계면 끝나요</h2>
       <ol class="steps">
         <li>
           <h3>PDF 열기</h3>
@@ -194,7 +275,7 @@
 <section class="section" id="new" aria-labelledby="new-title">
   <div class="wrap">
     <h2 id="new-title" class="section-title">모든 기능은 네 가지 모드에</h2>
-    <p class="section-lead">창 위쪽에서 모드를 고르고, 창이 좁으면 아래쪽 막대에서 골라요. 그 모드에서 할 일은 모드마다 있는 패널 하나에 다 들어 있어요.</p>
+    <p class="section-lead">창 위쪽에서 모드를 고르고, 창이 좁으면 아래쪽 막대에서 골라요. 그 모드에서 할 일은 모드마다 있는 패널 하나에 다 들어 있어요. 문서에서 낱말을 찾을 때는 어느 모드에서나 <kbd>⌘F</kbd>나 <kbd>Ctrl+F</kbd>를 눌러요.</p>
     <div class="modeset" data-tabs>
       <div class="modebar" role="tablist" aria-label="모드">
         <button type="button" role="tab" id="tab-sign" aria-controls="mode-sign" aria-selected="true"><svg class="mi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 11.5c1.6-2.4 2.4-5 3.6-5S6.2 10 8 10s1.9-3.2 3.2-3.2 1.2 2.4 2.8 2.4"/><path d="M2 14h12"/></svg>서명·도장</button>
@@ -227,6 +308,7 @@
               <li>찾아서 가리기 <span>주민번호·전화번호·카드·계좌번호</span></li>
               <li>제출용 사본 <span>쪽 전체에 ‘은행 제출용’ 같은 무늬</span></li>
               <li>스캔본과 휴대폰 사진 <span>내 기기에서 읽어요</span></li>
+              <li>파일을 열 때 알려 주기 <span>안 가린 번호가 몇 곳인지</span></li>
             </ul>
           </div>
           <figure class="mode-shot crop-cover"><img src="/assets/native/mac-idcopy-ko.webp" width="1600" height="1035" alt="신분증 견본의 주민번호 뒷자리를 가리기 상자로 덮은 제출용 사본. 쪽 전체에 은행 제출용 무늬가 깔려 있고, 위쪽 안내 줄에 찾아서 가리기가 있음" loading="lazy" decoding="async"></figure>
@@ -238,6 +320,7 @@
             <p>PDF나 사진으로 쪽을 더하고, 순서를 바꾸고, 돌리고, 지워요. 사진을 한 쪽에 2·4·6장씩 모을 수도 있어요.</p>
             <ul class="tool-list">
               <li>쪽 더하기 <span>PDF나 사진으로</span></li>
+              <li>사진에서 문서 펴기 <span>비스듬한 종이를 반듯한 쪽으로</span></li>
               <li>순서 바꾸기·돌리기·지우기 <span>원본은 바뀌지 않아요</span></li>
               <li>사진을 한 쪽에 <span>2·4·6장씩</span></li>
             </ul>
@@ -363,7 +446,7 @@
       </li>
       <li>
         <h3>Android 앱에는 인터넷 권한이 없어요</h3>
-        <p><a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">Google Play</a>의 앱 정보 › 앱 권한에서 확인해 보세요. <a href="https://github.com/falcons-eyes/pdf-editor">소스 코드</a>의 설정 파일에서도 볼 수 있어요.</p>
+        <p><a href="https://play.google.com/store/apps/details?id=com.falconoon.sealworks">Google Play</a>의 앱 정보 › 앱 권한에서 확인해 보세요. <a href="https://github.com/falcons-eyes/pdf-editor">소스 코드</a>의 설정 파일에서도 볼 수 있어요. 2.1에서 생긴 카메라 권한은 종이를 찍을 때만 써요.</p>
       </li>
       <li>
         <h3>소스 코드를 공개해요</h3>
@@ -380,19 +463,19 @@
 <section class="section native" id="apple" aria-labelledby="apple-title">
   <div class="wrap">
     <h2 id="apple-title" class="section-title">Mac, iPhone, iPad, Android에서</h2>
-    <p class="section-lead">네이티브 앱은 같은 편집기를 각 기기의 창, 도구 막대, 시트에 담았어요. 아래 화면은 앱에 들어 있는 예시 문서로 찍었어요.</p>
+    <p class="section-lead">네이티브 앱은 같은 편집기를 각 기기의 창, 도구 막대, 시트에 담았어요. 아래 화면의 문서와 이름은 모두 예시예요.</p>
     <figure class="device-stage">
       <div class="stage">
         <img class="d-mac" src="/assets/native/mac-lease-ko.webp" width="1600" height="1035" alt="Mac용 Sealworks Native: 두 사람의 서명과 도장이 들어간 월세 계약서. 임차인 서명을 골라 오른쪽 속성 창에서 크기, 회전, 잉크 색을 다듬는 중" loading="lazy" decoding="async">
         <img class="d-ipad" src="/assets/native/ipad-freelance-ko.webp" width="1600" height="1200" alt="가로로 놓은 iPad에서 연 계약서. 왼쪽에 쪽 미리보기, 가운데에 서명과 도장이 들어간 서명란, 오른쪽에 서명·도장 목록" loading="lazy" decoding="async">
         <img class="d-iphone" src="/assets/native/iphone-school-ko.webp" width="660" height="1434" alt="iPhone에서 연 현장체험학습 동의서. 체크 칸에 표시하고 보호자 서명을 넣음" loading="lazy" decoding="async">
-        <img class="d-android" src="/assets/native/android-lease-ko.webp" width="540" height="1132" alt="Android 휴대폰에서 연 월세 계약서 2쪽. 임대인과 임차인의 서명과 도장, 왼쪽 가장자리의 간인, 아래쪽 막대에서 고른 서명·도장 모드" loading="lazy" decoding="async">
+        <img class="d-android" src="/assets/phone/sign-ko.webp" width="660" height="1384" alt="Android 휴대폰에서 계약서 2쪽 서명란에 서명을 놓고 여기에 넣을까요? 라고 묻는 단계" loading="lazy" decoding="async">
       </div>
       <figcaption class="stage-captions">
         <p class="c-mac"><strong>Mac.</strong> 고른 서명은 오른쪽 속성 창에서 다듬어요.</p>
         <p class="c-ipad"><strong>iPad.</strong> 쪽 목록과 도구를 옆에 두고 써요.</p>
         <p class="c-iphone"><strong>iPhone.</strong> 출력하지 않고 체크하고 서명해요.</p>
-        <p class="c-android"><strong>Android.</strong> 모드는 아래쪽 막대에서 골라요.</p>
+        <p class="c-android"><strong>Android.</strong> 한 화면에 하나씩 물어봐요.</p>
       </figcaption>
     </figure>
   </div>
@@ -414,6 +497,10 @@
         <h3 id="faq-others">상대방 서명도 받을 수 있나요?</h3>
         <p>같은 자리에 있으면 <strong>서명 받기 모드</strong>로 태블릿이나 노트북에서 바로 받아요. 서명 요청 보내기, 본인 인증, 클라우드 보관은 하지 않아요. 멀리 있는 사람에게는 파일을 보내 서명해서 돌려받거나 전자계약 서비스를 쓰세요.</p>
       </div>
+      <div class="qa">
+        <h3 id="faq-photos">찍은 사진은 어디에 저장되나요?</h3>
+        <p>내 기기 안에만 저장돼요. Sealworks에는 사진을 올릴 서버가 없고, Android 앱에는 인터넷 권한도 없어요. 저장한 PDF를 누구에게 보낼지는 직접 골라요.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -425,7 +512,7 @@
       <div class="dl-row">
         <div class="dl-head">
           <h3>지금 바로 받기</h3>
-          <p>Sealworks 2.0의 모든 버전은 GitHub에서 받아요. Mac·Windows 앱은 macOS 13 이상, 64비트 Windows 10과 11에서 동작해요. 1.x에서 업데이트해도 보관함은 그대로예요.</p>
+          <p>Sealworks 2.1의 모든 버전은 GitHub에서 받아요. Mac·Windows 앱은 macOS 13 이상, 64비트 Windows 10과 11에서 동작해요. 1.x에서 업데이트해도 보관함은 그대로예요.</p>
           <a class="btn btn-primary" href="https://github.com/falcons-eyes/pdf-editor/releases/latest"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 2.5v8"/><path d="m4.5 7.5 3.5 3.5 3.5-3.5"/><path d="M3 13.5h10"/></svg>GitHub에서 받기</a>
         </div>
         <div class="dl-body">
