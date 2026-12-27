@@ -1,21 +1,9 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 rules of our own (release builds). What needs no rule here:
+#  - Capacitor plugins and their @PluginMethod functions: @capacitor/android's own rules keep them
+#  - JNI functions (SealworksOcrPlugin, ScanNative): proguard-android-optimize.txt keeps the names of native methods and
+#    of their classes, which libsw_ocr_jni.so looks up as Java_com_falconoon_sealworks_...
+#  - Compose, AndroidX: rules inside the libraries
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
-
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Line numbers in crash reports (read back with the build's mapping.txt)
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

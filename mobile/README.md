@@ -171,15 +171,14 @@ the 1.x chrome with a rebuild if the frame misbehaves on a phone; drop it in the
 `FrameTest.frameIsOnInEveryBuildUnlessSwitchedOff` checks both build types against the switch.
 
 APK size with Compose (BOM `2026.03.00`: `material3`, `ui`, `foundation`, `activity-compose`), measured on the
-unsigned `assembleRelease` without the OCR models, R8 still off:
+unsigned `assembleRelease` without the OCR models, before R8 was on:
 
 | | bytes |
 |---|---|
 | before Compose | 13,057,842 |
 | with Compose | 19,103,712 (+6,045,870, +46%) |
 
-A `-PsealworksFrame=false` build still carries the Compose code, since R8 is off; whether to turn R8 on (keep rules
-for the plugins' reflection) is decided with these numbers.
+R8 is on since the release after 2.1.0 (see "R8" under the release steps).
 
 Phase 2a makes the top bar, the mode bar or rail, and the Library bar native. Phase 2b: the sheet, the selection bar
 and the floating undo/redo, zoom and page number are native too, and the page's sheet stays laid out off screen so the
@@ -340,7 +339,28 @@ frame or the activity:
    Language splits are off (`bundle.language.enableSplit false`): the app switches ko/en itself.
 5. For every upload, raise `versionCode` in `android/app/build.gradle` (and `versionName` with the app version).
 
-Release is not minified (R8 off): Capacitor finds plugin methods by reflection.
+### R8
+
+Release builds run R8 (`minifyEnabled`, `shrinkResources`, `proguard-android-optimize.txt`); debug builds don't. From
+2027-02-15 Google Play wants at least 25 % each of shrinking, optimization and obfuscation from apps with more than 10 MB
+of DEX ([requirement](https://support.google.com/googleplay/android-developer/answer/18852573)). Measured on 2.1.0's code:
+
+| | before | with R8 |
+|---|---|---|
+| DEX | 23.9 MB | 3.2 MB |
+| signed APK (all ABIs, with the OCR models) | 61.0 MB | 53.8 MB |
+| cold start on a Galaxy Z Flip4 (median of 7) | 721 ms | 623 ms |
+
+About 94 % of the code is shrunk, optimized and obfuscated
+(`BUNDLE-METADATA/com.android.tools/r8.json` in the AAB).
+
+- Capacitor's plugins and their `@PluginMethod`s are kept by `@capacitor/android`'s own rules, native methods by the
+  default rules. Anything new that is found by name at run time needs a rule in `android/app/proguard-rules.pro`.
+- The AAB carries `mapping.txt`, so Play Console shows readable crash reports. It is also in
+  `app/build/outputs/mapping/release/`, overwritten by every build.
+- The "error occurred when parsing kotlin metadata" warnings come from Kotlin being newer than AGP's R8. They matter only to
+  Kotlin reflection, which the app doesn't use.
+- Test a release build on a phone before an upload: a debug build can't show a missing keep rule.
 
 ## Icons and splash
 
