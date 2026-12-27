@@ -8,7 +8,7 @@
 
 **Sealworks Privacy Policy**
 
-Effective date: 2026-11-28
+Effective date: 2026-12-28
 
 Falcon Eyes Inc. (주식회사 팔콘아이즈, "we") publishes Sealworks (the "app"), an app for macOS, Windows and Android that places signatures, stamps and images on PDFs and can seal them. This policy explains how the app handles your information. It covers every version of the app: the Mac App Store version, the Android app on Google Play, and the macOS (DMG) and Windows versions downloaded from GitHub.
 
@@ -103,7 +103,7 @@ If this policy changes, we will publish the new version here with a new effectiv
 
 **Sealworks(씰웍스) 개인정보 처리방침**
 
-시행일: 2026-11-28
+시행일: 2026-12-28
 
 주식회사 팔콘아이즈(Falcon Eyes Inc., 이하 "회사")는 PDF에 서명·도장·이미지를 넣고 봉인할 수 있는 macOS·Windows·Android용 앱 Sealworks(이하 "앱")를 제공합니다. 이 방침은 앱이 이용자의 정보를 어떻게 다루는지 설명합니다. Mac App Store판, Google Play의 Android 앱, GitHub에서 받는 macOS(DMG)·Windows판에 모두 적용됩니다.
 
