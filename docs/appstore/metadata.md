@@ -81,90 +81,150 @@ App Store Connect에 넣을 글과 질문지 답변의 초안입니다. 제출 �
 
 ## 3. 프로모션 텍스트 (170자 이하)
 
-- **한국어** (80자 내외): 계약서 한 장에 서명하려고 출력·스캔하지 마세요. 서명과 도장을 끌어다 놓고 새 PDF로 저장하면 끝. 파일은 내 Mac 밖으로 나가지 않습니다.
-- **English**: Stop printing and scanning just to sign one page. Drag your signature or stamp onto the PDF and save a new copy. Your files never leave your Mac.
+- **한국어** (80자 내외): 계약서 한 장에 서명하려고 출력하지 마세요. 서명과 도장을 끌어다 놓고 새 PDF로 저장하면 끝. 파일은 내 Mac 밖으로 나가지 않습니다.
+- **English**: Stop printing just to sign one page. Drag your signature or stamp onto the PDF and save a new copy. Your files never leave your Mac.
 
 ---
 
 ## 4. 설명 (4,000자 이하)
 
+**2.1.0 기준 (2026-12-27).** 스토어에 올릴 Mac 앱은 네이티브 앱(`apple/`, macOS 26 이상)으로 정해져 있어 그 앱에 있는 기능만 적었습니다(`docs/superpowers/specs/2026-12-08-apple-native-app-design.md`). 대신 Electron판(`npm run dist:mas`, macOS 13 이상)을 올린다면 아래 세 곳을 바꿉니다.
+
+| 곳 | Electron판에서 |
+|---|---|
+| 종이 스캔, "알아 두세요"의 스캔 줄 | iPhone 스캔이 없음 → "사진에서 문서 펴기: 종이를 찍은 사진의 네 모서리를 맞춰 반듯한 쪽으로 만듭니다." / "Straighten photos of paper into pages by lining up the four corners." "알아 두세요" 줄은 뺌 |
+| 개인정보 | "직접 켜는 ‘믿을 수 있는 시각’만 봉인할 때 서명 해시를 시간 인증 서버로 보냅니다." / "Only the opt-in trusted time sends a hash of the seal to a time server." 를 더함 |
+| 심사 메모 | §10의 Electron용 줄로 바꿈 |
+
 ### 한국어
 
 ```
 PDF에 서명과 도장을 끌어다 놓고, 새 PDF로 저장하세요.
-출력도, 스캔도, 업로드도 필요 없습니다. 모든 작업은 내 Mac 안에서 이루어지고, 파일은 밖으로 나가지 않습니다.
+출력도, 업로드도 필요 없습니다. 모든 작업은 내 Mac 안에서 이루어지고, 파일은 밖으로 나가지 않습니다.
 
 3단계면 끝
 1. PDF 열기: 창에 끌어다 놓거나, Finder에서 "다음으로 열기"를 고릅니다.
 2. 서명·도장 놓기: 원하는 자리에 끌어다 놓고, 크기·각도·불투명도를 맞춥니다.
-3. 새 파일로 저장: 원본은 그대로 두고, "계약서_서명.pdf"처럼 새 파일로 저장합니다.
+3. 완료: 원본은 그대로 두고, "계약서_서명.pdf"처럼 새 파일로 저장합니다.
 
-할 수 있는 일
+서명·도장
 • 직접 서명: 트랙패드나 마우스로 그립니다. 잉크 색과 굵기를 고를 수 있습니다.
 • 도장·이미지: PNG·JPG를 가져오거나 붙여 넣습니다. 종이에 찍은 도장 사진은 흰 배경을 지워 줍니다.
 • 글자·날짜 도장: 이름, 오늘 날짜, (인), 사본 같은 글자를 고딕·손글씨·명조로 만듭니다.
-• 정확한 위치: mm 단위 위치 입력과 맞춤선.
 • 여러 쪽: 다른 쪽에 복사하거나, 모든 쪽의 같은 위치에 한 번에 넣습니다.
-• 한 번 등록하면 계속: 등록한 서명·도장은 다음 문서에서 바로 다시 씁니다.
+• 서식: 항목의 자리를 서식으로 저장해 두고, 목록으로 여러 파일을 한 번에 만듭니다.
+• 서명 받기 모드: 문서만 화면에 띄우고 앞에 있는 사람에게 서명을 받습니다.
+
+가리기
+• 찾아서 가리기: 주민등록번호, 카드번호, 여권번호, 전화번호를 찾아 저장한 파일에서 완전히 가립니다. 보내기 전에 결과를 한 번 확인하세요.
+• 파일을 열 때 알려 주기: 가리지 않은 번호가 몇 곳인지 알려 줍니다. 확정하기 전에는 아무것도 가리지 않습니다.
+• 제출용 사본: 신분증이나 통장 사본의 번호를 가리고 받는 곳과 날짜를 적어 넣습니다.
+
+종이와 스캔한 쪽
+• 종이 스캔: 가까이 있는 내 iPhone이나 iPad로 찍으면 반듯한 PDF 쪽이 됩니다.
+• 문서에서 찾기: 낱말을 찾습니다. 스캔한 쪽의 글자는 Mac 안에서 읽습니다.
+
+점검과 봉인
+• 봉인해서 저장: 저장한 PDF에 디지털 서명(PAdES)을 넣어, 이후에 누가 내용을 고치면 "봉인 뒤 수정됨"으로 드러나게 합니다. 서명 키는 내 Mac의 키체인으로 보호됩니다.
+• 봉인 확인: 봉인된 PDF가 봉인 뒤에 바뀌었는지 확인합니다.
+• 보내기 전 점검: 빈 칸, 메모, 숨은 글자처럼 놓치기 쉬운 것을 보여 줍니다.
 • 보관함: 연 문서와 놓아 둔 서명이 자동으로 저장되어, 나중에 이어서 작업할 수 있습니다.
-• 원본 변경 알림: 원본이나 저장한 파일이 앱 밖에서 바뀌면 알려 줍니다.
-• 봉인해서 저장: 저장한 PDF에 디지털 서명(PAdES)을 넣어, 이후에 누가 내용을 고치면 "봉인 뒤 수정됨"으로 드러나게 합니다. 서명 키는 내 Mac의 키체인에만 보관됩니다. [조건부]
 • 한국어·영어 화면.
 
 개인정보
-계정이 없고, 인터넷 연결 없이 동작합니다. 직접 켜는 ‘믿을 수 있는 시각’만 봉인할 때 서명 해시를 시간 인증 서버로 보냅니다. 앱은 사용 기록이나 문서 내용을 수집하지 않습니다.
+계정과 광고가 없고, 인터넷 연결 없이 동작합니다. 앱은 사용 기록이나 문서 내용을 수집하지 않습니다.
 
 알아 두세요
 • 이 앱은 PDF의 글자를 고치는 편집기가 아니라, 서명·도장·이미지를 얹어 새 PDF를 만드는 앱입니다.
-• 봉인은 파일이 바뀌었는지 확인하기 위한 기능입니다. 공인된 인증기관의 인증서를 쓰지 않으므로, 다른 PDF 뷰어에서는 서명자가 "확인되지 않음"으로 보일 수 있습니다. 특정 법령상 전자서명의 효력이 필요한 문서라면 해당 기관의 요구 사항을 먼저 확인하세요. [조건부]
+• 종이 스캔에는 같은 Apple 계정을 쓰는 iPhone이나 iPad가 가까이 있어야 합니다.
+• 봉인은 파일이 바뀌었는지 확인하기 위한 기능입니다. 공인된 인증기관의 인증서를 쓰지 않으므로, 다른 PDF 뷰어에서는 서명자가 "확인되지 않음"으로 보일 수 있습니다. 특정 법령상 전자서명의 효력이 필요한 문서라면 해당 기관의 요구 사항을 먼저 확인하세요.
 ```
 
 ### English
 
 ```
 Drag your signature or stamp onto a PDF and save it as a new file.
-No printing, no scanning, no uploading. Everything happens on your Mac, and your files never leave it.
+No printing and no uploading. Everything happens on your Mac, and your files never leave it.
 
 Three steps
 1. Open a PDF: drop it on the window, or choose Open With in Finder.
 2. Place your signature or stamp: drag it where it belongs, then adjust size, angle and opacity.
-3. Save a new file: the original stays untouched; you get a new copy such as "Contract_signed.pdf".
+3. Press Done: the original stays untouched; you get a new copy such as "Contract_signed.pdf".
 
-What you can do
+Sign & stamp
 • Draw your signature with the trackpad or mouse, in your choice of ink color and weight.
 • Import stamps and images (PNG, JPG) or paste them. Photos of ink stamps get their white background removed.
 • Make text and date stamps: your name, today's date, "Copy" and more, in several typefaces.
-• Place things precisely with millimeter positions and alignment guides.
 • Copy an item to other pages, or place it at the same spot on every page at once.
-• Reuse what you've added: your signatures and stamps stay ready for the next document.
+• Save the layout as a form, then make many files at once from a list.
+• Sign here mode: show only the document and let the person in front of you sign.
+
+Cover
+• Find and cover: find registration, card, passport and phone numbers and cover them for good in the saved copy. Check the result before you send it.
+• When a file opens, Sealworks says how many uncovered numbers it found. Nothing is covered until you confirm.
+• Make a copy for one use: cover the numbers on an ID or bank-book copy and write the recipient and date across it.
+
+Paper and scanned pages
+• Scan paper with your iPhone or iPad nearby. Each sheet becomes a straight PDF page.
+• Find words in a document. The text of scanned pages is read on your Mac.
+
+Check & seal
+• Seal and save: add a PDF digital signature (PAdES) so that any later edit shows as "Modified after sealing". The signing key is protected by your Mac's keychain.
+• Verify seal: check any sealed PDF and see whether it changed since it was sealed.
+• Before you send: see what's easy to miss, such as empty fields, notes and hidden text.
 • Pick up where you left off: opened documents and placed items are saved automatically in the Library.
-• Get notified when the original or a saved file is changed outside the app.
-• Seal and save: add a PDF digital signature (PAdES) so that any later edit shows as "Modified after sealing". The signing key stays in your Mac's keychain. [conditional]
 • English and Korean interface.
 
 Privacy
-No account, and it works without an internet connection. The app does not collect usage data or the contents of your documents.
+No account, no ads, and it works without an internet connection. The app does not collect usage data or the contents of your documents.
 
 Good to know
 • This app doesn't edit the text of a PDF. It adds signatures, stamps and images and saves a new PDF.
-• Sealing is for detecting changes. It doesn't use a certificate from a public certificate authority, so other PDF viewers may show the signer as "not verified". If a document requires a legally recognized electronic signature, check the requirements first. [conditional]
+• Scanning paper needs a nearby iPhone or iPad signed in to the same Apple Account.
+• Sealing is for detecting changes. It doesn't use a certificate from a public certificate authority, so other PDF viewers may show the signer as "not verified". If a document requires a legally recognized electronic signature, check the requirements first.
+```
+
+### 새로운 기능 (What's New, 4,000자 이하)
+
+스토어에서 처음 공개되는 버전에는 이 칸이 없습니다(업데이트부터 씀, `⚠ 확인 필요`: 화면에서 확인). Electron판이면 첫 줄을 "사진에서 문서 펴기 / Straighten photos of paper into pages"로 바꿉니다.
+
+한국어:
+
+```
+• 종이 스캔: 가까이 있는 iPhone이나 iPad로 찍으면 반듯한 PDF 쪽이 됩니다.
+• 문서에서 찾기: ⌘F로 낱말을 찾습니다. 스캔한 쪽도 됩니다.
+• 파일을 열 때 가리지 않은 주민등록번호·카드번호·여권번호가 몇 곳인지 알려 줍니다. 확정하기 전에는 아무것도 가리지 않습니다.
+• 다시 연 파일에 보관함의 항목이 남아 있으면 종류별로 알려 주고, 가리기 상자도 함께 가져옵니다.
+• PDF를 더 안전하게 열고, 양식에 채워진 내용도 보입니다.
+• 글자 읽기, 찾기, 저장이 얼마나 됐는지 보여 줍니다.
+```
+
+English:
+
+```
+• Scan paper with a nearby iPhone or iPad. Each sheet becomes a straight PDF page.
+• Find words in a document with ⌘F, scanned pages included.
+• When a file opens, Sealworks says how many uncovered registration, card and passport numbers it found. Nothing is covered until you confirm.
+• Reopen a file and the notice names what is waiting in the Library. Cover boxes come back too.
+• Security update for opening PDFs, and forms now show what is filled in.
+• Reading text, finding and saving show how far they are.
 ```
 
 메모:
 - **Windows, Claude, GitHub 다운로드** 같은 다른 플랫폼·배포 경로는 설명과 스크린샷에 넣지 않습니다(2.3.10). 앱 안 도움말 › GitHub 저장소 링크는 괜찮지만, 앱 안에 "Windows용 받기" 같은 문구가 없는지 확인합니다.
 - "무료"는 이름·부제·아이콘에 넣지 않습니다. 가격은 스토어가 보여 줍니다.
-- `[조건부]` 줄은 봉인 기능이 출시 빌드에 있을 때만 남깁니다(2.3.1·2.5.19: 앱에 없는 기능이나 숨은 기능 금지).
+- 앱에 없는 기능은 적지 않습니다(2.3.1·2.5.19). Android의 한 단계씩 안내(간편하게 쓰기)와 실시간 카메라 스캔은 Mac 앱에 없으므로 Google Play 글(`mobile/store/listing.md`)에서 옮겨 오지 않습니다.
 
 ---
 
 ## 5. 키워드 (100바이트)
 
-이름·부제에 이미 있는 단어는 반복하지 않는 것이 좋습니다(이름도 검색에 쓰임, `⚠ 확인 필요`: Apple 공식 문서가 아니라 일반적인 ASO 권고). 아래는 이름 후보 A 기준입니다.
+이름·부제에 이미 있는 단어는 반복하지 않는 것이 좋습니다(이름도 검색에 쓰임, `⚠ 확인 필요`: Apple 공식 문서가 아니라 일반적인 ASO 권고). 아래는 확정한 이름 Sealworks와 2.1.0 기능 기준입니다.
 
 | 언어 | 초안 | 바이트 |
 |---|---|---|
-| English | `signature,seal,contract,initials,tamper,PAdES,offline,overlay,watermark,esign,document,fill` | 91 |
-| 한국어 | `서명,날인,계약서,사인,봉인,위변조,오프라인,전자문서,이미지` | 83 |
+| English | `signature,contract,initials,redact,scan,OCR,tamper,PAdES,offline,watermark,esign,document,form` | 94 |
+| 한국어 | `서명,날인,계약서,사인,스캔,가리기,위변조,오프라인,신분증,직인` | 87 |
 
 (실제 바이트는 저장 직전에 `python3 -c 'print(len("…".encode()))'`로 다시 셉니다.) 남의 상표(Adobe, Acrobat, DocuSign 등)는 넣지 않습니다(2.3.7).
 
@@ -231,7 +291,7 @@ Apple: App Store Connect에 올리는 것 자체가 미국 서버로 올리는 �
 | 4 | 봉인 키 보관 (`safeStorage`) | macOS 키체인 | 키 보관 | **Apple 운영체제가 제공하는 암호화** (Apple 표 첫 줄: 서류 불필요) |
 | 5 | 원본 확인 (`hashBytes()`, `crypto.subtle.digest("SHA-256")`) | 해시 | 파일이 바뀌었는지 비교 | 해시만, 암호화 아님 (무결성) |
 | 6 | PDF 열기 (pdf.js) | 비밀번호가 걸린 PDF를 **읽기 위한 복호화**(PDF 표준 RC4/AES) | 문서 보기 | 복호화만 하고 암호화 기능은 없음. pdf-lib는 PDF를 암호화하지 않음 `⚠ 확인 필요`(비밀번호 PDF를 실제로 여는지) |
-| 7 | Electron/Chromium 런타임 | BoringSSL(TLS), WebCrypto 등 표준 알고리즘이 **포함**됨 (Electron 가이드가 AES, RSA, ECDSA, SHA 등을 나열) | 앱 기능으로 쓰지 않음 | 앱은 네트워크를 쓰지 않고(CSP), MAS 빌드는 `network.client`가 없어 TLS 연결이 일어날 수 없음. 페이지는 WebCrypto로 암호화하지 않음(해시만) |
+| 7 | Electron/Chromium 런타임 | BoringSSL(TLS), WebCrypto 등 표준 알고리즘이 **포함**됨 (Electron 가이드가 AES, RSA, ECDSA, SHA 등을 나열) | 앱 기능으로 쓰지 않음 | 앱은 네트워크를 쓰지 않고(CSP), MAS 빌드는 `network.client`가 없어 TLS 연결이 일어날 수 없음. 페이지는 WebCrypto로 암호화하지 않음(해시만). `⚠ 확인 필요`(2026-12-27): 지금은 Electron판과 네이티브판 모두 `network.client`가 있으므로 이 줄의 근거를 법무와 다시 확인 |
 
 BIS 원문(Technical Note 1 to 5A002.a): "데이터 기밀성용 암호"란 디지털 기법으로 다음을 **제외한** 암호 기능을 수행하는 것: a. 인증, b. 디지털 서명, c. 데이터 무결성, d. 부인 방지, e. DRM, f. 오락·방송·의료기록용 암호화/복호화, g. a~f를 돕는 키 관리. → 이 앱의 암호 기능(1~5)은 모두 제외 항목에 들어가므로 5A002.a(통제 대상 암호)에 해당하지 않는다는 것이 핵심 논리입니다.
 
@@ -281,30 +341,36 @@ Apple 서류 표(Export compliance documentation for encryption): OS 암호화�
 연락처: 회사 담당자 이름, 이메일, **국제 형식 전화번호(+82 …)**(레퍼런스 저장소에 따르면 2026-08부터 국제 형식 필수, `⚠ 확인 필요`). 로그인 정보: "필요 없음".
 
 ```
-Thank you for reviewing <App Name>.
+Thank you for reviewing Sealworks.
 
-No account or sign-in is needed, and the app works offline. The only network use is opt-in: with "Add a trusted time" turned on in the Sealer (off by default), each seal sends a 32-byte SHA-256 hash of its signature to DigiCert's RFC 3161 time server (http://timestamp.digicert.com).
+No account or sign-in is needed. The app makes no network connection of its own and works offline.
 
-Quick test with the built-in example (about 1 minute):
-1. Launch the app. On the Library screen, click "Try an example document".
-2. In the right-hand "Signatures & stamps" panel, click a sample signature or stamp, or drag it onto the page. Drag the corner to resize, the top handle to rotate.
-3. Click "Save to file". Choose a location in the standard macOS save panel. A new PDF is created; the original is not changed.
-4. Optional: File > Open (or drop any PDF on the window, or use Finder > Open With) to try your own PDF.
-[conditional] 5. In the save dialog, turn on "Seal and save". The first time, the app asks for a sealer name to create a signing identity, stored in the macOS keychain. Then use "Verify seal…" on the saved PDF: it shows "Seal intact". Any later edit to that file shows as "Modified after sealing".
+Quick test with a built-in example (about 1 minute):
+1. Launch the app. On the Library screen, under "Try an example", open the lease.
+2. In the Sign & stamp mode, click a sample signature or stamp, or drag it onto the page. Drag the corner to resize, the top handle to rotate.
+3. Click "Done" and save. A new PDF is created; the original is not changed.
+4. Optional: open your own PDF (File > Open, drop it on the window, or Finder > Open With).
+5. In the save window, turn on "Seal and save". The first time, the app asks for a sealer name to create a signing identity, protected by the macOS keychain. Then use "Verify seal" on the saved PDF: it shows "Seal intact". Any later edit to that file shows as "Modified after sealing".
+6. Optional, needs an iPhone or iPad on the same Apple Account: File > "Scan with iPhone or iPad..." uses the system's Continuity Camera. The Mac app itself does not use the Mac's camera.
 
 Notes on App Sandbox:
-- The app only reads and writes files the user picks in the open/save panels (com.apple.security.files.user-selected.read-write) and keeps security-scoped bookmarks (com.apple.security.files.bookmarks.app-scope) so it can tell the user, in later sessions, whether an original PDF was moved or changed.
-- com.apple.security.files.downloads.read-write: the Downloads folder is the default save location when no folder has been chosen yet.
-- com.apple.security.network.client: used only by the opt-in trusted time described above. The app collects no data.
+- The app only reads and writes files the user picks in the open/save panels, opens from Finder or drops on the window (com.apple.security.files.user-selected.read-write), and keeps security-scoped bookmarks (com.apple.security.files.bookmarks.app-scope) so it can tell the user, in later sessions, whether an original PDF was moved or changed.
+- com.apple.security.network.client: required by WebKit's own processes in a sandboxed app, even for pages bundled in the app. The app's page may load only its own bundled files. The app collects no data.
 
-Language: English and Korean (View > Language).
+Language: English and Korean.
 "Seal" is a tamper-evident PDF digital signature (PAdES) with a self-signed certificate. It does not claim any legal certification.
+```
+
+Electron판을 올릴 때는 6번을 빼고, 네트워크 두 줄을 이렇게 바꿉니다:
+
+```
+The app works offline. The only network use is opt-in: with "Add a trusted time" turned on in the Sealer (off by default), each seal sends a 32-byte SHA-256 hash of its signature to DigiCert's RFC 3161 time server (http://timestamp.digicert.com).
+- com.apple.security.network.client: used only by the opt-in trusted time described above.
 ```
 
 (한국어 요약: 계정 없음, 오프라인. 예시 문서로 1분 테스트, 저장은 표준 저장 패널, 봉인은 조건부, 각 entitlement를 쓰는 이유, 봉인은 법적 인증을 주장하지 않음.)
 
-- 메뉴 이름(View > Language, File > Open, "Try an example document", "Save to file")은 영어 UI 작업이 끝난 뒤 실제 라벨로 맞춥니다.
-- `downloads.read-write`를 빼면 해당 줄도 뺍니다.
+- 제출 전에 메뉴와 버튼 이름을 실제 스토어 빌드(영어)에서 한 번 더 확인합니다. 위 이름은 코드의 문구에서 가져왔습니다.
 
 ---
 
@@ -321,6 +387,9 @@ GitHub Pages는 조직 저장소(`falcons-eyes/pdf-editor`)의 `docs/` 또는 `g
 ---
 
 ## 12. 스크린샷·아이콘
+
+**2.1.0 기준 상태 (2026-12-27): `docs/appstore/screenshots/{en,ko}/` 10장 모두 새로 찍어야 합니다.** 2026-11-26에 1.2.0 화면으로 만든 것이라 네 가지 모드와 "완료" 버튼이 없고 옛 "파일로 저장" 버튼이 보입니다. 규격(2880×1800, 알파 없음)은 맞습니다. `docs/tools/appstore-shots.cjs`는 웹 화면에 창 버튼을 그려 넣는 방식이라 네이티브 앱의 창과 다르므로, 네이티브 앱은 실제 앱 창에서 찍습니다. 넣으면 좋은 장면: 가리기(찾아서 가리기), 쪽 정리, 문서에서 찾기.
+
 
 - **스크린샷**: 2880×1800(권장, Retina) 또는 1440×900, 16:10, PNG, **알파 채널 없이** 내보내기(미리보기 앱 › 내보내기에서 "알파" 끄기, 또는 `sips -s format jpeg in.png --out out.jpg`로 JPEG 변환. 확인: `sips -g hasAlpha out.png` → `no`). 한국어판·영어판 각각. 최대 10장. 실제 macOS 앱 창(신호등 버튼, 메뉴 막대)을 쓰고 가짜 데이터(`docs/tools/seed-page.js`)를 씁니다(자세한 계획은 [featuring-assets.md](featuring-assets.md)).
   권장 순서: ① 계약서에 서명·도장을 놓은 편집 화면 ② 서명 그리기 ③ 도장 배경 지우기 ④ 보관함(상태 표시) ⑤ 저장 패널과 `_서명.pdf` ⑥ 봉인 확인 `[조건부]`.

@@ -17,6 +17,18 @@ PDF Editor 데스크톱 앱(`desktop/`, Electron)을 **회사 명의(조직 개�
 
 ---
 
+## 0. 2.1.0을 올리려면 (2026-12-27)
+
+아래 1~5장은 2026-11-25에 Electron판을 기준으로 쓴 계획입니다. 지금 정해진 방향은 **네이티브 앱(`apple/`, macOS 26 이상)이 같은 앱 레코드에서 Electron판을 대신하는 것**입니다(`docs/superpowers/specs/2026-12-08-apple-native-app-design.md`).
+
+1. **준비**: Xcode 26 이상과 XcodeGen, 키체인에 Apple Distribution과 3rd Party Mac Developer Installer 인증서(개인 키 포함), `desktop/build/mas/embedded.provisionprofile`. 인증서와 프로파일은 git에 없으므로 새 Mac에는 따로 옮겨야 합니다.
+2. **빌드**: `VERSION=2.1.0 BUILD=<n> apple/scripts/archive.sh mac` → `apple/build/export/mac/Sealworks.pkg`. `VERSION`을 빼면 `project.yml`의 2.0.0이 됩니다. `BUILD`는 App Store Connect에 올린 모든 빌드보다 커야 합니다.
+3. **업로드와 제출**(계정 주인): Transporter로 올리고, 글은 [metadata.md](metadata.md) §2~5, 심사 메모는 §10을 넣습니다. 스크린샷은 §12대로 새로 찍습니다.
+
+`release.yml`의 `mas` 잡은 네이티브가 아니라 **Electron판** 패키지를 만듭니다. 서명 비밀 값이 없으면 건너뜁니다.
+
+---
+
 ## 1. 핵심 요약
 
 1. **샌드박스 때문에 깨지는 기능**: (a) 원본 옆에 `_서명.pdf`로 바로 저장, (b) 다음 실행에서 원본·저장 파일을 다시 확인(지금 코드는 권한 오류를 "파일 사라짐"으로 잘못 표시하게 됨), (c) Finder·드롭으로 연 파일을 다음 실행에도 추적. 열기 패널, 이미지 가져오기, 보관함(앱 데이터), 봉인 키 새로 만들기는 그대로 동작할 것으로 봅니다. → 보안 범위 북마크 + 저장 패널 + "권한 필요" 상태로 고칩니다([sandbox-plan.md](sandbox-plan.md) §4~5).
