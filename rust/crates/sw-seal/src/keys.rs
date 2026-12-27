@@ -186,7 +186,7 @@ impl PrivKey {
         let h = HashAlg::Sha256.digest(msg);
         let io = |e: String| crate::error::SealError::new(Reason::Key, format!("signing failed ({e})"));
         Ok(match self {
-            PrivKey::Rsa(k) => k.sign(HashAlg::Sha256.pkcs1(), &h).map_err(|e| io(e.to_string()))?,
+            PrivKey::Rsa(k) => rsa_sign_blinded(k, &mut rand_core::OsRng, &h).map_err(|e| io(e.to_string()))?,
             PrivKey::P256(k) => {
                 let sk = p256::ecdsa::SigningKey::from(k);
                 let s: p256::ecdsa::Signature = sk.sign_prehash(&h).map_err(|e| io(e.to_string()))?;
@@ -204,6 +204,13 @@ impl PrivKey {
             }
         })
     }
+}
+
+/// RSA PKCS#1 v1.5 over a SHA-256 digest, with the private-key operation blinded by `rng`. The signature bytes are
+/// the same as without blinding. `RsaPrivateKey::sign` does not blind, and rsa 0.9 is not constant-time
+/// (RUSTSEC-2023-0071): blinding makes timing harder to use, only rsa 0.10 is the full fix.
+fn rsa_sign_blinded<R: rand_core::CryptoRngCore>(k: &RsaPrivateKey, rng: &mut R, sha256: &[u8]) -> rsa::Result<Vec<u8>> {
+    k.sign_with_rng(rng, HashAlg::Sha256.pkcs1(), sha256)
 }
 
 /// A public key from a certificate.
@@ -346,5 +353,42 @@ mod tests {
         let s5 = k5.sign_sha256(b"x").unwrap();
         assert!(verify_signature(OID_ECDSA_SHA256, None, None, &k5.public(), &[b"x"], &s5).unwrap());
         assert_eq!(PubKey::from_spki(&k5.public().to_spki()).unwrap(), k5.public());
+    }
+
+    /// OsRng that counts the bytes it hands out
+    struct CountingRng(usize);
+    impl rand_core::RngCore for CountingRng {
+        fn next_u32(&mut self) -> u32 {
+            self.0 += 4;
+            rand_core::OsRng.next_u32()
+        }
+        fn next_u64(&mut self) -> u64 {
+            self.0 += 8;
+            rand_core::OsRng.next_u64()
+        }
+        fn fill_bytes(&mut self, d: &mut [u8]) {
+            self.0 += d.len();
+            rand_core::OsRng.fill_bytes(d)
+        }
+        fn try_fill_bytes(&mut self, d: &mut [u8]) -> std::result::Result<(), rand_core::Error> {
+            self.0 += d.len();
+            rand_core::OsRng.try_fill_bytes(d)
+        }
+    }
+    impl rand_core::CryptoRng for CountingRng {}
+
+    #[test]
+    fn rsa_signing_is_blinded() {
+        let k = PrivKey::generate_rsa2048().unwrap();
+        let PrivKey::Rsa(raw) = &k else { unreachable!() };
+        let h = HashAlg::Sha256.digest(b"hello");
+        let mut rng = CountingRng(0);
+        let sig = rsa_sign_blinded(raw, &mut rng, &h).unwrap();
+        assert!(rng.0 >= 256, "the blinding factor is as long as the modulus, got {} random bytes", rng.0);
+        // PKCS#1 v1.5 is deterministic: blinding must not change the signature
+        assert_eq!(sig, raw.sign(HashAlg::Sha256.pkcs1(), &h).unwrap());
+        assert_eq!(sig, k.sign_sha256(b"hello").unwrap());
+        assert!(verify_signature(OID_SHA256_RSA, None, None, &k.public(), &[b"hel", b"lo"], &sig).unwrap());
+        assert!(!verify_signature(OID_SHA256_RSA, None, None, &k.public(), &[b"hellO"], &sig).unwrap());
     }
 }
