@@ -93,13 +93,13 @@ const pngBetween = (raw, from, to) => {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(body)), chunk("IEND", Buffer.alloc(0))]);
 };
 const statusBar = () => +(/type=statusBars frame=\[0,0\]\[\d+,(\d+)\]/.exec(sh("dumpsys window"))?.[1] || 0);
-// a phone with the three buttons: their bar is left out too
-const navBar = () => (EMULATOR ? 0 : +(/type=navigationBars frame=\[0,(\d+)\]\[\d+,\d+\]/.exec(sh("dumpsys window"))?.[1] || 0));
+// a phone with the three buttons: their bar is left out too, and so is a tablet's taskbar
+const navBar = (kind) => (EMULATOR && kind !== "tablet" ? 0 : +(/type=navigationBars frame=\[0,(\d+)\]\[\d+,\d+\]/.exec(sh("dumpsys window"))?.[1] || 0));
 let OUT = "";
 const shot = async (name, settle = 1400) => {
   await sleep(settle);
   const cap = execFileSync(ADB, ["-s", SERIAL, "exec-out", "screencap", ...DISPLAY], { maxBuffer: 64 << 20 });
-  fs.writeFileSync(path.join(OUT, `${name}.png`), pngBetween(cap, statusBar(), navBar()));
+  fs.writeFileSync(path.join(OUT, `${name}.png`), pngBetween(cap, statusBar(), navBar(name.split("-")[0])));
   console.log(`  ${path.relative(ROOT, path.join(OUT, name + ".png"))}`);
 };
 
