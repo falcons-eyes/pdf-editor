@@ -62,7 +62,7 @@
   <aside class="doc-side">
     <nav class="toc" aria-labelledby="toc-title">
       <h2 id="toc-title">이 페이지의 질문</h2>
-      <ol><li><a href="#first-launch">처음 열 때 경고가 떠요. 어떻게 여나요?</a></li><li><a href="#data">내 데이터는 어디에 저장되나요?</a></li><li><a href="#backup">봉인 키(.p12)는 어떻게 백업하고 되살리나요?</a></li><li><a href="#verify">봉인은 어떻게 확인하나요? Acrobat에서는 왜 서명자를 확인할 수 없다고 나오나요?</a></li><li><a href="#preview">macOS 미리보기에서 다시 저장했더니 봉인이 깨졌어요.</a></li><li><a href="#legal">봉인은 법적으로 인정된 전자서명인가요?</a></li><li><a href="#cover">가리기로 가린 내용은 정말 지워지나요?</a></li><li><a href="#ai">AI가 내 문서를 읽지 못하게 할 수 있나요?</a></li><li><a href="#sign-here">매장 태블릿에서 손님마다 서명을 받으려면 어떻게 하나요?</a></li><li><a href="#default-app">PDF를 Sealworks로 바로 열려면 어떻게 하나요?</a></li><li><a href="#language">언어는 어떻게 바꾸나요?</a></li><li><a href="#bug">버그는 어떻게 알리나요?</a></li></ol>
+      <ol><li><a href="#first-launch">처음 열 때 경고가 떠요. 어떻게 여나요?</a></li><li><a href="#scan">종이 서류를 찍어서 PDF로 만들려면 어떻게 하나요?</a></li><li><a href="#data">내 데이터는 어디에 저장되나요?</a></li><li><a href="#backup">봉인 키(.p12)는 어떻게 백업하고 되살리나요?</a></li><li><a href="#verify">봉인은 어떻게 확인하나요? Acrobat에서는 왜 서명자를 확인할 수 없다고 나오나요?</a></li><li><a href="#preview">macOS 미리보기에서 다시 저장했더니 봉인이 깨졌어요.</a></li><li><a href="#legal">봉인은 법적으로 인정된 전자서명인가요?</a></li><li><a href="#cover">가리기로 가린 내용은 정말 지워지나요?</a></li><li><a href="#ai">AI가 내 문서를 읽지 못하게 할 수 있나요?</a></li><li><a href="#sign-here">매장 태블릿에서 손님마다 서명을 받으려면 어떻게 하나요?</a></li><li><a href="#default-app">PDF를 Sealworks로 바로 열려면 어떻게 하나요?</a></li><li><a href="#language">언어는 어떻게 바꾸나요?</a></li><li><a href="#bug">버그는 어떻게 알리나요?</a></li></ol>
     </nav>
   </aside>
   <div class="doc support">
@@ -91,9 +91,19 @@
   <li>"Windows의 PC 보호" 파란 창이 뜨면 <strong>추가 정보</strong>를 누르고 <strong>실행</strong>을 누릅니다.</li>
   <li>설치가 끝나면 시작 메뉴에서 <strong>Sealworks</strong>를 엽니다. PDF 파일을 우클릭 › 연결 프로그램에서도 고를 수 있습니다.</li>
 </ol>
-<p class="note">내 Mac이 어느 쪽인지 모르겠다면: 사과 메뉴 › <strong>이 Mac에 관하여</strong>에서 <code>칩</code>이 Apple M…이면 <code>arm64</code> DMG를, <code>프로세서</code>가 Intel…이면 <code>x64</code> DMG를 받으세요.</p></div><div class="faq-item"><h3 id="data">내 데이터는 어디에 저장되나요?</h3>
+<p class="note">내 Mac이 어느 쪽인지 모르겠다면: 사과 메뉴 › <strong>이 Mac에 관하여</strong>에서 <code>칩</code>이 Apple M…이면 <code>arm64</code> DMG를, <code>프로세서</code>가 Intel…이면 <code>x64</code> DMG를 받으세요.</p></div><div class="faq-item"><h3 id="scan">종이 서류를 찍어서 PDF로 만들려면 어떻게 하나요?</h3>
+<p>Android 앱 2.1부터 카메라로 종이를 찍어 PDF로 만들 수 있습니다.</p>
+<ol>
+  <li>첫 화면에서 <strong>종이 찍기</strong>를 누릅니다. 화면이 넓은 태블릿에서는 <strong>스캔해서 새 문서</strong>를 누릅니다. 카메라를 써도 되는지 물으면 허용합니다.</li>
+  <li>종이를 비추고 잠깐 멈춥니다. 앱이 종이를 찾아 테두리를 그리고 알아서 찍습니다. 여러 쪽이면 다음 쪽을 이어서 비춥니다.</li>
+  <li><strong>완료</strong>를 누르고 찍은 쪽을 확인합니다. 모서리가 어긋났으면 <strong>고치기</strong>에서 <strong>모서리 맞추기</strong>를 고릅니다.</li>
+  <li><strong>이대로 쓰기</strong>를 누르면 PDF가 됩니다. 바로 서명하거나 가릴 수 있습니다.</li>
+</ol>
+<p>알아서 찍히지 않으면 셔터를 눌러 직접 찍으세요. 어두운 곳에서는 <strong>손전등</strong>을 켜 보세요.</p>
+<p>카메라는 스캔하는 동안에만, 허용한 경우에만 씁니다. 허용하지 않아도 <strong>사진에서 고르기</strong>로 이미 찍어 둔 사진을 쓸 수 있습니다. 나중에 켜려면 같은 화면에서 <strong>카메라 허용하기</strong>를 누릅니다. 찍은 사진은 기기 밖으로 나가지 않습니다.</p>
+<p>Windows와 Mac에서는 <strong>사진으로 새 문서</strong>에서 종이를 찍은 사진을 고르고 네 모서리를 맞추면 됩니다.</p></div><div class="faq-item"><h3 id="data">내 데이터는 어디에 저장되나요?</h3>
 <p>모두 내 컴퓨터 안에 있습니다. 보관함(문서 사본, 놓아 둔 서명 위치, 등록한 서명·도장, 저장한 서식, 봉인 사용 기록, 믿는 사람 목록, 설정)과 봉인 키는 아래 폴더에 저장됩니다.</p>
-<div class="table-wrap"><table><thead><tr><th scope="col">판</th><th scope="col">저장 위치</th></tr></thead><tbody><tr><td>Mac App Store판 (출시 후)</td><td>앱 컨테이너 안, <code>~/Library/Containers/com.falconoon.sealworks/</code></td></tr><tr><td>GitHub에서 받은 macOS판 (DMG)</td><td><code>~/Library/Application Support/PDF Editor</code></td></tr><tr><td>Windows판</td><td><code>%APPDATA%\PDF Editor</code></td></tr><tr><td>Android판 (Google Play, 출시 후)</td><td>휴대폰·태블릿 안의 앱 전용 저장공간 (다른 앱은 읽을 수 없음)</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">판</th><th scope="col">저장 위치</th></tr></thead><tbody><tr><td>Mac App Store판 (출시 후)</td><td>앱 컨테이너 안, <code>~/Library/Containers/com.falconoon.sealworks/</code></td></tr><tr><td>GitHub에서 받은 macOS판 (DMG)</td><td><code>~/Library/Application Support/PDF Editor</code></td></tr><tr><td>Windows판</td><td><code>%APPDATA%\PDF Editor</code></td></tr><tr><td>Android판 (Google Play)</td><td>휴대폰·태블릿 안의 앱 전용 저장공간 (다른 앱은 읽을 수 없음)</td></tr></tbody></table></div>
 <p>앱 이름이 PDF Editor였을 때의 폴더 이름을 그대로 씁니다. 그래서 1.0에서 업데이트해도 문서가 모두 남아 있습니다. 봉인 키는 이 폴더 안의 <code>seal</code> 폴더에, macOS 키체인, Windows(DPAPI), Android 키 저장소(Keystore)가 지키는 키로 암호화해서 저장합니다.</p>
 <p>모두 지우려면 앱을 닫고 이 폴더를 지우면 됩니다. Mac과 Windows에서는 앱을 삭제해도 이 폴더가 남아 있고, Android에서는 앱을 삭제하면 저장공간도 함께 지워집니다. macOS에서는 "키체인 접근" 앱에서 이 앱의 키체인 항목도 지울 수 있습니다. 원본 PDF와 다른 곳에 저장한 파일은 영향을 받지 않습니다.</p></div><div class="faq-item"><h3 id="backup">봉인 키(.p12)는 어떻게 백업하고 되살리나요?</h3>
 <p>봉인하는 사람 정보(<strong>봉인해서 저장</strong>에 쓰는 개인 키와 인증서)는 이 컴퓨터에만 있습니다. 백업 없이 컴퓨터를 잃어버리거나 초기화하면 새로 만들어야 하고 지문도 바뀝니다.</p>
