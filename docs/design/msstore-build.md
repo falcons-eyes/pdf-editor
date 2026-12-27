@@ -33,7 +33,10 @@ Unset → test identity `FalconEyes.Sealworks.Test` / `CN=SealworksTest` (sidelo
 same names from repository variables when they exist.
 
 Submission build (Windows): `MSSTORE_REQUIRE_IDENTITY=1 MSSTORE_IDENTITY_NAME=… MSSTORE_PUBLISHER=… npm run dist:msstore`,
-then upload both `.appx` files to the submission's Packages page.
+then upload both `.appx` files to the submission's Packages page. Without a Windows PC, set the repository variables
+and start `.github/workflows/msstore-submission.yml` by hand (Actions › msstore-submission › Run workflow): it builds
+the same two unsigned files as the artifact `msstore-appx-submission` and sends nothing to Microsoft. Don't submit
+`msstore.yml`'s artifacts: they are test-signed and have the inspector fuse on.
 
 ## Runtime differences (main only; the page is unchanged)
 
@@ -119,6 +122,6 @@ reloads. Seal keys move with a `.p12` backup. No automatic import on first launc
 
 - Reserve the name in Partner Center, copy Package/Identity/Name, Publisher and PublisherDisplayName
   into the variables above (repository variables for CI).
-- Store listing: privacy policy URL, support contact, screenshots, age rating. If the submission asks
+- Store listing (text and answers drafted in `docs/msstore/listing.md`): privacy policy URL, support contact, screenshots, age rating. If the submission asks
   why the restricted capability `runFullTrust` is used: it is a Win32 (Electron) desktop app.
-- `release.yml` doesn't build the Store package yet.
+- `release.yml` doesn't build the Store package; `msstore-submission.yml` does, started by hand.

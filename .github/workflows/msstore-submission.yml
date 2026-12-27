@@ -1,0 +1,76 @@
+name: msstore-submission
+
+# The Microsoft Store packages to upload by hand in Partner Center: x64 + arm64 .appx with the real package identity,
+# unsigned (the Store signs them). Started by hand only; it uploads nothing to Microsoft. msstore.yml is the one that
+# tests the package (its .appx files are test-signed with the inspector fuse on: never submit those).
+# Needs the repository variables MSSTORE_IDENTITY_NAME and MSSTORE_PUBLISHER (Partner Center › Product identity);
+# MSSTORE_PUBLISHER_DISPLAY_NAME when it isn't "Falcon Eyes Inc.". See docs/design/msstore-build.md.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Store packages (unsigned)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: desktop
+        shell: pwsh
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      MSSTORE_REQUIRE_IDENTITY: "1"
+      MSSTORE_IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
+      MSSTORE_PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
+      MSSTORE_PUBLISHER_DISPLAY_NAME: ${{ vars.MSSTORE_PUBLISHER_DISPLAY_NAME }}
+    steps:
+      - name: Identity is set
+        working-directory: .
+        run: |
+          if (-not $env:MSSTORE_IDENTITY_NAME -or -not $env:MSSTORE_PUBLISHER) { Write-Host "::error::set the repository variables MSSTORE_IDENTITY_NAME and MSSTORE_PUBLISHER first"; exit 1 }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - run: npm ci
+
+      - name: Rust targets and OCR models
+        shell: bash
+        run: |
+          rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+          sh ../rust/crates/sw-ocr/fetch-models.sh
+
+      - run: npm run dist:msstore
+
+      - name: Check identity and version
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $files = @(Get-ChildItem dist/msstore/*.appx)
+          if ($files.Count -ne 2) { Write-Host "::error::expected 2 packages, got $($files.Count)"; exit 1 }
+          foreach ($f in $files) {
+            $zip = [IO.Compression.ZipFile]::OpenRead($f.FullName)
+            $reader = New-Object IO.StreamReader(($zip.Entries | Where-Object FullName -eq "AppxManifest.xml").Open())
+            [xml] $m = $reader.ReadToEnd(); $reader.Close(); $zip.Dispose()
+            $id = $m.Package.Identity
+            Write-Host "$($f.Name): $($id.Name) $($id.Version) $($id.ProcessorArchitecture)"
+            if ($id.Name -cne $env:MSSTORE_IDENTITY_NAME -or $id.Publisher -cne $env:MSSTORE_PUBLISHER -or $id.Version -ne "$version.0") { Write-Host "::error::wrong identity or version in $($f.Name)"; exit 1 }
+          }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: msstore-appx-submission
+          path: desktop/dist/msstore/*.appx
+          if-no-files-found: error
+          retention-days: 14
