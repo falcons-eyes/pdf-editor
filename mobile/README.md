@@ -1,7 +1,7 @@
 # Sealworks for Android
 
 Capacitor 8 shell (Android only) for `web/pdf-editor.html`, the same offline page the desktop app ships.
-Package `com.falconoon.sealworks`, version 2.0.0 (versionCode 6), minSdk 26, target/compile SDK 36.
+Package `com.falconoon.sealworks`, version 2.1.1 (versionCode 8), minSdk 26, target/compile SDK 36.
 Design contract: `docs/design/android.md` (plus `seal-and-language.md`, `appstore-build.md`).
 
 ```sh

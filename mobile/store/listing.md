@@ -96,6 +96,24 @@ Made by Falcon Eyes Inc. Source available on GitHub.
 만든 곳: 주식회사 팔콘아이즈(Falcon Eyes Inc.). 소스는 GitHub에 공개되어 있습니다.
 ```
 
+## What's new in 2.1.1 (versionCode 8; 500 characters at most in each language)
+
+en-US:
+
+```
+• A smaller app that opens faster.
+
+Everything works as before. Nothing leaves your device.
+```
+
+ko-KR:
+
+```
+• 앱이 더 작아지고 더 빨리 열려요.
+
+쓰는 방법은 그대로예요. 아무것도 기기 밖으로 나가지 않아요.
+```
+
 ## What's new in 2.1.0 (versionCode 7; 500 characters at most in each language)
 
 en-US:
