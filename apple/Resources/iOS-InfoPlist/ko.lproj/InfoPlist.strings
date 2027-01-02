@@ -1,2 +1,5 @@
 /* VisionKit의 문서 카메라 (desktop.scanPages, apple/Shared/Scan/IOSScanner.swift) */
 "NSCameraUsageDescription" = "종이 문서를 찍어 PDF 쪽으로 만들 때 카메라를 씁니다. 사진은 이 기기 안에서만 처리되며 어디로도 보내지 않습니다.";
+"SHORTCUT_OPEN" = "PDF 열기";
+"SHORTCUT_SCAN" = "문서 스캔";
+"SHORTCUT_VERIFY" = "봉인 확인";

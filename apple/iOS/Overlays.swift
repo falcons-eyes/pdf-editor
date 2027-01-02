@@ -20,6 +20,8 @@ struct ToastMirror: Codable, Identifiable, Equatable {
     var id: String
     var text: String
     var err: Bool
+    /// 0 to 1, on a toast for work under way
+    var progress: Double?
     var actions: [Action]
 }
 
@@ -61,7 +63,7 @@ extension Shell {
             ("여러 개", "square.stack"), ("Make many", "square.stack"), ("보내기 전", "checkmark.shield"),
             ("조정", "slider.horizontal.3"), ("Adjust", "slider.horizontal.3"), ("복제", "plus.square.on.square"), ("Duplicate", "plus.square.on.square"),
             ("가운데", "scope"), ("Center", "scope"), ("모든 쪽", "square.stack.3d.up"), ("옮기기", "arrow.right.doc.on.clipboard"),
-            ("간인", "seal"), ("지우기", "trash"), ("삭제", "trash"), ("빼기", "minus.circle"), ("Remove", "trash"), ("Delete", "trash"),
+            ("간인", "seal"), ("지우기", "trash"), ("삭제", "trash"), ("빼기", "minus.circle"), ("Remove", "minus.circle"), ("Delete", "trash"),
             ("회전", "rotate.right"), ("Rotate", "rotate.right"), ("이름", "pencil"), ("Rename", "pencil"), ("열기", "doc"), ("Open", "doc"),
             ("Finder", "folder"), ("정보", "info.circle"), ("About", "info.circle"), ("봉인 확인", "checkmark.seal"), ("봉인", "seal"),
             ("예제", "doc.text.magnifyingglass"), ("Example", "doc.text.magnifyingglass"), ("설정", "gearshape"), ("Settings", "gearshape"),
@@ -78,8 +80,15 @@ extension Shell {
         for t in list where !toasts.contains(where: { $0.id == t.id }) {
             log("toast: \(t.text) \(t.actions.map(\.label))")
             AccessibilityNotification.Announcement(t.text).post()
+            if t.err { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+            else if t.progress == nil, t.text.contains("저장했") || t.text.hasPrefix("Saved") || t.text.hasPrefix("Sealed") { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         }
         toasts = list
+    }
+
+    /// The page's timer for a toast, held or let go on.
+    func holdToast(_ id: String, _ hold: Bool) {
+        webView?.callAsyncJavaScript("window.__shellToast?.(r, h)", arguments: ["r": id, "h": hold], in: nil, in: .page) { _ in }
     }
 
     // MARK: dialogs
@@ -257,6 +266,16 @@ struct DialogSheet: View {
         }
         .presentationDetents(Self.height(d) < 460 ? [.medium, .large] : [.large])
         .presentationDragIndicator(.visible)
+        // a signature drawn or a form filled in isn't lost to a swipe down: 취소 is the way out then
+        .interactiveDismissDisabled(unsaved)
+    }
+
+    private var unsaved: Bool {
+        switch d.id {
+        case "dlg-draw": primary != nil && primary?.disabled != true // off while the pad is empty
+        case "dlg-many", "dlg-form", "dlg-sealer": true
+        default: false
+        }
     }
 
     static func height(_ d: DialogMirror) -> CGFloat {
@@ -301,51 +320,62 @@ struct ToastStack: View {
                 ForEach(shell.state.kiosk ? [] : shell.toasts) { t in
                     ToastBanner(shell: shell, toast: t)
                         .glassEffectID(t.id, in: ns)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .transition(Motion.from(.top))
                 }
             }
             .frame(maxWidth: 520)
         }
-        .animation(.smooth(duration: 0.25), value: shell.toasts)
+        .animation(Motion.quick, value: shell.toasts.map(\.id))
     }
 }
 
 private struct ToastBanner: View {
     let shell: Shell
     let toast: ToastMirror
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        HStack(spacing: 10) {
+        // large text: the buttons go under the words
+        let row = size.isAccessibilitySize && !toast.actions.isEmpty
+        let lay = row ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        lay {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(toast.err ? AnyShapeStyle(.white) : AnyShapeStyle(tint))
+                .font(.body.weight(.semibold))
+                .foregroundStyle(toast.err ? AnyShapeStyle(.red) : AnyShapeStyle(tint))
                 .symbolRenderingMode(.hierarchical)
-            Text(toast.text)
-                .font(.subheadline)
-                .foregroundStyle(toast.err ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .lineLimit(4)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(toast.text)
+                    .font(.subheadline)
+                    .lineLimit(size.isAccessibilitySize ? nil : 4)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let p = toast.progress { ProgressView(value: min(1, max(0, p))).frame(minWidth: 140) }
+            }
             if !toast.actions.isEmpty {
-                Spacer(minLength: 0)
+                if !row { Spacer(minLength: 0) }
                 ForEach(toast.actions, id: \.ref) { a in
                     Button { shell.act(a.ref, "click") } label: {
                         if a.label == "공유" || a.label == "Share" { Label(a.label, systemImage: "square.and.arrow.up") } else { Text(a.label) }
                     }
-                        .buttonStyle(.glass)
-                        .controlSize(.small)
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
                 }
             }
         }
         .padding(.leading, 16).padding(.trailing, toast.actions.isEmpty ? 18 : 8).padding(.vertical, 10)
         .frame(minHeight: 48)
-        .glassEffect(toast.err ? .regular.tint(.red.opacity(0.75)).interactive() : .regular.interactive(), in: .rect(cornerRadius: 24))
+        .glassEffect(toast.err ? .regular.tint(.red.opacity(0.12)).interactive() : .regular.interactive(), in: .rect(cornerRadius: 24))
         .accessibilityElement(children: .contain)
+        // the page's timer takes a toast away: not while a pointer is on it, nor while VoiceOver or Switch Control is on
+        // its way to the button (the page's own close, or the next toast, still does)
+        .onHover { shell.holdToast(toast.id, $0) }
+        .onAppear { if !toast.actions.isEmpty, UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning { shell.holdToast(toast.id, true) } }
+        .accessibilityAction(.escape) { shell.holdToast(toast.id, false) }
     }
 
     private var symbol: String {
         if toast.err { return "exclamationmark.triangle.fill" }
-        let done = ["저장했습니다", "Saved", "Sealed and saved", "만들었습니다", "추가했습니다", "added", "done"]
-        return done.contains(where: toast.text.localizedCaseInsensitiveContains) ? "checkmark.circle.fill" : "info.circle.fill"
+        let done = ["했습니다", "했어요", "만들었어요", "줄였어요", "Saved", "Sealed and saved", "만들었습니다", "추가했습니다", "added", "done", "Made"]
+        return !toast.text.contains("못") && done.contains(where: toast.text.localizedCaseInsensitiveContains) ? "checkmark.circle.fill" : "info.circle.fill"
     }
     private var tint: Color { symbol == "checkmark.circle.fill" ? .green : .accentColor }
 }

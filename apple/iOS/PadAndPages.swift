@@ -7,10 +7,12 @@ import UniformTypeIdentifiers
 // page's own cards. Native only draws and takes the input.
 
 extension Shell {
-    /// One point of a native stroke, in the page canvas's CSS pixels. `up` answers with the page's redrawn pad.
-    func padPoint(_ ref: String?, _ phase: String, _ p: CGPoint, done: ((String?) -> Void)? = nil) {
+    /// Points of a native stroke, in the page canvas's CSS pixels, each with its time in ms. `up` answers with the
+    /// page's redrawn pad; `drop` takes the stroke under way back (a palm that came before the Pencil).
+    func padPoints(_ ref: String?, _ phase: String, _ pts: [PadStroke.Pt], _ kind: PadStroke.Kind, done: ((String?) -> Void)? = nil) {
         guard let ref else { return }
-        webView?.callAsyncJavaScript("return window.__shellPad?.(r, p, x, y) ?? null", arguments: ["r": ref, "p": phase, "x": p.x, "y": p.y],
+        webView?.callAsyncJavaScript("return window.__shellPad?.(r, p, 0, 0, k, q) ?? null",
+                                     arguments: ["r": ref, "p": phase, "k": kind.rawValue, "q": phase == "drop" ? NSNull() : pts.map { [$0.p.x, $0.p.y, $0.t] } as Any],
                                      in: nil, in: .page) { r in
             if case .success(let v) = r { done?(v as? String) } else { done?(nil) }
         }
@@ -34,8 +36,8 @@ struct SignaturePad: View {
     let shell: Shell
     let node: PanelNode
 
-    private struct Pt { var p: CGPoint; var t: TimeInterval }
-    @State private var live: [Pt] = []
+    private typealias Pt = PadStroke.Pt
+    @State private var live: PadStroke?
     @State private var ending: [[Pt]] = [] // ended, until the page's picture with them comes back
     @State private var picture: String?
     @State private var size: CGSize = .zero
@@ -50,13 +52,13 @@ struct SignaturePad: View {
             // the baseline a signature sits on, as on the page
             Rectangle().fill(Color.black.opacity(0.12)).frame(height: 1)
                 .padding(.horizontal, 24).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, pageScale * pageH * 0.28)
-            if let hint = node.hint, live.isEmpty, ending.isEmpty, picture == nil {
-                Text(hint).font(.callout).foregroundStyle(Color.black.opacity(0.35))
+            if let hint = node.hint, live == nil, ending.isEmpty, picture == nil {
+                Text(hint).font(.callout).foregroundStyle(Color.black.opacity(0.6))
             }
             Thumb(src: picture ?? node.src).allowsHitTesting(false)
             Canvas { g, _ in
                 let k = pageScale
-                for s in ending + [live] { Self.stroke(s, in: &g, scale: k, color: ink, base: node.step ?? 2.6) }
+                for s in ending + [live?.pts ?? []] { Self.stroke(s, in: &g, scale: k, color: ink, base: node.step ?? 2.6) }
             }
             .allowsHitTesting(false)
         }
@@ -65,33 +67,36 @@ struct SignaturePad: View {
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator))
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .contentShape(.rect)
-        // a finger or the Pencil: a drag from the first touch (no minimum distance), in this view's points
-        .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local)
-            .onChanged { v in
-                let p = CGPoint(x: v.location.x / pageScale, y: v.location.y / pageScale)
-                let t = v.time.timeIntervalSinceReferenceDate * 1000
-                if live.isEmpty {
-                    live = [Pt(p: p, t: t)]
-                    shell.padPoint(node.ref, "down", p)
-                } else {
-                    live.append(Pt(p: p, t: t))
-                    shell.padPoint(node.ref, "move", p)
-                }
-            }
-            .onEnded { v in
-                guard !live.isEmpty else { return }
-                let p = CGPoint(x: v.location.x / pageScale, y: v.location.y / pageScale)
-                let s = live
-                shell.log("pad: stroke of \(s.count) points")
-                ending.append(s); live = []
-                shell.padPoint(node.ref, "up", p) { src in
+        // a finger or the Pencil, every point of it (PadTouch), and never a scroll of the sheet under it
+        .overlay(PadTouch { phase, kind, at in
+            let pts = at.map { Pt(p: CGPoint(x: $0.p.x / pageScale, y: $0.p.y / pageScale), t: $0.t) }
+            switch phase {
+            case .down:
+                guard let p = pts.first else { return }
+                live = PadStroke(kind: kind, first: p)
+                shell.padPoints(node.ref, "down", [p], kind)
+            case .move:
+                guard live != nil else { return }
+                for p in pts { live?.add(p) }
+                shell.padPoints(node.ref, "move", pts, kind)
+            case .up:
+                guard var s = live else { return }
+                s.end()
+                shell.log("pad: \(kind) stroke of \(s.pts.count) points")
+                ending.append(s.pts); live = nil
+                shell.padPoints(node.ref, "up", pts, kind) { src in
                     if let src { picture = src }
                     ending.removeAll()
                 }
-            })
+            case .drop:
+                live = nil
+                shell.padPoints(node.ref, "drop", [], kind)
+            }
+        })
         .onChange(of: node.src) { picture = nil } // undo, clear, a new ink: the page redrew its pad
         .accessibilityElement()
         .accessibilityLabel(node.hint ?? shell.w("서명 칸", "Signature pad"))
+        .accessibilityValue(picture != nil || node.src != nil && node.hint == nil ? shell.w("그린 것 있음", "Signed") : shell.w("비어 있음", "Empty"))
         .accessibilityAddTraits(.allowsDirectInteraction)
     }
 
@@ -128,7 +133,7 @@ struct PageGrid: View {
     let items: [PanelNode]
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 124, maximum: 168), spacing: 14)], spacing: 16) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 148, maximum: 200), spacing: 10)], spacing: 16) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, p in
                 PageCard(shell: shell, p: p)
             }
@@ -152,11 +157,12 @@ private struct PageCard: View {
                     .clipShape(.rect(cornerRadius: 3))
                     .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
                     .overlay(alignment: .topTrailing) {
-                        if p.on == true { Circle().fill(Color.accentColor).frame(width: 8, height: 8).padding(6) }
+                        if p.on == true { SignedBadge() }
                     }
                     .frame(height: 150)
             }
             .buttonStyle(.plain)
+            .hoverEffect(.lift)
             .help(p.alt ?? "")
             .accessibilityLabel(p.alt ?? p.label ?? "")
             .draggable(p.ref ?? "") {
@@ -165,14 +171,13 @@ private struct PageCard: View {
 
             Text(p.label ?? "").font(.caption).foregroundStyle(.secondary).monospacedDigit()
 
-            HStack(spacing: 2) {
+            HStack(spacing: 0) {
                 ForEach(Array((p.items ?? []).enumerated()), id: \.offset) { _, b in
                     Button { shell.act(b.ref, "click") } label: {
-                        Image(systemName: Self.symbol(b.key)).frame(width: 22, height: 18)
+                        Image(systemName: Self.symbol(b.key)).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
                     }
                     .buttonStyle(.borderless)
-                    .foregroundStyle(b.danger == true ? Color.red : Color.secondary)
-                    .opacity(b.disabled == true ? 0.3 : 1)
+                    .foregroundStyle(b.disabled == true ? AnyShapeStyle(.tertiary) : b.danger == true ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                     .disabled(b.disabled == true)
                     .help(b.label ?? "")
                     .accessibilityLabel(b.label ?? "")
@@ -191,9 +196,8 @@ private struct PageCard: View {
             shell.dropPage(from, on: to, before: before)
         })
         .contextMenu {
-            ForEach(Array((p.items ?? []).enumerated()), id: \.offset) { _, b in
+            ForEach(Array((p.items ?? []).filter { $0.disabled != true }.enumerated()), id: \.offset) { _, b in
                 Button(b.label ?? "", systemImage: Self.symbol(b.key), role: b.danger == true ? .destructive : nil) { shell.act(b.ref, "click") }
-                    .disabled(b.disabled == true)
             }
         }
     }
@@ -225,5 +229,65 @@ private struct CardDrop: DropDelegate {
             Task { @MainActor in drop(ref, before) }
         }
         return true
+    }
+}
+
+/// The pad's touches: one stroke at a time, with the points the screen took between two frames (coalesced touches) and
+/// each one's time. Once the Pencil has touched the pad, a finger is the hand resting on the screen; a stroke a palm
+/// had started before the Pencil came down is taken back. A gesture recognizer, not plain touches: it claims the
+/// touch at once, so neither the sheet nor the form under the pad scrolls away with a signature.
+private struct PadTouch: UIViewRepresentable {
+    enum Phase { case down, move, up, drop }
+    let on: (Phase, PadStroke.Kind, [PadStroke.Pt]) -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView()
+        v.backgroundColor = .clear
+        v.isMultipleTouchEnabled = true
+        let r = Recognizer()
+        v.addGestureRecognizer(r)
+        r.on = on
+        return v
+    }
+    func updateUIView(_ v: UIView, context: Context) { (v.gestureRecognizers?.first as? Recognizer)?.on = on }
+
+    final class Recognizer: UIGestureRecognizer {
+        var on: ((Phase, PadStroke.Kind, [PadStroke.Pt]) -> Void)?
+        private var touch: UITouch?
+        private var pencil = false
+
+        private func kind(_ t: UITouch) -> PadStroke.Kind { t.type == .pencil ? .pen : t.type == .indirectPointer ? .mouse : .touch }
+        private func pts(_ t: UITouch, _ e: UIEvent?) -> [PadStroke.Pt] {
+            (e?.coalescedTouches(for: t) ?? [t]).map { .init(p: $0.preciseLocation(in: view), t: $0.timestamp * 1000) }
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with e: UIEvent) {
+            for t in touches {
+                let k = kind(t)
+                if k == .pen {
+                    pencil = true
+                    if let old = touch, kind(old) == .touch { on?(.drop, .touch, []); touch = nil }
+                }
+                guard touch == nil, !(k == .touch && pencil) else { if state == .possible { ignore(t, for: e) }; continue }
+                touch = t
+                if state == .possible { state = .began }
+                on?(.down, k, [.init(p: t.preciseLocation(in: view), t: t.timestamp * 1000)])
+            }
+        }
+        override func touchesMoved(_ touches: Set<UITouch>, with e: UIEvent) {
+            guard let t = touch, touches.contains(t) else { return }
+            state = .changed
+            on?(.move, kind(t), pts(t, e))
+        }
+        override func touchesEnded(_ touches: Set<UITouch>, with e: UIEvent) { finish(touches, e, .ended) }
+        // the system took the touch (a call, a gesture from the edge): the line ends where it was
+        override func touchesCancelled(_ touches: Set<UITouch>, with e: UIEvent) { finish(touches, e, .cancelled) }
+        private func finish(_ touches: Set<UITouch>, _ e: UIEvent, _ end: UIGestureRecognizer.State) {
+            guard let t = touch, touches.contains(t) else { return }
+            touch = nil
+            on?(.up, kind(t), [.init(p: t.preciseLocation(in: view), t: t.timestamp * 1000)])
+            state = end
+        }
+        override func reset() { touch = nil }
     }
 }

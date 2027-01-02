@@ -57,7 +57,7 @@ struct InfoBars: View {
         }
         .frame(maxWidth: 780)
         .padding(.horizontal, 20)
-        .animation(.smooth, value: shell.bars.map(\.id))
+        .animation(Motion.smooth, value: shell.bars.map(\.id))
     }
 }
 
@@ -78,7 +78,7 @@ private struct InfoBarView: View {
         case "warn", "kit-bad": "exclamationmark.triangle.fill"
         case "kit-good": "checkmark.seal.fill"
         case "kit": "doc.badge.ellipsis"
-        default: "doc.text.magnifyingglass"
+        default: "doc.text"
         }
     }
 
@@ -95,12 +95,12 @@ private struct InfoBarView: View {
             .fixedSize(horizontal: false, vertical: true)
             ForEach(Array(bar.buttons.enumerated()), id: \.offset) { _, b in
                 if b.dismiss {
-                    Button { shell.act(b.ref, "click") } label: { Image(systemName: "xmark").font(.caption.weight(.semibold)) }
+                    Button { shell.act(b.ref, "click") } label: { Image(systemName: "xmark").font(.caption.weight(.semibold)).frame(width: 24, height: 24).contentShape(.rect) }
                         .buttonStyle(.borderless).foregroundStyle(.secondary).help(b.label).accessibilityLabel(b.label)
                 } else if b.primary {
-                    Button(b.label) { shell.act(b.ref, "click") }.buttonStyle(.glassProminent).controlSize(.regular).fixedSize()
+                    Button(b.label) { shell.act(b.ref, "click") }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.regular).fixedSize()
                 } else {
-                    Button(b.label) { shell.act(b.ref, "click") }.buttonStyle(.glass).controlSize(.regular).fixedSize()
+                    Button(b.label) { shell.act(b.ref, "click") }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.regular).fixedSize()
                 }
             }
         }
@@ -109,7 +109,7 @@ private struct InfoBarView: View {
         .contentShape(.rect)
         .onTapGesture {} // a click on the bar itself must not fall through to the page underneath
         .glassEffect(bar.kind == "warn" || bar.kind == "kit-bad" ? .regular.tint(.red.opacity(0.12)) : .regular, in: .rect(cornerRadius: 14))
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .transition(Motion.from(.top))
         .accessibilityElement(children: .contain)
     }
 }

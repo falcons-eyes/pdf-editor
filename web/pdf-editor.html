@@ -359,6 +359,8 @@ dialog.flat-dlg { width: min(980px, calc(100vw - 32px)); }
 html.native-shell .stage::before { content: ""; display: block; height: var(--native-top, 0px); }
 html.native-shell .stage > .pages { margin-top: calc(-1 * var(--native-top, 0px)); }
 html.native-shell .stage > .sample-bar { position: static; margin: 8px auto 0; }
+/* the find bar stays under the frame's bars while the pages scroll beneath them */
+html.native-shell .fbar-wrap { top: calc(8px + var(--native-top, 0px)); }
 
 /* overlays */
 .ov { position: absolute; transform-origin: 50% 50%; cursor: grab; touch-action: none; }
@@ -1255,7 +1257,7 @@ textarea.kit-to { height: auto; min-height: 76px; padding: 8px 12px; line-height
 .kit-entry-btn .ex-go svg { width: 16px; height: 16px; color: var(--muted); }
 .s-list .s-sub.warn { color: var(--seal); }
 @media (max-width: 699px), (pointer: coarse) and (max-height: 520px) {
-  dialog.find-dlg, dialog.kit-dlg { width: 100%; }
+  dialog.find-dlg, dialog.kit-dlg, dialog.ks-dlg, dialog.fb-dlg { width: 100%; }
   .find-dlg .dlg-body, .kit-dlg .dlg-body { max-height: none; }
   .find-kinds { grid-template-columns: minmax(0, 1fr); }
   .find-notext { grid-template-columns: auto minmax(0, 1fr); } .find-notext .btn { grid-column: 2; justify-self: start; }
@@ -5183,6 +5185,8 @@ function nearestPage(clientY) {
 let drag = null;
 const guides = { v: null, h: null, m: null };
 function showGuides(p, gx, gy) {
+  const at = `${gx}|${gy}`; if (at !== guides.at && (gx != null || gy != null)) window.__nativeSnap?.(); // a native frame taps the finger or the trackpad as an item lines up
+  guides.at = at;
   for (const [k, pos] of [["v", gx], ["h", gy]]) {
     if (pos == null) { guides[k]?.remove(); guides[k] = null; continue; }
     if (!guides[k]) guides[k] = el("div", { class: "guide " + k });
@@ -5195,7 +5199,7 @@ function showMeasure(p, x, y, text) {
   if (guides.m.parentNode !== p.layer) p.layer.append(guides.m);
   guides.m.style.left = `${x * S.zoom}px`; guides.m.style.top = `${y * S.zoom}px`; guides.m.textContent = text;
 }
-const clearGuides = () => { for (const k of ["v", "h", "m"]) { guides[k]?.remove(); guides[k] = null; } };
+const clearGuides = () => { guides.at = null; for (const k of ["v", "h", "m"]) { guides[k]?.remove(); guides[k] = null; } };
 
 // touch: a tap selects (an unselected item lets the finger scroll the page), the selected item is dragged,
 // touch and hold opens its actions; the mouse selects and drags on press, as before
@@ -14984,7 +14988,7 @@ async function boot() {
   // example items show in the library until the first real signature is added
   if (!userAssets().some((a) => !a.hidden)) makeSampleAssets().then(syncLibrary).catch(() => {});
 }
-window.__pdfe = { maybeOfferDefaultApp, openDefaultAppGuide, COVER, MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, FLOW, flowOn, easyOn, setEasy, flowGo, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome: leaveEditor, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
+window.__pdfe = { runCommand, maybeOfferDefaultApp, openDefaultAppGuide, COVER, MODES, setMode, modeHooks, openItemMenu, moveSelToPage, handleBack, openSheet, closeSheet, SHEET, isCompact, FLOW, flowOn, easyOn, setEasy, flowGo, S, Store, openPdfBytes, openRecord, placeAsset, buildPdf, importImageFiles, makeAssetFromSource, addToLibrary, undo, redo, setZoom, select, act, getOv, showHome: leaveEditor, showEditor, browse, openSaveDialog, performSave, loadSample, loadExample, examples: EX_ORDER, ganinSel, requestFullAccess, enableDisk, setLang, t, openVerify, verifyBytes, openSealer, SEAL, openAbout, grantAccess, fileChecks, refreshFileChecks };
 Object.assign(window.__pdfe, { findSignSpots, spotsOnPage, canShare, sharePath }); // where to sign; the share sheet
 boot();
 })();

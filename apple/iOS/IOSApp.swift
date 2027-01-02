@@ -5,6 +5,7 @@ import UIKit
 /// spikes/ios-native-shell. Documents arrive through "Open in", the share sheet, Files and (iPad) drag and drop.
 @main
 struct SealworksIOSApp: App {
+    @UIApplicationDelegateAdaptor(QuickActionDelegate.self) private var delegate
     private let shell = Shell.shared
 
     var body: some Scene {
@@ -27,9 +28,14 @@ struct SealworksIOSApp: App {
 private struct RootView: View {
     let shell: Shell
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         ContentView(shell: shell)
+            .onChange(of: textSize) { shell.followTextSize() }
+            .alert(shell.w("프린트할 수 없습니다", "Can’t Print This Document"), isPresented: Binding(get: { shell.printFailed }, set: { shell.printFailed = $0 })) {
+                Button(shell.w("확인", "OK")) {}
+            } message: { Text(shell.w("파일로 저장한 다음, 저장한 PDF를 프린트해 보세요.", "Save it as a file first, then print the saved PDF.")) }
             .preferredColorScheme(SealworksIOSApp.scheme)
             .background(ToastWindowInstaller(shell: shell))
             // "Open in", the share sheet, a PDF tapped in Files (opened in place: LSSupportsOpeningDocumentsInPlace)
@@ -46,49 +52,97 @@ private struct RootView: View {
 struct FrameCommands: Commands {
     let shell: Shell
 
+    /// what needs a document, and what needs the page to be there at all: dimmed, not hidden
+    private var noDoc: Bool { !shell.inEditor || shell.state.kiosk }
+    private var off: Bool { shell.state.view == "loading" || shell.state.kiosk }
+
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button(shell.w("PDF 열기…", "Open PDF…")) { shell.key("o", code: "KeyO") }
-                .keyboardShortcut("o")
+            Button(shell.w("PDF 열기…", "Open PDF…"), systemImage: "folder") { shell.key("o", code: "KeyO") }
+                .keyboardShortcut("o").disabled(off)
             // VisionKit's document camera, where there is one: the pages reach the page as `pdfe:scanned` (into the open
             // document, or a new one from the 보관함; the page decides)
             if ScanPlugin.supported {
-                Button(shell.w("문서 스캔…", "Scan Document…")) { shell.core.scan.scanFromFrame() }
-                    .disabled(shell.state.view == "loading" || shell.state.kiosk)
+                Button(shell.w("문서 스캔…", "Scan Document…"), systemImage: "doc.viewfinder") { shell.core.scan.scanFromFrame() }
+                    .disabled(off)
             }
-            Button(shell.w("보관함", "Library")) { shell.key("h", code: "KeyH", shift: true) }
-                .keyboardShortcut("h", modifiers: [.command, .shift])
+            Button(shell.w("이미지 넣기…", "Add Image…"), systemImage: "photo") { shell.command("addImage") }
+                .keyboardShortcut("i", modifiers: [.command, .shift]).disabled(noDoc)
+            Divider()
+            Button(shell.w("보관함", "Library"), systemImage: "books.vertical") { shell.key("h", code: "KeyH", shift: true) }
+                .keyboardShortcut("h", modifiers: [.command, .shift]).disabled(noDoc)
         }
         CommandGroup(replacing: .saveItem) {
-            Button(shell.w("파일로 저장…", "Save as File…")) { shell.key("s", code: "KeyS") }
-                .keyboardShortcut("s")
+            Button(shell.w("파일로 저장…", "Save as File…"), systemImage: "square.and.arrow.down") { shell.key("s", code: "KeyS") }
+                .keyboardShortcut("s").disabled(noDoc)
+        }
+        CommandGroup(replacing: .printItem) {
+            Button(shell.w("프린트…", "Print…"), systemImage: "printer") { shell.printDocument() }
+                .keyboardShortcut("p").disabled(noDoc)
         }
         CommandGroup(replacing: .undoRedo) {
-            Button(shell.w("실행 취소", "Undo")) { shell.undoKey(redo: false) }
+            Button(shell.w("실행 취소", "Undo"), systemImage: "arrow.uturn.backward") { shell.undoKey(redo: false) }
                 .keyboardShortcut("z")
-            Button(shell.w("다시 실행", "Redo")) { shell.undoKey(redo: true) }
+            Button(shell.w("다시 실행", "Redo"), systemImage: "arrow.uturn.forward") { shell.undoKey(redo: true) }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
         }
         CommandGroup(after: .pasteboard) {
-            Button(shell.w("복제", "Duplicate")) { shell.key("d", code: "KeyD") }
-                .keyboardShortcut("d")
+            Button(shell.w("복제", "Duplicate"), systemImage: "plus.square.on.square") { shell.key("d", code: "KeyD") }
+                .keyboardShortcut("d").disabled(noDoc)
+        }
+        CommandGroup(replacing: .textEditing) {
+            Button(shell.w("찾기…", "Find…"), systemImage: "text.page.badge.magnifyingglass") { shell.command("findText") }
+                .keyboardShortcut("f").disabled(noDoc)
+            Button(shell.w("다음 찾기", "Find Next"), systemImage: "chevron.down") { shell.find(next: true) }
+                .keyboardShortcut("g").disabled(noDoc)
+            Button(shell.w("이전 찾기", "Find Previous"), systemImage: "chevron.up") { shell.find(next: false) }
+                .keyboardShortcut("g", modifiers: [.command, .shift]).disabled(noDoc)
         }
         CommandGroup(before: .toolbar) {
-            Button(shell.w("확대", "Zoom In")) { shell.key("=", code: "Equal") }
-                .keyboardShortcut("=")
-            Button(shell.w("축소", "Zoom Out")) { shell.key("-", code: "Minus") }
-                .keyboardShortcut("-")
-            Button(shell.w("실제 크기", "Actual Size")) { shell.key("0", code: "Digit0") }
-                .keyboardShortcut("0")
-            Button(shell.w("폭 맞춤", "Fit Width")) { shell.key("9", code: "Digit9") }
-                .keyboardShortcut("9")
-            Button(shell.w("쪽 맞춤", "Fit Page")) { shell.key("8", code: "Digit8") }
-                .keyboardShortcut("8")
+            Button(shell.w("확대", "Zoom In"), systemImage: "plus.magnifyingglass") { shell.key("=", code: "Equal") }
+                .keyboardShortcut("=").disabled(noDoc)
+            Button(shell.w("축소", "Zoom Out"), systemImage: "minus.magnifyingglass") { shell.key("-", code: "Minus") }
+                .keyboardShortcut("-").disabled(noDoc)
+            Button(shell.w("실제 크기", "Actual Size"), systemImage: "1.magnifyingglass") { shell.key("0", code: "Digit0") }
+                .keyboardShortcut("0").disabled(noDoc)
+            Button(shell.w("폭 맞춤", "Fit Width"), systemImage: "arrow.left.and.right") { shell.key("9", code: "Digit9") }
+                .keyboardShortcut("9").disabled(noDoc)
+            Button(shell.w("쪽 맞춤", "Fit Page"), systemImage: "arrow.up.and.down") { shell.key("8", code: "Digit8") }
+                .keyboardShortcut("8").disabled(noDoc)
             Divider()
-            Button(shell.w("쪽 목록 보기/가리기", "Show/Hide Pages")) { shell.setRailShown(shell.rail.hidden) }
-                .keyboardShortcut("\\")
-            Button(shell.w("속성 보기/가리기", "Show/Hide Inspector")) { if shell.inEditor { shell.inspectorShown.toggle() } }
-                .keyboardShortcut("\\", modifiers: [.command, .option])
+            Button(shell.rail.hidden ? shell.w("쪽 목록 보기", "Show Pages") : shell.w("쪽 목록 가리기", "Hide Pages"), systemImage: "sidebar.leading") { shell.setRailShown(shell.rail.hidden) }
+                .keyboardShortcut("\\").disabled(noDoc)
+            Button(shell.inspectorShown ? shell.w("속성 가리기", "Hide Inspector") : shell.w("속성 보기", "Show Inspector"), systemImage: "sidebar.trailing") { shell.inspectorShown.toggle() }
+                .keyboardShortcut("i", modifiers: [.command, .option]).disabled(noDoc)
+        }
+        CommandMenu(shell.w("모드", "Mode")) {
+            // there from the start (the page names them once it is up): a menu is only filled in again when it is opened,
+            // and ⌘1–4 must work before that
+            ForEach(Array(["sign", "cover", "pages", "check"].enumerated()), id: \.element) { i, id in
+                let m = shell.state.modes.first { $0.id == id } ?? .init(id: id, label: id)
+                Toggle(isOn: Binding(get: { shell.inEditor && shell.state.mode == m.id }, set: { _ in if shell.state.mode != m.id { shell.setMode(m.id) } })) {
+                    Label(m.label, systemImage: ContentView.icon(m.id))
+                }
+                .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: .command)
+                .disabled(noDoc)
+            }
+        }
+        // the page's own words and guards (runCommand); what the Mac's menu of the same name has
+        CommandMenu(shell.w("도구", "Tools")) {
+            Button(shell.w("찾아서 가리기…", "Find and Cover…"), systemImage: "eye.slash") { shell.command("findCover") }.disabled(noDoc)
+            Button(shell.w("보내기 전 점검…", "Before You Send…"), systemImage: "checkmark.shield") { shell.command("presend") }.disabled(noDoc)
+            Button(shell.w("제출용 사본 만들기…", "Make a Copy for One Use…"), systemImage: "person.text.rectangle") { shell.command("kit") }.disabled(off)
+            Divider()
+            Button(shell.w("서식으로 저장…", "Save as Form…"), systemImage: "doc.badge.gearshape") { shell.command("saveForm") }.disabled(noDoc)
+            Button(shell.w("여러 개 만들기…", "Make Many…"), systemImage: "square.stack") { shell.command("makeMany") }.disabled(noDoc)
+            Divider()
+            Button(shell.w("봉인 확인…", "Verify Seal…"), systemImage: "checkmark.seal") { shell.command("verify") }.disabled(off)
+            Button(shell.w("봉인하는 사람…", "Sealer…"), systemImage: "person.badge.key") { shell.command("sealer") }.disabled(off)
+        }
+        CommandGroup(replacing: .help) {
+            Button(shell.w("Sealworks 지원", "Sealworks Support"), systemImage: "questionmark.circle") {
+                if let s = SystemPlugin.links["support"], let url = URL(string: s) { UIApplication.shared.open(url) }
+            }
         }
     }
 }

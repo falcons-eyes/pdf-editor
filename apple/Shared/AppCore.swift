@@ -67,6 +67,37 @@ import UIKit
                     print("snap: \(png != nil ? file.path : "failed \(String(describing: error))")"); fflush(stdout)
                 }
                 return "snapping"
+            #if os(macOS)
+            case "winsnap":
+                // the app's own front window as the window server draws it (glass, toolbar, sheets), in the container's
+                // tmp: an app may picture its own windows, so a test script needs no screen recording permission
+                typealias Grab = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+                guard let w = webView?.window, let f = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+                      let cg = unsafeBitCast(f, to: Grab.self)(.null, 1 << 3, UInt32((w.attachedSheet ?? w).windowNumber), 1)?.takeRetainedValue() else { return "no window picture" }
+                let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("winsnap.png")
+                try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(to: file)
+                return "\(file.path) \(cg.width)x\(cg.height)"
+            case let c where c.hasPrefix("key "):
+                // ⌘ + a key, as the menu bar gets it
+                let k = String(c.dropFirst(4))
+                guard let w = webView?.window, let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: w.windowNumber, context: nil, characters: k, charactersIgnoringModifiers: k, isARepeat: false, keyCode: 0) else { return "no event" }
+                return "taken: \(NSApp.mainMenu?.performKeyEquivalent(with: e) ?? false)"
+            case let c where c == "menus" || c.hasPrefix("menu "):
+                // the menu bar as text (a dimmed item in brackets), or one item chosen by its title: works with the screen locked
+                @MainActor func items(_ m: NSMenu) -> [NSMenuItem] { m.delegate?.menuNeedsUpdate?(m); m.update(); return m.items.flatMap { [$0] + ($0.submenu.map(items) ?? []) } }
+                let all = NSApp.mainMenu.map(items) ?? []
+                if c == "menus" {
+                    return all.filter { !$0.isSeparatorItem }.map { i in
+                        let key = i.keyEquivalent.isEmpty ? "" : " <\(i.keyEquivalentModifierMask.contains(.option) ? "⌥" : "")\(i.keyEquivalentModifierMask.contains(.shift) ? "⇧" : "")⌘\(i.keyEquivalent)>"
+                        let t = (i.state == .on ? "✓" : "") + i.title + key
+                        return i.submenu != nil ? "\n\(t):" : i.isEnabled ? t : "[\(t)]"
+                    }.joined(separator: " · ")
+                }
+                guard let i = all.first(where: { $0.title == String(c.dropFirst(5)) }), let m = i.menu else { return "no such item" }
+                guard i.isEnabled else { return "dimmed" }
+                m.performActionForItem(at: m.index(of: i)); return "chosen"
+            #endif
             case "url": return "\(webView?.url?.absoluteString ?? "nil") loading=\(webView?.isLoading ?? false) title=\(webView?.title ?? "")"
             default: return "unknown: \(cmd)"
             }

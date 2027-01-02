@@ -150,7 +150,7 @@ private struct RailRow: View {
             .clipShape(.rect(cornerRadius: 2))
             .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
             .overlay(alignment: .topTrailing) {
-                if item.dot { Circle().fill(Color.red).frame(width: 8, height: 8).overlay(Circle().stroke(.white, lineWidth: 1.5)).padding(4) }
+                if item.dot { SignedBadge() }
             }
             Text("\(item.i + 1)").font(.caption).monospacedDigit().foregroundStyle(.secondary)
         }
@@ -161,6 +161,12 @@ private struct RailRow: View {
         .help(item.label)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.label)
+        // what a right click and a drag do, for VoiceOver and the keyboard
+        .accessibilityActions {
+            Button(shell.t(.pageMenu)) { shell.railMenu(item.i) }
+            if item.i > 0 { Button(shell.t(.moveUp)) { shell.railMove(item.i, before: item.i - 1) } }
+            if item.i + 1 < shell.rail.items.count { Button(shell.t(.moveDown)) { shell.railMove(item.i, before: item.i + 2) } }
+        }
     }
 }
 

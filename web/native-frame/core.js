@@ -42,6 +42,8 @@
       expandLabel: t("sheet.expand"), shrinkLabel: t("sheet.shrink"),
       // sign here mode (#kiosk): the page takes the whole screen, so the frame puts its own bars away
       kiosk: document.documentElement.classList.contains("ks-on"),
+      // a dialog the page shows itself (not one the frame mirrors): a frame keeps its floating buttons off it
+      modal: [...document.querySelectorAll("dialog[open]")].some((d) => !window.__shellMirror?.has(d.id)),
       // the selected item's quick actions (#sel-bar): shown while the sheet is closed
       selBar: sb && !sb.hidden && !sb.classList.contains("away") ? [...sb.querySelectorAll(".btn")].filter((b) => !b.hidden).map(bt) : [],
       // the Library's bottom bar (#bottombar): its buttons, and its two named ones

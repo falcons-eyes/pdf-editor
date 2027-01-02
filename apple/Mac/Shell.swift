@@ -35,6 +35,8 @@ struct PageState: Codable, Equatable {
     var privateTip = ""
     /// sign here mode (`html.ks-on`): no scanning into the document then
     var kiosk = false
+    /// a dialog of the page's own is open (one the frame doesn't mirror): the floating buttons would lie on it
+    var modal = false
 }
 
 extension PageState {
@@ -112,7 +114,7 @@ final class Shell {
         for src in scripts {
             ucc.addUserScript(WKUserScript(source: src, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .page))
         }
-        for name in ["state", "scroll", "panel", "log", "menu", "dialog", "toast", "fileinput", "rail", "railthumb", "home", "bars"] {
+        for name in ["state", "scroll", "panel", "log", "menu", "dialog", "toast", "fileinput", "rail", "railthumb", "home", "bars", "haptic"] {
             ucc.add(coord, contentWorld: .page, name: name)
         }
         let wv = FrameWebView(frame: .zero, configuration: cfg)
@@ -151,8 +153,18 @@ final class Shell {
             if s.view != state.view || s.mode != state.mode || s.title != state.title {
                 print("page: view=\(s.view) mode=\(s.mode) title=\(s.title)"); fflush(stdout)
             }
+            let was = state
             state = s
+            if s.view != was.view || s.kiosk != was.kiosk || s.mode != was.mode || s.modes != was.modes { refreshMenus() }
         }
+    }
+
+    /// SwiftUI fills the menu bar's menus in when one is opened. A shortcut pressed before that would meet an item still
+    /// dimmed from when the page was loading (or one still live in sign here mode) and do nothing: fill them in now.
+    private func refreshMenus() {
+        func fill(_ m: NSMenu) { m.delegate?.menuNeedsUpdate?(m); m.update(); m.items.compactMap(\.submenu).forEach(fill) }
+        // once SwiftUI has taken the new state in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { MainActor.assumeIsolated { if let app = NSApp.mainMenu { for i in app.items { i.submenu.map(fill) } } } }
     }
 
     // MARK: native → page
@@ -171,6 +183,17 @@ final class Shell {
         state.mode = mode // optimistic, so the segmented control doesn't bounce while the page catches up
         press("#mode-switch [data-mode-btn='\(mode)']")
     }
+
+    /// 최근 사용 열기: the system's own list (its Dock and Apple menus show it too; a sandboxed app may open what is on it)
+    private(set) var recents: [URL] = NSDocumentController.shared.recentDocumentURLs
+    func noteRecent(_ url: URL) {
+        guard url.pathExtension.lowercased() == "pdf" else { return }
+        NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        recents = [url] + NSDocumentController.shared.recentDocumentURLs.filter { $0 != url }
+    }
+    func clearRecents() { NSDocumentController.shared.clearRecentDocuments(nil); recents = [] }
+    /// the 보관함's search field has been asked for (⌘F)
+    var searching = false
 
     func goHome() { run("window.__pdfe?.showHome(); void 0") }
     func undo() { press("#btn-undo") }
@@ -234,6 +257,7 @@ final class Shell {
     /// A document handed over by the system (Finder, the Dock, the open panel, a drop on the 보관함).
     func open(_ url: URL) {
         print("open: \(url.lastPathComponent)"); fflush(stdout)
+        noteRecent(url)
         core.open(url)
     }
 
@@ -256,7 +280,11 @@ final class Shell {
           // the page's pickers stay the app's own (apple-desktop.js → Files.pick, a sheet on the window); overlays.js
           // adds the page's word for the panel's button (열기, 가져오기, 이 폴더 선택) on the way
           window.__nativePick = (x, open) => open(x);
-          window.__frameConfig = { mirror: \(Self.mirroredDialogs) };
+          window.__frameConfig = { work: true, mirror: \(Self.mirroredDialogs) };
+          // a tap of the trackpad as a dragged item lines up with a guide
+          window.__nativeSnap = () => window.__nativePost("haptic", "snap");
+          // the page's own copies of what the frame draws stay in the page, but VoiceOver reads the native ones only
+          for (const id of ["ed-side", "rail"]) document.getElementById(id)?.setAttribute("aria-hidden", "true");
         })();
         """
     }
@@ -292,7 +320,7 @@ final class Shell {
     html.native-shell {
       --font-ui: -apple-system, "Apple SD Gothic Neo", system-ui, sans-serif !important;
       --font-num: ui-monospace, "SF Mono", Menlo, monospace !important;
-      --fg: -apple-system-label !important; --muted: -apple-system-secondary-label !important; --faint: -apple-system-tertiary-label !important;
+      --fg: -apple-system-label !important; --muted: -apple-system-secondary-label !important; --faint: -apple-system-secondary-label !important;
       --line: -apple-system-separator !important; --line-strong: -apple-system-grid !important;
       --accent: -apple-system-control-accent !important; --focus: -apple-system-control-accent !important; --accent-fg: #fff !important;
       --accent-soft: color-mix(in srgb, -apple-system-control-accent 14%, transparent) !important;
@@ -307,6 +335,7 @@ final class Shell {
     html.native-shell .stage, html.native-shell .home-main { background: var(--native-under) !important; }
     html.native-shell [data-view="home"] .home-main { background: var(--native-window) !important; }
     html.native-shell .btn { border-radius: 6px !important; }
+    @media (prefers-contrast: more) { html.native-shell { --muted: -apple-system-label !important; --faint: -apple-system-label !important; --line: -apple-system-label !important; } }
     html.native-shell .btn.primary { background: -apple-system-control-accent !important; color: #fff !important; }
     """
 
@@ -388,6 +417,7 @@ final class PageCoordinator: NSObject, WKScriptMessageHandler, WKUIDelegate, WKN
             case "railthumb": shell.receiveRailThumb(json)
             case "home": shell.receiveHome(json)
             case "bars": shell.receiveBars(json)
+            case "haptic": NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
             case "scroll": break // the desktop frame keeps its toolbar while scrolling
             default: shell.receive(json)
             }

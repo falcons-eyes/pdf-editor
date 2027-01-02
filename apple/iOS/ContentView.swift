@@ -3,22 +3,30 @@ import SwiftUI
 struct ContentView: View {
     @Bindable var shell: Shell
     @Environment(\.horizontalSizeClass) private var hsc
+    @Environment(\.verticalSizeClass) private var vsc
     @State private var rootDialog: String?
     /// the width the document gets (iPad: beside the inspector, in Split View or a Stage Manager window)
     @State private var docWidth: CGFloat = 1000
 
     /// iPhone (and iPad in a narrow split): the panel is a sheet with detents and the modes are a bottom bar.
     /// iPad full width: the panel is an inspector column and the modes a segmented control in the navigation bar.
-    private var phone: Bool { hsc != .regular }
+    /// (a large iPhone on its side is wide but short: the phone's layout, as the page's own)
+    private var phone: Bool { hsc != .regular || vsc == .compact }
     /// sign here mode: the page's own screen takes the whole display (as the desktop apps go full screen), so the
     /// frame puts away everything of its own: bars, rail, inspector, panel sheet and status line
     private var kiosk: Bool { shell.state.kiosk }
-    private var sideSheet: Bool { phone && shell.inEditor && shell.state.sideOpen && !kiosk }
+    private var sideSheet: Bool { phone && shell.inEditor && shell.state.sideOpen && !kiosk && !shell.state.modal }
     private var homeSheet: Bool { phone && shell.state.view == "home" && shell.home.open }
     /// the page shows its status line only in its wide layout (iPad with room); so does the frame
     private var statusBar: Bool { !phone && !shell.state.compact && shell.state.view != "loading" && !kiosk }
     /// iPad: the page's thumbnail rail as a floating glass sidebar (Rail.swift); the document moves over for it
-    private var rail: Bool { !phone && shell.railShown && !kiosk }
+    /// Beside an open inspector or in a small window it would leave the document a strip: there it stays away until asked for.
+    private var rail: Bool { !phone && shell.railShown && !kiosk && (!tight || railAnyway) }
+    private var tight: Bool { docWidth < 640 }
+    @State private var railAnyway = false
+    private func toggleRail() {
+        if tight, !shell.rail.hidden { railAnyway.toggle() } else { railAnyway = tight; shell.setRailShown(shell.rail.hidden) }
+    }
     private var homeBar: Bool { shell.state.view == "home" && !shell.state.bottom.isEmpty }
 
     var body: some View {
@@ -33,10 +41,7 @@ struct ContentView: View {
                     // edge effect never kicks in: a material fading out under the bar stands in for it
                     .overlay(alignment: .top) {
                         if !kiosk {
-                            Rectangle().fill(.ultraThinMaterial)
-                                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.5),
-                                                             .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-                                .frame(height: geo.safeAreaInsets.top + 16)
+                            BarBackdrop(bar: geo.safeAreaInsets.top, fade: 16, material: .thinMaterial, plain: Color(.systemBackground))
                                 .ignoresSafeArea()
                                 .allowsHitTesting(false)
                         }
@@ -47,14 +52,23 @@ struct ContentView: View {
                     }
                     // home: the page's bottom bar (서명·도장, 봉인 확인, PDF 열기) as one glass bar, each with its word: an
                     // icon alone didn't say what the signature button opens
+                    // cards pass under the bar: they fade out there instead of showing through its words
+                    .overlay(alignment: .bottom) {
+                        if homeBar {
+                            LinearGradient(stops: [.init(color: Color(.systemGroupedBackground).opacity(0), location: 0), .init(color: Color(.systemGroupedBackground).opacity(0.92), location: 0.55),
+                                                   .init(color: Color(.systemGroupedBackground), location: 1)], startPoint: .top, endPoint: .bottom)
+                                .frame(height: geo.safeAreaInsets.bottom + 96 + (statusBar ? 30 : 0))
+                                .ignoresSafeArea().allowsHitTesting(false)
+                        }
+                    }
                     .overlay(alignment: .bottom) {
                         if homeBar { HomeBottom(shell: shell).padding(.bottom, statusBar ? 30 : 0) }
                     }
                     .overlay(alignment: .bottom) {
-                        if shell.inEditor, !kiosk {
+                        if shell.inEditor, !kiosk, !shell.state.modal {
                             EditorBottom(shell: shell, phone: phone)
                                 .padding(.bottom, statusBar ? 30 : 0)
-                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                                .transition(Motion.from(.bottom))
                         }
                     }
                     .overlay(alignment: .topLeading) {
@@ -64,10 +78,10 @@ struct ContentView: View {
                                 .padding(.top, geo.safeAreaInsets.top + 8)
                                 .padding(.bottom, geo.safeAreaInsets.bottom + 72 + (statusBar ? 30 : 0))
                                 .ignoresSafeArea()
-                                .transition(.move(edge: .leading).combined(with: .opacity))
+                                .transition(Motion.from(.leading))
                         }
                     }
-                    .animation(.smooth, value: rail)
+                    .animation(Motion.smooth, value: rail)
                     // until the page's first state arrives: the app's own background and a spinner, not a white web view
                     .overlay {
                         if shell.state.view == "loading", shell.error == nil {
@@ -79,10 +93,13 @@ struct ContentView: View {
                     .animation(.easeOut(duration: 0.2), value: shell.state.view == "loading")
                     .overlay {
                         if let err = shell.error {
-                            Text(err).font(.callout).padding().glassEffect(.regular.tint(.red.opacity(0.3)), in: .rect(cornerRadius: 20)).padding()
+                            LoadFailed(title: shell.w("화면을 열지 못했습니다", "Sealworks Couldn’t Open"), message: err, retry: shell.w("다시 시도", "Try Again")) {
+                                shell.error = nil; shell.reload()
+                            }
+                            .ignoresSafeArea()
                         }
                     }
-                    .animation(.smooth, value: shell.inEditor)
+                    .animation(Motion.smooth, value: shell.inEditor)
                     .onChange(of: geo.size.width, initial: true) { _, w in docWidth = w }
                     .onChange(of: [geo.safeAreaInsets.top, geo.safeAreaInsets.bottom, shell.inEditor ? 1 : 0, phone ? 1 : 0, statusBar ? 1 : 0, homeBar ? 1 : 0], initial: true) { _, _ in
                         let bottom = geo.safeAreaInsets.bottom + (shell.inEditor ? (phone ? 74 : 64) : homeBar ? 72 : 0) + (statusBar ? 30 : 0)
@@ -92,10 +109,13 @@ struct ContentView: View {
             // the keyboard (a field in a sheet, a field in the page) never moves the document or its bars: the bars
             // stay under it, like a tab bar, and the page scrolls its own field into view
             .ignoresSafeArea(.keyboard)
-            .navigationTitle(shell.state.view == "loading" ? "" : shell.state.title)
+            // the Library is called what it is, not by the app's name
+            .navigationTitle(shell.state.view == "loading" ? "" : shell.state.view == "home" && !shell.state.homeLabel.isEmpty ? shell.state.homeLabel : shell.state.title)
             .navigationSubtitle(phone ? (shell.inEditor ? shell.state.pill : "") : shell.state.subtitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
+            .toolbarRole(shell.inEditor && !phone ? .editor : .automatic) // iPad: the document's name leads
+            .modifier(TitleMenu(shell: shell, on: shell.inEditor && !kiosk))
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .toolbar(kiosk ? .hidden : .automatic, for: .navigationBar)
         }
@@ -109,7 +129,7 @@ struct ContentView: View {
                 InspectorView(shell: shell, nodes: shell.home.nodes)
                     .navigationTitle(shell.home.title)
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(role: .close) { shell.closeHome() } } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(role: .close) { shell.closeHome() } } }
             }
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
@@ -163,21 +183,27 @@ struct ContentView: View {
         }
         if shell.inEditor, !phone {
             ToolbarItem(placement: .topBarLeading) {
-                Button(!shell.rail.menuLabel.isEmpty ? shell.rail.menuLabel : !shell.state.railTip.isEmpty ? shell.state.railTip : shell.w("쪽 목록", "Pages"), systemImage: "sidebar.leading") { shell.setRailShown(shell.rail.hidden) }
+                Button(!shell.rail.menuLabel.isEmpty ? shell.rail.menuLabel : !shell.state.railTip.isEmpty ? shell.state.railTip : shell.w("쪽 목록", "Pages"), systemImage: "sidebar.leading") { toggleRail() }
             }
         }
         if shell.inEditor {
             if !phone {
-                ToolbarItem(placement: .principal) {
+                // beside the document's name, not in its place (.principal). Four segments need the room: beside the
+                // inspector in portrait, in Split View or a small window, the modes are a menu on the current one
+                ToolbarItem(placement: .topBarTrailing) {
                     let picker = Picker(shell.state.modeLabel, selection: Binding(get: { shell.state.mode }, set: { shell.setMode($0) })) {
                         ForEach(shell.state.modes) { m in Text(m.label).tag(m.id) } // a segment shows an image or a title, not both
                     }
-                    // four segments need the room: beside the inspector in portrait, in Split View or a small window,
-                    // the modes are a menu on the current one
-                    if docWidth < 720 {
+                    if tight {
                         picker.pickerStyle(.menu).fixedSize()
                     } else {
                         picker.pickerStyle(.segmented).fixedSize()
+                    }
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                if !tight { // in the title's menu too
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(shell.w("찾기", "Find"), systemImage: "magnifyingglass") { shell.command("findText") }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -206,7 +232,7 @@ struct ContentView: View {
         switch mode {
         case "sign": "signature"
         case "cover": "eye.slash"
-        case "pages": "doc.on.doc"
+        case "pages": "square.grid.2x2"
         default: "checkmark.shield"
         }
     }
@@ -216,11 +242,28 @@ struct ContentView: View {
         case "bb-lib": "signature"
         case "bb-verify": "checkmark.seal"
         case "bb-open": "folder"
-        case "bb-ex", "bb-example": "doc.text.magnifyingglass"
+        case "bb-ex", "bb-example": "doc.text"
         // 스캔 (VisionKit's document camera), whatever the page names it
         case let k where k.contains("scan"): "doc.viewfinder"
         default: "circle"
         }
+    }
+}
+
+/// The document's name opens what can be done with the whole document (the ⌄ beside it).
+private struct TitleMenu: ViewModifier {
+    let shell: Shell
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on {
+            content.toolbarTitleMenu {
+                Button(shell.w("찾기…", "Find…"), systemImage: "text.page.badge.magnifyingglass") { shell.command("findText") }
+                Button(shell.w("프린트…", "Print…"), systemImage: "printer") { shell.printDocument() }
+                Divider()
+                Button(shell.w("보내기 전 점검…", "Before You Send…"), systemImage: "checkmark.shield") { shell.command("presend") }
+                Button(shell.w("제출용 사본 만들기…", "Make a Copy for One Use…"), systemImage: "person.text.rectangle") { shell.command("kit") }
+            }
+        } else { content }
     }
 }
 
@@ -232,16 +275,19 @@ struct HomeBottom: View {
             ForEach(shell.state.bottom) { b in
                 Button { shell.act(b.ref, "click") } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: ContentView.bottomSymbol(b.key)).font(.system(size: 19))
+                        Image(systemName: ContentView.bottomSymbol(b.key)).font(.title3)
                         Text(b.label).font(.caption2.weight(.medium)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
+                .hoverEffect(.highlight)
                 .disabled(b.disabled)
+                .accessibilityShowsLargeContentViewer { Label(b.label, systemImage: ContentView.bottomSymbol(b.key)) }
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge) // a bar, as the system's: larger text shows on a long press
         .padding(4)
         .frame(maxWidth: 460)
         .glassEffect(.regular.interactive(), in: .capsule)
@@ -262,7 +308,7 @@ struct EditorBottom: View {
             VStack(spacing: 12) {
                 if phone, !shell.state.selBar.isEmpty { // iPad: the inspector has these
                     SelBar(shell: shell).glassEffectID("sel", in: ns)
-                        .transition(.blurReplace)
+                        .transition(Motion.reduced ? .opacity : .init(.blurReplace))
                 }
                 // iPad: undo/redo and zoom. The phone has undo/redo next to its back button and zooms with the page's
                 // own pinch and double tap, so the document has at most two rows over it (the item's actions, the modes)
@@ -281,7 +327,9 @@ struct EditorBottom: View {
                                 Text(shell.state.zoom).font(.footnote.monospacedDigit()).frame(minWidth: 44, minHeight: 44)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(shell.w("폭 맞춤", "Fit width"))
+                            .hoverEffect(.highlight)
+                            .accessibilityLabel(shell.w("폭 맞춤", "Fit Width"))
+                            .accessibilityValue(shell.state.zoom)
                             iconButton("plus.magnifyingglass", shell.state.zoomIn.isEmpty ? shell.w("확대", "Zoom in") : shell.state.zoomIn) { shell.zoomIn() }
                         }
                         .glassEffect(.regular.interactive(), in: .capsule)
@@ -295,17 +343,17 @@ struct EditorBottom: View {
             .padding(.horizontal, 16)
             .padding(.bottom, phone ? 0 : 12)
         }
-        .animation(.smooth(duration: 0.25), value: shell.state.selBar)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .animation(Motion.quick, value: shell.state.selBar)
     }
 
     private func iconButton(_ symbol: String, _ label: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).frame(width: 46, height: 44)
+            Image(systemName: symbol).font(.body.weight(.medium)).frame(width: 46, height: 44).contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .contentShape(.rect)
+        .hoverEffect(.highlight)
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.35)
         .accessibilityLabel(label)
     }
 }
@@ -314,24 +362,29 @@ struct EditorBottom: View {
 /// does: switches and opens its panel at the peek height; the active one again puts the panel away.
 struct ModeBar: View {
     @Bindable var shell: Shell
+    @Environment(\.colorSchemeContrast) private var contrast
     var body: some View {
         HStack(spacing: 0) {
             ForEach(shell.state.modes) { m in
                 let on = m.id == shell.state.mode
                 Button { shell.setMode(m.id) } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: ContentView.icon(m.id)).font(.system(size: 19, weight: on ? .semibold : .regular))
+                        Image(systemName: ContentView.icon(m.id)).font(.title3.weight(on ? .semibold : .regular))
                         Text(m.label).font(.caption2.weight(on ? .semibold : .medium)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                     .background {
-                        if on { Capsule().fill(Color.primary.opacity(0.08)).padding(.horizontal, 2) }
+                        if on {
+                            Capsule().fill(Color.primary.opacity(contrast == .increased ? 0.2 : 0.08))
+                                .overlay(Capsule().strokeBorder(Color.primary, lineWidth: contrast == .increased ? 1 : 0)).padding(.horizontal, 2)
+                        }
                     }
                     .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? [.isSelected] : [])
+                .accessibilityShowsLargeContentViewer { Label(m.label, systemImage: ContentView.icon(m.id)) }
             }
         }
         .padding(4)
@@ -343,11 +396,20 @@ struct ModeBar: View {
 struct SelBar: View {
     @Bindable var shell: Shell
     var body: some View {
+        // all of them side by side, or (a small phone) scrolling
+        ViewThatFits(in: .horizontal) {
+            buttons
+            ScrollView(.horizontal, showsIndicators: false) { buttons }
+        }
+        .glassEffect(.regular.interactive(), in: .capsule)
+    }
+
+    private var buttons: some View {
         HStack(spacing: 0) {
             ForEach(shell.state.selBar) { b in
                 Button(role: b.danger ? .destructive : nil) { shell.act(b.ref, "click") } label: {
                     VStack(spacing: 2) {
-                        Image(systemName: Self.symbol(b.key)).font(.system(size: 16, weight: .medium))
+                        Image(systemName: Self.symbol(b.key)).font(.callout.weight(.medium))
                         Text(b.label).font(.caption2).lineLimit(1)
                     }
                     .frame(minWidth: 56, minHeight: 48)
@@ -360,7 +422,6 @@ struct SelBar: View {
             }
         }
         .padding(.horizontal, 6)
-        .glassEffect(.regular.interactive(), in: .capsule)
     }
 
     static func symbol(_ key: String) -> String {
@@ -462,11 +523,12 @@ struct StatusBar: View {
                 .accessibilityLabel(s.langLabel)
             }
             if !s.aboutLabel.isEmpty { Button(s.aboutLabel) { shell.showAbout() } }
-            Label(s.privateLabel, systemImage: "lock.fill").foregroundStyle(.green)
+            Label { Text(s.privateLabel) } icon: { Image(systemName: "lock.fill").foregroundStyle(.green) }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
         .lineLimit(1)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 16)
         .frame(height: 30)
         .frame(maxWidth: .infinity)

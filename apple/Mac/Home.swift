@@ -105,6 +105,7 @@ struct HomeView: View {
     @Bindable var shell: Shell
     @State private var query = ""
     @State private var dropping = false
+    @FocusState private var searchFocused: Bool
 
     private var h: HomeMirror { shell.home }
 
@@ -132,9 +133,9 @@ struct HomeView: View {
             }
         }
         .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
-            guard let p = providers.first else { return false }
+            guard !shell.state.kiosk, let p = providers.first(where: { $0.registeredContentTypes.contains { $0.conforms(to: .pdf) } }) ?? providers.first else { return false }
             _ = p.loadObject(ofClass: URL.self) { url, _ in
-                guard let url, url.pathExtension.lowercased() == "pdf" else { return }
+                guard let url, url.pathExtension.lowercased() == "pdf" else { Task { @MainActor in NSSound.beep() }; return }
                 Task { @MainActor in print("home: dropped \(url.lastPathComponent)"); fflush(stdout); shell.open(url) }
             }
             return true
@@ -147,14 +148,24 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(h.title).font(.largeTitle.bold())
+                    Text(h.title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     Text(h.sub).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let s = h.search {
-                    TextField(s.label, text: $query, prompt: Text(s.label))
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 200)
+                    HStack(spacing: 5) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                        TextField(s.label, text: $query, prompt: Text(s.label)).textFieldStyle(.plain).focused($searchFocused)
+                            .onKeyPress(.escape) { if query.isEmpty { return .ignored }; query = ""; return .handled }
+                        if !query.isEmpty {
+                            Button { query = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 20, height: 20).contentShape(.rect) }
+                                .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(shell.lang == "ko" ? "검색어 지우기" : "Clear")
+                        }
+                    }
+                        .padding(.horizontal, 10).frame(width: 220, height: 30)
+                        .background(Capsule().fill(.quaternary.opacity(0.6)))
+                        .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: searchFocused ? 2 : 0))
+                        .onChange(of: shell.searching) { _, on in if on { searchFocused = true; shell.searching = false } }
                         .onChange(of: query) { _, v in if v != s.value { shell.act(s.ref, "input", v) } }
                 }
                 if !h.filters.isEmpty {
@@ -222,17 +233,18 @@ struct HomeView: View {
                     Button { shell.act(tog.ref, "click") } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "chevron.right").font(.caption.bold()).rotationEffect(.degrees(tog.on == true ? 90 : 0))
-                            Text(h.exTitle).font(.title2.bold())
+                            Text(h.exTitle).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                             if let n = h.exCount { Text(n).font(.callout).foregroundStyle(.secondary) }
                         }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityValue(tog.on == true ? shell.t(.expanded) : shell.t(.collapsed))
                 } else {
-                    Text(h.exTitle).font(.title2.bold())
+                    Text(h.exTitle).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 }
                 if let s = h.exSub { Text(s).font(.callout).foregroundStyle(.secondary) }
                 ForEach(h.groups, id: \.title) { g in
-                    Text(g.title).font(.headline).foregroundStyle(.secondary).padding(.top, 4)
+                    Text(g.title).font(.headline).foregroundStyle(.secondary).padding(.top, 4).accessibilityAddTraits(.isHeader)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 12)], spacing: 12) {
                         ForEach(g.cards, id: \.ref) { c in ExampleCard(card: c) { shell.act(c.ref, "click") } }
                     }
@@ -246,6 +258,7 @@ private struct DocRow: View {
     let shell: Shell
     let d: HomeMirror.Doc
     @State private var hover = false
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         HStack(spacing: 14) {
@@ -259,8 +272,8 @@ private struct DocRow: View {
                     .clipShape(.rect(cornerRadius: 3))
                     .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(d.name).fontWeight(.semibold).lineLimit(1)
-                        Text(d.src).font(.caption).foregroundStyle(d.srcWarn ? Color.red : .secondary).lineLimit(1)
+                        Text(d.name).fontWeight(.semibold).lineLimit(1).help(d.name)
+                        Text(d.src).font(.subheadline).foregroundStyle(d.srcWarn ? Color.red : .secondary).lineLimit(1).help(d.src)
                     }
                     Spacer(minLength: 12)
                 }
@@ -270,7 +283,7 @@ private struct DocRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Chip(text: d.work, tint: d.workOn ? .accentColor : .secondary)
-                Text(d.saved).font(.caption2).foregroundStyle(.secondary)
+                Text(d.saved).font(.subheadline).foregroundStyle(.secondary)
             }
             .frame(width: 150, alignment: .leading)
 
@@ -279,7 +292,7 @@ private struct DocRow: View {
                     Chip(text: d.file, tint: Self.tint(d.fileCls), lock: d.fileCls.contains("perm"))
                     if let s = d.sealed { Chip(text: s, tint: .primary, lock: true, outline: true) }
                 }
-                Text(d.fileSub).font(.caption2).foregroundStyle(d.fileCls.contains("warn") ? Color.red : .secondary).lineLimit(1)
+                Text(d.fileSub).font(.subheadline).foregroundStyle(d.fileCls.contains("warn") ? Color.red : .secondary).lineLimit(1).help(d.fileSub)
             }
             .frame(width: 190, alignment: .leading)
 
@@ -291,12 +304,13 @@ private struct DocRow: View {
                         .accessibilityLabel(a.label)
                 }
             }
-            .opacity(hover ? 1 : 0.35)
+            .foregroundStyle(hover ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
-        .background(d.current ? Color.accentColor.opacity(0.08) : hover ? Color.primary.opacity(0.03) : .clear)
+        .background(d.current ? Color.accentColor.opacity(contrast == .increased ? 0.25 : 0.08) : hover ? Color.primary.opacity(0.03) : .clear)
         .onHover { hover = $0 }
         .contextMenu {
+            Button(shell.lang == "ko" ? "열기" : "Open", systemImage: "doc") { shell.act(d.ref, "click") }
             ForEach(d.acts, id: \.ref) { a in Button(a.label, systemImage: Self.symbol(a.label)) { shell.act(a.ref, "click") } }
         }
     }
@@ -313,7 +327,7 @@ private struct DocRow: View {
     static func symbol(_ label: String) -> String {
         let l = label.lowercased()
         // first: 보관함에서 빼기's words also say Finder ("Finder의 파일은 지우지 않습니다")
-        if l.contains("빼") || l.contains("remove") { return "xmark" }
+        if l.contains("빼") || l.contains("remove") { return "minus.circle" }
         if l.contains("finder") || l.contains("reveal") || l.contains("보기") && l.contains("폴더") { return "folder" }
         if l.contains("권한") || l.contains("access") { return "key" }
         if l.contains("다시 연결") || l.contains("relink") || l.contains("찾") { return "link" }
@@ -329,10 +343,11 @@ private struct Chip: View {
     var outline = false
     var body: some View {
         HStack(spacing: 4) {
-            if lock { Image(systemName: "lock.fill").font(.system(size: 8)) } else { Circle().frame(width: 5, height: 5) }
-            Text(text).font(.caption.weight(.medium)).lineLimit(1)
+            // the state by shape as well as colour; the words in the text colour (green or orange on its own tint is too faint)
+            Image(systemName: lock ? "lock.fill" : tint == .green ? "checkmark.circle.fill" : tint == .red ? "exclamationmark.triangle.fill" : "circle.fill")
+                .imageScale(.small).font(tint == .green || tint == .red || lock ? .caption : .system(size: 6)).foregroundStyle(tint)
+            Text(text).font(.subheadline.weight(.medium)).lineLimit(1)
         }
-        .foregroundStyle(tint)
         .padding(.horizontal, 7).padding(.vertical, 2)
         .background(Capsule().fill(outline ? Color.clear : tint.opacity(0.12)))
         .overlay(Capsule().strokeBorder(outline ? Color.secondary.opacity(0.4) : .clear))
@@ -362,7 +377,7 @@ private struct ExampleCard: View {
                 }
             }
             .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) // the cards of a row are one height
             .background(RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: .controlBackgroundColor)))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(hover ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.2)))
             .contentShape(.rect)

@@ -30,8 +30,9 @@ struct PageView: UIViewRepresentable {
 /// and confirm(), navigation (the page never leaves app://; its content process is restarted if the system ends it),
 /// the edge swipe back to the Library and PDFs dropped on the window.
 @MainActor final class FrameDelegate: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate, UIGestureRecognizerDelegate, UIDropInteractionDelegate {
-    static let messages = ["state", "scroll", "panel", "log", "menu", "dialog", "toast", "fileinput", "rail", "railthumb"]
+    static let messages = ["state", "scroll", "panel", "log", "menu", "dialog", "toast", "fileinput", "rail", "railthumb", "haptic"]
     private var shell: Shell { Shell.shared }
+    private lazy var snap = UICanvasFeedbackGenerator(view: shell.page())
 
     // MARK: messages
 
@@ -46,6 +47,8 @@ struct PageView: UIViewRepresentable {
         case "dialog": shell.receiveDialog(json)
         case "fileinput": shell.fileAccept = (json, Date())
         case "toast": shell.receiveToasts(json)
+        case "haptic":
+            if json == "snap" { snap.alignmentOccurred(at: .zero) } else { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
         case "rail": shell.receiveRail(json)
         case "railthumb": shell.receiveRailThumb(json)
         default: break // scroll: the bars stay put on iOS
@@ -146,7 +149,7 @@ struct PageView: UIViewRepresentable {
     }
 
     func dropInteraction(_ i: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
-        session.hasItemsConforming(toTypeIdentifiers: [UTType.pdf.identifier])
+        !shell.state.kiosk && session.hasItemsConforming(toTypeIdentifiers: [UTType.pdf.identifier])
     }
 
     func dropInteraction(_ i: UIDropInteraction, sessionDidUpdate session: UIDropSession) -> UIDropProposal {

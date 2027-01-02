@@ -12,13 +12,46 @@ struct SealworksMacApp: App {
         // one window: the page is one document engine with one Library, as in the Electron app
         Window("Sealworks", id: "main") {
             ContentView(shell: shell)
-                // the spike's minimum; the document column keeps the page's own minimum (ContentView.pageMinWidth)
-                .frame(minWidth: 1040, minHeight: 640)
+                // the document column keeps the page's own minimum (ContentView.pageMinWidth); an open inspector adds its own
+                .frame(minWidth: ContentView.pageMinWidth, minHeight: 560)
         }
         .defaultSize(width: 1320, height: 860)
         .windowResizability(.contentMinSize)
         .windowToolbarStyle(.unified)
         .commands { ShellCommands(shell: shell) }
+
+        // ⌘,
+        Settings { SettingsView(shell: shell) }
+    }
+}
+
+/// 설정: the language and the default PDF app (the page's own guide), which were only in the window's bottom strip and
+/// in a message shown once.
+private struct SettingsView: View {
+    @Bindable var shell: Shell
+    var body: some View {
+        Form {
+            if let cur = shell.state.langs.first(where: \.on) {
+                Picker(shell.t(.language), selection: Binding(get: { cur.id }, set: { shell.setLanguage($0) })) {
+                    ForEach(shell.state.langs) { Text($0.label).tag($0.id) }
+                }
+            }
+            if SystemPlugin.defaultAppKind != nil {
+                Button(shell.t(.defaultApp)) {
+                    NSApp.keyWindow?.performClose(nil)
+                    shell.run("window.__pdfe?.openDefaultAppGuide?.(); void 0")
+                }
+            }
+            Button(shell.t(.sealer)) {
+                NSApp.keyWindow?.performClose(nil)
+                shell.pageCommand("sealer")
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 420)
+        .fixedSize(horizontal: false, vertical: true)
+        .navigationTitle(shell.t(.settings))
+        .disabled(shell.state.kiosk || shell.state.view == "loading")
     }
 }
 
@@ -28,6 +61,20 @@ struct SealworksMacApp: App {
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.isFileURL { Shell.shared.open(url) }
     }
+
+    /// the Dock icon's menu: what a person comes for, without finding the window first
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let shell = Shell.shared
+        guard shell.state.view != "loading", !shell.state.kiosk else { return nil }
+        let m = NSMenu()
+        for (title, action) in [(shell.t(.open), #selector(dockOpen)), (shell.t(.verify), #selector(dockVerify))] {
+            m.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
+        }
+        return m
+    }
+    @objc private func dockOpen() { front(); Shell.shared.openPanel() }
+    @objc private func dockVerify() { front(); Shell.shared.pageCommand("verify") }
+    private func front() { NSApp.activate(); Shell.shared.webView?.window?.makeKeyAndOrderFront(nil) }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 

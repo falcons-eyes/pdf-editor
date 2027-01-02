@@ -12,6 +12,9 @@
   <!-- App-scoped security bookmarks, so picked PDFs and folders stay reachable on the next launch. -->
   <key>com.apple.security.files.bookmarks.app-scope</key>
   <true/>
+  <!-- 프린트… (Shared/Frame/PrintDocument.swift) -->
+  <key>com.apple.security.print</key>
+  <true/>
   <!-- WebKit's own processes (WebContent, Networking) need outgoing connections in a sandboxed app, even for a page
        served from inside the app: without it the web view stays blank. The page itself still reaches nothing outside
        (its CSP allows only the app's own origin; nothing in Swift opens a connection). -->

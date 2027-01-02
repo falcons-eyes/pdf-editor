@@ -19,6 +19,8 @@ struct ToastMirror: Codable, Identifiable, Equatable {
     var id: String
     var text: String
     var err: Bool
+    /// 0 to 1, on a toast for work under way
+    var progress: Double?
     var actions: [Action]
 }
 
@@ -100,7 +102,7 @@ extension Shell {
             ("여러 개", "square.stack"), ("Make many", "square.stack"), ("보내기 전", "checkmark.shield"),
             ("조정", "slider.horizontal.3"), ("Adjust", "slider.horizontal.3"), ("복제", "plus.square.on.square"), ("Duplicate", "plus.square.on.square"),
             ("가운데", "scope"), ("Center", "scope"), ("모든 쪽", "square.stack.3d.up"), ("옮기기", "arrow.right.doc.on.clipboard"),
-            ("간인", "seal"), ("지우기", "trash"), ("삭제", "trash"), ("빼기", "minus.circle"), ("Remove", "trash"), ("Delete", "trash"),
+            ("간인", "seal"), ("지우기", "trash"), ("삭제", "trash"), ("빼기", "minus.circle"), ("Remove", "minus.circle"), ("Delete", "trash"),
             ("회전", "rotate.right"), ("Rotate", "rotate.right"), ("이름", "pencil"), ("Rename", "pencil"), ("열기", "doc"), ("Open", "doc"),
             ("Finder", "folder"), ("정보", "info.circle"), ("About", "info.circle"), ("봉인 확인", "checkmark.seal"), ("봉인", "seal"),
         ]
@@ -193,7 +195,7 @@ struct DialogSheet: View {
                 Section {
                     ForEach(Array(d.body.enumerated()), id: \.offset) { _, n in NodeView(shell: shell, node: n) }
                 } header: {
-                    Text(d.title).font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                    Text(d.title).font(.title3.weight(.semibold)).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
                 }
             }
             .formStyle(.grouped)
@@ -208,10 +210,11 @@ struct DialogSheet: View {
                     case "button":
                         if b.primary == true {
                             Button(b.label ?? "") { shell.act(b.ref, "click") }
-                                .keyboardShortcut(.defaultAction)
+                                // Return never starts something that can't be taken back
+                                .keyboardShortcut(b.danger == true ? nil : .defaultAction)
                                 .disabled(b.disabled == true)
                         } else {
-                            Button(b.label ?? "") { shell.act(b.ref, "click") }
+                            Button(b.label ?? "", role: b.danger == true ? .destructive : nil) { shell.act(b.ref, "click") }
                                 .keyboardShortcut(b.cancel == true ? .cancelAction : nil)
                                 .disabled(b.disabled == true)
                         }
@@ -269,16 +272,16 @@ struct ToastStack: View {
     var body: some View {
         GlassEffectContainer(spacing: 8) {
             VStack(spacing: 8) {
-                ForEach(shell.toasts) { t in
+                ForEach(shell.state.kiosk ? [] : shell.toasts) { t in
                     ToastBanner(shell: shell, toast: t)
                         .glassEffectID(t.id, in: ns)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(Motion.from(.bottom))
                 }
             }
             // each banner hugs its text; a long one wraps at this width
             .frame(maxWidth: 600)
         }
-        .animation(.smooth(duration: 0.25), value: shell.toasts)
+        .animation(Motion.quick, value: shell.toasts.map(\.id))
     }
 }
 
@@ -290,21 +293,23 @@ private struct ToastBanner: View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(toast.err ? AnyShapeStyle(.white) : AnyShapeStyle(tint))
+                .foregroundStyle(toast.err ? AnyShapeStyle(.red) : AnyShapeStyle(tint))
                 .symbolRenderingMode(.hierarchical)
-            Text(toast.text)
-                .font(.callout)
-                .foregroundStyle(toast.err ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(toast.text)
+                    .font(.callout)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let p = toast.progress { ProgressView(value: min(1, max(0, p))).frame(minWidth: 140) }
+            }
             if !toast.actions.isEmpty {
                 HStack(spacing: 6) {
                     ForEach(toast.actions, id: \.ref) { a in
                         Button { shell.act(a.ref, "click") } label: {
                             Label(a.label, systemImage: Self.actionSymbol(a.label)).labelStyle(.titleAndIcon)
                         }
-                        .buttonStyle(.glass)
-                        .controlSize(.small)
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
                     }
                 }
                 .padding(.leading, 4)
@@ -312,15 +317,15 @@ private struct ToastBanner: View {
         }
         .padding(.leading, 14).padding(.trailing, toast.actions.isEmpty ? 16 : 8).padding(.vertical, 8)
         .frame(minHeight: 40)
-        .glassEffect(toast.err ? .regular.tint(.red.opacity(0.75)).interactive() : .regular.interactive(), in: .capsule)
+        .glassEffect(toast.err ? .regular.tint(.red.opacity(0.12)).interactive() : .regular.interactive(), in: .capsule)
         .onHover { shell.holdToast(toast.id, $0) }
         .accessibilityElement(children: .contain)
     }
 
     private var symbol: String {
         if toast.err { return "exclamationmark.triangle.fill" }
-        let done = ["저장했습니다", "Saved", "Sealed and saved", "만들었습니다", "추가했습니다", "added", "done"]
-        return done.contains(where: toast.text.localizedCaseInsensitiveContains) ? "checkmark.circle.fill" : "info.circle.fill"
+        let done = ["했습니다", "했어요", "만들었어요", "줄였어요", "Saved", "Sealed and saved", "만들었습니다", "추가했습니다", "added", "done", "Made"]
+        return !toast.text.contains("못") && done.contains(where: toast.text.localizedCaseInsensitiveContains) ? "checkmark.circle.fill" : "info.circle.fill"
     }
     private var tint: Color { symbol == "checkmark.circle.fill" ? .green : .accentColor }
 
