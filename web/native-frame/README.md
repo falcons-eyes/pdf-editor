@@ -28,7 +28,7 @@ Each file runs once per document; a second injection returns at once. They can b
 
 | Post | Value |
 |---|---|
-| `state` | JSON of the snapshot in `core.js`: title, modes, 완료, undo/redo, zoom, the phone layout's sheet (`compact`, `sideOpen`, `sideTitle`), the selection bar and the Library bar as buttons (`selBar`, `bottom`: `{id, ref, key, label, disabled, danger, on}`), the status line, sign here mode (`kiosk`), `dark`. It carries every key any frame reads; the contract test lists them and reads the macOS `PageState` from its source |
+| `state` | JSON of the snapshot in `core.js`: title, modes, 완료, undo/redo, zoom, the phone layout's sheet (`compact`, `sideOpen`, `sideTitle`), the selection bar and the Library bar as buttons (`selBar`, `bottom`: `{id, ref, key, label, disabled, danger, on}`), the status line, sign here mode (`kiosk`), a dialog of the page's own being open (`modal`), `dark`. It carries every key any frame reads; the contract test lists them and reads the macOS `PageState` from its source |
 | `scroll` | `{y, dy}` from `.stage` / `.home-main` |
 | `log` | page errors and rejections |
 | `panel` | `{side, open, mode, title, nodes}`. `mode` is the sheet's own mode (`lib` = resting), not the editor mode. An `asset` node's `alt` is its remove button, labelled `altLabel` (the page's own word) |
@@ -40,9 +40,13 @@ Each file runs once per document; a second injection returns at once. They can b
 ## Native → page
 
 `__shellAct(ref, op, value)` (op: click, begin, input, commit, check, open), `__shellMenu(menuRef, itemRef | null)`,
-`__shellToast(ref, hold)`, `__shellPad(ref, phase, x, y)`, `__shellPageDrop(fromRef, toRef, before)`, and
+`__shellToast(ref, hold)`, `__shellPad(ref, phase, x, y, kind, pts)`, `__shellPageDrop(fromRef, toRef, before)`, and
 `__shellKit` (the node reader, for a frame's own mirrors). Refs are `data-nref` values the scripts put on the page's
-elements.
+elements. `__shellPad`'s `kind` (`touch`, `pen`) and `pts` (`[[x, y, ms], …]` in place of x and y, with phase `down`,
+`move` or `up`) are optional; phase `drop` takes back the stroke under way (a palm).
+
+A frame may define `window.__nativeSnap()`: the page calls it as a dragged item lines up with a guide (haptics). Menu
+items can run the page's commands by name with `__pdfe.runCommand(name)`, under the page's own guards.
 
 ## What stays with each frame
 

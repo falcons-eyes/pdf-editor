@@ -159,7 +159,7 @@ struct RailView: View {
             .contentMargins(.vertical, 10, for: .scrollContent)
             .accessibilityLabel(shell.rail.label)
             .onChange(of: shell.rail.items.first(where: \.cur)?.key) { _, k in
-                if let k { withAnimation { proxy.scrollTo(k) } }
+                if let k { withAnimation(Motion.reduced ? nil : .default) { proxy.scrollTo(k) } }
             }
         }
         .frame(width: Self.width)
@@ -182,20 +182,25 @@ private struct RailRow: View {
             .clipShape(.rect(cornerRadius: 3))
             .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
             .overlay(alignment: .topTrailing) {
-                if item.dot { Circle().fill(Color.red).frame(width: 8, height: 8).overlay(Circle().stroke(.white, lineWidth: 1.5)).padding(4) }
+                if item.dot { SignedBadge() }
             }
             // VoiceOver: the page's own label for its thumbnail, and going there
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(item.label)
             .accessibilityAddTraits(item.cur ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { if !item.cur { shell.railGo(item.i) } }
+            // what a drag does, for VoiceOver and Switch Control
+            .accessibilityActions {
+                if item.i > 0 { Button(shell.w("앞으로 옮기기", "Move Up")) { shell.railMove(item.i, before: item.i - 1) } }
+                if item.i + 1 < shell.rail.items.count { Button(shell.w("뒤로 옮기기", "Move Down")) { shell.railMove(item.i, before: item.i + 2) } }
+            }
             HStack(spacing: 2) {
                 Text("\(item.i + 1)").font(.caption).monospacedDigit().foregroundStyle(item.cur ? Color.accentColor : .secondary)
                     .accessibilityHidden(true)
                 if item.cur {
                     // the page's own page menu (rotate, move, delete, …) for this page, as a UIMenu at this button
                     Button { shell.railMenu(item.i, at: CGPoint(x: menuAt.midX, y: menuAt.maxY)) } label: {
-                        Image(systemName: "ellipsis.circle").font(.caption)
+                        Image(systemName: "ellipsis").font(.body.weight(.semibold)).frame(width: 44, height: 32).contentShape(.rect)
                     }
                     .buttonStyle(.borderless)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { menuAt = $0 }
@@ -206,5 +211,28 @@ private struct RailRow: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
         .contentShape(.rect)
+        .hoverEffect(.highlight)
+        // a right click (trackpad, mouse) on any page: its menu, as on the Mac
+        .overlay(SecondaryClick { shell.railMenu(item.i, at: $0) })
+    }
+}
+
+/// Takes only a secondary click (a mouse or trackpad on iPad); touches and plain clicks go to the row under it.
+private struct SecondaryClick: UIViewRepresentable {
+    let action: (CGPoint) -> Void
+    func makeUIView(context: Context) -> V { let v = V(); v.backgroundColor = .clear; return v }
+    func updateUIView(_ v: V, context: Context) { v.action = action }
+    final class V: UIView {
+        var action: ((CGPoint) -> Void)?
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            let t = UITapGestureRecognizer(target: self, action: #selector(tap(_:)))
+            t.buttonMaskRequired = .secondary
+            t.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
+            addGestureRecognizer(t)
+        }
+        required init?(coder: NSCoder) { fatalError() }
+        override func point(inside p: CGPoint, with e: UIEvent?) -> Bool { e?.buttonMask.contains(.secondary) == true && super.point(inside: p, with: e) }
+        @objc private func tap(_ g: UITapGestureRecognizer) { action?(g.location(in: nil)) }
     }
 }

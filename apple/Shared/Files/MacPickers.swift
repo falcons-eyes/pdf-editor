@@ -44,7 +44,7 @@ import UniformTypeIdentifiers
         panel.allowedContentTypes = types
         panel.nameFieldStringValue = name
         panel.canCreateDirectories = true
-        panel.isExtensionHidden = false
+        panel.canSelectHiddenExtension = true
         if let title { panel.message = title }
         if let start { panel.directoryURL = start }
         return await run(panel) ? panel.url : nil

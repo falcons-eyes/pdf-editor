@@ -36,6 +36,8 @@ struct PageState: Codable, Equatable {
     var closeLabel = ""
     /// sign here mode (`html.ks-on`): the page's own full screen, with none of the frame's bars, rail or inspector
     var kiosk = false
+    /// a dialog of the page's own is open (one the frame doesn't mirror): the floating buttons would lie on it
+    var modal = false
     /// the phone's quick actions for the selected item (`#sel-bar`), and the page pill (`#page-pill`)
     var selBar: [Btn] = []
     var pill = ""
@@ -48,6 +50,8 @@ struct PageState: Codable, Equatable {
     var langs: [Lang] = []
     var langLabel = ""
     var aboutLabel = ""
+    /// the open document's Library record (only in the editor): brought back after the system ended the app
+    var doc: String?
     var privateLabel = ""
 
     /// Decodes over the defaults: a key the frame reads but core.js doesn't send keeps its default instead of dropping
@@ -86,12 +90,15 @@ final class Shell {
     var rail = RailMirror()
     var railThumbs: [Int: String] = [:]
     var error: String?
+    var printFailed = false
     @ObservationIgnored private(set) var webView: WKWebView?
     @ObservationIgnored var topInset: CGFloat = 100
     @ObservationIgnored var bottomInset: CGFloat = 90
     @ObservationIgnored private var wide = false
     /// The `accept` of the page's `<input type=file>` that was just clicked.
     @ObservationIgnored var fileAccept: (accept: String, at: Date)?
+    /// a Home Screen quick action waiting for the page (QuickActions.swift)
+    @ObservationIgnored var quickAction: String?
     @ObservationIgnored let menus = MenuPresenter()
     @ObservationIgnored let frame = FrameDelegate()
 
@@ -168,9 +175,28 @@ final class Shell {
             if s.view != state.view || s.mode != state.mode || s.title != state.title || s.sideOpen != state.sideOpen {
                 log("page: view=\(s.view) mode=\(s.mode) title=\(s.title) side=\(s.sideOpen) compact=\(s.compact)")
             }
+            let first = state.view == "loading" && s.view != "loading"
+            let was = state
             state = s
+            // the iPad's menu bar and its shortcuts: dimmed or live as the page is now, not as it was when they were built
+            if s.view != was.view || s.kiosk != was.kiosk || s.modes != was.modes { UIMenuSystem.main.setNeedsRebuild() }
+            if first {
+                // the document that was open when the system ended the app, unless something else was asked for. The note
+                // is taken away first: a document that fails to open is not tried again
+                let last = UserDefaults.standard.string(forKey: Self.lastDoc), mode = UserDefaults.standard.string(forKey: Self.lastMode) ?? "sign"
+                UserDefaults.standard.removeObject(forKey: Self.lastDoc)
+                if quickAction != nil { runQuickAction() } else if let last, s.view == "home" {
+                    log("restore: the last document")
+                    webView?.callAsyncJavaScript("return await window.__shellOpen?.(d, m) ?? false", arguments: ["d": last, "m": mode], in: nil, in: .page) { _ in }
+                }
+            } else if s.doc != was.doc || s.mode != was.mode || s.kiosk != was.kiosk {
+                // not from sign here mode: the person holding the device then may be a customer
+                if let d = s.doc, !s.kiosk { UserDefaults.standard.set(d, forKey: Self.lastDoc); UserDefaults.standard.set(s.mode, forKey: Self.lastMode) }
+                else { UserDefaults.standard.removeObject(forKey: Self.lastDoc) }
+            }
         }
     }
+    private static let lastDoc = "lastDocument", lastMode = "lastMode"
 
     func log(_ s: String) {
         #if DEBUG
@@ -197,6 +223,14 @@ final class Shell {
         press("\(bar) [data-mode-btn='\(mode)']")
     }
 
+    /// One of the page's commands by name (its own menu's table), under the page's guards.
+    func command(_ cmd: String) { run("window.__pdfe?.runCommand?.(\(jsString(cmd))); void 0") }
+    func find(next: Bool) { run("window.__pdfeFindBar?.\(next ? "next" : "prev")(); void 0") }
+    func printDocument() {
+        guard inEditor, !state.kiosk, let webView else { return }
+        let title = state.title
+        Task { do { try await PrintDocument.run(webView, title: title) } catch { self.log("print: \(error)"); self.printFailed = true } }
+    }
     func goHome() { run("window.__pdfe?.showHome(); void 0") }
     func undo() { press("#btn-undo") }
     func redo() { press("#btn-redo") }
@@ -278,7 +312,14 @@ final class Shell {
           document.documentElement.style.setProperty("--native-bottom", "\(Int(bottomInset))px");
           // page → native: every handler takes a string
           window.__nativePost = (n, v) => window.webkit.messageHandlers[n]?.postMessage(typeof v === "string" ? v : JSON.stringify(v));
-          window.__frameConfig = { platform: "ios", mirror: \(Self.mirroredDialogs) };
+          window.__frameConfig = { platform: "ios", work: true, mirror: \(Self.mirroredDialogs) };
+          // the taps the page asks for (a new page under a dragged item, an item lining up): WebKit has no vibrate
+          navigator.vibrate = () => { window.__nativePost("haptic", "tap"); return true; };
+          window.__nativeSnap = () => window.__nativePost("haptic", "snap");
+          // the page's own copies of what the frame draws stay in the page, but VoiceOver reads the native ones only
+          for (const id of \(wide ? "['ed-side', 'rail']" : "['ed-side', 'rail', 'home-side']")) document.getElementById(id)?.setAttribute("aria-hidden", "true");
+          window.__nativeText = (n) => document.documentElement.style.setProperty("-webkit-text-size-adjust", n + "%");
+          window.__nativeText(\(Self.textPercent));
           // the frame's keyboard shortcuts (iPad): the page's own keys, unless the page just got the real one
           let real = { c: "", t: 0 };
           const combo = (k, s, a) => k.toLowerCase() + (s ? "+s" : "") + (a ? "+a" : "");
@@ -303,6 +344,14 @@ final class Shell {
             return src
         }
     }
+
+    /// The page's text follows the person's text size (Settings ▸ Display, Accessibility), as the native text does; the
+    /// document itself (`.pages`) never does.
+    /// Up to where the page's layout still holds; beyond that it has the system's zoom.
+    static var textPercent: Int {
+        min(135, Int((UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: UITraitCollection(preferredContentSizeCategory: UIApplication.shared.preferredContentSizeCategory))).rounded()))
+    }
+    func followTextSize() { run("window.__nativeText?.(\(Self.textPercent)); void 0") }
 
     /// Hide the page's own chrome (title bar, phone mode bar, bottom bar, floating undo, bottom sheet) and let the
     /// document run edge to edge under the native bars: --native-top / --native-bottom are the bars' heights.
@@ -350,7 +399,7 @@ final class Shell {
     html.native-shell {
       --font-ui: -apple-system, "Apple SD Gothic Neo", system-ui, sans-serif !important;
       --font-num: ui-monospace, "SF Mono", Menlo, monospace !important;
-      --fg: -apple-system-label !important; --muted: -apple-system-secondary-label !important; --faint: -apple-system-tertiary-label !important;
+      --fg: -apple-system-label !important; --muted: -apple-system-secondary-label !important; --faint: -apple-system-secondary-label !important;
       --line: -apple-system-separator !important;
       --accent: -apple-system-blue !important; --focus: -apple-system-blue !important; --accent-fg: #fff !important;
       --accent-soft: color-mix(in srgb, -apple-system-blue 14%, transparent) !important;
@@ -362,6 +411,25 @@ final class Shell {
     html.native-shell .btn { border-radius: 10px !important; }
     html.native-shell .btn.primary { background: -apple-system-blue !important; color: #fff !important; }
     html.native-shell .doc-row { border-radius: 20px !important; border-color: transparent !important; }
+    html.native-shell .pages, html.native-shell .stage .pages * { -webkit-text-size-adjust: 100%; }
+    /* text that grew: buttons grow with it and lines wrap instead of being cut */
+    html.native-shell .home .btn { height: auto !important; min-height: 44px; white-space: normal; }
+    html.native-shell .home .btn.icon { width: 44px; }
+    html.native-shell .home .search { height: auto !important; min-height: 44px; }
+    html.native-shell .home .chip { height: auto !important; min-height: 22px; }
+    /* iPad: the dialogs the page still draws itself (서명 받기 시작, 칸 지우기) stand below the native bar, not under it */
+    html.native-shell.native-wide:not(.ks-on) dialog[open] { margin-top: calc(var(--native-top) + 12px); max-height: calc(100dvh - var(--native-top) - 36px); }
+    html.native-shell.native-wide:not(.ks-on) dialog.ks-dlg .dlg-body { max-height: calc(100dvh - var(--native-top) - 216px); }
+    html.native-shell .home .home-wrap { grid-template-columns: minmax(0, 1fr); }
+    html.native-shell .home .seg { max-width: 100%; overflow-x: auto; }
+    html.native-shell .home .seg button { height: auto !important; min-height: 38px; flex: none; }
+    html.native-shell .home .home-head > div, html.native-shell .home .home-tools, html.native-shell .home .home-wrap { min-width: 0; max-width: 100%; }
+    html.native-shell .home .cell small, html.native-shell .home .doc-title strong { white-space: normal !important; }
+    /* the bar says 보관함 already */
+    html.native-shell .home-head h1 { display: none !important; }
+    @media (prefers-contrast: more) {
+      html.native-shell { --line: -apple-system-label !important; --muted: -apple-system-label !important; --faint: -apple-system-label !important; }
+    }
     """
 
     /// The controller on top (a sheet, if one is up), to present UIKit alerts and menus from.

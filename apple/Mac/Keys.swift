@@ -18,7 +18,7 @@ extension Shell {
         const mod = e.metaKey || e.ctrlKey; if (!mod || e.isComposing) return false;
         const k = e.key.toLowerCase(), typing = e.target.matches?.("input, textarea, select, [contenteditable]");
         if (e.shiftKey && (k === "h" || k === "i")) return true;
-        if (k === "o" || k === "s" || k === "=" || k === "-" || k === "0" || k === "9" || k === "8") return true;
+        if (k === "o" || k === "s" || k === "f" || k === "g" || k === "p" || k === "=" || k === "-" || k === "0" || k === "9" || k === "8") return true;
         if (e.code === "Backslash") return true;
         if ((k === "z" || k === "d") && !typing) return true;
         return false;
@@ -37,6 +37,23 @@ extension Shell {
         "zoomIn": ("=", "Equal", false), "zoomOut": ("-", "Minus", false), "actual": ("0", "Digit0", false),
         "fitWidth": ("9", "Digit9", false), "fitPage": ("8", "Digit8", false),
     ]
+
+    /// One of the page's commands by name (its own menu's table), under the page's guards.
+    func pageCommand(_ cmd: String) { run("window.__pdfe?.runCommand?.(\(jsString(cmd))); void 0") }
+    /// ⌘F: the document's find bar; on the 보관함 its search field
+    func find() { if inEditor { webView.map { _ = $0.window?.makeFirstResponder($0) }; pageCommand("findText") } else { searching = true } }
+    func find(next: Bool) { run("window.__pdfeFindBar?.\(next ? "next" : "prev")(); void 0") }
+    func printDocument() {
+        guard inEditor, !state.kiosk, let webView else { return }
+        let title = state.title
+        Task {
+            do { try await PrintDocument.run(webView, title: title) } catch {
+                print("print: \(error)"); fflush(stdout)
+                let a = NSAlert(); a.messageText = t(.printFailed); a.informativeText = t(.printFailedHint); a.addButton(withTitle: t(.ok))
+                if let w = webView.window { a.beginSheetModal(for: w) { _ in } }
+            }
+        }
+    }
 
     /// A page command, replayed as its shortcut to the page's own keydown table.
     func command(_ cmd: String) {
@@ -85,65 +102,99 @@ extension Shell {
 struct ShellCommands: Commands {
     let shell: Shell
 
+    /// what needs a document, and what needs the page to be there at all: dimmed, not hidden. In sign here mode nothing
+    /// in the menu bar works: the customer at the screen must not get to the Library
+    private var noDoc: Bool { !shell.inEditor || shell.state.kiosk }
+    private var off: Bool { shell.state.view == "loading" || shell.state.kiosk }
+
     var body: some Commands {
         // About: the page's own 정보 dialog, as a sheet
         CommandGroup(replacing: .appInfo) {
-            Button(shell.t(.about)) { shell.showAbout() }
-                .disabled(shell.state.view == "loading")
+            Button(shell.t(.about)) { shell.showAbout() }.disabled(off)
         }
         CommandGroup(replacing: .newItem) {
-            Button(shell.t(.open)) { shell.openPanel() }.keyboardShortcut("o")
-            Button(shell.t(.addImage)) { shell.command("addImage") }.keyboardShortcut("i", modifiers: [.command, .shift])
-                .disabled(!shell.inEditor)
-            Button(shell.t(.openExample)) { shell.openExample() }.keyboardShortcut("e", modifiers: [.command, .shift])
-            // Continuity Camera: the pages go into the open document, or a new one from the 보관함 (the page decides)
-            Button(shell.t(.scanFromDeviceMenu)) { shell.scanFromMenu() }
-                .disabled(shell.state.view == "loading" || shell.state.kiosk)
+            Button(shell.t(.open)) { shell.openPanel() }.keyboardShortcut("o").disabled(off)
+            Menu(shell.t(.openRecent)) {
+                ForEach(shell.recents, id: \.self) { url in Button(url.lastPathComponent) { shell.open(url) } }
+                Divider()
+                Button(shell.t(.clearMenu)) { shell.clearRecents() }.disabled(shell.recents.isEmpty)
+            }
+            .disabled(off)
+            Button(shell.t(.openExample)) { shell.openExample() }.disabled(off)
             Divider()
-            Button(shell.t(.library)) { shell.command("home") }.keyboardShortcut("h", modifiers: [.command, .shift])
-                .disabled(!shell.inEditor)
+            Button(shell.t(.addImage)) { shell.command("addImage") }.keyboardShortcut("i", modifiers: [.command, .shift]).disabled(noDoc)
+            // Continuity Camera: the pages go into the open document, or a new one from the 보관함 (the page decides)
+            Button(shell.t(.scanFromDeviceMenu)) { shell.scanFromMenu() }.disabled(off)
+            Divider()
+            Button(shell.t(.library)) { shell.command("home") }.keyboardShortcut("h", modifiers: [.command, .shift]).disabled(noDoc)
         }
         // replacing the save group takes the system's Close with it: Close is put back
         CommandGroup(replacing: .saveItem) {
             Button(shell.t(.close)) { (NSApp.keyWindow ?? NSApp.mainWindow)?.performClose(nil) }.keyboardShortcut("w")
             Divider()
-            Button(shell.t(.saveAsFile)) { shell.command("export") }.keyboardShortcut("s").disabled(!shell.inEditor)
+            Button(shell.t(.saveAsFile)) { shell.command("export") }.keyboardShortcut("s").disabled(noDoc)
+            Button(shell.t(.saveForm)) { shell.pageCommand("saveForm") }.disabled(noDoc)
         }
-        // printing is not something the page offers here: no Page Setup / Print that would print the web view
-        CommandGroup(replacing: .printItem) {}
+        // the finished document (PrintDocument), not the web view
+        CommandGroup(replacing: .printItem) {
+            Button(shell.t(.print)) { shell.printDocument() }.keyboardShortcut("p").disabled(noDoc)
+        }
         CommandGroup(replacing: .undoRedo) {
             Button(shell.t(.undo)) { shell.editUndo(redo: false) }.keyboardShortcut("z")
             Button(shell.t(.redo)) { shell.editUndo(redo: true) }.keyboardShortcut("z", modifiers: [.command, .shift])
         }
         CommandGroup(after: .pasteboard) {
             Divider()
-            Button(shell.t(.duplicate)) { shell.command("duplicate") }.keyboardShortcut("d").disabled(!shell.inEditor)
+            Button(shell.t(.duplicate)) { shell.command("duplicate") }.keyboardShortcut("d").disabled(noDoc)
+        }
+        CommandGroup(replacing: .textEditing) {
+            Button(shell.t(.find)) { shell.find() }.keyboardShortcut("f").disabled(off || (!shell.inEditor && shell.home.search == nil))
+            Button(shell.t(.findNext)) { shell.find(next: true) }.keyboardShortcut("g").disabled(noDoc)
+            Button(shell.t(.findPrevious)) { shell.find(next: false) }.keyboardShortcut("g", modifiers: [.command, .shift]).disabled(noDoc)
         }
         CommandGroup(before: .sidebar) {
-            Button(shell.t(.zoomIn)) { shell.command("zoomIn") }.keyboardShortcut("=").disabled(!shell.inEditor)
-            Button(shell.t(.zoomOut)) { shell.command("zoomOut") }.keyboardShortcut("-").disabled(!shell.inEditor)
-            Button(shell.t(.actualSize)) { shell.command("actual") }.keyboardShortcut("0").disabled(!shell.inEditor)
-            Button(shell.t(.fitWidth)) { shell.command("fitWidth") }.keyboardShortcut("9").disabled(!shell.inEditor)
-            Button(shell.t(.fitPage)) { shell.command("fitPage") }.keyboardShortcut("8").disabled(!shell.inEditor)
+            Button(shell.t(.zoomIn)) { shell.command("zoomIn") }.keyboardShortcut("=").disabled(noDoc)
+            Button(shell.t(.zoomOut)) { shell.command("zoomOut") }.keyboardShortcut("-").disabled(noDoc)
+            Button(shell.t(.actualSize)) { shell.command("actual") }.keyboardShortcut("0").disabled(noDoc)
+            Button(shell.t(.fitWidth)) { shell.command("fitWidth") }.keyboardShortcut("9").disabled(noDoc)
+            Button(shell.t(.fitPage)) { shell.command("fitPage") }.keyboardShortcut("8").disabled(noDoc)
             Divider()
             Button(shell.rail.hidden ? shell.t(.showRail) : shell.t(.hideRail)) { shell.setRailShown(shell.rail.hidden) }
-                .keyboardShortcut("\\").disabled(!shell.inEditor)
+                .keyboardShortcut("\\").disabled(noDoc)
             Button(shell.inspectorShown ? shell.t(.hideInspector) : shell.t(.showInspector)) { shell.inspectorShown.toggle() }
-                .keyboardShortcut("\\", modifiers: [.command, .option]).disabled(!shell.inEditor)
+                .keyboardShortcut("i", modifiers: [.command, .option]).disabled(noDoc)
             Divider()
         }
         CommandMenu(shell.t(.modes)) {
-            ForEach(Array(shell.state.modes.enumerated()), id: \.element.id) { i, m in
-                Button(m.label) { shell.setMode(m.id) }
+            // there from the start (the page names them once it is up): a menu is only filled in again when it is opened,
+            // and ⌘1–4 must work before that
+            ForEach(Array(["sign", "cover", "pages", "check"].enumerated()), id: \.element) { i, id in
+                let m = shell.state.modes.first { $0.id == id } ?? .init(id: id, label: id)
+                // a checkmark on the current one
+                Toggle(m.label, isOn: Binding(get: { shell.inEditor && shell.state.mode == m.id }, set: { _ in shell.setMode(m.id) }))
                     .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: .command)
-                    .disabled(!shell.inEditor)
+                    .disabled(noDoc)
             }
+        }
+        // what the page offers beyond the four modes, where the menu bar can be searched for it
+        CommandMenu(shell.t(.tools)) {
+            Button(shell.t(.findCover)) { shell.pageCommand("findCover") }.disabled(noDoc)
+            Button(shell.t(.presend)) { shell.pageCommand("presend") }.disabled(noDoc)
+            Button(shell.t(.kit)) { shell.pageCommand("kit") }.disabled(off)
+            Button(shell.t(.makeMany)) { shell.pageCommand("makeMany") }.disabled(noDoc)
+            Divider()
+            Button(shell.t(.verify)) { shell.pageCommand("verify") }.disabled(off)
+            Button(shell.t(.sealer)) { shell.pageCommand("sealer") }.disabled(off)
         }
         // Help: the support page in the browser (the app has no help book)
         CommandGroup(replacing: .help) {
-            Button(shell.t(.support)) {
-                if let s = SystemPlugin.links["support"], let url = URL(string: s) { NSWorkspace.shared.open(url) }
-            }
+            Button(shell.t(.help)) { Self.link("support") }.keyboardShortcut("?")
+            Divider()
+            Button(shell.t(.privacy)) { Self.link("privacy") }
         }
+    }
+
+    private static func link(_ key: String) {
+        if let s = SystemPlugin.links[key], let url = URL(string: s) { NSWorkspace.shared.open(url) }
     }
 }

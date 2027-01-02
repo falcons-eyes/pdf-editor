@@ -7,6 +7,7 @@
   // injected at document start (before <body>): start once the page's markup is there
   const main = () => {
     const MIRROR = new Set(window.__frameConfig?.mirror || ["dlg-save", "dlg-move", "dlg-text", "dlg-form", "dlg-many", "dlg-verify", "dlg-sealer", "dlg-hidden", "dlg-about", "dlg-licenses", "dlg-draw", "dlg-pages", "dlg-find", "dlg-kit"]);
+    window.__shellMirror = MIRROR; // core.js: any other open dialog is the page's own (`modal`)
     // the page's menus, toasts and the mirrored dialogs keep working but are drawn by the frame
     const css = document.createElement("style");
     css.id = "native-frame-overlays";
@@ -85,10 +86,28 @@
     setInterval(() => { if (last !== "null") snap(); }, 300); // typed values change no attribute
     // drawing a signature: the native pad hands each point to the page's canvas as a pointer event, so the
     // page smooths, keeps and saves the strokes as it always does; at the end it answers with its own picture
-    window.__shellPad = (ref, phase, x, y) => {
+    // kind: "touch" or "pen", so the page smooths the line and ignores a resting palm as it does for its own input
+    // (without it: a mouse). pts: [[x, y, ms], …], the points since the last call, each with its time, in place of x and y
+    // (phase "move"). phase "drop": the stroke under way was a palm, take it back
+    window.__shellPad = (ref, phase, x, y, kind, pts) => {
       const cv = document.querySelector(`[data-nref="${ref}"]`); if (!cv) return null;
+      if (pts) {
+        const r = cv.getBoundingClientRect();
+        for (const [px, py, ms] of pts) {
+          const e = new PointerEvent(phase === "down" ? "pointerdown" : phase === "up" ? "pointerup" : "pointermove", { bubbles: true, cancelable: true, pointerId: 41, pointerType: kind || "mouse", isPrimary: true,
+            clientX: r.left + px, clientY: r.top + py, buttons: phase === "up" ? 0 : 1 });
+          Object.defineProperty(e, "timeStamp", { value: ms }); // the line's width follows its speed
+          cv.dispatchEvent(e);
+        }
+        if (phase === "up") { schedule(); return cv.toDataURL("image/png"); }
+        return null;
+      }
+      if (phase === "drop") {
+        cv.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 41, pointerType: kind || "mouse", isPrimary: true }));
+        cv.closest("dialog")?.querySelector("#pad-undo")?.click(); schedule(); return null;
+      }
       const r = cv.getBoundingClientRect(), type = { down: "pointerdown", move: "pointermove", up: "pointerup" }[phase];
-      cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 41, pointerType: "mouse", isPrimary: true,
+      cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 41, pointerType: kind || "mouse", isPrimary: true,
         clientX: r.left + x, clientY: r.top + y, buttons: phase === "up" ? 0 : 1 }));
       if (phase === "up") { schedule(); return cv.toDataURL("image/png"); }
       return null;

@@ -13,6 +13,8 @@ struct PanelNode: Codable {
     var min: Double?, max: Double?, step: Double?, num: Double?
     var on: Bool?, disabled: Bool?, danger: Bool?, primary: Bool?, sample: Bool?, cancel: Bool?, multi: Bool?
     var src: String?, color: String?, key: String?, alt: String?, altLabel: String?
+    /// the keyboard the page's field asks for: its inputmode, or an <input> type other than text (password, number, …)
+    var kb: String?
     var items: [PanelNode]?
     var options: [PanelNode]?
 }
@@ -82,6 +84,8 @@ struct InspectorView: View {
 struct NodeView: View {
     let shell: Shell
     let node: PanelNode
+    /// the accessibility text sizes: one thing a line, nothing cut
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         switch node.t {
@@ -96,11 +100,11 @@ struct NodeView: View {
             }
         case "fields":
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
-                let items = node.items ?? []
-                ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { i in
+                let items = node.items ?? [], per = type.isAccessibilitySize ? 1 : 2
+                ForEach(Array(stride(from: 0, to: items.count, by: per)), id: \.self) { i in
                     GridRow {
                         FieldView(shell: shell, f: items[i])
-                        if i + 1 < items.count { FieldView(shell: shell, f: items[i + 1]) }
+                        if per == 2, i + 1 < items.count { FieldView(shell: shell, f: items[i + 1]) }
                     }
                 }
             }
@@ -111,10 +115,11 @@ struct NodeView: View {
         case "swatches":
             LabeledContent(node.label ?? "") {
                 // whole chips wrap to the next line; a squeezed HStack broke their words ("Origi-nal") in the inspector
-                FlowLayout(spacing: 6) {
+                FlowLayout(spacing: 10) {
                     ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, s in
                         Button { shell.act(s.ref, "click") } label: {
                             HStack(spacing: 4) {
+                                if s.on == true { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
                                 if let c = s.color.flatMap(Self.cssColor) { Circle().fill(c).frame(width: 9, height: 9) }
                                 Text(s.label ?? "").lineLimit(1).fixedSize()
                             }
@@ -122,8 +127,8 @@ struct NodeView: View {
                         .buttonStyle(.bordered)
                         .tint(s.on == true ? .accentColor : nil)
                         .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: s.on == true ? 1.5 : 0))
+                        .accessibilityAddTraits(s.on == true ? .isSelected : [])
                         .disabled(s.disabled == true)
-                        .controlSize(.small)
                     }
                 }
             }
@@ -144,10 +149,11 @@ struct NodeView: View {
                     Spacer()
                     if let h = node.hint, !h.isEmpty { Text(h).foregroundStyle(.secondary) }
                 }
+                .frame(minHeight: 44)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityAddTraits(node.on == true ? [.isSelected] : [])
+            .accessibilityValue(node.on == true ? shell.w("펼쳐짐", "Expanded") : shell.w("접힘", "Collapsed"))
             if node.on == true {
                 ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, n in NodeView(shell: shell, node: n) }
             }
@@ -173,7 +179,8 @@ struct NodeView: View {
                 }
             } else if (2...4).contains(items.count), items.allSatisfy({ ActionButton.symbol($0) != nil && ($0.label ?? "").count <= 8 }) {
                 // iPhone: a row of icon tiles (이미지 · 직접 서명 · 글자·날짜) instead of a stack of wide buttons
-                HStack(spacing: 8) {
+                let tiles = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+                tiles {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, b in
                         Button(role: b.danger == true ? .destructive : nil) { shell.act(b.ref, "click") } label: {
                             VStack(spacing: 6) {
@@ -186,10 +193,11 @@ struct NodeView: View {
                         .disabled(b.disabled == true)
                     }
                 }
-            } else if items.count == 2, items.allSatisfy({ ($0.label ?? "").count <= 6 }) {
+            } else if items.count == 2, !type.isAccessibilitySize, items.allSatisfy({ ($0.label ?? "").count <= 6 }) {
                 HStack { ForEach(Array(items.enumerated()), id: \.offset) { _, b in ActionButton(shell: shell, b: b) } }
             } else {
-                VStack(spacing: 6) { ForEach(Array(items.enumerated()), id: \.offset) { _, b in ActionButton(shell: shell, b: b) } }
+                // a row of the form each, as Settings lists actions
+                ForEach(Array(items.enumerated()), id: \.offset) { _, b in ActionButton(shell: shell, b: b, row: true) }
             }
         case "assets":
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
@@ -209,12 +217,12 @@ struct NodeView: View {
             if let l = node.label, !l.isEmpty {
                 LabeledContent(l) {
                     HStack(spacing: 4) {
-                        CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "", multi: node.multi == true).fieldLook()
+                        CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "", multi: node.multi == true, kb: node.kb, label: node.label ?? "").fieldLook()
                         if let u = node.unit { Text(u).foregroundStyle(.secondary) }
                     }
                 }
             } else {
-                CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "", multi: node.multi == true).fieldLook()
+                CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "", multi: node.multi == true, kb: node.kb, label: node.label ?? "").fieldLook()
             }
         case "row":
             let items = node.items ?? []
@@ -226,7 +234,7 @@ struct NodeView: View {
                         Button { shell.act(n.ref, "click") } label: {
                             if let sym = ActionButton.symbol(n) { Label(n.label ?? "", systemImage: sym) } else { Text(n.label ?? "") }
                         }
-                        .buttonStyle(.bordered).controlSize(.small).disabled(n.disabled == true)
+                        .buttonStyle(.bordered).disabled(n.disabled == true)
                     } }
                 }
             } else {
@@ -250,11 +258,16 @@ struct NodeView: View {
             .labelsHidden()
             .fixedSize()
         case "chips":
-            FlowLayout(spacing: 6) {
+            FlowLayout(spacing: 10) {
                 ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, b in
-                    Button(b.label ?? "") { shell.act(b.ref, "click") }
+                    Button { shell.act(b.ref, "click") } label: {
+                        HStack(spacing: 4) {
+                            if b.on == true { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                            Text(b.label ?? "")
+                        }
+                    }
                         .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .accessibilityAddTraits(b.on == true ? .isSelected : [])
                         .tint(b.on == true ? .accentColor : nil)
                         .disabled(b.disabled == true)
                 }
@@ -310,6 +323,8 @@ struct NodeView: View {
             .accessibilityAddTraits(node.on == true ? [.isSelected] : [])
         case "spacer":
             EmptyView()
+        case "work":
+            WorkRow(node: node)
         case "table":
             // the page's small grid (여러 개 만들기: column names, then one line per file)
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
@@ -318,9 +333,9 @@ struct NodeView: View {
                         ForEach(Array((tr.items ?? []).enumerated()), id: \.offset) { _, c in
                             switch c.t {
                             case "input":
-                                CommitField(shell: shell, ref: c.ref, value: c.value ?? "", prompt: c.text ?? "").fieldLook()
+                                CommitField(shell: shell, ref: c.ref, value: c.value ?? "", prompt: c.text ?? "", kb: c.kb, label: c.text ?? "").fieldLook()
                             case "button":
-                                Button { shell.act(c.ref, "click") } label: { Image(systemName: Self.tableSymbol(c.label ?? "")) }
+                                Button { shell.act(c.ref, "click") } label: { Image(systemName: Self.tableSymbol(c.label ?? "")).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
                                     .buttonStyle(.borderless)
                                     .help(c.label ?? "")
                                     .accessibilityLabel(c.label ?? "")
@@ -342,6 +357,7 @@ struct NodeView: View {
                     .font(node.hint != nil ? .callout : .body)
                     .foregroundStyle(node.hint == "err" ? AnyShapeStyle(.red) : node.hint != nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                     .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled) // an error, a fingerprint or a path can be copied
                 ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, l in
                     Button(l.label ?? "") { shell.act(l.ref, "click") }.buttonStyle(.borderless)
                 }
@@ -369,7 +385,7 @@ private struct FieldView: View {
     var body: some View {
         HStack(spacing: 6) {
             Text(f.label ?? "").foregroundStyle(.secondary).frame(minWidth: 12, alignment: .leading)
-            CommitField(shell: shell, ref: f.ref, value: f.value ?? "", prompt: "")
+            CommitField(shell: shell, ref: f.ref, value: f.value ?? "", prompt: "", kb: f.kb, label: f.label ?? "")
                 .fieldLook()
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
@@ -385,20 +401,77 @@ private struct CommitField: View {
     let value: String
     let prompt: String
     var multi = false
+    /// what the page's field is for (PanelNode.kb): a password is typed into a secure field
+    var kb: String? = nil
+    /// for VoiceOver: the field's title, which is drawn beside it
+    var label = ""
     @State private var text = ""
     @FocusState private var focused: Bool
     @Environment(\.dialogSubmit) private var submit
 
+    @ViewBuilder private var field: some View {
+        if kb == "password" {
+            SecureField("", text: $text, prompt: prompt.isEmpty ? nil : Text(prompt))
+                .textContentType(.password)
+        } else {
+            TextField("", text: $text, prompt: prompt.isEmpty ? nil : Text(prompt), axis: multi ? .vertical : .horizontal)
+                .lineLimit(multi ? 2...5 : 1...1)
+                .keyboardType(Self.keyboard(kb))
+                .autocorrectionDisabled(kb != nil)
+                .textInputAutocapitalization(kb != nil ? .never : nil)
+        }
+    }
+
+    /// 쪽 범위 ("1-3, 5") is a numeric field too, so "numeric" keeps the punctuation (and a Return key)
+    private static func keyboard(_ kb: String?) -> UIKeyboardType {
+        switch kb {
+        case "decimal": .decimalPad
+        case "numeric", "number": .numbersAndPunctuation
+        case "email": .emailAddress
+        case "tel": .phonePad
+        case "url": .URL
+        default: .default
+        }
+    }
+
     var body: some View {
-        TextField("", text: $text, prompt: prompt.isEmpty ? nil : Text(prompt), axis: multi ? .vertical : .horizontal)
-            .lineLimit(multi ? 2...5 : 1...1)
+        field
             .labelsHidden()
+            .accessibilityLabel(label.isEmpty ? prompt : label)
             .focused($focused)
             .onAppear { text = value }
             .onChange(of: value) { _, v in if !focused { text = v } }
             .onChange(of: text) { _, v in if submit != nil, v != value { shell.act(ref, "input", v) } }
             .onSubmit { if let submit { submit() } else { shell.act(ref, "commit", text) } }
             .onChange(of: focused) { _, f in if submit == nil, !f, text != value { shell.act(ref, "commit", text) } }
+            // the number pads have no Return key
+            .toolbar {
+                if focused, kb == "decimal" || kb == "tel" {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button(shell.w("완료", "Done")) { focused = false }.fontWeight(.semibold)
+                    }
+                }
+            }
+    }
+}
+
+/// Work under way (찾아서 가리기 reading pages): the page being read, what is happening, how far it is.
+private struct WorkRow: View {
+    let node: PanelNode
+    var body: some View {
+        HStack(spacing: 14) {
+            if node.src != nil {
+                Thumb(src: node.src).frame(width: 44, height: 58).background(Color.white).clipShape(.rect(cornerRadius: 3))
+                    .shadow(color: .black.opacity(0.18), radius: 2, y: 1).accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(node.text ?? "")
+                if let n = node.num { ProgressView(value: Swift.min(1, Swift.max(0, n))) } else { ProgressView().controlSize(.small) }
+                if let h = node.hint { Text(h).font(.callout).foregroundStyle(.secondary).monospacedDigit() }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -415,10 +488,18 @@ private struct SliderRow: View {
                     editing = e
                     shell.act(node.ref, e ? "begin" : "commit", e ? nil : String(Int(v)))
                 }
-                .onChange(of: v) { _, nv in if editing { shell.act(node.ref, "input", String(Int(nv))) } }
+                .onChange(of: v) { _, nv in
+                    if editing { shell.act(node.ref, "input", String(Int(nv))); return }
+                    // the arrow keys and VoiceOver change it without a drag: one whole change, one undo step
+                    guard nv != node.num ?? 0 else { return }
+                    shell.act(node.ref, "begin"); shell.act(node.ref, "commit", String(Int(nv)))
+                }
+                .accessibilityLabel(node.label ?? "")
+                .accessibilityValue(node.value ?? "")
                 // "100%" is wider than 44 pt in larger type: never narrower than its value, never wrapped
                 Text(node.value ?? "").monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()
                     .frame(minWidth: 44, alignment: .trailing)
+                    .accessibilityHidden(true) // the slider says it
             }
         }
         .onAppear { v = node.num ?? 0 }
@@ -426,10 +507,34 @@ private struct SliderRow: View {
     }
 }
 
+/// a form's icon keeps the accent colour in a destructive row: make it the row's red
+private struct RowLabel: LabelStyle {
+    let red: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        Label { configuration.title } icon: { if red { configuration.icon.foregroundStyle(.red) } else { configuration.icon } }
+    }
+}
+
 struct ActionButton: View {
     let shell: Shell
     let b: PanelNode
+    var row = false
     var body: some View {
+        if row, b.primary != true {
+            Button(role: b.danger == true ? .destructive : nil) { shell.act(b.ref, "click") } label: {
+                HStack {
+                    if let sym = Self.symbol(b) { Label(b.label ?? "", systemImage: sym).labelStyle(RowLabel(red: b.danger == true)) } else { Text(b.label ?? "") }
+                    Spacer(minLength: 0)
+                    if b.on == true { Image(systemName: "checkmark").fontWeight(.semibold) }
+                }
+                .contentShape(.rect)
+            }
+            .accessibilityAddTraits(b.on == true ? .isSelected : [])
+            .disabled(b.disabled == true)
+        } else { pill }
+    }
+
+    private var pill: some View {
         Button(role: b.danger == true ? .destructive : nil) { shell.act(b.ref, "click") } label: {
             Group {
                 if let sym = Self.symbol(b) { Label(b.label ?? "", systemImage: sym) } else { Text(b.label ?? "") }
@@ -439,6 +544,7 @@ struct ActionButton: View {
         .buttonStyle(.bordered)
         .controlSize(.large)
         .tint(b.on == true ? .accentColor : (b.danger == true ? .red : nil))
+        .accessibilityAddTraits(b.on == true ? .isSelected : [])
         .disabled(b.disabled == true)
     }
 
@@ -449,7 +555,7 @@ struct ActionButton: View {
             ("pg-add-pdf", "doc.badge.plus"), ("pg-add-img", "photo.badge.plus"),
             ("mp-cover-box", "rectangle.fill"), ("mp-find", "text.magnifyingglass"), ("mp-kit", "person.text.rectangle"),
             ("mp-pages-open", "square.grid.2x2"), ("mp-pages-add-pdf", "doc.badge.plus"), ("mp-pages-add-img", "photo.badge.plus"),
-            ("mp-presend", "checkmark.shield"), ("mp-hidden", "eye"), ("mp-verify", "seal"),
+            ("mp-presend", "checkmark.shield"), ("mp-hidden", "eye"), ("mp-verify", "checkmark.seal"),
             ("mp-slot-sign", "signature"), ("mp-slot-check", "checkmark.square"), ("mp-slot-photo", "camera"), ("mp-kiosk", "person.2.wave.2"),
             // scanning paper (the camera, Continuity Camera): any button whose id says scan, or that says 스캔
             ("-scan", "doc.viewfinder"), ("스캔", "doc.viewfinder"), ("Scan", "doc.viewfinder"),
@@ -466,7 +572,6 @@ struct ActionButton: View {
 private struct AssetTile: View {
     let shell: Shell
     let a: PanelNode
-    @State private var hover = false
     var body: some View {
         Button { shell.act(a.ref, "click") } label: {
             VStack(alignment: .leading, spacing: 6) {
@@ -484,11 +589,11 @@ private struct AssetTile: View {
                 .font(.callout)
             }
             .padding(6)
-            .background(hover ? AnyShapeStyle(Color.accentColor.opacity(0.12)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 10))
-            .contentShape(.rect)
+            .contentShape(.rect(cornerRadius: 10))
+            .contentShape(.hoverEffect, .rect(cornerRadius: 10))
+            .hoverEffect(.lift)
         }
         .buttonStyle(.plain)
-        .onHover { hover = $0 }
         .contextMenu {
             Button(shell.w("문서에 놓기", "Place on the document")) { shell.act(a.ref, "click") }
             if a.alt != nil { Button(a.altLabel ?? shell.w("보관함에서 빼기", "Remove from the Library"), role: .destructive) { shell.act(a.alt, "click") } }
@@ -531,18 +636,20 @@ private struct SwatchRow: View {
     let shell: Shell
     let items: [PanelNode]
     var body: some View {
-        FlowLayout(spacing: 6) {
+        FlowLayout(spacing: 10) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, s in
                 Button { shell.act(s.ref, "click") } label: {
                     HStack(spacing: 4) {
+                        if s.on == true { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
                         if let c = s.color.flatMap(NodeView.cssColor) { Circle().fill(c).frame(width: 9, height: 9) }
                         if let l = s.label, !l.isEmpty { Text(l).lineLimit(1).fixedSize() }
                     }
                 }
                 .buttonStyle(.bordered)
                 .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: s.on == true ? 1.5 : 0))
+                .accessibilityLabel(s.label ?? "")
+                .accessibilityAddTraits(s.on == true ? .isSelected : [])
                 .disabled(s.disabled == true)
-                .controlSize(.small)
                 .help(s.label ?? "")
             }
         }

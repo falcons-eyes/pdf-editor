@@ -23,6 +23,8 @@ struct PanelNode: Codable {
     var min: Double?, max: Double?, step: Double?, num: Double?
     var on: Bool?, disabled: Bool?, danger: Bool?, primary: Bool?, sample: Bool?, cancel: Bool?, multi: Bool?
     var src: String?, color: String?, key: String?, alt: String?, altLabel: String?
+    /// the keyboard the page's field asks for: its inputmode, or an <input> type other than text (password, number, …)
+    var kb: String?
     var items: [PanelNode]?
     var options: [PanelNode]?
 }
@@ -113,13 +115,16 @@ struct NodeView: View {
                     ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, s in
                         Button { shell.act(s.ref, "click") } label: {
                             HStack(spacing: 4) {
+                                if s.on == true { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
                                 if let c = s.color.flatMap(Self.cssColor) { Circle().fill(c).frame(width: 9, height: 9) }
                                 Text(s.label ?? "").lineLimit(1).fixedSize()
                             }
                         }
                         .buttonStyle(.bordered)
                         .tint(s.on == true ? .accentColor : nil)
+                        .buttonBorderShape(.capsule)
                         .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: s.on == true ? 1.5 : 0))
+                        .accessibilityAddTraits(s.on == true ? .isSelected : [])
                         .disabled(s.disabled == true)
                         .controlSize(.small)
                     }
@@ -145,7 +150,7 @@ struct NodeView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityAddTraits(node.on == true ? [.isSelected] : [])
+            .accessibilityValue(node.on == true ? shell.t(.expanded) : shell.t(.collapsed))
             if node.on == true {
                 ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, n in NodeView(shell: shell, node: n) }
             }
@@ -153,7 +158,7 @@ struct NodeView: View {
             LabeledContent {
                 Button(node.label ?? "") { shell.act(node.ref, "click") }
             } label: {
-                Label(node.text ?? "", systemImage: "folder").lineLimit(1).truncationMode(.middle)
+                Label(node.text ?? "", systemImage: "folder").lineLimit(1).truncationMode(.middle).help(node.text ?? "")
             }
         case "button":
             ActionButton(shell: shell, b: node)
@@ -192,12 +197,12 @@ struct NodeView: View {
             if let l = node.label, !l.isEmpty {
                 LabeledContent(l) {
                     HStack(spacing: 4) {
-                        CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "", multi: node.multi == true).textFieldStyle(.roundedBorder)
+                        CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "", multi: node.multi == true, kb: node.kb, label: node.label ?? "").textFieldStyle(.roundedBorder)
                         if let u = node.unit { Text(u).foregroundStyle(.secondary) }
                     }
                 }
             } else {
-                CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "", multi: node.multi == true).textFieldStyle(.roundedBorder)
+                CommitField(shell: shell, ref: node.ref, value: node.value ?? "", prompt: node.text ?? "", multi: node.multi == true, kb: node.kb, label: node.label ?? "").textFieldStyle(.roundedBorder)
             }
         case "row":
             let items = node.items ?? []
@@ -226,8 +231,14 @@ struct NodeView: View {
         case "chips":
             FlowLayout(spacing: 6) {
                 ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, b in
-                    Button(b.label ?? "") { shell.act(b.ref, "click") }
+                    Button { shell.act(b.ref, "click") } label: {
+                        HStack(spacing: 4) {
+                            if b.on == true { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                            Text(b.label ?? "")
+                        }
+                    }
                         .buttonStyle(.bordered)
+                        .accessibilityAddTraits(b.on == true ? .isSelected : [])
                         .controlSize(.small)
                         .tint(b.on == true ? .accentColor : nil)
                         .disabled(b.disabled == true)
@@ -307,6 +318,8 @@ struct NodeView: View {
             .accessibilityAddTraits(node.on == true ? [.isSelected] : [])
         case "spacer":
             EmptyView()
+        case "work":
+            WorkRow(node: node)
         case "table":
             // the page's small grid (여러 개 만들기: column names, then one line per file)
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
@@ -315,9 +328,9 @@ struct NodeView: View {
                         ForEach(Array((tr.items ?? []).enumerated()), id: \.offset) { _, c in
                             switch c.t {
                             case "input":
-                                CommitField(shell: shell, ref: c.ref, value: c.value ?? "", prompt: c.text ?? "").textFieldStyle(.roundedBorder)
+                                CommitField(shell: shell, ref: c.ref, value: c.value ?? "", prompt: c.text ?? "", kb: c.kb, label: c.text ?? "").textFieldStyle(.roundedBorder)
                             case "button":
-                                Button { shell.act(c.ref, "click") } label: { Image(systemName: Self.tableSymbol(c.label ?? "")) }
+                                Button { shell.act(c.ref, "click") } label: { Image(systemName: Self.tableSymbol(c.label ?? "")).frame(width: 28, height: 28).contentShape(.rect) }
                                     .buttonStyle(.borderless)
                                     .help(c.label ?? "")
                                     .accessibilityLabel(c.label ?? "")
@@ -339,6 +352,7 @@ struct NodeView: View {
                     .font(node.hint != nil ? .callout : .body)
                     .foregroundStyle(node.hint == "err" ? AnyShapeStyle(.red) : node.hint != nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                     .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled) // an error, a fingerprint or a path can be copied
                 ForEach(Array((node.items ?? []).enumerated()), id: \.offset) { _, l in
                     Button(l.label ?? "") { shell.act(l.ref, "click") }.buttonStyle(.link)
                 }
@@ -378,7 +392,7 @@ private struct FieldView: View {
     var body: some View {
         HStack(spacing: 6) {
             Text(f.label ?? "").foregroundStyle(.secondary).frame(minWidth: 12, alignment: .leading)
-            CommitField(shell: shell, ref: f.ref, value: f.value ?? "", prompt: "")
+            CommitField(shell: shell, ref: f.ref, value: f.value ?? "", prompt: "", kb: f.kb, label: f.label ?? "")
                 .textFieldStyle(.roundedBorder)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
@@ -394,14 +408,27 @@ private struct CommitField: View {
     let value: String
     let prompt: String
     var multi = false
+    /// what the page's field is for (PanelNode.kb): a password is typed into a secure field
+    var kb: String? = nil
+    /// for VoiceOver: the field's title, which is drawn beside it
+    var label = ""
     @State private var text = ""
     @FocusState private var focused: Bool
     @Environment(\.dialogSubmit) private var submit
 
+    @ViewBuilder private var field: some View {
+        if kb == "password" {
+            SecureField("", text: $text, prompt: prompt.isEmpty ? nil : Text(prompt))
+        } else {
+            TextField("", text: $text, prompt: prompt.isEmpty ? nil : Text(prompt), axis: multi ? .vertical : .horizontal)
+                .lineLimit(multi ? 2...5 : 1...1)
+        }
+    }
+
     var body: some View {
-        TextField("", text: $text, prompt: prompt.isEmpty ? nil : Text(prompt), axis: multi ? .vertical : .horizontal)
-            .lineLimit(multi ? 2...5 : 1...1)
+        field
             .labelsHidden()
+            .accessibilityLabel(label.isEmpty ? prompt : label)
             .focused($focused)
             .onAppear { text = value }
             .onChange(of: value) { _, v in if !focused { text = v } }
@@ -411,23 +438,53 @@ private struct CommitField: View {
     }
 }
 
+/// Work under way (찾아서 가리기 reading pages): the page being read, what is happening, how far it is.
+private struct WorkRow: View {
+    let node: PanelNode
+    var body: some View {
+        HStack(spacing: 14) {
+            if node.src != nil {
+                Thumb(src: node.src).frame(width: 44, height: 58).background(Color.white).clipShape(.rect(cornerRadius: 3))
+                    .shadow(color: .black.opacity(0.18), radius: 2, y: 1).accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(node.text ?? "")
+                if let n = node.num { ProgressView(value: Swift.min(1, Swift.max(0, n))) } else { ProgressView().controlSize(.small) }
+                if let h = node.hint { Text(h).font(.callout).foregroundStyle(.secondary).monospacedDigit() }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct SliderRow: View {
     let shell: Shell
     let node: PanelNode
     @State private var v: Double = 0
     @State private var editing = false
 
+    /// The nearest step. The slider itself has none: on the Mac it would draw a tick for every degree.
+    private func whole(_ x: Double) -> String { let s = max(node.step ?? 1, 1); return String(Int((x / s).rounded() * s)) }
+
     var body: some View {
         LabeledContent(node.label ?? "") {
             HStack {
-                Slider(value: $v, in: (node.min ?? 0)...(node.max ?? 100), step: node.step ?? 1) { e in
+                Slider(value: $v, in: (node.min ?? 0)...(node.max ?? 100)) { e in
                     editing = e
-                    shell.act(node.ref, e ? "begin" : "commit", e ? nil : String(Int(v)))
+                    shell.act(node.ref, e ? "begin" : "commit", e ? nil : whole(v))
                 }
-                .onChange(of: v) { _, nv in if editing { shell.act(node.ref, "input", String(Int(nv))) } }
+                .onChange(of: v) { _, nv in
+                    if editing { shell.act(node.ref, "input", whole(nv)); return }
+                    // the arrow keys and VoiceOver change it without a drag: one whole change, one undo step
+                    guard whole(nv) != whole(node.num ?? 0) else { return }
+                    shell.act(node.ref, "begin"); shell.act(node.ref, "commit", whole(nv))
+                }
+                .accessibilityLabel(node.label ?? "")
+                .accessibilityValue(node.value ?? "")
                 // "100%" is wider than 44 pt in larger type: never narrower than its value, never wrapped
                 Text(node.value ?? "").monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()
                     .frame(minWidth: 44, alignment: .trailing)
+                    .accessibilityHidden(true) // the slider says it
             }
         }
         .onAppear { v = node.num ?? 0 }
@@ -448,6 +505,7 @@ private struct ActionButton: View {
         .buttonStyle(.bordered)
         .controlSize(.large)
         .tint(b.on == true ? .accentColor : (b.danger == true ? .red : nil))
+        .accessibilityAddTraits(b.on == true ? .isSelected : [])
         .disabled(b.disabled == true)
     }
 
@@ -458,7 +516,7 @@ private struct ActionButton: View {
             ("pg-add-pdf", "doc.badge.plus"), ("pg-add-img", "photo.badge.plus"),
             ("mp-cover-box", "rectangle.fill"), ("mp-find", "text.magnifyingglass"), ("mp-kit", "person.text.rectangle"),
             ("mp-pages-open", "square.grid.2x2"), ("mp-pages-add-pdf", "doc.badge.plus"), ("mp-pages-add-img", "photo.badge.plus"),
-            ("mp-presend", "checkmark.shield"), ("mp-hidden", "eye"), ("mp-verify", "seal"),
+            ("mp-presend", "checkmark.shield"), ("mp-hidden", "eye"), ("mp-verify", "checkmark.seal"),
             ("mp-slot-sign", "signature"), ("mp-slot-check", "checkmark.square"), ("mp-slot-photo", "camera"), ("mp-kiosk", "person.2.wave.2"),
             // scanning paper (the camera, Continuity Camera): any button whose id says scan, or that says 스캔
             ("-scan", "doc.viewfinder"), ("스캔", "doc.viewfinder"), ("Scan", "doc.viewfinder"),
@@ -541,12 +599,16 @@ private struct SwatchRow: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, s in
                 Button { shell.act(s.ref, "click") } label: {
                     HStack(spacing: 4) {
+                        if s.on == true { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
                         if let c = s.color.flatMap(NodeView.cssColor) { Circle().fill(c).frame(width: 9, height: 9) }
                         if let l = s.label, !l.isEmpty { Text(l).lineLimit(1).fixedSize() }
                     }
                 }
                 .buttonStyle(.bordered)
-                .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: s.on == true ? 1.5 : 0))
+                .buttonBorderShape(.capsule)
+                        .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: s.on == true ? 1.5 : 0))
+                .accessibilityLabel(s.label ?? "")
+                .accessibilityAddTraits(s.on == true ? .isSelected : [])
                 .disabled(s.disabled == true)
                 .controlSize(.small)
                 .help(s.label ?? "")

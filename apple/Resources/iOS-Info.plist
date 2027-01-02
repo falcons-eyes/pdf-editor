@@ -30,8 +30,31 @@
   <true/>
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
+  <!-- the first screen's own background, so nothing flashes as the app opens -->
   <key>UILaunchScreen</key>
-  <dict/>
+  <dict>
+    <key>UIColorName</key>
+    <string>LaunchBackground</string>
+  </dict>
+  <!-- the Home Screen's quick actions (iOS/QuickActions.swift); titles in iOS-InfoPlist/<lang>.lproj -->
+  <key>UIApplicationShortcutItems</key>
+  <array>
+    <dict>
+      <key>UIApplicationShortcutItemType</key><string>open</string>
+      <key>UIApplicationShortcutItemTitle</key><string>SHORTCUT_OPEN</string>
+      <key>UIApplicationShortcutItemIconSymbolName</key><string>folder</string>
+    </dict>
+    <dict>
+      <key>UIApplicationShortcutItemType</key><string>scan</string>
+      <key>UIApplicationShortcutItemTitle</key><string>SHORTCUT_SCAN</string>
+      <key>UIApplicationShortcutItemIconSymbolName</key><string>doc.viewfinder</string>
+    </dict>
+    <dict>
+      <key>UIApplicationShortcutItemType</key><string>verify</string>
+      <key>UIApplicationShortcutItemTitle</key><string>SHORTCUT_VERIFY</string>
+      <key>UIApplicationShortcutItemIconSymbolName</key><string>checkmark.seal</string>
+    </dict>
+  </array>
   <key>UIApplicationSceneManifest</key>
   <dict>
     <key>UIApplicationSupportsMultipleScenes</key>

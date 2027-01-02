@@ -2,11 +2,15 @@ import SwiftUI
 
 struct ContentView: View {
     @Bindable var shell: Shell
+    /// sign here mode: the page's own screen for a customer. Everything of the frame's goes away, full screen or not
+    /// (the page's own exit button is the way out)
+    private var kiosk: Bool { shell.state.kiosk }
+    private var loading: Bool { shell.state.view == "loading" }
 
     var body: some View {
         document
         // the editor's side panel, drawn natively from the page's own panel (Panel.swift)
-        .inspector(isPresented: Binding(get: { shell.inEditor && shell.inspectorShown }, set: { if shell.inEditor { shell.inspectorShown = $0 } })) {
+        .inspector(isPresented: Binding(get: { shell.inEditor && shell.inspectorShown && !kiosk }, set: { if shell.inEditor, !kiosk { shell.inspectorShown = $0 } })) {
             InspectorView(shell: shell)
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
         }
@@ -14,11 +18,13 @@ struct ContentView: View {
         .sheet(item: Binding(get: { shell.dialog }, set: { if $0 == nil { shell.cancelDialog() } })) { d in
             DialogSheet(shell: shell, first: d)
         }
-        .navigationTitle(shell.state.title)
+        // the 보관함 is called what it is, not by the app's name
+        .navigationTitle(shell.state.view == "home" && !shell.state.homeLabel.isEmpty ? shell.state.homeLabel : shell.state.title)
         .navigationSubtitle(shell.state.subtitle)
         .toolbar { toolbar }
         // no bar behind the toolbar: only the glass controls float over the document
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .toolbarVisibility(kiosk ? .hidden : .automatic, for: .windowToolbar)
     }
 
     private var document: some View {
@@ -27,6 +33,8 @@ struct ContentView: View {
             // (not under the inspector, though: the macOS 26 inspector is glass too, and the document must stay clear of it)
             PageView(shell: shell)
                 .ignoresSafeArea(.container, edges: [.top, .leading])
+                // the native 보관함 covers the page's own: VoiceOver and the Tab key shouldn't find both
+                .accessibilityHidden(shell.state.view == "home" && shell.home.view == "home")
                 // 보관함, natively (Home.swift), over the page's own home
                 .overlay {
                     if shell.state.view == "home" && shell.home.view == "home" {
@@ -40,41 +48,39 @@ struct ContentView: View {
                 // its full width (a narrower one would switch the page to its phone layout), the column stays empty
                 // under the list, which brings its own sidebar material (the web view is opaque)
                 .overlay(alignment: .topLeading) {
-                    if shell.inEditor && !shell.rail.hidden {
+                    if shell.inEditor && !shell.rail.hidden && !kiosk {
                         RailView(shell: shell)
                             .frame(width: Shell.railWidth)
                             .padding(.top, geo.safeAreaInsets.top)
                             .background(VisualEffect().ignoresSafeArea())
                             .overlay(alignment: .trailing) { Rectangle().fill(.separator).frame(width: 1).ignoresSafeArea() }
-                            .transition(.move(edge: .leading).combined(with: .opacity))
+                            .transition(Motion.from(.leading))
                     }
                 }
-                .animation(.smooth, value: shell.rail.hidden)
+                .animation(Motion.smooth, value: shell.rail.hidden)
                 // AppKit's scroll-edge effect only follows NSScrollView, not a web view, so the title would sit on raw
                 // page text. A material that fades out under the toolbar stands in for it: it blurs what passes
                 // beneath instead of painting the window colour over it (which looked heavy on white paper in dark mode).
                 .overlay(alignment: .top) {
-                    Rectangle().fill(.regularMaterial)
-                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55),
-                                                     .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-                        .frame(height: geo.safeAreaInsets.top + 20)
+                    BarBackdrop(bar: geo.safeAreaInsets.top, fade: 20, material: .regularMaterial, plain: Color(nsColor: .windowBackgroundColor))
+                        .opacity(kiosk ? 0 : 1)
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                 }
                 // the page's notice bars (예시 문서, Finder warnings, 제출용 사본), natively (Bars.swift), under the toolbar
                 .overlay(alignment: .top) {
-                    if shell.inEditor && !shell.bars.isEmpty {
+                    if shell.inEditor && !shell.bars.isEmpty && !kiosk && !shell.state.modal {
                         InfoBars(shell: shell)
                             .padding(.top, 10) // the overlay already sits below the toolbar's safe area
                             .padding(.leading, shell.rail.hidden ? 0 : Shell.railWidth)
-                            .transition(.move(edge: .top).combined(with: .opacity))
+                            .transition(Motion.from(.top))
                     }
                 }
                 .overlay(alignment: .bottom) {
-                    if shell.inEditor {
+                    if shell.inEditor, !kiosk, !shell.state.modal {
                         FloatingControls(shell: shell)
                             .padding(.bottom, 16)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                            .transition(Motion.from(.bottom))
                     }
                 }
                 // the page's toasts, natively: above the floating controls in the editor, never on top of them
@@ -85,14 +91,22 @@ struct ContentView: View {
                 }
                 .overlay {
                     if let err = shell.error {
-                        Text(err).padding().glassEffect(.regular.tint(.red.opacity(0.3)), in: .rect(cornerRadius: 14)).padding()
+                        LoadFailed(title: shell.t(.loadFailed), message: err, retry: shell.t(.tryAgain)) {
+                            shell.error = nil; shell.webView?.load(URLRequest(url: WebHost.startURL))
+                        }
                     }
                 }
-                .animation(.smooth, value: shell.inEditor)
+                // until the page's first state arrives
+                .overlay {
+                    if loading, shell.error == nil {
+                        ZStack { Color(nsColor: .windowBackgroundColor); ProgressView() }.ignoresSafeArea().transition(.opacity)
+                    }
+                }
+                .animation(Motion.smooth, value: shell.inEditor)
             .onChange(of: geo.safeAreaInsets.top, initial: true) { _, top in shell.setTopInset(top) }
         }
         // the page's status line, natively: a strip along the bottom of the document column (not under the inspector)
-        .safeAreaInset(edge: .bottom, spacing: 0) { StatusBar(shell: shell) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !kiosk { StatusBar(shell: shell) } }
         // the home page leaves its side list clear; the window's sidebar material shows through it
         .background(VisualEffect().ignoresSafeArea())
         // the page lays itself out by the web view's width and turns into its phone layout below 880: the document
@@ -112,8 +126,11 @@ struct ContentView: View {
                 Button(shell.state.homeLabel, systemImage: "chevron.backward") { shell.goHome() }
                     .help(shell.state.homeLabel)
             }
+        }
+        ToolbarItem(placement: .navigation) {
             Button(shell.state.openLabel, systemImage: "folder") { shell.openPanel() }
                 .help(shell.state.openLabel)
+                .disabled(loading)
         }
 
         if shell.inEditor {
@@ -138,13 +155,13 @@ struct ContentView: View {
                     Text(shell.state.doneLabel).fontWeight(.semibold).padding(.horizontal, 6)
                 }
                 .buttonStyle(.glassProminent)
-                .disabled(shell.state.doneDisabled)
-                .keyboardShortcut("s")
+                .disabled(shell.state.doneDisabled) // ⌘S is the menu's
             }
         } else {
             ToolbarItem(placement: .primaryAction) {
-                Button(shell.t(.example), systemImage: "doc.text.magnifyingglass") { shell.openExample() }
+                Button(shell.t(.example), systemImage: "doc.text") { shell.openExample() }
                     .help(shell.t(.openExample))
+                    .disabled(loading)
             }
         }
     }
@@ -153,7 +170,7 @@ struct ContentView: View {
         switch mode {
         case "sign": "signature"
         case "cover": "eye.slash"
-        case "pages": "doc.on.doc"
+        case "pages": "square.grid.2x2"
         default: "checkmark.shield"
         }
     }
@@ -179,9 +196,11 @@ struct FloatingControls: View {
                 HStack(spacing: 2) {
                     iconButton("minus.magnifyingglass", shell.t(.zoomOut)) { shell.zoomOut() }
                     Button { shell.fitWidth() } label: {
-                        Text(shell.state.zoom).monospacedDigit().frame(minWidth: 52)
+                        Text(shell.state.zoom).monospacedDigit().frame(minWidth: 52, minHeight: 26).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(shell.t(.fitWidth))
+                    .accessibilityValue(shell.state.zoom)
                     .help(shell.t(.fitWidth))
                     iconButton("plus.magnifyingglass", shell.t(.zoomIn)) { shell.zoomIn() }
                 }
@@ -194,12 +213,10 @@ struct FloatingControls: View {
 
     private func iconButton(_ symbol: String, _ label: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).frame(width: 30, height: 26)
+            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).frame(width: 30, height: 26).contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .contentShape(.rect)
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.35)
         .help(label)
         .accessibilityLabel(label)
     }
@@ -238,10 +255,9 @@ struct StatusBar: View {
             }
             // as on the page, the words go first when the window gets narrow; the lock stays
             ViewThatFits(in: .horizontal) {
-                Label(s.privateLabel, systemImage: "lock.fill")
-                Image(systemName: "lock.fill")
+                Label { Text(s.privateLabel) } icon: { Image(systemName: "lock.fill").foregroundStyle(.green) }
+                Image(systemName: "lock.fill").foregroundStyle(.green)
             }
-            .foregroundStyle(.green)
             .help(s.privateTip)
             .accessibilityLabel(s.privateLabel)
         }

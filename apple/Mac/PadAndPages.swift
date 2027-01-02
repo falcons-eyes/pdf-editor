@@ -51,7 +51,7 @@ struct SignaturePad: View {
             Rectangle().fill(Color.black.opacity(0.12)).frame(height: 1)
                 .padding(.horizontal, 24).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, pageScale * pageH * 0.28)
             if let hint = node.hint, live.isEmpty, ending.isEmpty, picture == nil {
-                Text(hint).font(.callout).foregroundStyle(Color.black.opacity(0.35))
+                Text(hint).font(.callout).foregroundStyle(Color.black.opacity(0.6))
             }
             Thumb(src: picture ?? node.src).allowsHitTesting(false)
             Canvas { g, _ in
@@ -89,6 +89,7 @@ struct SignaturePad: View {
         .onChange(of: node.src) { picture = nil } // undo, clear, a new ink: the page redrew its pad
         .accessibilityElement()
         .accessibilityLabel(node.hint ?? shell.t(.signaturePad))
+        .accessibilityValue(picture != nil || node.src != nil && node.hint == nil ? shell.t(.signed) : shell.t(.empty))
         .accessibilityAddTraits(.allowsDirectInteraction)
     }
 
@@ -149,7 +150,7 @@ private struct PageCard: View {
                     .clipShape(.rect(cornerRadius: 3))
                     .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
                     .overlay(alignment: .topTrailing) {
-                        if p.on == true { Circle().fill(Color.accentColor).frame(width: 8, height: 8).padding(6) }
+                        if p.on == true { SignedBadge() }
                     }
                     .frame(height: 150)
             }
@@ -162,10 +163,10 @@ private struct PageCard: View {
 
             Text(p.label ?? "").font(.caption).foregroundStyle(.secondary).monospacedDigit()
 
-            HStack(spacing: 2) {
+            HStack(spacing: 0) {
                 ForEach(Array((p.items ?? []).enumerated()), id: \.offset) { _, b in
                     Button { shell.act(b.ref, "click") } label: {
-                        Image(systemName: Self.symbol(b.key)).frame(width: 22, height: 18)
+                        Image(systemName: Self.symbol(b.key)).frame(width: 28, height: 26).contentShape(.rect)
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(b.danger == true ? Color.red : Color.secondary)
@@ -188,9 +189,8 @@ private struct PageCard: View {
             shell.dropPage(from, on: to, before: before)
         })
         .contextMenu {
-            ForEach(Array((p.items ?? []).enumerated()), id: \.offset) { _, b in
+            ForEach(Array((p.items ?? []).filter { $0.disabled != true }.enumerated()), id: \.offset) { _, b in
                 Button(b.label ?? "", systemImage: Self.symbol(b.key), role: b.danger == true ? .destructive : nil) { shell.act(b.ref, "click") }
-                    .disabled(b.disabled == true)
             }
         }
     }
